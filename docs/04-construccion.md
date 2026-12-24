@@ -127,8 +127,8 @@ Los importes están en fichas aparte. A quien no tiene ese permiso no le llegan,
 
 ### Probado
 
-- 143 pruebas de cálculo y 71 contra el servidor local, con accesos denegados por perfil.
-- 5 recorridos nuevos en navegador: abrir y arrepentirse, desbroce sin cobertura, dos personas pintando a la vez, parte de limpieza hasta su documento, y permisos. También dibujar una zona, planificar, reglas, tipos y los seis documentos.
+- 145 pruebas de cálculo y 71 contra el servidor local, con accesos denegados por perfil.
+- 11 recorridos nuevos en navegador. Entre ellos: desbroce sin cobertura, dos personas pintando a la vez, parte de limpieza hasta su documento, contorno, reglas, y un parte entregado que se reabre y se corrige.
 - Los recorridos de los pasos 1 a 3, repetidos.
 - 168 vistas nuevas medidas en claro y oscuro, de 360 a 1440 px.
 
@@ -143,6 +143,8 @@ Los importes están en fichas aparte. A quien no tiene ese permiso no le llegan,
 - Los datos del contrato, los contactos y el logotipo del aeropuerto se cargan en Partes. No están en el código.
 - Las casillas de firma de la empresa y de la dirección salen vacías, para firmarlas. La de quien hizo el trabajo lleva nombre, fecha y hora.
 - Un día sin nada hecho no tiene documento.
+- Al reabrir un trabajo para corregirlo, conserva el día en que se hizo. Se puede cambiar a hoy. Vale en los dos aeropuertos.
+- Lo entregado sigue en la lista aunque el parte cambie de día o se quite.
 - Al abrir un desbroce y cerrarlo sin marcar nada, no queda pendiente.
 - En la app actual hay cuatro zonas redibujadas después de pintarlas: 63 cuadros ya no caen dentro. Se revisan al migrar.
 - «Dónde estoy» solo se usa en el propio móvil. No se envía ni se guarda.

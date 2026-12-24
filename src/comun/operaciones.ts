@@ -190,7 +190,7 @@ const PERMISO_OP: Record<TipoOp, Permiso> = {
 /** Un técnico puede avisar de algo nuevo, pero no planificar preventivos ni limpiezas. */
 export const AVISABLES: readonly Modulo[] = ['incidencias', 'vegetacion', 'limpieza'];
 /** En Ibiza quien está en el campo corrige lo suyo: la fecha, lo pintado o un registro de más. */
-const CAMPO: readonly Modulo[] = ['vegetacion', 'limpieza'];
+export const CAMPO: readonly Modulo[] = ['vegetacion', 'limpieza'];
 const SUYOS = ['titulo', 'descripcion', 'categoria', 'lugar', 'punto', 'correctiva', 'previsto'];
 export const esSuyo = (t: Trabajo | null, uid: string) => !!t && CAMPO.includes(t.modulo) && !t.serie && (t.completado ? t.completado.por === uid : t.creado.por === uid);
 
@@ -349,9 +349,10 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
       if (v.estado === 'completado') return { trabajo: v, cambios: [{ campo: 'Completado también por', antes: '', despues: quien.nombre }] };
       const f = falta(v);
       if (f) return no('estado', f.que === 'pintar' ? 'Falta marcar lo desbrozado' : f.que === 'foto' ? 'Falta la foto o el motivo de no hacerla' : f.bloque.clase === 'tabla' ? `Faltan ${f.n} casillas por rellenar` : `Falta contestar: ${f.bloque.texto}`);
-      const elDia = diaDe(momento), dia = op.datos.dia ?? elDia;
-      if (dia !== elDia && (!CAMPO.includes(v.modulo) || !esDia(dia) || dia > elDia || dia < '2020-01-01')) return no('datos', 'La fecha no es válida');
+      const elDia = diaDe(momento), dia = op.datos.dia ?? v.hecho ?? elDia;
+      if (dia !== elDia && dia !== v.hecho && (!CAMPO.includes(v.modulo) || !esDia(dia) || dia > elDia || dia < '2020-01-01')) return no('datos', 'La fecha no es válida');
       Object.assign(n, { estado: 'completado', motivo: '', abierto: false, cerrado: dia, completado: { ...firma, dia } });
+      delete n.hecho;
       // Si no era de nadie, pasa a ser de quien lo ha hecho.
       if (!Object.keys(v.tecnicos).length) n.tecnicos = { [quien.uid]: quien.nombre };
       return fin({ campo: 'Estado', antes: ESTADO[v.estado], despues: ESTADO.completado });
@@ -361,6 +362,7 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
       cobrado();
       const motivo = texto(op.datos.motivo, 500, 'Motivo', true);
       Object.assign(n, { estado: 'previsto', motivo: '', abierto: true });
+      if (v.completado) n.hecho = v.completado.dia;
       delete n.completado;
       delete n.cerrado;
       return fin({ campo: 'Reabierto', antes: ESTADO[v.estado], despues: motivo });

@@ -153,7 +153,8 @@ export function situa(z: Zona, hoy: Dia, c: CfgVeg = CFG_VEG): Situa {
   if (!pasa && previsto !== null && previsto <= c.aviso) motivos.push(previsto ? `Llega al límite en ${previsto} días` : 'Ya habrá llegado al límite');
   if (!poco && quedan !== null && quedan <= c.aviso) motivos.push(`Toca repasar en ${quedan} días`);
   if (!motivos.length && ult) motivos.push(`Hecho ${hace(diasEntre(ult.dia, hoy))}`);
-  const nivel: Nivel = pasa ? 'limite' : poco ? 'toca' : pronto ? 'pronto' : 'bien';
+  // Si el cálculo dice que ya ha llegado al límite, toca ir, no esperar.
+  const nivel: Nivel = pasa ? 'limite' : poco || previsto === 0 ? 'toca' : pronto ? 'pronto' : 'bien';
   const v: Situa = { nivel, motivos, pct, m2: Math.round(m2), total: Math.round(total), ultimo: ult?.dia ?? null, quedan, altura, limite, previsto, ritmo,
     peso: (3 - NIVELES.indexOf(nivel)) * 1e6 + (pasa ? ((altura!.cm - limite) / limite) * 1e4 : 0) + (poco ? (ult ? Math.min(999, diasEntre(ult.dia, hoy)) : 999) * 10 : 0) + (pronto ? 999 - Math.min(previsto ?? 999, quedan ?? 999) : 0) };
   if (z.clase !== 'senal') memoZ.set(z, { k: clave, v });

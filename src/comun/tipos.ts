@@ -86,6 +86,8 @@ export interface Trabajo {
   /** Mes de la certificación emitida que lo incluye */
   certificado?: string;
   completado?: Autoria & { dia: Dia };
+  /** Al reabrir se guarda el día que tenía: corregir un dato no puede cambiarlo de fecha, de parte ni de mes. */
+  hecho?: Dia;
   /** Día en que dejó de estar abierto, por completado o por «no aplica» */
   cerrado?: Dia;
   creado: Autoria;

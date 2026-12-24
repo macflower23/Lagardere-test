@@ -2,7 +2,7 @@ import { collection, getDocs, orderBy, query, where } from 'firebase/firestore';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { leeNumero, numero } from '../../comun/dinero.ts';
 import { diaDe, enCorto, horaDe, momentoCorto, nombreMes } from '../../comun/fechas.ts';
-import { comentariosDe, esSuyo, estaAtrasado, falta, fotosDe, gastosDe, minutos, PEDIDO, type EstadoAMano, type Parte as ParteT } from '../../comun/operaciones.ts';
+import { CAMPO, comentariosDe, esSuyo, estaAtrasado, falta, fotosDe, gastosDe, minutos, PEDIDO, type EstadoAMano, type Parte as ParteT } from '../../comun/operaciones.ts';
 import { MODULO, ve } from '../../comun/permisos.ts';
 import type { Catalogo } from '../../comun/certificacion.ts';
 import { PASO } from '../../comun/importes.ts';
@@ -103,13 +103,14 @@ function ParteTrabajo({ t, fijo }: { t: Vista; fijo: boolean }) {
 
 export function Ficha({ id, camara = false }: { id: string; camara?: boolean }) {
   const s = useEstado(), t = trabajo(id, s), [hoja, ponHoja] = useState<'t' | 'h'>('t'), [cam, ponCam] = useState<Bloque | boolean>(camara), [sinFoto, ponSinFoto] = useState(false), [edita, ponEdita] = useState(false),
-    [estado, ponEstado] = useState<EstadoAMano | null>(null), [baja, ponBaja] = useState(false), [reabre, ponReabre] = useState(false), [fecha, ponFecha] = useState(false), [ver, ponVer] = useState<number | null>(null), [hecho, ponHecho] = useState(false), [dinero, ponDinero] = useState(false), [borr, ponBorr] = useState<Borradores>({}), [dia, ponDia] = useState(s.hoy);
+    [estado, ponEstado] = useState<EstadoAMano | null>(null), [baja, ponBaja] = useState(false), [reabre, ponReabre] = useState(false), [fecha, ponFecha] = useState(false), [ver, ponVer] = useState<number | null>(null), [hecho, ponHecho] = useState(false), [dinero, ponDinero] = useState(false), [borr, ponBorr] = useState<Borradores>({}), [otroDia, ponDia] = useState<string | null>(null);
   const escribe = useCallback((k: string, b: Borradores[string] | null) => ponBorr((x) => { if (b) return { ...x, [k]: b }; const { [k]: _, ...r } = x; return r; }), []);
   useEffect(() => { if (!t && s.carga !== 'cargando') trae(id); }, [!t, s.carga, id]);
   useEffect(() => { limpiaDe(id); }, [id, s.avisos.length]);
   useEffect(() => () => void sueltaVacio(id), [id]);
   if (!t && !s.faltan.includes(id) && s.enLinea) return <Hoja t="Trabajo" cierra={cierra}><p className="nadie" role="status">Abriendo</p></Hoja>;
   if (!t) return <Hoja t="Trabajo" cierra={cierra}><Vacio i="buscar" t="No se encuentra">Puede que se haya dado de baja o que no esté en este móvil.</Vacio></Hoja>;
+  const dia = otroDia ?? t.hecho ?? s.hoy, campo = CAMPO.includes(t.modulo);
   const trab = puedo('trabajar', s), plan = puedo('planificar', s), mio = trab && esSuyo(t, s.yo!.uid), ok = !t.abierto, fotos = fotosDe(t), fijo = ok || !trab, corrige = (plan || mio) && t.estado === 'completado' && !t.certificado, inc = t.modulo === 'incidencias', sueltas = fotos.filter(([, x]) => !x.bloque).length;
   const f = falta(conBorradores(t, borr));
   const comp = async () => {
@@ -118,7 +119,7 @@ export function Ficha({ id, camara = false }: { id: string; camara?: boolean }) 
     for (const x of sinGuardar(t, borr)) if (!(await guardaR(t, x.b, x.valor, x.motivo ? { motivo: x.motivo } : {}))) return ponHecho(false);
     (document.activeElement as HTMLElement | null)?.blur?.();
     await new Promise((r) => setTimeout(r, matchMedia('(prefers-reduced-motion:reduce)').matches ? 200 : 560));
-    const op = await opera('completar', t.id, dia !== s.hoy && t.zonaId ? { dia } : {});
+    const op = await opera('completar', t.id, dia !== s.hoy || t.hecho ? { dia } : {});
     if (!op) return ponHecho(false);
     navigator.vibrate?.(25);
     di(s.enLinea ? `Completado: ${t.titulo}` : 'Se enviará al recuperar cobertura', s.enLinea ? 'ok' : 'nube', { nombre: 'Deshacer', haz: () => void deshaz(op, t.id) });
@@ -141,6 +142,7 @@ export function Ficha({ id, camara = false }: { id: string; camara?: boolean }) 
       {hoja === 'h' ? <Historial t={t} /> : <>
         {t.rechazados > 0 && <button className="aviso rojo" onClick={() => { location.hash = '#/envios'; }}><Ic n="alerta" />No se ha podido enviar. Ver motivo</button>}
         {t.zonaId && <EnZona t={t} fijo={fijo && !corrige} dia={dia} ponDia={ponDia} />}
+        {!t.zonaId && t.abierto && !fijo && (campo ? !!t.hecho || t.previsto < s.hoy : !!t.hecho && t.hecho !== s.hoy) && <Apt i="plan" t="Día en que se hizo">{campo ? <Campo t="Día">{(id) => <input id={id} type="date" max={s.hoy} value={dia} onChange={(e) => e.target.value && e.target.value <= s.hoy && ponDia(e.target.value)} />}</Campo> : <Seg nombre="Día en que se hizo" v={dia} pon={ponDia} ops={[[t.hecho!, enCorto(t.hecho!)], [s.hoy, 'Hoy']]} />}</Apt>}
         {!ok && trab && <Apt i="hora" t="Estado"><Seg nombre="Estado" c={`est e-${t.estado}`} v={t.estado as EstadoAMano} pon={pasa} ops={[['previsto', 'Pendiente'], ['curso', 'En curso'], ['material', 'Sin material']]} />
           {t.motivo && <p className="que">{t.motivo}</p>}<button className="enlace" onClick={() => pasa('noaplica')}>No aplica</button></Apt>}
         <Apt i="lugar" t="Datos" c="filas"><Datos l={[

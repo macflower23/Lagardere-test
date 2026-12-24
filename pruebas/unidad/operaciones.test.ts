@@ -83,6 +83,13 @@ describe('completar', () => {
     expect(falla(() => aplica(t, re('2026-12-25T10:00:00Z'), ANA, '2026-12-25T10:00:00Z')).codigo).toBe('permiso');
     expect(pasa(t, [re(), JEFE]).abierto).toBe(true);
   });
+  it('reabrir para corregir no le cambia la fecha, salvo que se diga', () => {
+    const t = pasa(nuevo(), [foto(), ANA]), h = aplica(t, op('completar', {}, '2026-12-22T09:00:00.000Z'), ANA, EN).trabajo, r = pasa(h, [op('reabrir', { motivo: 'Faltaba un dato' }), JEFE]);
+    expect(r.hecho).toBe('2026-12-22');
+    expect(pasa(r, [op('completar', {}), ANA])).toMatchObject({ cerrado: '2026-12-22', completado: { dia: '2026-12-22' } });
+    expect(pasa(r, [op('completar', { dia: '2026-12-24' }), ANA]).cerrado).toBe('2026-12-24');
+    expect(falla(() => pasa(r, [op('completar', { dia: '2026-12-20' }), ANA])).codigo).toBe('datos');
+  });
   it('completado, ya no cambia de estado ni de medida', () => { const t = pasa(nuevo(), [foto(), ANA], [op('completar', {}), ANA]); expect(falla(() => pasa(t, [op('estado', { estado: 'curso', antes: 'previsto' }), BLAS])).message).toMatch(/ana/); });
 });
 

@@ -53,6 +53,7 @@ describe('cómo está cada zona', () => {
     expect(situa(zona({ hechos: h, medidas: { m: medida('2026-07-14', 10), n: medida('2026-07-15', 14) } }), H).previsto).toBeNull();
     expect(situa(zona({ hechos: h, medidas: { m: medida('2026-07-05', 10), n: medida('2026-07-15', 20) } }), H)).toMatchObject({ previsto: 10, ritmo: 1, nivel: 'pronto' });
   });
+  it('si por el ritmo ya habrá llegado al límite, toca ir', () => { const z = zona(); expect(situa(zona({ hechos: { a: hecho('2026-06-20', z) }, medidas: { m: medida('2026-06-22', 5), n: medida('2026-07-02', 25) } }), H)).toMatchObject({ previsto: 0, nivel: 'toca' }); });
   it('un vallado caduca igual', () => { const v = zona({ clase: 'vallado', medida: 500, puntos: caja(0, 0, 200, 100) }), h = (dia: string): Hecho => ({ dia, en: '', nombre: '', forma: 1, celdas: '', m2: 500, total: 500 }); expect(situa(v, H).motivos).toEqual(['Sin cortar']); expect(situa({ ...v, hechos: { a: h('2026-07-01') } }, H).nivel).toBe('bien'); expect(situa({ ...v, hechos: { a: h('2026-04-01') } }, H).nivel).toBe('toca'); });
 });
 
