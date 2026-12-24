@@ -1,135 +1,124 @@
 # Fase 2 · Diseño de Saidres de Trasdeza
 
-> **Sin aprobar.** Las tres propuestas de este documento se descartaron por sosas. La segunda ronda, que es la que contiene ahora `prototipo/`, se descartó por excesiva. La tercera partirá de una app de referencia. Siguen valiendo las reglas de lectura, táctiles y de estados del apartado 4.
+> **Pendiente de aprobar.** Tercera ronda. La primera se descartó por sosa y la segunda por excesiva. Esta sigue el estilo de la app de referencia que indicó el jefe de proyecto, con todo medido sobre una misma cuadrícula.
 
-Tres propuestas para elegir una. El prototipo se abre en cualquier navegador, sin instalar nada: `prototipo/index.html`. Todos los datos son inventados y nada se guarda ni se envía.
+El prototipo se abre en cualquier navegador, sin instalar nada: `prototipo/index.html`. Todos los datos son inventados y nada se guarda ni se envía.
 
-## 1. Recomendación
+## 1. La propuesta
 
-**Elegiría la A, «Hoja de ruta».** Es la única que resuelve bien las dos mitades del trabajo: el técnico ve su día en orden y la oficina tiene una tabla densa con el detalle al lado. Su certificación se parece al documento que recibe AENA, así que lo que se revisa es lo que se envía.
+De la app de referencia se toman la forma de las tarjetas, las pestañas, las etiquetas de estado, las fichas que suben desde abajo, las letras (Sora e Inter) y el movimiento corto. No se copian ni su nombre, ni su marca, ni sus datos.
 
-De la B me llevaría una cosa: **poder hacer la foto del primer trabajo pendiente desde la propia lista**, que ahorra un toque. Lo enseñaría antes de construirlo.
+**Colores:** los del logo de Saidres. El prototipo trae también una versión azul, más parecida a la referencia, para comparar. Recomiendo los del logo: se reconoce a la primera de quién es la app.
 
-| | A · Hoja de ruta | B · Señal | C · Plano |
-|---|---|---|---|
-| Ordena por | Hora del día | Urgencia, de uno en uno | Lugar |
-| Toques para completar con foto | 4 | 3 | 4 |
-| Trabajos visibles sin desplazar (390 × 844) | 5 | El actual y 4 más | 3 |
-| Mejor para | Días con muchos trabajos y oficina | Sol, guantes y noche | Vegetación y rondas por zonas |
-| Punto débil | Es la más sobria | En oficina caben menos datos | Exige mantener un plano de cada aeropuerto |
+### Técnico
 
-Elegir A no quita el mapa de Ibiza: Plano sigue siendo un módulo propio.
+![Hoy en claro y en oscuro, trabajo con medida e Ibiza sin conexión](img/dis-movil.jpg)
 
-## 2. Las tres propuestas
+- Todas las tarjetas miden lo mismo y llevan la cámara en el mismo sitio. Lo atrasado va primero y lo hecho, al final.
+- Los cuatro contadores son filtros.
+- Completar con foto: **3 toques** (hacer foto, disparar, completar). Después se puede deshacer.
+- La ficha sube desde abajo y se cierra con el botón o bajándola con el dedo.
 
-### A · Hoja de ruta
+### Oficina
 
-Un parte de trabajo bien impreso: papel blanco, filetes finos, esquinas casi rectas y sin tarjetas. Letra IBM Plex Sans, con la versión estrecha para números y tablas. Verde de la marca solo en la acción principal.
+![Panel de oficina](img/dis-oficina.jpg)
 
-![A en el móvil: Hoy, ficha y Hoy en oscuro](img/dis-a-movil.jpg)
-![A en oficina: tabla y detalle](img/dis-a-oficina.jpg)
-![A en certificación: hoja del documento y comprobaciones](img/dis-a-cert.jpg)
+- Los cinco contadores son filtros, y los cuatro últimos suman el primero.
+- La tabla y el detalle empiezan y acaban a la misma altura. Los botones para decidir están siempre en el mismo sitio.
+- El lugar está en el detalle. En pantallas de 1600 px o más tiene además su columna.
 
-### B · Señal
+### Certificación
 
-La señalética de un aeropuerto: el lugar en grande y una sola cosa que hacer. Letra B612, diseñada para pantallas de cabina de avión. Naranja de la marca en la acción principal. La oficina ve un tablero de salidas con lo que tiene que decidir arriba.
+![Certificación de noviembre](img/dis-cert.jpg)
 
-![B en el móvil](img/dis-b-movil.jpg)
-![B en oficina](img/dis-b-oficina.jpg)
-![B en certificación](img/dis-b-cert.jpg)
+- Una sola tabla: fijo, material y obras comparten columnas, con los importes alineados. El total cambia al momento.
+- No deja emitir mientras falte un precio o una aprobación, y dice qué falta.
 
-### C · Plano
+## 2. Qué probar
 
-El aeropuerto como índice: se toca una zona y salen sus trabajos. Letra Hanken Grotesk, verdes suaves y la ficha como conversación entre campo y oficina. La certificación enseña de dónde sale cada euro.
+La barra superior cambia de pantalla, tema, colores y situación.
 
-![C en el móvil](img/dis-c-movil.jpg)
-![C en oficina](img/dis-c-oficina.jpg)
-![C en certificación](img/dis-c-cert.jpg)
-
-El plano del prototipo es un esquema inventado, no el del aeropuerto real.
-
-## 3. Qué probar en el prototipo
-
-La barra superior cambia de propuesta, pantalla, situación y tema.
-
-1. **Técnico:** en «Hoy», completa «Grifo que no cierra» con foto.
-2. **Medida:** abre «Temperatura del agua caliente» y escribe `46,7`. Pide el motivo antes de dejar completar.
+1. **Técnico:** en «Hoy», pulsa la cámara y completa el trabajo. Prueba «Deshacer».
+2. **Medida:** abre «Temperatura del agua caliente», haz la foto y escribe `46,7`. Pide el motivo antes de completar.
 3. **Oficina:** aprueba el presupuesto 0238 y cambia de Vigo a Ibiza.
 4. **Certificación:** intenta emitir. Pon `31,45` en el precio que falta, pasa la obra 0238 a diciembre y emite: total 6.137,00 €.
-5. **Situaciones:** «Sin conexión», «Error», «Textos largos» y las demás, en la lista desplegable.
-6. **Un solo aeropuerto:** el selector desaparece.
+5. **Situaciones:** «Sin conexión», «Error», «Textos largos» y las demás.
 
-En el prototipo la cámara es simulada y varios botones secundarios solo indican dónde irán.
+La cámara es simulada y varios botones secundarios solo indican que se harán en la fase 3.
 
-## 4. Reglas comunes, elijas la que elijas
+## 3. Reglas de diseño
 
 ### Color y estado
 
-El color solo informa del estado o de la acción principal. **Rojo significa que alguien tiene que actuar.** Cada estado lleva siempre icono y texto, de modo que se entiende sin distinguir colores.
+**Rojo significa que alguien tiene que actuar.** Cada estado lleva siempre icono y texto, de modo que se entiende sin distinguir colores.
 
-| Estado | Forma del icono | Color |
+| Estado | Icono | Color |
 |---|---|---|
-| Atrasado | Triángulo | Rojo |
-| Fuera de límite | Rombo | Rojo |
-| Por aprobar | Recuadro con flecha | Ámbar |
-| Espera material | Círculo con pausa | Ámbar |
-| En curso | Círculo a medias | Azul |
-| Previsto hoy | Círculo vacío | Gris |
-| Completado | Círculo con marca | Verde |
-| Pendiente de enviar | Nube | Azul |
+| Atrasado, fuera de límite | Triángulo de aviso | Rojo |
+| Por aprobar | Euro | Violeta |
+| Pendiente | Reloj | Ámbar |
+| En curso | Reloj | Azul |
+| Por enviar | Nube | Azul |
+| Sin material | Pausa | Gris |
+| Completado, enviado | Marca | Verde |
 
-El verde y el naranja salen del logo. El verde se ha oscurecido para que el texto blanco se lea encima (`#2b6b00`). El naranja (`#f58a1f`) solo se usa de fondo, con texto oscuro.
+El verde del logo se oscurece en los botones (`#347a00`) para que el texto blanco se lea. El naranja solo aparece en el logo y en el gráfico de la certificación.
+
+### Orden
+
+- Los elementos del mismo tipo miden lo mismo: tarjetas, filas, contadores, pestañas, etiquetas y botones.
+- Los márgenes son iguales a los dos lados y los bordes de un bloque coinciden con los del siguiente.
+- En las listas, un título demasiado largo se corta con puntos suspensivos para no romper la altura. En la ficha se ve entero.
+- En oficina se desplaza la tabla, no la página.
+
+### Movimiento
+
+Todo dura menos de un segundo y explica algo: la ficha sube, la tarjeta completada baja al final de la lista y el total de la certificación cuenta hasta el nuevo importe. No hay dibujos animados ni celebraciones. Si el móvil tiene activado «reducir movimiento», se quita.
 
 ### Medidas
 
 | Regla | Valor |
 |---|---|
 | Texto principal | Desde 16 px |
-| Texto secundario | Desde 14 px |
+| Texto secundario | Desde 13 px |
 | Contraste | 4,5:1 o más, en claro y en oscuro |
-| Zona táctil en el móvil | Desde 48 px; acción principal, 64 px |
+| Zona táctil | Desde 48 px; acción principal en la ficha, 56 px |
 | Zoom | Siempre permitido |
-| Importes | Alineados a la derecha, con cifras del mismo ancho |
 
-### Móvil y ordenador
+### Aeropuerto y tema
 
-- **Móvil:** la acción principal está siempre abajo, al alcance del pulgar, y dice lo siguiente que toca: «Hacer foto» y después «Completar». Completar tiene «Deshacer» en vez de una pregunta de confirmación.
-- **Ordenador:** tabla, filtros y detalle a la vez, sin ventanas encima. Las flechas cambian de fila y todo se puede usar con el teclado.
-- **Aeropuerto activo:** siempre en la cabecera, con nombre y código. Se cambia en un toque en oficina. Quien solo tiene uno no ve selector.
-- **Tema:** claro, oscuro o el del móvil.
+- El aeropuerto activo está siempre a la vista y se cambia en un toque. Quien solo tiene uno no ve selector.
+- Tema claro para el sol y oscuro para la noche.
 
 ### Situaciones
 
-![Estados en el móvil](img/dis-estados.jpg)
-
 | Situación | Qué hace la app |
 |---|---|
-| Cargando | Enseña el hueco de la lista y dice qué carga |
-| Vacío | Confirma que la lista está al día |
+| Cargando | Enseña el hueco de la lista |
+| Sin trabajos | Confirma que la lista está al día |
 | Error | Dice expresamente que no significa que no haya trabajos (C-2) |
-| Sin conexión | Avisa y deja seguir |
-| Pendiente de enviar | Lo marca en cada trabajo y en la cabecera |
+| Sin conexión | Avisa y deja seguir; cada trabajo queda «Por enviar» |
 | Sin permiso | Explica a quién pedirlo |
-| Textos largos | Se ven enteros en la ficha; nada se sale de la pantalla |
+| Textos largos | Se cortan en la lista y se ven enteros en la ficha |
 
 ### Textos
 
 Frases cortas, de tú, en español de España. Los botones dicen lo que hacen («Aprobar», «Pasar a diciembre»). Un aviso explica qué ha pasado y qué hacer.
 
-## 5. Marca
+## 4. Marca
 
-- **Logo:** se usa el JPG actual, sin redibujarlo. Sobre fondo oscuro necesita un recuadro blanco porque no tiene transparencia. **Hace falta el original vectorial** (AI, SVG o PDF), y si existe, la versión para fondo oscuro.
+- **Logo:** se usa el JPG actual, sin redibujarlo. Sobre fondo oscuro necesita un recuadro blanco porque no tiene transparencia. **Hace falta el original vectorial** (AI, SVG o PDF) y, si existe, la versión para fondo oscuro.
 - **Dónde aparece:** acceso, cabecera, pestaña, icono y documentos propios. En los modelos oficiales de AENA se respeta su cabecera.
-- **Nombre completo:** Saidres de Trasdeza. **Nombre bajo el icono del móvil:** propongo **Saidres**, porque el completo saldría cortado. Alternativa: SdT, que es lo que dice el logo.
-- **Icono:** pendiente del vectorial. No he inventado uno.
+- **Nombre bajo el icono del móvil:** propongo **Saidres**, porque el completo saldría cortado.
+- **Icono:** pendiente del vectorial. No se ha inventado uno.
 
-## 6. Qué se ha comprobado
+## 5. Qué se ha comprobado
 
 Con Chromium, sobre el prototipo:
 
-- 252 combinaciones de propuesta, pantalla, tema, situación y aeropuerto, a 390 y 1440 px: sin errores, sin desbordes, sin contraste por debajo de 4,5:1, sin letra menor de 14 px y sin zonas táctiles menores de 48 px en el móvil. No incluye los rótulos dentro del plano, que miden 13,5 px y se han revisado a ojo.
-- Móvil pequeño, de 360 px, en situación normal, sin conexión y con textos largos.
-- Completar con foto: 4 toques en A y C, 3 en B, con y sin conexión.
-- Certificación: no deja emitir con datos pendientes y el total cuadra al resolverlos.
+- 240 combinaciones de pantalla, tema, colores, situación y aeropuerto, a 360, 390, 1024 y 1440 px: sin errores, desbordes, contraste por debajo de 4,5:1, letra menor de 12 px ni zonas táctiles menores de 48 px.
+- Regularidad en 45 vistas, de 360 a 1920 px: mismas alturas, anchos y bordes, textos centrados y ningún título normal cortado.
+- 11 recorridos: completar con foto con y sin conexión, deshacer, doble toque, medida fuera de límite, día completo, cierre arrastrando, cambio de aeropuerto, decisiones de oficina, teclado y certificación.
+- Fluidez con el procesador frenado a la cuarta parte: el recorrido del técnico se mantiene en 60 imágenes por segundo, salvo algún salto suelto.
 
-**Sin comprobar:** móviles reales, sol directo, guantes, lectores de pantalla y personas de vuestro equipo. Lo más útil ahora sería que un técnico probase la propuesta elegida cinco minutos, sin explicarle nada.
+**Sin comprobar:** móviles reales, sol directo, guantes, lectores de pantalla y personas del equipo. Lo más útil ahora sería que un técnico lo probase cinco minutos sin explicarle nada.
