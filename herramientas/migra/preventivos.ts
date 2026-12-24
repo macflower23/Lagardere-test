@@ -1,14 +1,14 @@
 // Preventivos de Vigo: tipos, histórico y las reglas de las que saldrá la planificación nueva.
 import { diaDe, type Dia } from '../../src/comun/fechas.ts';
 import { responde, type Bloque, type ColorTipo, type Plantilla, type Respuesta, type Tipo } from '../../src/comun/fichas.ts';
-import { ubicacion, veces, type Regla } from '../../src/comun/series.ts';
+import { horizonte, ubicacion, veces, type Regla } from '../../src/comun/series.ts';
 import type { Comentario, Gasto, Trabajo } from '../../src/comun/tipos.ts';
 import { ruta } from '../../src/servidor/base.ts';
 import { constantes, type Origen } from './origen.ts';
 import { idCorto, iso, leeMedida, limpio, lista, mediodia, NADIE, SIN_FOTO, trabajoVacio, type Destino, type J } from './util.ts';
 
 const AP = 'VGO', MOD = 'preventivos' as const;
-export interface SerieNueva { id: string; ap: string; tipo: string; regla: Regla; /** Un día de la serie vieja: fija el paso de los trimestres y los años */ ancla: Dia; viejas: Dia[] }
+export interface SerieNueva { id: string; ap: string; tipo: string; regla: Regla; /** Un día de la serie vieja: fija el paso de los trimestres y los años */ ancla: Dia; viejas: Dia[]; /** Las que ya tocaron mientras se usaba la app anterior */ antes?: Dia[]; /** Planificación de la app anterior de la que sale */ grupo?: string }
 const idTipo = (v: string) => `tp-${v.toLowerCase().replace(/_/g, '-')}`;
 const idBloque = (v: string) => `b-${v}`.slice(0, 64);
 const COLOR: [ColorTipo, number][] = [['ambar', 40], ['verde', 110], ['cian', 188], ['azul', 217], ['viola', 270]];
@@ -88,18 +88,34 @@ export function respuesta(b: Bloque, v: unknown): Omit<Respuesta, 'por' | 'nombr
   return responde(b) ? { valor: t.slice(0, 2000) } : null;
 }
 
-export interface OpcionesPrev { /** Hasta este día se usó la app de verdad; lo de después es planificación */ corte: Dia; /** Desde aquí un pendiente sigue siendo trabajo por hacer */ vivo: Dia }
+export interface OpcionesPrev { /** Hasta este día se usó la app de verdad; lo de después es planificación */ corte: Dia; /** El día en que empieza la app nueva */ inicio: Dia; /** Desde aquí un pendiente sigue siendo trabajo por hacer */ vivo: Dia }
+/**
+ * Qué se hace con algo planificado y sin tocar. La serie empieza el primer día que le toca desde el inicio: si en ese mes su día
+ * ya había pasado, el que estaba puesto más tarde se quedaría sin hacer, así que se lleva como pendiente.
+ */
+export function destino(fecha: Dia, inicio: Dia, serie: Pick<SerieNueva, 'regla' | 'ancla'> | undefined): 'serie' | 'pasa' | 'antiguo' {
+  if (fecha < inicio) return 'antiguo';
+  if (!serie || serie.regla.cada !== 'mes') return 'serie';
+  const primera = veces(serie.regla, serie.ancla, horizonte(inicio)).find((v) => v.base >= inicio)?.base;
+  return !primera || (fecha < primera && fecha.slice(0, 7) !== primera.slice(0, 7)) ? 'pasa' : 'serie';
+}
 export function preventivos(o: Origen, D: Destino, op: OpcionesPrev): SerieNueva[] {
   const L = D.libro, P = D.personas, T = tipos(o, D), l = lista(o.preventivos.preventivos).sort((a, b) => String(a.fecha).localeCompare(b.fecha) || a.id - b.id), futuras = new Map<string, Dia[]>();
+  const grupoDe = (p: J) => `${p.tipoId}|${p.recurrenciaGrupo ?? ''}`;
+  for (const p of l) if (T[p.tipoId as string]) futuras.set(grupoDe(p), [...(futuras.get(grupoDe(p)) ?? []), p.fecha as Dia]);
+  const S = series(T, futuras, D, op.corte);
   let k = 0;
   for (const p of l) {
     const n = p.id as number, tipo = T[p.tipoId as string], fecha = p.fecha as Dia;
     L.lee('Preventivos', n);
     if (!tipo) { L.descarta('Preventivos', n, `Es de un tipo que ya no existe: ${p.tipoId}`); continue; }
-    const hecho = p.estado === 'COMPLETADO', grupo = `${p.tipoId}|${p.recurrenciaGrupo ?? ''}`;
-    futuras.set(grupo, [...(futuras.get(grupo) ?? []), fecha]);
+    const hecho = p.estado === 'COMPLETADO';
     const datos = limpio(p.observaciones) || lista(p.fotos).length || lista(p.comentarios).length || Object.values((p.valores ?? {}) as J).some((v) => (Array.isArray(v) ? v.length : limpio(v))) || lista(p.filasUbiMat).some((f) => limpio(f.mat) || limpio(f.ubi));
-    if (!hecho && fecha > op.corte && !datos) { L.descarta('Preventivos', n, `Planificado para el ${fecha} y sin tocar: lo genera la serie`); continue; }
+    if (!hecho && fecha > op.corte && !datos) {
+      const que = destino(fecha, op.inicio, S.find((s) => s.grupo === grupoDe(p)));
+      if (que !== 'pasa') { L.descarta('Preventivos', n, que === 'serie' ? `Planificado para el ${fecha} y sin tocar: lo genera la serie` : `Planificado para el ${fecha} y sin tocar. En la copia nadie usó la app después del ${op.corte}, así que no se sabe si se hizo`); continue; }
+      L.mira('Planificado que no crea la serie', n, `${tipo.nombre} del ${fecha}. En la app nueva su día de ese mes ya habría pasado: se lleva como pendiente`);
+    }
     const id = `prev-${n}`, { viejo: _, ...tp } = tipo, en = iso(p.completadoAt) || iso(p.updatedAt) || mediodia(fecha), a = { ...P.busca(p.tecnico), en }, dia = p.completadoAt ? diaDe(p.completadoAt) : fecha, V = (p.valores ?? {}) as J;
     const respuestas: Record<string, Respuesta> = {}, fotos = D.fotos(AP, id, MOD, `Preventivo ${n}`, p.fotos, a);
     for (const [c, v] of Object.entries(V)) {
@@ -147,7 +163,7 @@ export function preventivos(o: Origen, D: Destino, op: OpcionesPrev): SerieNueva
   const resto = (tipo: string, ks: string[], motivo: string) => ks.forEach((x) => { L.lee(tipo, x); L.descarta(tipo, x, motivo); });
   resto('Cuentas de preventivos', Object.keys(o.preventivos.users ?? {}).map(idCorto), 'No se migran cuentas ni contraseñas: cada persona recibe una invitación');
   resto('Registro de copias de preventivos', Object.keys(o.preventivos.backupsHistorial ?? {}), 'Apuntes de copias antiguas, sin datos de trabajo');
-  return series(T, futuras, D, op.corte);
+  return S;
 }
 
 /* ---------- Reglas ---------- */
@@ -160,12 +176,12 @@ function series(T: Record<string, Tipo & { viejo: J }>, F: Map<string, Dia[]>, D
   const l: SerieNueva[] = [], P: Record<string, number> = { MENSUAL: 1, TRIMESTRAL: 3, SEMESTRAL: 6, ANUAL: 12 };
   for (const [viejo, t] of Object.entries(T)) {
     const grupos = [...F].filter(([g]) => g.startsWith(`${viejo}|`)), aMano = grupos.filter(([g]) => !g.endsWith('|')), auto = grupos.find(([g]) => g.endsWith('|'))?.[1] ?? [], per = String(t.viejo.periodicidad), dw = t.viejo.dia_semana as number | undefined;
-    const pon = (regla: Regla, fechas: Dia[], n = '') => { const f = [...fechas].sort(); l.push({ id: `s-${idTipo(viejo).slice(3)}${n}`.slice(0, 48), ap: AP, tipo: t.id, regla, ancla: f[0]!, viejas: f.filter((d) => d > corte) }); };
+    const pon = (regla: Regla, fechas: Dia[], n = '', grupo = `${viejo}|`) => { const f = [...fechas].sort(); l.push({ id: `s-${idTipo(viejo).slice(3)}${n}`.slice(0, 48), ap: AP, tipo: t.id, regla, ancla: f[0]!, viejas: f.filter((d) => d > corte), antes: f.filter((d) => d <= corte), grupo }); };
     if (per === 'DIARIO') pon({ cada: 'semana', dias: [1, 2, 3, 4, 5] }, auto);
     else if (per === '3D_SEMANA') pon({ cada: 'semana', dias: [1, 3, 5] }, auto);
     else if (per === 'SEMANAL') pon({ cada: 'semana', dias: [dw!] }, auto);
     else if (aMano.length) {
-      for (const [i, [, fs]] of aMano.entries()) { const f = [...fs].sort(), dia = moda(f.map((d) => Number(d.slice(8)))), meses = distancia(f) ?? P[per] ?? 1; pon({ cada: 'mes', meses, dia }, f, i ? `-${i + 1}` : ''); }
+      for (const [i, [g, fs]] of aMano.entries()) { const f = [...fs].sort(), dia = moda(f.map((d) => Number(d.slice(8)))), meses = distancia(f) ?? P[per] ?? 1; pon({ cada: 'mes', meses, dia }, f, i ? `-${i + 1}` : '', g); }
       if (auto.length) D.libro.mira('Dos planificaciones del mismo preventivo', t.nombre, `Se ha pasado la que se creó a mano (día ${moda(aMano[0]![1].map((d) => Number(d.slice(8))))}). La automática tenía ${auto.sort().join(', ')}`);
     } else if (auto.length) {
       const m = P[per] ?? 1, cand: Regla[] = [{ cada: 'mes', meses: m, dia: 1 }, ...[1, 2, 3, 4].flatMap((orden) => [1, 2].map((dSem) => ({ cada: 'mes' as const, meses: m, orden, diaSemana: dSem })))];

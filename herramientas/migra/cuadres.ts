@@ -20,7 +20,7 @@ export function cuadres(o: Origen, base: { VGO: Trabajo[]; IBZ: Trabajo[]; zonas
   const porEstado = junta(cuenta(I, (i) => (i.estado === 'ESPERA DE CONDICIÓN' && lista(i.pdfs).length ? 'Con presupuesto, sin terminar' : A[i.estado as string] ?? String(i.estado))), cuenta(ti, (t) => (t.estado === 'previsto' && t.presupuesto ? 'Con presupuesto, sin terminar' : N[t.estado])));
   const mes = (l: J[], si: (p: J) => boolean) => cuenta(l.filter(si), (p) => String(p.fecha).slice(0, 7));
   const hechos = junta(mes(P, (p) => p.estado === 'COMPLETADO'), cuenta(tp.filter((t) => t.estado === 'completado'), (t) => t.previsto.slice(0, 7)));
-  const abiertos = junta(mes(P, (p) => p.estado !== 'COMPLETADO' && p.fecha <= corte), cuenta(tp.filter((t) => t.estado !== 'completado'), (t) => t.previsto.slice(0, 7)));
+  const abiertos = junta(mes(P, (p) => p.estado !== 'COMPLETADO' && p.fecha <= corte), cuenta(tp.filter((t) => t.estado !== 'completado' && t.previsto <= corte), (t) => t.previsto.slice(0, 7)));
   const cierre = junta(cuenta(P.filter((p) => p.estado === 'COMPLETADO'), (p) => (p.completadoAt ? dia(Date.parse(p.completadoAt)) : String(p.fecha)).slice(0, 7)), cuenta(tp.filter((t) => t.completado), (t) => t.completado!.dia.slice(0, 7)));
   // La misma suma que hacía la pantalla de certificación.
   const c = (o.incidencias.certif ?? {}) as J, meses = base.certs.map((x) => x.id).sort(), num = (v: unknown) => Number(limpio(v).replace(',', '.')) || 0;

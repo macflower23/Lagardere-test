@@ -38,7 +38,7 @@ function tipos(o: Origen, D: Destino): Record<'rgs02' | 'rgs03' | 'limpieza' | '
   };
 }
 
-export interface OpcionesVeg { corte: Dia }
+export interface OpcionesVeg { corte: Dia; /** El día en que empieza la app nueva: lo asignado desde aquí sigue por hacer */ inicio: Dia }
 export function vegetacion(o: Origen, D: Destino, op: OpcionesVeg): SerieNueva[] {
   const V = o.vegetacion, L = D.libro, P = D.personas, TP = tipos(o, D), T: Trabajo[] = [], Z = new Map<string, Zona>();
   const plan = Object.entries((V.planificacionDiaria ?? {}) as Record<Dia, J>).sort(([a], [b]) => a.localeCompare(b)), solo = P.lista.size && [...P.lista].filter(([, p]) => p.ap.has(AP)).length === 1;
@@ -117,8 +117,9 @@ export function vegetacion(o: Origen, D: Destino, op: OpcionesVeg): SerieNueva[]
       if (!zn) { L.descarta(que, c, `Apuntaba al número ${n}, que ya no existe en el plano`); L.mira('Asignación a una zona borrada', c); continue; }
       if (ya) { L.une(que, c, `Es el mismo trabajo que ${ya}`); continue; }
       const id = `asi-${letra}${n}-${dia}`, labor: Labor = letra === 'z' ? 'desbroce' : 'corte';
-      nuevo(id, VEG, `planificación ${c}`, dia, { ...deZona(labor, zn), estado: 'noaplica', abierto: false, cerrado: dia, motivo: 'Asignado ese día y sin registro de que se hiciera' });
-      L.mira('Asignado y sin registro', c, `${zn.codigo} ${zn.nombre}`);
+      const falta = dia >= op.inicio;
+      nuevo(id, VEG, `planificación ${c}`, dia, { ...deZona(labor, zn), ...(!falta && { estado: 'noaplica', abierto: false, cerrado: dia, motivo: 'Asignado ese día y sin registro de que se hiciera' }) });
+      if (!falta) L.mira('Asignado y sin registro', c, `${zn.codigo} ${zn.nombre}`);
       L.migra(que, c, id);
     }
     const pap = d.checklist?.papeleras;
@@ -178,7 +179,7 @@ export function vegetacion(o: Origen, D: Destino, op: OpcionesVeg): SerieNueva[]
       const t = limpio(d.banner.titulo), x = limpio(d.banner.descripcion), id = `ext-${dia}`;
       L.lee('Avisos del día', dia);
       if (!t && !x) L.descarta('Avisos del día', dia, 'En blanco');
-      else { const pasado = dia <= op.corte; nuevo(id, VEG, `aviso del día ${dia}`, dia, { labor: 'extra', categoria: LABOR.extra.nombre, ...fichaDeLabor('extra'), titulo: enTitulo(t || x), descripcion: x.slice(0, 4000), estado: 'noaplica', abierto: false, cerrado: dia, motivo: pasado ? 'Aviso del día. La app anterior no anotaba si se hizo' : 'Aviso de un día posterior a la última actividad guardada' }); L.migra('Avisos del día', dia, id); }
+      else { const pasado = dia <= op.corte; nuevo(id, VEG, `aviso del día ${dia}`, dia, { labor: 'extra', categoria: LABOR.extra.nombre, ...fichaDeLabor('extra'), titulo: enTitulo(t || x), descripcion: x.slice(0, 4000), ...(dia < op.inicio && { estado: 'noaplica', abierto: false, cerrado: dia, motivo: pasado ? 'Aviso del día. La app anterior no anotaba si se hizo' : 'Aviso de un día posterior a la última actividad guardada' }) }); L.migra('Avisos del día', dia, id); }
     }
     for (const k of Object.keys(d)) if (!['zonasAsignadas', 'valladosAsignados', 'checklist', 'parteLimpieza', 'parteTrabajosFotos', 'actuaciones', 'controlVegetacion', 'rgs03', 'banner'].includes(k)) throw new Error(`Hay algo sin tratar en la planificación del ${dia}: ${k}`);
   }

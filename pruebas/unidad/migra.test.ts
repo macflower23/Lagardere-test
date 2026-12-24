@@ -5,7 +5,8 @@ import { cuadra, cuadres } from '../../herramientas/migra/cuadres.ts';
 import { constantes, type Origen } from '../../herramientas/migra/origen.ts';
 import { dMA, enNombre, leeMedida, Libro, lista, mediodia, Personas, repara, trabajoVacio } from '../../herramientas/migra/util.ts';
 import { enTitulo } from '../../herramientas/migra/vegetacion.ts';
-import { fijoDe } from '../../herramientas/migra.ts';
+import { altas, corteDe, fijoDe } from '../../herramientas/migra.ts';
+import { destino, type SerieNueva } from '../../herramientas/migra/preventivos.ts';
 import type { Trabajo } from '../../src/comun/tipos.ts';
 
 describe('el libro de cuentas', () => {
@@ -47,4 +48,21 @@ describe('horas que nadie apuntó', () => {
     expect(conHora(mediodia('2026-07-01'), ' a las ')).toBe('');
     expect(conHora('2026-07-01T06:30:12.345Z', ' a las ')).toBe(' a las 08:30');
   });
+});
+
+describe('el mes del cambio no se queda sin un mensual ni lo repite', () => {
+  const lunes: SerieNueva = { id: 's-1', ap: 'VGO', tipo: 't', regla: { cada: 'mes', meses: 1, orden: 1, diaSemana: 1 }, ancla: '2026-07-06', viejas: ['2026-08-24', '2026-09-07'], antes: ['2026-07-06'] };
+  it('lleva como pendiente lo que la serie ya no va a crear ese mes', () => {
+    expect(destino('2026-08-24', '2026-08-13', lunes)).toBe('pasa');
+    expect(destino('2026-09-07', '2026-08-13', lunes)).toBe('serie');
+    expect(destino('2026-08-24', '2026-08-01', lunes)).toBe('serie');
+  });
+  it('en los diarios y semanales basta con la serie', () => expect(destino('2026-08-14', '2026-08-13', { regla: { cada: 'semana', dias: [5] }, ancla: '2026-07-03' })).toBe('serie'));
+  it('lo que quedó entre una copia vieja y el inicio no se da por creado', () => expect(destino('2026-08-14', '2026-12-24', lunes)).toBe('antiguo'));
+  it('si el de este mes ya tocó, empieza en el siguiente', () => {
+    const dia18: SerieNueva = { ...lunes, regla: { cada: 'mes', meses: 1, dia: 18 }, antes: ['2026-08-05'], viejas: ['2026-09-18'] };
+    expect(altas([dia18], '2026-08-13')[0]!.serie.desde).toBe('2026-09-18');
+    expect(altas([{ ...dia18, viejas: ['2026-08-18'] }], '2026-08-13')[0]!.serie.desde).toBe('2026-08-18');
+  });
+  it('con una copia reciente todo lo de antes de hoy es trabajo de verdad', () => { expect(corteDe('2026-08-10', '2026-08-13')).toBe('2026-08-12'); expect(corteDe('2026-08-12', '2026-12-24')).toBe('2026-08-12'); });
 });

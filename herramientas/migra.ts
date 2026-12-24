@@ -6,7 +6,7 @@ import './entorno-local.ts';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { Certificacion } from '../src/comun/certificacion.ts';
-import { diaDe, hoy } from '../src/comun/fechas.ts';
+import { diaDe, diasEntre, hoy, sumaDias } from '../src/comun/fechas.ts';
 import { PERFIL, type Miembro, type Modulo } from '../src/comun/permisos.ts';
 import { horizonte, nombreRegla, veces } from '../src/comun/series.ts';
 import type { Trabajo } from '../src/comun/tipos.ts';
@@ -31,13 +31,15 @@ export const fijoDe = (codigo: string): number => { const m = /S\.certif=\{fijo:
 /** Último día en que alguien trabajó de verdad con la app. Lo posterior es planificación. */
 export const ultimaActividad = (o: Origen): string => diaDe(Math.max(...lista(o.preventivos.preventivos).flatMap((p) => [Date.parse(p.completadoAt ?? '') || 0, Date.parse(p.updatedAt ?? '') || 0])));
 
-export function transforma(o: Origen): { D: Destino; series: SerieNueva[]; fijo: number; corte: string } {
-  const D = new Destino(new Personas({ VGO: [...lista<string>(o.incidencias.tecs), ...lista<string>(o.preventivos.tecs)], IBZ: lista<string>(o.vegetacion.tecs) })), fijo = fijoDe(o.js['js/06-certificacion.js']!), corte = ultimaActividad(o);
+/** Si la copia es reciente, la app se estaba usando: todo lo anterior a hoy es trabajo de verdad. Si es vieja, solo hasta la última actividad. */
+export const corteDe = (ultima: string, inicio: string): string => (diasEntre(ultima, inicio) <= 7 ? sumaDias(inicio, -1) : ultima);
+export function transforma(o: Origen, inicio = hoy()): { D: Destino; series: SerieNueva[]; fijo: number; corte: string } {
+  const D = new Destino(new Personas({ VGO: [...lista<string>(o.incidencias.tecs), ...lista<string>(o.preventivos.tecs)], IBZ: lista<string>(o.vegetacion.tecs) })), fijo = fijoDe(o.js['js/06-certificacion.js']!), corte = corteDe(ultimaActividad(o), inicio);
   for (const x of D.personas.iguales) D.libro.mira('Dos nombres que parecen la misma persona', x.corto, `Se ha tomado como ${x.largo}`);
   for (const [ap, a] of Object.entries(MODULOS)) D.pon(ruta.aeropuerto(ap), { id: ap, ...a });
   incidencias(o, D, { fijo, desde: '2026-04' });
   // Lo que quedó pendiente antes de junio es de cuando la app aún no se usaba.
-  const s = [...preventivos(o, D, { corte, vivo: '2026-06-01' }), ...vegetacion(o, D, { corte })];
+  const s = [...preventivos(o, D, { corte, inicio, vivo: '2026-06-01' }), ...vegetacion(o, D, { corte, inicio })];
   for (const [r] of D.fichas) if (r.split('/').some((x) => !x)) throw new Error(`Ruta no válida: ${r}`);
   return { D, series: s, fijo, corte };
 }
@@ -71,8 +73,9 @@ async function archivos(D: Destino, foto: FotoFija) {
     await w.commit();
   }
 }
-/** Lo que se le pide al servidor para dar de alta cada serie. Se empieza hoy, pero en el paso que llevaba: un trimestral no puede cambiar de mes. */
-export const altas = (series: SerieNueva[], H = hoy()) => series.flatMap((s) => { const desde = veces(s.regla, s.ancla, horizonte(H)).find((v) => v.base >= H)?.base; return desde ? [{ ap: s.ap, id: s.id, version: 0, serie: { tipo: s.tipo, titulo: '', lugar: '', hora: '', tecnicos: {}, regla: s.regla, desde } }] : []; });
+/** Lo que se le pide al servidor para dar de alta cada serie. Se empieza hoy, pero en el paso que llevaba: un trimestral no puede cambiar de mes. Si el de este mes ya tocó en la app anterior, se empieza en el siguiente. */
+const yaToco = (s: SerieNueva, d: string) => { const mes = (x: string) => x.slice(0, 7) === d.slice(0, 7); return s.regla.cada === 'mes' && !!s.antes?.some(mes) && !s.viejas.some(mes); };
+export const altas = (series: SerieNueva[], H = hoy()) => series.flatMap((s) => { const desde = veces(s.regla, s.ancla, horizonte(H)).find((v) => v.base >= H && !yaToco(s, v.base))?.base; return desde ? [{ ap: s.ap, id: s.id, version: 0, serie: { tipo: s.tipo, titulo: '', lugar: '', hora: '', tecnicos: {}, regla: s.regla, desde } }] : []; });
 async function cargaLocal(D: Destino, foto: FotoFija, series: SerieNueva[]) {
   const { db } = base(), l = [...D.fichas];
   await borra();

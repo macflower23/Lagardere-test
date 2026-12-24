@@ -1,6 +1,6 @@
 # Ensayo de migración
 
-Copia los datos de las tres apps a la nueva y comprueba que no se pierde nada. El origen solo se lee. Se puede repetir las veces que haga falta: con la misma foto fija, el resultado es idéntico, y se demuestra con su huella.
+Copia los datos de las tres apps a la nueva y comprueba que no se pierde nada. El origen solo se lee. Se puede repetir las veces que haga falta: el mismo día y con la misma foto fija, el resultado es idéntico, y se demuestra con su huella.
 
 El informe completo lleva datos reales, así que no está aquí. Se crea en `.local/migracion`, fuera del repositorio.
 
@@ -23,7 +23,8 @@ Los totales de antes se cuentan sobre la copia original y los de después sobre 
 | Qué | Cuántos | Motivo |
 |---|---|---|
 | Avisos internos de Incidencias | 810 | Mensajes de la campanilla. La app nueva crea los suyos |
-| Preventivos futuros sin tocar | 578 | Los crea la serie nueva. Se comparan las fechas |
+| Preventivos futuros sin tocar | 222 | Los crea la serie nueva. Se comparan las fechas |
+| Preventivos posteriores a la copia | 356 | Entre el 13 de agosto y el día del ensayo. En la copia nadie los tocó y no se sabe si se hicieron. Con una copia del mismo día no habrá ninguno |
 | Registro de copias antiguas | 271 | Apuntes técnicos, sin trabajo dentro |
 | Cuentas | 9 | No se migran contraseñas: invitación nueva |
 | Alturas intermedias | 7 | La app anterior guardaba cifras a medio teclear. Manda el RGS02 firmado |
@@ -42,6 +43,12 @@ La lista uno a uno está en `descartados.csv`, junto al informe.
 - Los límites de cloro y pH quedan vacíos hasta que alguien los confirme.
 - Los pendientes de abril y mayo de 2026 quedan como «No aplica», con el motivo «Sin registro en la app anterior».
 - Los posibles desbroces repetidos se conservan los dos y se listan.
+
+## El calendario de preventivos
+
+En 12 de las 16 series de Vigo las fechas nuevas son las que ya había. En cuatro cambian algunas: Red de distribución localizada, Ruta vial, Separador de grasas y Aparcamiento. La app anterior no tenía día fijo para los mensuales: los ponía en el día con menos trabajo de su semana. La nueva usa una regla, por ejemplo «el primer lunes». Sigue habiendo uno al mes.
+
+El mes del cambio tiene un caso delicado. Si la regla nueva cae antes del cambio y la fecha antigua después, ese mensual no lo crearía nadie: se lleva como pendiente. Si ya se había hecho ese mes, la serie empieza en el siguiente. Se ha simulado el cambio en seis días distintos, sin huecos ni repetidos. En Ibiza, las zonas y avisos puestos para después del cambio siguen por hacer.
 
 ## Cómo se repite
 
