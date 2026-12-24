@@ -16,7 +16,7 @@ Es una lista. Nada de esto está hecho ni empezado.
 - [ ] Proyecto de Firebase, cuenta de fotos y sitio de Netlify de producción, distintos de los de test y a nombre de la empresa.
 - [ ] Una segunda persona con acceso a las tres cuentas.
 - [ ] `CLAVE_SERVIDOR` guardada en dos sitios.
-- [ ] Aviso de gasto en las tres consolas. La app **no** avisa sola al acercarse a los topes gratuitos, aunque el documento 02 lo proponía: Netlify no ofrece ese dato y Firebase necesita un permiso más.
+- [ ] Que en Ajustes, «Uso gratuito» dé porcentajes. La app avisa al 60 y al 80 % de la base y de las fotos; del sitio web avisa Netlify por correo. El espacio ocupado por la base no se mide: hoy está muy lejos del tope.
 - [ ] El repositorio, privado.
 - [ ] Datos personales: revisar con quien lleve la protección de datos los nombres, las fotos y dónde se guardan.
 

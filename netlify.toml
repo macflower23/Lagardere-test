@@ -1,6 +1,7 @@
 # Cada publicación definitiva gasta 15 de los 300 créditos gratuitos del mes: se agrupan.
 [build]
-  command = "npm run compilar"
+  # Las pruebas de cálculo van antes: si una falla, no se publica.
+  command = "npm run pruebas && npm run compilar"
   publish = "dist"
 
 [build.environment]

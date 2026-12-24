@@ -9,6 +9,7 @@ import { almacenNube, cuentaFotos } from './nube.ts';
 import { guardaSerie } from './preventivos.ts';
 import { Fallo } from './respuesta.ts';
 import { invita } from './sesion.ts';
+import { tokenDe } from './uso.ts';
 
 export function permitida(r: Request, env: Record<string, string | undefined> = process.env) {
   const clave = env.CLAVE_CARGA ?? '', trae = (r.headers.get('authorization') ?? '').replace(/^Bearer /, '');
@@ -95,8 +96,4 @@ export async function carga(d: Paso): Promise<unknown> {
       return { n: (await db.collection(d.c).count().get()).data().count };
     default: throw new Fallo('datos', 'No se entiende la petición');
   }
-}
-async function tokenDe(): Promise<string> {
-  const { getApps } = await import('firebase-admin/app');
-  return (await getApps()[0]!.options.credential!.getAccessToken()).access_token;
 }

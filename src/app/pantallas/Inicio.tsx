@@ -10,9 +10,9 @@ import { Est, situacion } from '../piezas.tsx';
 import { abre, ve } from '../ruta.ts';
 import { where } from 'firebase/firestore';
 import type { Importe } from '../../comun/importes.ts';
-import { copiaVieja, type Trabajo } from '../../comun/tipos.ts';
+import { copiaVieja, gasto, nivelUso, USO, type Trabajo } from '../../comun/tipos.ts';
 import { useDe, useDoc, useLista } from '../vivo.ts';
-import { useCopias } from './Copias.tsx';
+import { useCopias, useUso } from './Copias.tsx';
 import { Barra } from './Oficina.tsx';
 
 /** Las razones de la portada. Trabajos usa las mismas: el número y la lista siempre coinciden. */
@@ -42,10 +42,11 @@ function useSinEmitir(ap: string, si: boolean): string[] | null {
 }
 /** Lo que hay que mirar de la propia app: una copia que no se ha hecho o alguien que pide acceso. */
 function DeLaApp() {
-  const s = useEstado(), si = s.yo!.aeropuertos.find((a) => puede(s.fichas[a] ?? null, 'personas')), c = useCopias(!!si), n = usePiden(!!si);
+  const s = useEstado(), si = s.yo!.aeropuertos.find((a) => puede(s.fichas[a] ?? null, 'personas')), c = useCopias(!!si), n = usePiden(!!si), u = useUso(!!si);
   if (!si) return null;
+  const alto = (u?.medidas ?? []).filter((m) => nivelUso(m)).sort((a, b) => gasto(b)! - gasto(a)!)[0];
   const mal = c !== undefined && (copiaVieja(c, Date.now()) || c!.mal > c!.en);
-  return <>{mal && <button className="aviso rojo" onClick={() => ve('ajustes')}><Ic n="alerta" />{c?.en ? 'La copia de seguridad no se está haciendo. Ver' : 'Todavía no hay copia de seguridad. Ver'}</button>}{n > 0 && <button className="aviso ambar" onClick={() => lleva(si, 'personas')}><Ic n="correo" />{n === 1 ? 'Una persona pide acceso. Ver' : `${n} personas piden acceso. Ver`}</button>}</>;
+  return <>{mal && <button className="aviso rojo" onClick={() => ve('ajustes')}><Ic n="alerta" />{c?.en ? 'La copia de seguridad no se está haciendo. Ver' : 'Todavía no hay copia de seguridad. Ver'}</button>}{alto && <button className={`aviso ${nivelUso(alto)}`} onClick={() => ve('ajustes')}><Ic n="alerta" />{USO[alto.id].nombre}: {gasto(alto)} % del tope gratuito. Ver</button>}{n > 0 && <button className="aviso ambar" onClick={() => lleva(si, 'personas')}><Ic n="correo" />{n === 1 ? 'Una persona pide acceso. Ver' : `${n} personas piden acceso. Ver`}</button>}</>;
 }
 export const usePiden = (si: boolean) => useDoc<{ n: number }>(si ? 'sistema/solicitudes' : null).d?.n ?? 0;
 function DeUno({ ap }: { ap: string }) {

@@ -116,5 +116,16 @@ export interface Movimiento extends Autoria {
 }
 /** Cómo van las copias de seguridad. `mal` es la hora del último intento fallido. */
 export interface Copias { en: string; completa: string; fichas: number; bytes: number; mal: string }
+/** Gasto de un tramo gratuito. Con `mal`, no se ha podido medir. */
+export interface Medida { id: 'lecturas' | 'escrituras' | 'fotos'; usado: number; tope: number; mal: string }
+export interface Uso { en: string; medidas: Medida[] }
+export const USO: Record<Medida['id'], { nombre: string; plazo: string }> = {
+  lecturas: { nombre: 'Lecturas de la base', plazo: 'en 24 horas' },
+  escrituras: { nombre: 'Escrituras de la base', plazo: 'en 24 horas' },
+  fotos: { nombre: 'Cuenta de fotos', plazo: 'en 30 días' },
+};
+export const gasto = (m: Medida): number | null => (m.mal || !m.tope ? null : Math.round((m.usado / m.tope) * 100));
+/** Aviso al 60 % y urgente al 80 %. */
+export const nivelUso = (m: Medida): '' | 'ambar' | 'rojo' => { const g = gasto(m) ?? 0; return g >= 80 ? 'rojo' : g >= 60 ? 'ambar' : ''; };
 /** Pasadas 26 horas sin una copia buena, hay que mirarlo. */
 export const copiaVieja = (c: Copias | null | undefined, ahora: number): boolean => !c?.en || ahora - Date.parse(c.en) > 26 * 3_600_000;

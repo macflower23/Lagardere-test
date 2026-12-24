@@ -213,12 +213,16 @@ El resultado del repaso, función a función, está en `05-inventario.md`.
 - Conexión con el almacén de fotos y de copias de la nube, y una puerta de carga que solo existe en test.
 - Cabeceras de seguridad del sitio, probadas en local con todos los recorridos.
 
+- Aviso al 60 y al 80 % de los tramos gratuitos, en Inicio y en Ajustes.
+- Antes de publicar pasan solas las pruebas de cálculo y se revisan las claves.
+
 ### Arreglado al ver los datos reales
 
 - Lo antiguo que solo tenía día salía con la hora «12:00», también en partes firmados. Ahora no se enseña ninguna hora.
 - Los partes antiguos decían «Cerrado en la aplicación». Dicen «en la aplicación anterior».
 - Las incidencias abiertas sin fecha salían atrasadas. Ahora dicen «Sin fecha».
 - Lo certificado sin importe salía a 0 €. Ahora dice «Sin importe».
+- En el mes del cambio podía perderse un mensual, o repetirse. Ver `08-ensayo-de-migracion.md`.
 - «Todo el mes», en Partes, no hacía nada si se pulsaba antes de cargar. Ahora espera.
 
 ### Sin probar

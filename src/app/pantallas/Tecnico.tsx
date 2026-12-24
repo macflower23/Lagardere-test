@@ -8,7 +8,7 @@ import { ENTORNO } from '../firebase.ts';
 import { Aeropuertos, Apt, Est, HuecoMovil, Kpis, Logo, Seg, situacion, llano, useMudanza, Vacio } from '../piezas.tsx';
 import { abre, useRuta, ve } from '../ruta.ts';
 import { Campana, PreferenciasAvisos } from './Avisos.tsx';
-import { CopiasDeSeguridad } from './Copias.tsx';
+import { CopiasDeSeguridad, UsoGratuito } from './Copias.tsx';
 import { ListaEnvios } from './Envios.tsx';
 import { FormTrabajo } from './FormTrabajo.tsx';
 import { EnOtros } from './Inicio.tsx';
@@ -94,7 +94,7 @@ export function Ajustes() {
       <Apt i="nube" t="Envíos"><ListaEnvios /></Apt>
       <Apt i="campana" t="Avisos" c="filas"><PreferenciasAvisos /></Apt>
       <Apt i="sol" t="Aspecto"><Seg<Tema> nombre="Tema" v={s.tema} pon={ponTema} ops={[['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro']]} /></Apt>
-      {puedo('personas', s) && <CopiasDeSeguridad />}
+      {puedo('personas', s) && <><CopiasDeSeguridad /><UsoGratuito /></>}
       <div className="fin">{boton}</div>{dialogo}</>
   );
 }

@@ -3,6 +3,7 @@ import * as albaranes from './albaranes.ts';
 import * as avisos from './avisos.ts';
 import { base } from './base.ts';
 import * as copias from './copias.ts';
+import * as uso from './uso.ts';
 import { carga, permitida } from './carga.ts';
 import * as economia from './economia.ts';
 import { almacenNube, cuentaFotos } from './nube.ts';
@@ -40,6 +41,7 @@ const CON_SESION: Record<string, (s: sesion.Sesion, d: Cuerpo) => Promise<unknow
   'copias/lista': copias.lista,
   'copias/ahora': copias.ahora,
   'copias/descargar': copias.descarga,
+  'uso/ahora': uso.ahora,
   'solicitud/descartar': personas.descartaSolicitud,
   'importe/cambiar': (s, d) => economia.cambia(s, d, almacen()),
   'certificacion/guardar': economia.guardaCert,

@@ -51,6 +51,9 @@ describe('copias de seguridad', () => {
     expect(Object.keys(z)).toContain('aeropuertos_IBZ_trabajos.json');
     expect(Object.keys(z).some((k) => /^(secretos|sesiones|dispositivos|invitaciones|intentos)/.test(k))).toBe(false);
     expect(strFromU8(z['aeropuertos_IBZ_trabajos.json']!)).toContain('Después de la copia');
+    expect((await neus.pide('uso/ahora', { ap: 'IBZ' })).estado).toBe(403);
+    // En local no hay nada que medir: se dice, y no pasa por un 0 %.
+    expect((await jefe.pide('uso/ahora', { ap: 'IBZ' })).d.medidas.map((m: { mal: string }) => !!m.mal)).toEqual([true, true, true]);
     expect((await jefe.pide('copias/ahora', { ap: 'IBZ' })).estado).toBe(200);
     expect((await jefe.pide('copias/lista', { ap: 'IBZ' })).d.copias.length).toBeGreaterThan(2);
   });
