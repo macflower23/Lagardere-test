@@ -51,7 +51,7 @@ personas/{persona}                       nombre, activa
 aeropuertos/{ap}
   miembros/{persona}                     módulos y permisos en este aeropuerto
   trabajos/{id}                          incidencia, preventivo o vegetación
-    comentarios/{id}  fotos/{id}  medidas/{id}
+    (fotos, comentarios, medidas y comprobaciones van dentro del trabajo, cada una con su identificador)
   historial/{id}                         quién, cuándo, antes y después
   importes/{trabajo}                     coste, margen y venta, en céntimos
   presupuestos/{id}   albaranes/{id}
@@ -71,6 +71,10 @@ Reglas que cumple todo registro:
 6. **Nada se borra:** se da de baja, con autor y motivo, y se puede recuperar.
 7. **El historial lo escribe el servidor.** Ninguna cuenta de la app puede modificarlo ni borrarlo.
 
+**Cambio decidido en la fase 3.** Las fotos, los comentarios y las medidas se guardan dentro del trabajo, no en listas aparte. Abrir la lista gasta así una lectura por trabajo en vez de varias, que es lo que permite seguir sin pagar. Añadir una foto no toca las demás, porque el servidor escribe cada cambio por separado.
+
+**Cambiar de persona en un móvil** borra lo que la anterior tenía descargado, así que la siguiente necesita cobertura la primera vez. Lo que quedaba por enviar no se borra: sale cuando vuelve a entrar quien lo hizo.
+
 ### Estados comunes
 
 `previsto` → `en curso` → `completado`, con dos desvíos: `espera material` y `no aplica`, ambos con motivo. «Atrasado» y «fuera de límite» no son estados: se calculan con la fecha y la medida, y por eso no pueden quedarse desfasados.
@@ -83,7 +87,7 @@ Reglas que cumple todo registro:
 2. La persona abre una invitación de un solo uso en su móvil y elige un **PIN personal de 6 cifras**.
 3. La sesión se mantiene. En un móvil compartido se toca el nombre y se escribe el PIN.
 
-El PIN solo sirve en un móvil autorizado, se guarda en el servidor de forma que nadie puede leerlo y los intentos se cuentan por persona y móvil. Así nadie puede bloquear a los demás (I-A19, V-A18). Oficina entra con correo y contraseña. Para quien aprueba o certifica recomiendo además un segundo paso, que concretaré en la fase 3.
+El PIN solo sirve en un móvil autorizado, se guarda en el servidor de forma que nadie puede leerlo y los intentos se cuentan por persona y móvil. Así nadie puede bloquear a los demás (I-A19, V-A18). Oficina entra con correo y contraseña. Aprobar, emitir, reabrir y cambiar permisos piden además un segundo paso: el código de 6 cifras de una app de claves del móvil, que vale para 12 horas. No cuesta nada ni depende de mensajes SMS.
 
 La baja corta el acceso en la siguiente petición: los permisos se consultan en la base cada vez y no viajan dentro de la sesión (V-A13).
 

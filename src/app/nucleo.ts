@@ -1,0 +1,246 @@
+// Estado de la app: quién ha entrado, qué ve y qué tiene pendiente de enviar.
+import { onAuthStateChanged, signInWithCustomToken, signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
+import { collection, doc, onSnapshot, query, where, type Query } from 'firebase/firestore';
+import { useSyncExternalStore } from 'react';
+import { hoy, sumaDias, type Dia } from '../comun/fechas.ts';
+import { aplica, conPendientes, ErrorOp, type Datos, type Operacion, type Quien, type TipoOp } from '../comun/operaciones.ts';
+import { puede, type Miembro, type Permiso } from '../comun/permisos.ts';
+import type { Aeropuerto, Trabajo } from '../comun/tipos.ts';
+import { enviar, FalloApi, pide } from './api.ts';
+import { Cola, type Archivo, type Envio } from './cola.ts';
+import { auth, db, olvida } from './firebase.ts';
+import type { Icono } from './iconos.tsx';
+
+export interface Yo { uid: string; nombre: string; acceso: 'pin' | 'correo'; aeropuertos: string[]; segundo?: boolean; direccion?: boolean }
+export interface Compa extends Miembro { uid: string }
+export interface Toast { id: number; texto: string; icono: Icono; accion?: { nombre: string; haz: () => void } }
+export type Tema = 'auto' | 'claro' | 'oscuro';
+export interface Estado {
+  fase: 'arranque' | 'fuera' | 'dentro' | 'sinacceso';
+  yo: Yo | null;
+  ap: string;
+  aeropuertos: Record<string, Aeropuerto>;
+  fichas: Record<string, Miembro>;
+  equipo: Compa[];
+  crudos: Record<string, Trabajo>;
+  carga: 'cargando' | 'lista' | 'error';
+  envios: Envio[];
+  confirmados: { op: Operacion; version: number }[];
+  hoy: Dia;
+  enLinea: boolean;
+  tema: Tema;
+  toast: Toast | null;
+  segundo: { alta: boolean; fin: (ok: boolean) => void } | null;
+}
+const guarda = { lee: (k: string) => { try { return localStorage.getItem(`saidres-${k}`); } catch { return null; } }, pon: (k: string, v: string) => { try { localStorage.setItem(`saidres-${k}`, v); } catch { /* sin sitio: no es grave */ } } };
+
+let e: Estado = {
+  fase: 'arranque', yo: null, ap: guarda.lee('ap') ?? '', aeropuertos: {}, fichas: {}, equipo: [], crudos: {}, carga: 'cargando', envios: [], confirmados: [],
+  hoy: hoy(), enLinea: navigator.onLine, tema: (guarda.lee('tema') as Tema) ?? 'auto', toast: null, segundo: null,
+};
+const oyen = new Set<() => void>();
+export function pon(c: Partial<Estado>) { e = { ...e, ...c }; for (const f of oyen) f(); }
+export const lee = () => e;
+export const useEstado = () => useSyncExternalStore((f) => { oyen.add(f); return () => oyen.delete(f); }, lee);
+
+/* ---------- Avisos breves ---------- */
+let reloj: ReturnType<typeof setTimeout>;
+export function di(texto: string, icono: Icono = 'ok', accion?: Toast['accion']) {
+  clearTimeout(reloj);
+  const id = Date.now() + Math.random();
+  pon({ toast: { id, texto, icono, ...(accion && { accion }) } });
+  reloj = setTimeout(() => lee().toast?.id === id && pon({ toast: null }), accion ? 7000 : Math.max(2800, texto.length * 70));
+}
+export const callaToast = () => pon({ toast: null });
+
+/* ---------- Tema ---------- */
+const oscuro = matchMedia('(prefers-color-scheme:dark)');
+function pinta() {
+  const t = e.tema === 'auto' ? (oscuro.matches ? 'oscuro' : 'claro') : e.tema;
+  document.documentElement.dataset.tema = t;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'oscuro' ? '#19272A' : '#FFFFFF');
+}
+oscuro.addEventListener('change', pinta);
+export function ponTema(tema: Tema) { guarda.pon('tema', tema); pon({ tema }); pinta(); }
+pinta();
+
+/* ---------- Permisos y vista ---------- */
+export const ficha = (s: Estado = e): Miembro | null => s.fichas[s.ap] ?? null;
+export const puedo = (p: Permiso, s: Estado = e) => puede(ficha(s), p);
+export const quien = (s: Estado = e): Quien => ({ uid: s.yo?.uid ?? '', nombre: ficha(s)?.nombre ?? s.yo?.nombre ?? '', miembro: ficha(s) });
+
+export interface Vista extends Trabajo { porEnviar: number; rechazados: number }
+let memo: { claves: unknown[]; v: Vista[] } = { claves: [], v: [] };
+/** Lo guardado en el servidor con lo pendiente de enviar aplicado encima. */
+export function trabajos(s: Estado = e): Vista[] {
+  const claves = [s.crudos, s.envios, s.confirmados, s.fichas, s.ap];
+  if (claves.every((c, i) => c === memo.claves[i])) return memo.v;
+  const q = quien(s), por: Record<string, { ops: Operacion[]; n: number; mal: number }> = {};
+  const de = (id: string) => (por[id] ??= { ops: [], n: 0, mal: 0 });
+  for (const c of s.confirmados) if (c.op.ap === s.ap && (s.crudos[c.op.trabajo]?.version ?? 0) < c.version) de(c.op.trabajo).ops.push(c.op);
+  for (const x of s.envios) if (x.op.ap === s.ap) { const d = de(x.op.trabajo); d.ops.push(x.op); d.n++; if (x.estado === 'rechazado') d.mal++; }
+  const v: Vista[] = [];
+  for (const id of new Set([...Object.keys(s.crudos), ...Object.keys(por)])) {
+    const p = por[id], t = p ? conPendientes(s.crudos[id] ?? null, p.ops, q) : s.crudos[id]!;
+    if (t && !t.baja) v.push({ ...t, porEnviar: p?.n ?? 0, rechazados: p?.mal ?? 0 });
+  }
+  memo = { claves, v };
+  return v;
+}
+export const trabajo = (id: string, s: Estado = e) => trabajos(s).find((t) => t.id === id);
+
+/* ---------- Escribir: todo pasa por la cola ---------- */
+let cola: Cola | null = null;
+export const nuevoId = () => crypto.randomUUID();
+/** Devuelve el identificador del envío, o null si no se puede hacer (y lo dice). */
+export async function opera<T extends TipoOp>(tipo: T, idTrabajo: string, datos: Datos[T], archivo?: Archivo): Promise<string | null> {
+  const op = { id: nuevoId(), ap: e.ap, trabajo: idTrabajo, tipo, datos, momento: new Date().toISOString() } as unknown as Operacion;
+  try {
+    const t = trabajo(idTrabajo) ?? null, r = aplica(t, op, quien(), op.momento);
+    if (t && r.trabajo === t && !r.cambios.length) return op.id;
+    if (!cola) throw new Error('Vuelve a entrar');
+    await cola.mete(op, archivo, r.trabajo.modulo);
+    return op.id;
+  } catch (x) {
+    di(x instanceof ErrorOp ? x.message : 'No se ha podido guardar en el móvil. Libera espacio y repite', 'alerta');
+    return null;
+  }
+}
+export async function deshaz(idOp: string, idTrabajo: string) {
+  if (await cola?.retira(idOp)) return;
+  await opera('reabrir', idTrabajo, { motivo: 'Deshacer' });
+}
+export const reintenta = (idTrabajo?: string) => cola?.reintenta(idTrabajo);
+/** En un choque: poner lo mío, sabiendo ya lo que hay. */
+export const ponLoMio = (x: Envio) => cola?.reintenta(x.op.trabajo, (op) => {
+  if (op.id !== x.op.id || !x.conflictos) return op;
+  const actual = x.conflictos[0]?.actual;
+  if (op.tipo === 'editar') return { ...op, datos: { ...op.datos, antes: { ...op.datos.antes, ...Object.fromEntries(x.conflictos.map((c) => [c.campo, c.actual])) } } };
+  if (op.tipo === 'estado') return { ...op, datos: { ...op.datos, antes: actual as never } };
+  if (op.tipo === 'medir') return { ...op, datos: { ...op.datos, antes: actual as number } };
+  return op;
+});
+export const descarta = (x: Envio) => cola?.retira(x.op.id);
+export const fotoLocal = (archivo: string) => cola?.archivo(archivo) ?? Promise.resolve(undefined);
+
+/* ---------- Leer ---------- */
+const HORIZONTE = 14, ATRAS = 7;
+let cortes: (() => void)[] = [], cortesAp: (() => void)[] = [], claveAp = '';
+const corta = (l: (() => void)[]) => { for (const f of l.splice(0)) f(); };
+
+function escuchaAeropuerto() {
+  const s = e, m = ficha(s), clave = [s.yo?.uid, s.ap, s.hoy, m?.activo, m?.modulos.join(), puede(m, 'planificar')].join('|');
+  if (clave === claveAp) return;
+  const mismoAp = claveAp.split('|')[1] === s.ap;
+  claveAp = clave;
+  corta(cortesAp);
+  if (!s.yo || !m?.activo) return;
+  const raiz = collection(db, `aeropuertos/${s.ap}/trabajos`), trozos: Record<string, Record<string, Trabajo>> = {}, faltan = new Set<string>();
+  if (!mismoAp) pon({ crudos: {}, equipo: [], confirmados: [] });
+  pon({ carga: m.modulos.length ? 'cargando' : 'lista' });
+  const junta = () => pon({ crudos: Object.assign({}, ...Object.values(trozos)), ...(!faltan.size && { carga: 'lista' as const }) });
+  const oye = (k: string, q: Query) => {
+    faltan.add(k);
+    cortesAp.push(onSnapshot(q, { includeMetadataChanges: true }, (d) => {
+      trozos[k] = Object.fromEntries(d.docs.map((x) => [x.id, x.data() as Trabajo]));
+      // Una lista vacía que sale de la memoria del móvil no significa «no hay trabajos».
+      if (!d.metadata.fromCache || d.size || guarda.lee(`visto-${s.yo!.uid}-${s.ap}`)) faltan.delete(k);
+      if (!d.metadata.fromCache && !faltan.size) guarda.pon(`visto-${s.yo!.uid}-${s.ap}`, '1');
+      junta();
+      const v = e.confirmados.filter((c) => (e.crudos[c.op.trabajo]?.version ?? 0) < c.version);
+      if (v.length !== e.confirmados.length) pon({ confirmados: v });
+    }, () => pon({ carga: 'error' })));
+  };
+  for (const mod of m.modulos) {
+    oye(`${mod}-a`, query(raiz, where('modulo', '==', mod), where('abierto', '==', true), where('previsto', '<=', sumaDias(s.hoy, HORIZONTE))));
+    oye(`${mod}-c`, query(raiz, where('modulo', '==', mod), where('cerrado', '>=', sumaDias(s.hoy, -ATRAS))));
+  }
+  const t = setTimeout(() => faltan.size && pon({ carga: 'error' }), 10_000);
+  cortesAp.push(() => clearTimeout(t));
+  if (puede(m, 'planificar')) cortesAp.push(onSnapshot(collection(db, `aeropuertos/${s.ap}/miembros`), (d) => pon({ equipo: d.docs.map((x) => ({ uid: x.id, ...(x.data() as Miembro) })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')) }), () => {}));
+}
+export function ponAp(ap: string) { guarda.pon('ap', ap); pon({ ap }); escuchaAeropuerto(); }
+export function vuelveACargar() { claveAp = ''; escuchaAeropuerto(); void cola?.procesa(); }
+
+function escuchaPersona(uid: string) {
+  const vistos = new Set<string>();
+  cortes.push(onSnapshot(doc(db, `personas/${uid}`), (d) => {
+    const p = d.data() as (Omit<Yo, 'uid'> & { activa: boolean }) | undefined;
+    if (!p) { if (!d.metadata.fromCache) pon({ fase: 'sinacceso' }); return; }
+    if (!p.activa) return pon({ fase: 'sinacceso' });
+    const ap = p.aeropuertos.includes(e.ap) ? e.ap : (p.aeropuertos[0] ?? '');
+    pon({ yo: { ...p, uid }, ap, ...(!ap && { fase: 'sinacceso' as const }) });
+    for (const a of p.aeropuertos) if (!vistos.has(a)) {
+      vistos.add(a);
+      cortes.push(onSnapshot(doc(db, `aeropuertos/${a}/miembros/${uid}`), (x) => {
+        const m = x.data() as Miembro | undefined;
+        if (m) pon({ fichas: { ...e.fichas, [a]: m } });
+        if (m?.activo && a === e.ap) pon({ fase: 'dentro' });
+        escuchaAeropuerto();
+      }, () => {}));
+      cortes.push(onSnapshot(doc(db, `aeropuertos/${a}`), (x) => x.exists() && pon({ aeropuertos: { ...e.aeropuertos, [a]: x.data() as Aeropuerto } }), () => {}));
+    }
+    escuchaAeropuerto();
+  }, () => pon({ fase: 'sinacceso' })));
+}
+onAuthStateChanged(auth, async (u) => {
+  corta(cortes); corta(cortesAp); claveAp = '';
+  if (!u) { cola = null; return pon({ fase: 'fuera', yo: null, envios: [], crudos: {}, fichas: {} }); }
+  const mia = new Cola(u.uid, enviar, async () => { const l = await mia.lista().catch(() => null); if (l && cola === mia) pon({ envios: l }); },
+    (x, c) => pon({ confirmados: [...e.confirmados, { op: x.op, version: c.version }] }));
+  cola = mia;
+  pon({ fase: 'arranque', envios: await mia.lista().catch(() => []) });
+  void mia.procesa();
+  void navigator.storage?.persist?.();
+  escuchaPersona(u.uid);
+});
+
+/* ---------- Red y día ---------- */
+const red = () => { pon({ enLinea: navigator.onLine }); if (navigator.onLine) void cola?.procesa(); };
+addEventListener('online', red);
+addEventListener('offline', red);
+const despierta = () => { if (document.visibilityState !== 'visible') return; if (hoy() !== e.hoy) { pon({ hoy: hoy() }); escuchaAeropuerto(); } void cola?.procesa(); };
+document.addEventListener('visibilitychange', despierta);
+setInterval(() => hoy() !== e.hoy && despierta(), 30_000);
+
+/* ---------- Entrar y salir ---------- */
+export interface Movil { id: string; secreto: string; personas: { uid: string; nombre: string }[] }
+export const movil = (): Movil | null => { try { return JSON.parse(guarda.lee('movil') ?? 'null'); } catch { return null; } };
+export async function entraConPin(uid: string, pin: string) {
+  const m = movil(), r = await pide<{ token: string }>('entrar', { uid, pin, dispositivo: { id: m?.id, secreto: m?.secreto } });
+  await signInWithCustomToken(auth, r.token);
+}
+export async function entraConCorreo(correo: string, clave: string) {
+  try { await signInWithEmailAndPassword(auth, correo.trim(), clave); } catch (x) {
+    const c = (x as { code?: string }).code ?? '';
+    throw new FalloApi('sesion', c.includes('network') ? 'No hay conexión' : c.includes('too-many') ? 'Demasiados intentos. Espera unos minutos' : c.includes('disabled') ? 'Tu acceso está dado de baja' : 'El correo o la contraseña no son correctos');
+  }
+}
+export const recuerdaClave = (correo: string) => sendPasswordResetEmail(auth, correo.trim()).catch(() => {});
+export async function aceptaInvitacion(codigo: string, d: { pin?: string; clave?: string }): Promise<void> {
+  const m = movil();
+  const r = await pide<{ acceso: string; correo: string; uid: string; nombre: string; token: string; dispositivo: { id: string; secreto: string } }>('invitacion/aceptar', { codigo, ...d, ...(m && { dispositivo: { id: m.id, secreto: m.secreto } }) });
+  if (r.acceso === 'correo') return entraConCorreo(r.correo, d.clave!);
+  const otras = m?.id === r.dispositivo.id ? m.personas.filter((p) => p.uid !== r.uid) : [];
+  guarda.pon('movil', JSON.stringify({ ...r.dispositivo, personas: [...otras, { uid: r.uid, nombre: r.nombre }] } satisfies Movil));
+  await signInWithCustomToken(auth, r.token);
+}
+export async function sal() {
+  corta(cortes); corta(cortesAp);
+  await cola?.cierra().catch(() => {});
+  await olvida();
+  location.hash = '';
+  location.reload();
+}
+
+/* ---------- Segundo paso ---------- */
+/** Pide al servidor algo delicado. Si hace falta confirmar con el código, lo pide y repite. */
+export async function pideSeguro<T>(que: string, d: unknown): Promise<T> {
+  try { return await pide<T>(que, d); } catch (x) {
+    if (!(x instanceof FalloApi) || x.motivo !== 'segundo') throw x;
+    const ok = await new Promise<boolean>((fin) => pon({ segundo: { alta: !e.yo?.segundo, fin } }));
+    pon({ segundo: null });
+    if (!ok) throw new FalloApi('cancelado', 'No se ha confirmado');
+    return pide<T>(que, d);
+  }
+}
