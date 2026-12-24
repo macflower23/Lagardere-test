@@ -7,7 +7,8 @@ const sal = (...a) => console.log('[' + process.argv[2] + ']', ...a),
     if (!c) process.exitCode = 1;
   };
 const dia = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
-const LM = '6,' + (10 + new Date().getSeconds());
+// Distinto cada vez y sin acabar en cero: 6,60 se enseña como 6,6.
+const LM = '6,' + (1 + Math.floor(new Date().getSeconds() / 10)) + (1 + (new Date().getSeconds() % 9));
 const R = {
   async tipo(b) {
     const c = await L.ctx(b, { ancho: 1440, alto: 900 }),

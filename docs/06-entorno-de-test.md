@@ -1,6 +1,6 @@
 # Entorno de test: cómo se da de alta
 
-Al terminar tendrás una dirección privada con la app nueva y una copia de los datos. No toca las apps actuales ni sus cuentas. Todo es gratuito y sin tarjeta. Calcula unos 40 minutos.
+Al terminar tendrás una dirección privada con la app nueva y una copia de los datos. No toca las apps actuales ni sus datos. La cuenta de fotos sí es la misma, en una carpeta aparte. Todo es gratuito y sin tarjeta. Calcula unos 40 minutos.
 
 Las claves se escriben directamente en Netlify. No las pegues en el chat ni las guardes en el repositorio.
 
@@ -15,9 +15,20 @@ Las claves se escriben directamente en Netlify. No las pegues en el chat ni las 
 
 ## 2. Cloudinary: las fotos
 
-1. Crea una cuenta gratuita **nueva**, solo para esta app. La actual la usa producción y comparte espacio y claves.
-2. En **Settings → Security**, activa **Allow delivery of PDF and ZIP files**. Las cuentas gratuitas lo traen apagado y sin eso no se abren presupuestos ni albaranes en PDF.
-3. En **Settings → API Keys** están el nombre de la nube, la clave y el secreto.
+Se usa la cuenta que ya tenéis, por decisión del jefe de proyecto. La app nueva escribe solo dentro de su propia carpeta, con una por módulo:
+
+```
+saidres-test/incidencias/VGO
+saidres-test/preventivos/VGO
+saidres-test/vegetacion/IBZ
+```
+
+Limpieza va con vegetación. No borra ni sustituye nada, ni dentro ni fuera de su carpeta. En la versión definitiva la carpeta será `saidres`.
+
+1. En **Settings → API Keys**, pulsa **Generate New API Key** y llámala `saidres-test`. No uses la clave que ya tienen las apps actuales: así se puede anular esta sin tocarlas.
+2. Apunta el nombre de la nube, la clave nueva y su secreto.
+3. Mira en el panel cuánto lleváis gastado del tramo gratuito. Es compartido con las apps que usáis a diario: si pasa de la mitad, avísame antes de copiar las fotos.
+4. En **Settings → Security**, comprueba que **Allow delivery of PDF and ZIP files** está activado. Si los presupuestos en PDF ya se abren en la app actual, lo está. No cambies nada más.
 
 ## 3. Netlify: el sitio
 
@@ -56,7 +67,7 @@ Con la dirección del sitio, se lanza `node herramientas/sube.ts https://SITIO -
 4. Vuelve a leer lo que ha quedado y compara los totales con el origen.
 5. Da una invitación de un solo uso para el jefe de proyecto. Los técnicos se invitan desde Personas.
 
-Con `--fotos` copia además las fotos. Cloudinary las recoge de su dirección actual: se leen, no se cambian.
+Con `--fotos` copia además las fotos a su carpeta nueva. Las originales no se cambian ni se borran, así que ese espacio se ocupa dos veces.
 
 Cuando la carga esté bien, **borra `CLAVE_CARGA` de Netlify y vuelve a publicar**. Sin esa clave, la puerta de carga deja de existir. En producción no existe nunca.
 

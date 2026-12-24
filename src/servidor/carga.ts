@@ -2,7 +2,7 @@
 // en producción no responde, y sin la clave puesta tampoco. Las cuentas de personas nunca se borran.
 import { getSecurityRules } from 'firebase-admin/security-rules';
 import { MODULOS, PERFIL, revisaMiembro, type Miembro, type Modulo } from '../comun/permisos.ts';
-import { TIPOS } from './archivos.ts';
+import { claveArchivo, TIPOS } from './archivos.ts';
 import { base, ruta } from './base.ts';
 import { huella, iguales } from './claves.ts';
 import { almacenNube, cuentaFotos } from './nube.ts';
@@ -24,7 +24,7 @@ type Paso =
   | { que: 'fichas'; l: [string, Record<string, unknown>][] }
   | { que: 'persona'; p: Persona }
   | { que: 'serie'; d: Parameters<typeof guardaSerie>[1] }
-  | { que: 'archivo'; ap: string; id: string; tipo: string; origen: string }
+  | { que: 'archivo'; ap: string; id: string; modulo: string; tipo: string; origen: string }
   | { que: 'lee'; c: string; tras?: string }
   | { que: 'cuenta'; c: string };
 
@@ -83,7 +83,7 @@ export async function carga(d: Paso): Promise<unknown> {
     case 'archivo': {
       if (!TIPOS[d.tipo] || !/^(https:\/\/res\.cloudinary\.com\/|data:)/.test(d.origen)) throw new Fallo('datos', 'Origen no válido');
       // Si ya estaba, se queda la que hay: se puede repetir sin gastar de más.
-      await almacenNube(cuentaFotos()).trae(`${d.ap}/${d.id}`, d.tipo, d.origen);
+      await almacenNube(cuentaFotos()).trae(claveArchivo(d.ap, d.id, d.modulo), d.tipo, d.origen);
       return { hecho: true };
     }
     case 'lee': {

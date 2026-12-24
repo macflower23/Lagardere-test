@@ -86,7 +86,7 @@ describe('fotos', () => {
     const e = (await marta.pide('archivo/enlaces', { ap: 'VGO', trabajo: 't-grifo' })).d.enlaces['ar-grifo-1'] as string;
     const ve = (u: string) => api(new Request(`http://x${u}`)).then((r) => r.status);
     expect(await ve(e)).toBe(200);
-    expect(await ve('/api/archivo/local?clave=VGO/ar-grifo-1&tipo=image/jpeg&exp=9999999999&firma=x')).toBe(403);
+    expect(await ve('/api/archivo/local?clave=incidencias/VGO/ar-grifo-1&tipo=image/jpeg&exp=9999999999&firma=x')).toBe(403);
     expect(await ve(e.replace(/exp=\d+/, 'exp=9999999999'))).toBe(403);
     expect(await ve(e.replace('image%2Fjpeg', 'text%2Fhtml'))).toBe(403);
     expect((await neus.pide('archivo/enlaces', { ap: 'VGO', trabajo: 't-grifo' })).estado).toBe(403);

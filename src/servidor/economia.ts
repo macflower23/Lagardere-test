@@ -32,7 +32,7 @@ export async function cambia(s: Sesion, d: { ap?: unknown; trabajo?: unknown; ve
   const { db } = base(), ap = apVale(d.ap), a = d.accion;
   if (!esId(d.trabajo) || !a || typeof a !== 'object') throw new Fallo('datos', 'Cambio no válido');
   const id = d.trabajo, m = await conImportes(s, ap, permisoDe(a)), f = firmaDe(s, m);
-  if (a.que === 'documento') await archivoPropio(s, ap, a.archivo, id, a.tipo, almacen);
+  if (a.que === 'documento') await archivoPropio(s, ap, a.archivo, id, a.tipo, 'incidencias', almacen);
   try {
     return await db.runTransaction(async (tx) => {
       const ir = db.doc(ruta.importe(ap, id)), tr = db.doc(ruta.trabajo(ap, id)), [i, t] = (await tx.getAll(ir, tr)).map((x) => x.data()) as [Importe | undefined, Trabajo | undefined];

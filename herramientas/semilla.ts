@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import type { Operacion } from '../src/comun/operaciones.ts';
 import { hoy, sumaDias } from '../src/comun/fechas.ts';
 import { PERFIL, type Miembro, type Modulo, type Perfil } from '../src/comun/permisos.ts';
+import { claveArchivo } from '../src/servidor/archivos.ts';
 import { base, ruta } from '../src/servidor/base.ts';
 import { cifra, guardaPin, huella } from '../src/servidor/claves.ts';
 import { opera } from '../src/servidor/trabajos.ts';
@@ -51,11 +52,11 @@ export async function gente() {
   await w.commit();
 }
 
-async function guardaArchivo(id: string, b: Uint8Array) {
-  const c = join(base().cfg.archivos, 'VGO');
-  await mkdir(c, { recursive: true });
-  await writeFile(join(c, id), b);
-}
+const guardaEn = (modulo: Modulo) => async (id: string, b: Uint8Array) => {
+  const c = join(base().cfg.archivos, claveArchivo('VGO', id, modulo));
+  await mkdir(join(c, '..'), { recursive: true });
+  await writeFile(c, b);
+};
 
 const H = hoy(), D = (n: number) => sumaDias(H, n);
 type Nuevo = Partial<Extract<Operacion, { tipo: 'crear' }>['datos']> & { modulo: Modulo; titulo: string };
@@ -76,7 +77,7 @@ const TRABAJOS: [string, string, Nuevo][] = [
   ['IBZ', 't-plataforma', { modulo: 'limpieza', tipo: 'tp-plataforma', titulo: 'Limpieza de plataforma', descripcion: 'Repasa las manchas de aceite del puesto 7.', lugar: 'Plataforma, 39 puestos', zona: 'Lado aire', previsto: H, hora: '12:00', tecnicos: { neus: '' } }],
 ];
 export async function trabajos() {
-  await tipos(guardaArchivo);
+  await tipos(guardaEn('preventivos'));
   const nadie = { permiso: async () => ({ url: '', campos: {} }), existe: async () => true, enlace: () => '' };
   const yo = { uid: 'jefe', nombre: 'Jefe de proyecto', id: 'semilla' }, momento = new Date().toISOString();
   const haz = (uid: string, ap: string, trabajo: string, n: number, resto: Pick<Operacion, 'tipo' | 'datos'>) =>
@@ -97,7 +98,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await trabajos();
   await preventivos();
   await ibiza();
-  await economiaDePrueba(guardaArchivo);
+  await economiaDePrueba(guardaEn('incidencias'));
   console.log(`Datos inventados cargados. Oficina: jefe@ejemplo.test / ${CLAVE}. Técnicos: PIN ${PIN}.`);
   process.exit(0);
 }

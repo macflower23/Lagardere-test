@@ -55,7 +55,7 @@ export async function guarda(s: Sesion, d: { ap?: unknown; id?: unknown; version
 export async function adjunta(s: Sesion, d: { ap?: unknown; id?: unknown; adjunto?: unknown; archivo?: unknown; nombre?: unknown; tipo?: unknown; quitar?: unknown }, almacen: Almacen) {
   const { db } = base(), { ap, id, f } = await entra(s, d), x = d.adjunto;
   if (!esId(x)) throw new Fallo('datos', 'Archivo no válido');
-  if (d.quitar !== true) await archivoPropio(s, ap, d.archivo, id, d.tipo, almacen);
+  if (d.quitar !== true) await archivoPropio(s, ap, d.archivo, id, d.tipo, 'incidencias', almacen);
   return db.runTransaction(async (tx) => {
     const ref = db.doc(ruta.albaran(ap, id)), v = (await tx.get(ref)).data() as Albaran | undefined;
     if (!v || v.baja) throw new Fallo('noexiste', 'Este albarán no está');

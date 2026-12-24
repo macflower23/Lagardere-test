@@ -201,7 +201,7 @@ Todo funciona en tramos gratuitos y sin tarjeta, así que no puede llegar una fa
 
 **Riesgo para lo que ya funciona.** Los topes son por cuenta. Si la app nueva usa las mismas cuentas de Netlify o Cloudinary que producción, puede gastarles su margen. Por eso:
 
-- **Fotos:** recomiendo una cuenta gratuita de Cloudinary solo para esta app. Usar la actual es posible, pero comparte espacio y claves con producción.
+- **Fotos:** recomiendo una cuenta gratuita de Cloudinary solo para esta app. Usar la actual es posible, pero comparte espacio y claves con producción. **Decidido en la fase 4:** se usa la actual, con clave propia y una carpeta por módulo dentro de la de esta app.
 - **Netlify:** antes de publicar nada en la fase 4 hay que mirar qué plan tiene la cuenta y cuánto gasta.
 
 La fase 3 se construye entera en local, sin tocar ninguno de estos servicios.

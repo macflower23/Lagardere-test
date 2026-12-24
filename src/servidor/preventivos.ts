@@ -12,8 +12,7 @@ import { apVale } from './personas.ts';
 import { idDe, igual, intacto, planifica, relleno, repasa, type Plan } from './planificar.ts';
 import { Fallo } from './respuesta.ts';
 import { exige, type Sesion } from './sesion.ts';
-import { claveArchivo } from './trabajos.ts';
-import type { Almacen } from './archivos.ts';
+import { claveArchivo, type Almacen } from './archivos.ts';
 
 type D = Record<string, unknown>;
 const txt = (v: unknown, max: number, que: string, falta = false) => { const t = typeof v === 'string' ? v.trim() : ''; if (t.length > max) throw new Fallo('datos', `${que}: máximo ${max} caracteres`); if (falta && !t) throw new Fallo('datos', `Falta: ${que.toLowerCase()}`); return t; };
@@ -100,7 +99,10 @@ export async function guardaTipo(s: Sesion, d: D, almacen: Almacen) {
   if (!esId(id)) throw new Fallo('datos', 'Tipo no válido');
   const modulo = conModulo(m, x.modulo), ciclo = leeCiclo(x.ciclo), bloques = lee(() => leeBloques(x.bloques));
   const p = { nombre: txt(x.nombre, 120, 'Nombre', true), descripcion: txt(x.descripcion, 4000, 'Qué hacer'), importante: txt(x.importante, 2000, 'Importante'), herramienta: txt(x.herramienta, 160, 'Herramienta'), lugar: txt(x.lugar, 160, 'Lugar'), color: Object.hasOwn(COLORES, x.color) ? x.color : 'azul' as const, fotoOpcional: x.fotoOpcional === true, bloques, ...(ciclo && { ciclo }), ...((x.dura === 'semana' || x.dura === 'mes') && { dura: x.dura }) };
-  for (const b of bloques) if (b.archivo && !(await almacen.existe(claveArchivo(ap, b.archivo), String((await db.doc(ruta.archivo(ap, b.archivo)).get()).data()?.tipo ?? 'image/jpeg')))) throw new Fallo('noexiste', 'La imagen no ha llegado todavía');
+  for (const b of bloques) if (b.archivo) {
+    const a = (await db.doc(ruta.archivo(ap, b.archivo)).get()).data();
+    if (!a || !(await almacen.existe(claveArchivo(ap, b.archivo, a.modulo), String(a.tipo)))) throw new Fallo('noexiste', 'La imagen no ha llegado todavía');
+  }
   const r = await db.runTransaction(async (tx) => {
     const tr = db.doc(ruta.tipo(ap, id)), v = (await tx.get(tr)).data() as Tipo | undefined;
     if ((v?.version ?? 0) !== d.version) throw cambiado(v?.cambiado.nombre);

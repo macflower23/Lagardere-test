@@ -1,9 +1,9 @@
 import { aplica, ErrorOp, esId, type Operacion, type TipoOp } from '../comun/operaciones.ts';
-import { MODULO, puede, ve, type Miembro } from '../comun/permisos.ts';
+import { MODULO, puede, ve, type Miembro, type Modulo } from '../comun/permisos.ts';
 import type { Movimiento, Trabajo } from '../comun/tipos.ts';
 import type { Adjunto, Albaran } from '../comun/albaranes.ts';
 import type { Importe } from '../comun/importes.ts';
-import { TIPOS, type Almacen } from './archivos.ts';
+import { claveArchivo, TIPOS, type Almacen } from './archivos.ts';
 import { base, ruta } from './base.ts';
 import { apVale } from './personas.ts';
 import { avisa, paraTrabajo } from './avisos.ts';
@@ -13,13 +13,16 @@ import { relleno } from './planificar.ts';
 import type { Sesion } from './sesion.ts';
 import { apunta, deZona, metros, mide } from './vegetacion.ts';
 
-export const claveArchivo = (ap: string, id: string) => `${ap}/${id}`;
 
 /** Comprueba, guarda y anota en una sola operación. Repetir un envío no cambia nada. */
 export async function opera(s: Sesion, op: Operacion, almacen: Almacen) {
   const { db } = base(), ap = apVale(op?.ap);
   if (!esId(op.id) || !esId(op.trabajo) || !op.datos || typeof op.datos !== 'object') throw new Fallo('datos', 'Operación no válida');
-  if (op.tipo === 'foto' && (!esId(op.datos.archivo) || !(await almacen.existe(claveArchivo(ap, op.datos.archivo), op.datos.tipo)))) throw new Fallo('noexiste', 'La foto no ha llegado todavía');
+  if (op.tipo === 'foto') {
+    // Se busca en la carpeta del trabajo. Si el trabajo no está, lo dice la operación.
+    const modulo = (await db.doc(ruta.trabajo(ap, op.trabajo)).get()).data()?.modulo;
+    if (!esId(op.datos.archivo) || (modulo && !(await almacen.existe(claveArchivo(ap, op.datos.archivo, modulo), op.datos.tipo)))) throw new Fallo('noexiste', 'La foto no ha llegado todavía');
+  }
   try {
     return await db.runTransaction(async (tx) => {
       const hr = db.doc(ruta.historial(ap, op.id)), tr = db.doc(ruta.trabajo(ap, op.trabajo));
@@ -91,8 +94,8 @@ async function miembroVe(s: Sesion, ap: string, modulo: unknown) {
   return m;
 }
 /** Un archivo ya subido por esta misma persona para ese trabajo o albarán. */
-export async function archivoPropio(s: Sesion, ap: string, id: unknown, dueno: string, tipo: unknown, almacen: Almacen) {
-  if (!esId(id) || !(await almacen.existe(claveArchivo(ap, id), String(tipo)))) throw new Fallo('noexiste', 'El archivo no ha llegado todavía');
+export async function archivoPropio(s: Sesion, ap: string, id: unknown, dueno: string, tipo: unknown, modulo: Modulo, almacen: Almacen) {
+  if (!esId(id) || !(await almacen.existe(claveArchivo(ap, id, modulo), String(tipo)))) throw new Fallo('noexiste', 'El archivo no ha llegado todavía');
   const a = (await base().db.doc(ruta.archivo(ap, id)).get()).data();
   if (!a || a.trabajo !== dueno || a.por !== s.uid || a.tipo !== tipo) throw new Fallo('datos', 'Ese archivo no es de aquí');
 }
@@ -104,7 +107,7 @@ export async function permisoArchivo(s: Sesion, d: { ap?: unknown; id?: unknown;
   const ref = db.doc(ruta.archivo(ap, d.id)), ya = (await ref.get()).data();
   if (ya && (ya.por !== s.uid || ya.trabajo !== d.trabajo)) throw new Fallo('datos', 'Archivo no válido');
   if (!ya) await ref.set({ trabajo: d.trabajo, modulo: d.modulo, tipo: d.tipo, bytes: d.bytes, por: s.uid, en: new Date().toISOString() });
-  return almacen.permiso(claveArchivo(ap, d.id), String(d.tipo));
+  return almacen.permiso(claveArchivo(ap, d.id, ya?.modulo ?? d.modulo), String(d.tipo));
 }
 /** Direcciones para ver las fotos de un trabajo. Caducan en una hora. */
 export async function enlaces(s: Sesion, d: { ap?: unknown; trabajo?: unknown; de?: unknown }, almacen: Almacen) {
@@ -115,7 +118,7 @@ export async function enlaces(s: Sesion, d: { ap?: unknown; trabajo?: unknown; d
     if (!puede(m, 'importes') && (pre || !puede(m, 'planificar'))) throw new Fallo('permiso', 'No tienes acceso a este documento');
     const x = (await base().db.doc((pre ? ruta.importe : ruta.albaran)(ap, d.trabajo)).get()).data() as (Importe & Albaran) | undefined;
     const l = Object.values((pre ? x?.presupuesto?.documentos : x?.adjuntos) ?? {}) as Adjunto[];
-    return { enlaces: Object.fromEntries(l.filter((f) => !f.baja).map((f) => [f.archivo, almacen.enlace(claveArchivo(ap, f.archivo), f.tipo)])) };
+    return { enlaces: Object.fromEntries(l.filter((f) => !f.baja).map((f) => [f.archivo, almacen.enlace(claveArchivo(ap, f.archivo, 'incidencias'), f.tipo)])) };
   }
   if (d.de === 'tipo') {
     // Los planos y las imágenes de un tipo, también los de versiones anteriores: un trabajo antiguo los sigue enseñando.
@@ -124,16 +127,16 @@ export async function enlaces(s: Sesion, d: { ap?: unknown; trabajo?: unknown; d
     if (!tp) throw new Fallo('noexiste', 'Este tipo no existe');
     await miembroVe(s, ap, tp.modulo);
     const l = (await base().db.collection(`aeropuertos/${ap}/archivos`).where('trabajo', '==', d.trabajo).get()).docs;
-    return { enlaces: Object.fromEntries(l.map((x) => [x.id, almacen.enlace(claveArchivo(ap, x.id), x.data().tipo)])) };
+    return { enlaces: Object.fromEntries(l.map((x) => [x.id, almacen.enlace(claveArchivo(ap, x.id, x.data().modulo), x.data().tipo)])) };
   }
   if (d.de === 'entrega' || d.de === 'logo') {
     const e = d.de === 'entrega' ? (esId(d.trabajo) ? (await base().db.doc(ruta.entrega(ap, d.trabajo)).get()).data() : undefined) : (await base().db.doc(ruta.cfgPartes(ap)).get()).data(), archivo = d.de === 'entrega' ? e?.archivo : e?.logo;
     await miembroVe(s, ap, e?.documento === 'limpieza' ? 'limpieza' : 'vegetacion');
-    return { enlaces: archivo ? { [archivo]: almacen.enlace(claveArchivo(ap, archivo), d.de === 'entrega' ? 'application/pdf' : 'image/jpeg') } : {} };
+    return { enlaces: archivo ? { [archivo]: almacen.enlace(claveArchivo(ap, archivo, 'vegetacion'), d.de === 'entrega' ? 'application/pdf' : 'image/jpeg') } : {} };
   }
   if (!esId(d.trabajo)) throw new Fallo('datos', 'Trabajo no válido');
   const t = (await base().db.doc(ruta.trabajo(ap, d.trabajo)).get()).data() as Trabajo | undefined;
   if (!t) throw new Fallo('noexiste', 'Este trabajo no existe');
   await miembroVe(s, ap, t.modulo);
-  return { enlaces: Object.fromEntries(Object.values(t.fotos).filter((f) => !f.baja).map((f) => [f.archivo, almacen.enlace(claveArchivo(ap, f.archivo), f.tipo)])) };
+  return { enlaces: Object.fromEntries(Object.values(t.fotos).filter((f) => !f.baja).map((f) => [f.archivo, almacen.enlace(claveArchivo(ap, f.archivo, t.modulo), f.tipo)])) };
 }

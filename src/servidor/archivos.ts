@@ -3,9 +3,19 @@
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { TIPO_DE } from '../comun/albaranes.ts';
+import type { Modulo } from '../comun/permisos.ts';
 import { azar, firma, iguales } from './claves.ts';
 import { Fallo } from './respuesta.ts';
 
+/** Cada módulo, su carpeta. Limpieza va con vegetación, como en la app anterior. */
+export const CARPETAS: Record<Modulo, string> = { incidencias: 'incidencias', preventivos: 'preventivos', vegetacion: 'vegetacion', limpieza: 'vegetacion' };
+export function claveArchivo(ap: string, id: string, modulo: unknown): string {
+  const c = Object.hasOwn(CARPETAS, String(modulo)) && CARPETAS[modulo as Modulo];
+  if (!c) throw new Fallo('datos', 'Archivo no válido');
+  return `${c}/${ap}/${id}`;
+}
+/** Carpeta, aeropuerto y archivo. Nada más puede ser una clave. */
+export const CLAVE_ARCHIVO = /^(incidencias|preventivos|vegetacion)\/[A-Z]{3}\/[A-Za-z0-9_-]{1,64}$/;
 export interface Almacen {
   permiso(clave: string, tipo: string): Promise<{ url: string; campos: Record<string, string> }>;
   existe(clave: string, tipo: string): Promise<boolean>;
@@ -27,7 +37,7 @@ export const VIDA = 3600;
 export function almacenLocal(carpeta: string, clave: string): Almacen & { recibe(r: Request): Promise<void>; entrega(u: URL): Promise<Response> } {
   const f = (accion: string, c: string, tipo: string, exp: string) => firma(clave, ['archivo', accion, c, tipo, exp].join('|'));
   const donde = (c: string) => {
-    if (!/^[A-Za-z0-9_-]{1,40}\/[A-Za-z0-9_-]{1,64}$/.test(c)) throw new Fallo('datos', 'Archivo no válido');
+    if (!CLAVE_ARCHIVO.test(c)) throw new Fallo('datos', 'Archivo no válido');
     return join(carpeta, c);
   };
   const revisa = (accion: string, d: (k: string) => string) => {

@@ -11,6 +11,7 @@ import { PERFIL, type Miembro, type Modulo } from '../src/comun/permisos.ts';
 import { horizonte, nombreRegla, veces } from '../src/comun/series.ts';
 import type { Trabajo } from '../src/comun/tipos.ts';
 import type { Zona } from '../src/comun/vegetacion.ts';
+import { claveArchivo } from '../src/servidor/archivos.ts';
 import { base, ruta } from '../src/servidor/base.ts';
 import { cifra, guardaPin, huella } from '../src/servidor/claves.ts';
 import { guardaSerie } from '../src/servidor/preventivos.ts';
@@ -62,11 +63,11 @@ async function personas(D: Destino) {
 async function archivos(D: Destino, foto: FotoFija) {
   const { db, cfg } = base(), muestra = resolve(import.meta.dirname, 'migra/muestras'), POR: Record<string, string> = { 'image/jpeg': 'foto.jpg', 'image/png': 'foto.png', 'application/pdf': 'documento.pdf' }, propios: Record<string, string> = { 'plano-vegetacion.jpg': 'preventivos', 'aena-logo.png': 'vegetacion' };
   const l = [...D.archivos.values()];
-  for (const ap of Object.keys(MODULOS)) await mkdir(join(cfg.archivos, ap), { recursive: true });
   for (let i = 0; i < l.length; i += 400) {
     const w = db.batch();
     for (const a of l.slice(i, i + 400)) {
-      const de = propios[a.origen] ? join(foto.carpeta, propios[a.origen]!, a.origen) : POR[a.tipo] && join(muestra, POR[a.tipo]!), en = join(cfg.archivos, a.ap, a.id);
+      const de = propios[a.origen] ? join(foto.carpeta, propios[a.origen]!, a.origen) : POR[a.tipo] && join(muestra, POR[a.tipo]!), en = join(cfg.archivos, claveArchivo(a.ap, a.id, a.modulo));
+      await mkdir(join(en, '..'), { recursive: true });
       if (de) await copyFile(de, en); else await rm(en, { force: true });
       w.set(db.doc(ruta.archivo(a.ap, a.id)), { trabajo: a.trabajo, modulo: a.modulo, tipo: a.tipo, bytes: de ? (await readFile(de)).length : 0, por: 'origen', en: foto.en });
     }

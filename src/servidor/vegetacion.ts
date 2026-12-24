@@ -153,7 +153,7 @@ export async function guardaDatos(s: Sesion, d: D, almacen: Almacen) {
   const datos = Object.fromEntries((Object.keys(DATO) as (keyof typeof DATO)[]).map((k) => [k, txt(x.datos?.[k], 300, DATO[k])])), textos = Object.fromEntries((Object.keys(TEXTO) as (keyof typeof TEXTO)[]).map((k) => [k, txt(x.textos?.[k], 6000, TEXTO[k])]));
   const contactos = (Array.isArray(x.contactos) ? x.contactos : []).slice(0, 12).map((c) => ({ nombre: txt(c?.nombre, 80, 'Nombre'), cargo: txt(c?.cargo, 80, 'Cargo'), telefono: txt(c?.telefono, 30, 'Teléfono'), correo: txt(c?.correo, 120, 'Correo') })).filter((c) => Object.values(c).some(Boolean));
   const antes = (await db.doc(ruta.cfgPartes(ap)).get()).data() as CfgPartes | undefined;
-  if (x.logo && x.logo !== antes?.logo) await archivoPropio(s, ap, x.logo, 'logo-partes', 'image/jpeg', almacen);
+  if (x.logo && x.logo !== antes?.logo) await archivoPropio(s, ap, x.logo, 'logo-partes', 'image/jpeg', 'vegetacion', almacen);
   return db.runTransaction(async (tx) => {
     const r = db.doc(ruta.cfgPartes(ap)), v = (await tx.get(r)).data();
     if ((v?.version ?? 0) !== d.version) throw cambiado(v?.cambiado?.nombre);
@@ -178,7 +178,7 @@ export async function entrega(s: Sesion, d: D, almacen: Almacen) {
   if (!Object.hasOwn(DOCUMENTO, String(doc))) throw new Fallo('datos', 'Documento no válido');
   const { db, ap, f } = await entra(s, d, doc === 'limpieza' ? 'limpieza' : 'vegetacion'), id = d.id;
   if (!esId(id) || !/^20\d\d-\d\d$/.test(String(d.mes)) || !/^20\d\d-\d\d(-\d\d)?$/.test(String(d.periodo))) throw new Fallo('datos', 'Periodo no válido');
-  await archivoPropio(s, ap, d.archivo, id, 'application/pdf', almacen);
+  await archivoPropio(s, ap, d.archivo, id, 'application/pdf', 'vegetacion', almacen);
   await db.doc(ruta.entrega(ap, id)).create({ ...f, id, documento: doc, periodo: String(d.periodo), mes: String(d.mes), titulo: txt(d.titulo, 160, 'Nombre', true), archivo: String(d.archivo) } satisfies Entrega).catch((e) => { if ((e as { code?: number }).code !== 6) throw e; });
   return { hecho: true };
 }

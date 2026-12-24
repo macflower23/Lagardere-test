@@ -36,6 +36,6 @@ await ensayo({
     for (const d of altas(series)) await pide({ que: 'serie', d });
     const propios = archivos.filter((a) => !a.origen.startsWith('https://')), de: Record<string, string> = { 'plano-vegetacion.jpg': 'preventivos', 'aena-logo.png': 'vegetacion' };
     if (!process.argv.includes('--fotos')) return;
-    await deA(archivos, 4, async (a) => { const origen = propios.includes(a) ? `data:${a.tipo};base64,${(await readFile(join(foto.carpeta, de[a.origen]!, a.origen))).toString('base64')}` : a.origen; await pide({ que: 'archivo', ap: a.ap, id: a.id, tipo: a.tipo, origen }); });
+    await deA(archivos, 4, async (a) => { const origen = propios.includes(a) ? `data:${a.tipo};base64,${(await readFile(join(foto.carpeta, de[a.origen]!, a.origen))).toString('base64')}` : a.origen; await pide({ que: 'archivo', ap: a.ap, id: a.id, modulo: a.modulo, tipo: a.tipo, origen }); });
   },
 });
