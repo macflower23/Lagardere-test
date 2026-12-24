@@ -1,0 +1,87 @@
+import { aplica, ErrorOp, esId, type Operacion, type TipoOp } from '../comun/operaciones.ts';
+import { MODULO, puede, ve, type Miembro } from '../comun/permisos.ts';
+import type { Movimiento, Trabajo } from '../comun/tipos.ts';
+import { TIPOS, type Almacen } from './archivos.ts';
+import { base, ruta } from './base.ts';
+import { apVale } from './personas.ts';
+import { Fallo } from './respuesta.ts';
+import type { Sesion } from './sesion.ts';
+
+const claveArchivo = (ap: string, id: string) => `${ap}/${id}`;
+
+/** Comprueba, guarda y anota en una sola operación. Repetir un envío no cambia nada. */
+export async function opera(s: Sesion, op: Operacion, almacen: Almacen) {
+  const { db } = base(), ap = apVale(op?.ap);
+  if (!esId(op.id) || !esId(op.trabajo) || !op.datos || typeof op.datos !== 'object') throw new Fallo('datos', 'Operación no válida');
+  if (op.tipo === 'foto' && (!esId(op.datos.archivo) || !(await almacen.existe(claveArchivo(ap, op.datos.archivo))))) throw new Fallo('noexiste', 'La foto no ha llegado todavía');
+  try {
+    return await db.runTransaction(async (tx) => {
+      const hr = db.doc(ruta.historial(ap, op.id)), tr = db.doc(ruta.trabajo(ap, op.trabajo));
+      const [h, md, td] = await tx.getAll(hr, db.doc(ruta.miembro(ap, s.uid)), tr);
+      const miembro = (md!.data() as Miembro | undefined) ?? null, antes = (td!.data() as Trabajo | undefined) ?? null;
+      if (h!.exists) {
+        if (h!.data()!.por !== s.uid) throw new Fallo('datos', 'Operación no válida');
+        return { version: antes?.version ?? 0, numero: antes?.numero, repetida: true };
+      }
+      if (!miembro?.activo) throw new Fallo('permiso', 'Tu acceso está dado de baja');
+
+      const envio = structuredClone(op) as Operacion;
+      const tec = envio.tipo === 'crear' ? envio.datos.tecnicos : envio.tipo === 'editar' ? envio.datos.cambios?.tecnicos : undefined;
+      if (tec && typeof tec === 'object') {
+        const mod = envio.tipo === 'crear' ? envio.datos.modulo : antes?.modulo, ids = Object.keys(tec).filter(esId).slice(0, 12);
+        const ms = ids.length ? await tx.getAll(...ids.map((u) => db.doc(ruta.miembro(ap, u)))) : [];
+        ms.forEach((x, i) => {
+          const m = x.data() as Miembro | undefined, ya = antes?.tecnicos[ids[i]!];
+          if (!ya && !(mod && ve(m, mod) && puede(m, 'trabajar'))) throw new Fallo('datos', 'Esa persona no puede hacer este trabajo');
+          tec[ids[i]!] = m?.nombre ?? ya!;
+        });
+      }
+      if (envio.tipo === 'foto') {
+        const a = (await tx.get(db.doc(ruta.archivo(ap, envio.datos.archivo)))).data();
+        if (!a || a.trabajo !== op.trabajo || a.por !== s.uid || a.tipo !== envio.datos.tipo) throw new Fallo('datos', 'Esa foto no es de este trabajo');
+      }
+
+      const en = new Date().toISOString();
+      const { trabajo, cambios } = aplica(antes, envio, { uid: s.uid, nombre: miembro.nombre, miembro }, en);
+      if (!antes) {
+        const cr = db.doc(ruta.contador(ap)), n = ((await tx.get(cr)).data()?.[trabajo.modulo] ?? 0) + 1;
+        trabajo.numero = MODULO[trabajo.modulo].letra + String(n).padStart(trabajo.modulo === 'incidencias' ? 4 : 3, '0');
+        tx.set(cr, { [trabajo.modulo]: n }, { merge: true });
+      }
+      if (trabajo !== antes) tx.set(tr, trabajo);
+      if (cambios.length) {
+        const mov: Movimiento = { ...(trabajo !== antes && trabajo.cambiado), por: s.uid, nombre: miembro.nombre, en, id: op.id, trabajo: op.trabajo, modulo: trabajo.modulo, tipo: op.tipo satisfies TipoOp, cambios, reservado: false };
+        tx.set(hr, mov);
+      }
+      return { version: trabajo.version, numero: trabajo.numero };
+    });
+  } catch (e) {
+    if (e instanceof ErrorOp) throw new Fallo(e.codigo, e.message, e.conflictos.length ? { conflictos: e.conflictos } : {});
+    throw e;
+  }
+}
+
+async function miembroVe(s: Sesion, ap: string, modulo: unknown) {
+  const m = (await base().db.doc(ruta.miembro(ap, s.uid)).get()).data() as Miembro | undefined;
+  if (!m || !ve(m, modulo as Trabajo['modulo'])) throw new Fallo('permiso', 'No tienes acceso a este trabajo');
+  return m;
+}
+export async function permisoArchivo(s: Sesion, d: { ap?: unknown; id?: unknown; trabajo?: unknown; modulo?: unknown; tipo?: unknown; bytes?: unknown }, almacen: Almacen) {
+  const { db } = base(), ap = apVale(d.ap), t = TIPOS[String(d.tipo)];
+  if (!esId(d.id) || !esId(d.trabajo) || !t) throw new Fallo('datos', 'Archivo no válido');
+  if (typeof d.bytes !== 'number' || d.bytes <= 0 || d.bytes > t.max) throw new Fallo('datos', 'El archivo es demasiado grande');
+  if (!puede(await miembroVe(s, ap, d.modulo), 'trabajar')) throw new Fallo('permiso', 'No tienes permiso para subir archivos');
+  const ref = db.doc(ruta.archivo(ap, d.id)), ya = (await ref.get()).data();
+  if (ya && (ya.por !== s.uid || ya.trabajo !== d.trabajo)) throw new Fallo('datos', 'Archivo no válido');
+  if (!ya) await ref.set({ trabajo: d.trabajo, modulo: d.modulo, tipo: d.tipo, bytes: d.bytes, por: s.uid, en: new Date().toISOString() });
+  return almacen.permiso(claveArchivo(ap, d.id), String(d.tipo));
+}
+/** Direcciones para ver las fotos de un trabajo. Caducan en una hora. */
+export async function enlaces(s: Sesion, d: { ap?: unknown; trabajo?: unknown }, almacen: Almacen) {
+  const ap = apVale(d.ap);
+  if (!esId(d.trabajo)) throw new Fallo('datos', 'Trabajo no válido');
+  const t = (await base().db.doc(ruta.trabajo(ap, d.trabajo)).get()).data() as Trabajo | undefined;
+  if (!t) throw new Fallo('noexiste', 'Este trabajo no existe');
+  await miembroVe(s, ap, t.modulo);
+  return { enlaces: Object.fromEntries(Object.values(t.fotos).filter((f) => !f.baja).map((f) => [f.archivo, almacen.enlace(claveArchivo(ap, f.archivo), f.tipo)])) };
+}

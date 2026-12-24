@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+import { aplica, conPendientes, ErrorOp, falta, fotosDe, type Datos, type Operacion, type Quien, type TipoOp } from '../../src/comun/operaciones.ts';
+import { PERFIL, type Perfil } from '../../src/comun/permisos.ts';
+import type { Trabajo } from '../../src/comun/tipos.ts';
+
+const EN = '2026-12-24T10:00:00.000Z';
+let n = 0;
+const op = <T extends TipoOp>(tipo: T, datos: Datos[T], momento = EN) => ({ id: `op-${++n}-xx`, ap: 'VGO', trabajo: 'trab-1', tipo, datos, momento }) as unknown as Operacion;
+const q = (uid: string, perfil: Perfil = 'tecnico', modulos = ['incidencias', 'preventivos'] as Quien['miembro'] extends null ? never : ('incidencias' | 'preventivos')[]): Quien =>
+  ({ uid, nombre: uid, miembro: { nombre: uid, perfil, activo: true, modulos, permisos: PERFIL[perfil].permisos } });
+const ANA = q('ana'), BLAS = q('blas'), JEFE = q('jefe', 'jefe'), VISOR = q('visor', 'visor');
+const nuevo = (c: Partial<Datos['crear']> = {}): Trabajo => aplica(null, op('crear', { modulo: 'incidencias', titulo: 'Grifo', descripcion: '', lugar: 'Aseo', zona: '', categoria: '', previsto: '2026-12-24', hora: '', tecnicos: {}, ...c }), JEFE, EN).trabajo;
+const pasa = (t: Trabajo, ...l: [Operacion, Quien][]) => l.reduce((a, [o, w]) => aplica(a, o, w, EN).trabajo, t);
+const falla = (f: () => unknown): ErrorOp => { try { f(); } catch (e) { return e as ErrorOp; } throw new Error('tenía que fallar'); };
+const foto = (id = 'foto-1') => op('foto', { foto: id, archivo: `ar-${id}`, tipo: 'image/jpeg' });
+
+describe('trabajar a la vez sin pisarse', () => {
+  it('fotos, mensajes y medidas de dos personas se conservan', () => {
+    const t = pasa(nuevo({ campos: [{ id: 'temp', nombre: 'Temperatura', unidad: '°C' }, { id: 'pres', nombre: 'Presión', unidad: 'bar' }] }),
+      [foto('foto-a'), ANA], [foto('foto-b'), BLAS], [op('comentar', { comentario: 'com-1', texto: 'Uno' }), ANA], [op('comentar', { comentario: 'com-2', texto: 'Dos' }), BLAS],
+      [op('medir', { campo: 'temp', valor: 55, antes: null }), ANA], [op('medir', { campo: 'pres', valor: 3.2, antes: null }), BLAS]);
+    expect(fotosDe(t)).toHaveLength(2);
+    expect(Object.keys(t.comentarios)).toEqual(['com-1', 'com-2']);
+    expect([t.medidas.temp!.valor, t.medidas.pres!.valor]).toEqual([55, 3.2]);
+  });
+  it('campos distintos: valen los dos cambios', () => {
+    const t = nuevo(), a = op('editar', { cambios: { lugar: 'Puerta 4' }, antes: { lugar: 'Aseo' } }), b = op('editar', { cambios: { titulo: 'Grifo roto' }, antes: { titulo: 'Grifo' } });
+    expect(pasa(t, [a, JEFE], [b, JEFE])).toMatchObject({ lugar: 'Puerta 4', titulo: 'Grifo roto' });
+  });
+  it('el mismo campo: no se pisa y se enseñan los dos valores', () => {
+    const t = pasa(nuevo(), [op('editar', { cambios: { lugar: 'Puerta 4' }, antes: { lugar: 'Aseo' } }), JEFE]);
+    const e = falla(() => pasa(t, [op('editar', { cambios: { lugar: 'Puerta 5' }, antes: { lugar: 'Aseo' } }), q('otra', 'oficina')]));
+    expect(e.codigo).toBe('conflicto');
+    expect(e.conflictos[0]).toMatchObject({ campo: 'lugar', actual: 'Puerta 4', mio: 'Puerta 5', por: 'jefe' });
+  });
+  it('la misma medida con otro valor: avisa', () => {
+    const t = pasa(nuevo({ campos: [{ id: 'temp', nombre: 'Temperatura', unidad: '°C' }] }), [op('medir', { campo: 'temp', valor: 55, antes: null }), ANA]);
+    expect(falla(() => pasa(t, [op('medir', { campo: 'temp', valor: 56, antes: null }), BLAS])).codigo).toBe('conflicto');
+    expect(pasa(t, [op('medir', { campo: 'temp', valor: 56, antes: 55 }), BLAS]).medidas.temp!.valor).toBe(56);
+  });
+  it('completar dos veces: queda la primera y la segunda va al historial', () => {
+    const t = pasa(nuevo(), [foto(), ANA], [op('completar', {}), ANA]), r = aplica(t, op('completar', {}), BLAS, EN);
+    expect(r.trabajo).toBe(t);
+    expect(r.trabajo.completado!.nombre).toBe('ana');
+    expect(r.cambios[0]!.despues).toBe('blas');
+  });
+  it('repetir una foto o un mensaje no lo duplica', () => { const f = foto(), t = pasa(nuevo(), [f, ANA]); expect(aplica(t, f, ANA, EN)).toEqual({ trabajo: t, cambios: [] }); });
+});
+
+describe('completar', () => {
+  it('pide foto o motivo, comprobaciones y medidas, en ese orden', () => {
+    let t = nuevo({ modulo: 'preventivos', comprobaciones: [{ id: 'pila', texto: 'Pilas' }], campos: [{ id: 'temp', nombre: 'Temperatura', unidad: '°C', min: 50 }] });
+    expect(falta(t)?.que).toBe('foto');
+    expect(falla(() => pasa(t, [op('completar', {}), ANA])).message).toMatch(/foto/);
+    t = pasa(t, [op('sinFoto', { motivo: 'Sin luz' }), ANA]);
+    expect(falta(t)).toEqual({ que: 'comprobar', n: 1 });
+    t = pasa(t, [op('comprobar', { comprobacion: 'pila', valor: 'mal' }), ANA]);
+    expect(falta(t)?.que).toBe('medir');
+    expect(falla(() => pasa(t, [op('medir', { campo: 'temp', valor: 46.7, antes: null }), ANA])).message).toMatch(/motivo/);
+    t = pasa(t, [op('medir', { campo: 'temp', valor: 46.7, motivo: 'Caldera en rearme', antes: null }), ANA]);
+    expect(falta(t)).toBeNull();
+    t = pasa(t, [op('completar', {}), ANA]);
+    expect(t).toMatchObject({ estado: 'completado', abierto: false, cerrado: '2026-12-24' });
+  });
+  it('hecho sin cobertura: vale el día en que se hizo, no el del envío', () => {
+    const t = pasa(nuevo(), [foto(), ANA]), r = aplica(t, op('completar', {}, '2026-12-22T09:00:00.000Z'), ANA, EN).trabajo;
+    expect(r.completado).toMatchObject({ dia: '2026-12-22', movil: '2026-12-22T09:00:00.000Z', en: EN });
+  });
+  it('un reloj adelantado o disparatado no decide la fecha', () => {
+    const t = pasa(nuevo(), [foto(), ANA]);
+    for (const m of ['2027-05-01T00:00:00Z', '2020-01-01T00:00:00Z']) expect(aplica(t, op('completar', {}, m), ANA, EN).trabajo.completado!.dia).toBe('2026-12-24');
+  });
+  it('deshacer: quien lo completó, el mismo día', () => {
+    const t = pasa(nuevo(), [foto(), ANA], [op('completar', {}), ANA]), re = (m = EN) => op('reabrir', { motivo: 'Deshacer' }, m);
+    const r = pasa(t, [re(), ANA]);
+    expect(r).toMatchObject({ estado: 'previsto', abierto: true });
+    expect(r.completado ?? r.cerrado).toBeUndefined();
+    expect(falla(() => pasa(t, [re(), BLAS])).codigo).toBe('permiso');
+    expect(falla(() => aplica(t, re('2026-12-25T10:00:00Z'), ANA, '2026-12-25T10:00:00Z')).codigo).toBe('permiso');
+    expect(pasa(t, [re(), JEFE]).abierto).toBe(true);
+  });
+  it('completado, ya no cambia de estado ni de medida', () => { const t = pasa(nuevo(), [foto(), ANA], [op('completar', {}), ANA]); expect(falla(() => pasa(t, [op('estado', { estado: 'curso', antes: 'previsto' }), BLAS])).message).toMatch(/ana/); });
+});
+
+describe('permisos en cada operación', () => {
+  it('quien solo mira no cambia nada', () => { for (const o of [foto(), op('completar', {}), op('comentar', { comentario: 'com-1', texto: 'x' }), op('estado', { estado: 'curso', antes: 'previsto' })]) expect(falla(() => pasa(nuevo(), [o, VISOR])).codigo).toBe('permiso'); });
+  it('el técnico no planifica, pero sí avisa', () => {
+    expect(falla(() => pasa(nuevo(), [op('editar', { cambios: { titulo: 'X' }, antes: { titulo: 'Grifo' } }), ANA])).codigo).toBe('permiso');
+    expect(falla(() => pasa(nuevo(), [op('baja', { motivo: 'x' }), ANA])).codigo).toBe('permiso');
+    const crea = (modulo: 'incidencias' | 'preventivos', tecnicos = {}) => aplica(null, op('crear', { modulo, titulo: 'Fuga', descripcion: '', lugar: '', zona: '', categoria: '', previsto: '2026-12-24', hora: '', tecnicos }), ANA, EN);
+    expect(crea('incidencias').trabajo.creado.por).toBe('ana');
+    expect(falla(() => crea('preventivos')).codigo).toBe('permiso');
+    expect(falla(() => crea('incidencias', { blas: 'Blas' })).codigo).toBe('permiso');
+  });
+  it('sin el módulo, ni se toca', () => expect(falla(() => pasa(nuevo({ modulo: 'preventivos' }), [foto(), q('eva', 'tecnico', ['incidencias'])])).codigo).toBe('permiso'));
+  it('cada cual borra lo suyo; la oficina, todo', () => {
+    const t = pasa(nuevo(), [foto(), ANA], [op('comentar', { comentario: 'com-1', texto: 'Hola' }), ANA]);
+    expect(falla(() => pasa(t, [op('quitarFoto', { foto: 'foto-1' }), BLAS])).codigo).toBe('permiso');
+    expect(falla(() => pasa(t, [op('borrarComentario', { comentario: 'com-1' }), BLAS])).codigo).toBe('permiso');
+    const r = pasa(t, [op('quitarFoto', { foto: 'foto-1' }), JEFE], [op('borrarComentario', { comentario: 'com-1' }), JEFE]);
+    expect(fotosDe(r)).toHaveLength(0);
+    expect(r.comentarios['com-1']!.texto).toBe('Hola'); // sigue guardado, con quién lo quitó
+    expect(r.comentarios['com-1']!.baja!.por).toBe('jefe');
+  });
+});
+
+describe('datos que llegan mal', () => {
+  it('se rechazan sin romper nada', () => {
+    const t = nuevo();
+    const malas: Operacion[] = [op('editar', { cambios: { previsto: '2026-02-30' }, antes: { previsto: t.previsto } }), op('editar', { cambios: { estado: 'completado' } as never, antes: {} }), op('editar', { cambios: { titulo: ' ' }, antes: { titulo: 'Grifo' } }),
+      op('editar', { cambios: { titulo: 'x'.repeat(500) }, antes: { titulo: 'Grifo' } }), op('estado', { estado: 'completado' as never, antes: 'previsto' }), op('estado', { estado: 'noaplica', antes: 'previsto' }), op('comentar', { comentario: 'com-1', texto: '  ' }), op('comentar', { comentario: '__proto__' as string, texto: 'x' }),
+      op('foto', { foto: 'foto-1', archivo: 'ar-1x', tipo: 'text/html' }), op('medir', { campo: 'nada', valor: 1, antes: null }), op('inventada' as never, {} as never)];
+    for (const o of malas) { const e = falla(() => aplica(t, o, JEFE, EN)); expect(e, JSON.stringify(o.datos)).toBeInstanceOf(ErrorOp); }
+  });
+});
+
+describe('lo pendiente se ve encima', () => {
+  it('aplica en orden y salta lo que ya no encaja', () => {
+    const t = nuevo(), r = conPendientes(t, [foto(), op('editar', { cambios: { titulo: 'X' }, antes: { titulo: 'Grifo' } }), op('completar', {})], ANA)!;
+    expect(r).toMatchObject({ titulo: 'Grifo', estado: 'completado' });
+    expect(t.estado).toBe('previsto');
+  });
+});

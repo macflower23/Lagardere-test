@@ -1,0 +1,11 @@
+{
+  "indexes": [
+    { "collectionGroup": "trabajos", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "modulo", "order": "ASCENDING" }, { "fieldPath": "abierto", "order": "ASCENDING" }, { "fieldPath": "previsto", "order": "ASCENDING" } ] },
+    { "collectionGroup": "trabajos", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "modulo", "order": "ASCENDING" }, { "fieldPath": "cerrado", "order": "ASCENDING" } ] },
+    { "collectionGroup": "historial", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "trabajo", "order": "ASCENDING" }, { "fieldPath": "modulo", "order": "ASCENDING" }, { "fieldPath": "reservado", "order": "ASCENDING" }, { "fieldPath": "en", "order": "DESCENDING" } ] }
+  ],
+  "fieldOverrides": []
+}

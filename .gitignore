@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.netlify/
+.local/
+*.log
+.env*
+!.env.ejemplo
+# Nunca en git: copias, datos reales, firmas, claves ni informes de obra
+copias/
+backup*
+*.xlsx
+*.ods
+*serviceAccount*.json
+*-credenciales.json

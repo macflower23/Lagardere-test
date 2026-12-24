@@ -1,0 +1,63 @@
+import { almacenLocal, type Almacen } from './archivos.ts';
+import { base } from './base.ts';
+import * as personas from './personas.ts';
+import { Fallo, json } from './respuesta.ts';
+import * as sesion from './sesion.ts';
+import * as trabajos from './trabajos.ts';
+
+type Cuerpo = Record<string, never>;
+let local: ReturnType<typeof almacenLocal> | undefined;
+function almacen(): Almacen {
+  const { cfg } = base();
+  if (cfg.entorno !== 'local') throw new Fallo('servicio', 'El almacén de fotos de este entorno se conecta en la fase 4');
+  return (local ??= almacenLocal(cfg.archivos, cfg.clave));
+}
+const ABIERTAS: Record<string, (d: Cuerpo) => Promise<unknown>> = {
+  entrar: sesion.entrar,
+  'invitacion/ver': sesion.veInvitacion,
+  'invitacion/aceptar': sesion.aceptaInvitacion,
+  solicitud: personas.solicita,
+};
+const CON_SESION: Record<string, (s: sesion.Sesion, d: Cuerpo) => Promise<unknown>> = {
+  operacion: (s, d) => trabajos.opera(s, (d as { op: never }).op, almacen()),
+  'archivo/permiso': (s, d) => trabajos.permisoArchivo(s, d, almacen()),
+  'archivo/enlaces': (s, d) => trabajos.enlaces(s, d, almacen()),
+  'segundo/preparar': (s) => sesion.preparaSegundo(s),
+  'segundo/confirmar': sesion.confirmaSegundo,
+  'persona/lista': personas.lista,
+  'persona/guardar': personas.guarda,
+  'persona/invitar': personas.reinvita,
+  'persona/baja': personas.baja,
+  'aeropuerto/guardar': personas.guardaAeropuerto,
+  'solicitud/descartar': personas.descartaSolicitud,
+};
+async function cuerpo(r: Request): Promise<Cuerpo> {
+  const t = await r.text();
+  if (t.length > 200_000) throw new Fallo('datos', 'Demasiados datos');
+  try {
+    const d = JSON.parse(t || '{}');
+    if (d && typeof d === 'object' && !Array.isArray(d)) return d;
+  } catch { /* se responde abajo */ }
+  throw new Fallo('datos', 'No se entiende la petición');
+}
+
+export default async function api(r: Request): Promise<Response> {
+  try {
+    const u = new URL(r.url), que = u.pathname.replace(/^\/api\//, '');
+    if (que === 'archivo/local' && base().cfg.entorno === 'local') {
+      almacen();
+      if (r.method === 'GET') return await local!.entrega(u);
+      if (r.method === 'POST') { await local!.recibe(r); return json({ hecho: true }); }
+    }
+    if (r.method !== 'POST') return json({ error: 'datos', mensaje: 'Método no admitido' }, 405);
+    if (Object.hasOwn(ABIERTAS, que)) return json(await ABIERTAS[que]!(await cuerpo(r)));
+    if (!Object.hasOwn(CON_SESION, que)) throw new Fallo('noexiste', 'Esa función no existe');
+    const s = await sesion.identifica(r);
+    return json(await CON_SESION[que]!(s, await cuerpo(r)));
+  } catch (e) {
+    if (e instanceof Fallo) return e.respuesta();
+    // Sin datos personales en el registro: solo el tipo de fallo.
+    console.error('fallo', (e as { code?: unknown }).code ?? '', (e as Error).stack ?? e);
+    return new Fallo('servicio', 'El servicio no responde. Se volverá a intentar').respuesta();
+  }
+}

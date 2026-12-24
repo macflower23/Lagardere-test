@@ -1,0 +1,35 @@
+{
+  "name": "saidres",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "emuladores": "npx -y firebase-tools@13 emulators:start --project demo-saidres",
+    "local": "node herramientas/local.ts",
+    "semilla": "node herramientas/semilla.ts",
+    "tipos": "tsc --noEmit",
+    "compilar": "tsc --noEmit && vite build",
+    "pruebas": "vitest run --project unidad",
+    "pruebas:servidor": "vitest run --project servidor"
+  },
+  "dependencies": {
+    "firebase": "^13.5.1",
+    "firebase-admin": "^14.7.0",
+    "qrcode-generator": "^2.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

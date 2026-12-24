@@ -1,0 +1,35 @@
+rules_version = '2';
+// Desde el navegador solo se lee. Todo lo que escribe pasa por el servidor, que
+// comprueba el permiso y deja historial. Lo que no aparece aquí está cerrado.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function dentro() { return request.auth != null; }
+
+    match /personas/{uid} {
+      allow get: if dentro() && request.auth.uid == uid;
+    }
+
+    match /aeropuertos/{ap} {
+      function ficha() { return get(/databases/$(db)/documents/aeropuertos/$(ap)/miembros/$(request.auth.uid)).data; }
+      function miembro() { return dentro() && ficha().activo == true; }
+      function ve(modulo) { return miembro() && modulo in ficha().modulos; }
+      function puede(permiso) { return miembro() && permiso in ficha().permisos; }
+
+      allow get: if miembro();
+
+      match /miembros/{uid} {
+        allow get: if dentro() && request.auth.uid == uid;
+        allow list: if miembro();
+      }
+      match /trabajos/{id} {
+        allow read: if ve(resource.data.modulo);
+      }
+      match /historial/{id} {
+        allow read: if ve(resource.data.modulo) && (resource.data.reservado == false || puede('importes'));
+      }
+      match /importes/{id} {
+        allow read: if puede('importes');
+      }
+    }
+  }
+}
