@@ -8,6 +8,7 @@
   },
   "scripts": {
     "emuladores": "npx -y firebase-tools@13 emulators:start --project demo-saidres",
+    "emuladores:pruebas": "npx -y firebase-tools@13 emulators:start --project demo-saidres --config firebase.pruebas.json",
     "local": "node herramientas/local.ts",
     "semilla": "node herramientas/semilla.ts",
     "tipos": "tsc --noEmit",

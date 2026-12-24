@@ -1,4 +1,4 @@
-import '../../herramientas/entorno-local.ts';
+import { PUERTO } from '../../herramientas/entorno-local.ts';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, signInWithCustomToken, signInWithEmailAndPassword } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore';
@@ -17,8 +17,8 @@ export interface Cliente { app: FirebaseApp; db: Firestore; uid: string; token: 
 /** Entra como lo haría el navegador: PIN en el móvil o correo en la oficina. */
 export async function entra(uid: string): Promise<Cliente> {
   const app = initializeApp({ projectId: 'demo-saidres', apiKey: 'demo' }, `c${++n}`), auth = getAuth(app), db = getFirestore(app);
-  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-  connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  connectAuthEmulator(auth, `http://127.0.0.1:${PUERTO.cuentas}`, { disableWarnings: true });
+  connectFirestoreEmulator(db, '127.0.0.1', PUERTO.datos);
   if (['jefe', 'oficina', 'visor'].includes(uid)) await signInWithEmailAndPassword(auth, `${uid}@ejemplo.test`, CLAVE);
   else await signInWithCustomToken(auth, (await pide('entrar', { uid, pin: PIN, dispositivo: DISPOSITIVO })).d.token);
   const token = () => auth.currentUser!.getIdToken();
