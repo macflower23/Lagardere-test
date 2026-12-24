@@ -91,9 +91,10 @@ export class Pliego {
     for (const l of this.parte(t, this.ancho - 16, s, o.b)) { this.cabe(s + 4); this.texto(l, { ...o, x: this.m + 8, y: this.y - s }); this.y -= s + 4; }
     this.y -= 4;
   }
-  tabla(cols: Col[], filas: Celda[][], { t = 9, min = 20 }: { t?: number; min?: number } = {}) {
+  tabla(cols: Col[], filas: Celda[][], { t = 9, min = 20, sinCab = false }: { t?: number; min?: number; sinCab?: boolean } = {}) {
     const total = cols.reduce((s, c) => s + c.w, 0), W = cols.map((c) => (c.w / total) * this.ancho), X = W.map((_, i) => this.m + W.slice(0, i).reduce((a, b) => a + b, 0));
     const cab = () => {
+      if (sinCab) return;
       cols.forEach((c, i) => this.texto(c.t, { x: X[i]! + 6, w: W[i]! - 12, y: this.y - 13, t: t - 0.5, b: true, c: GRIS, der: !!c.der, centro: !!c.centro }));
       this.y -= 18;
       this.p.drawLine({ start: { x: this.m, y: this.y }, end: { x: this.m + this.ancho, y: this.y }, thickness: 0.75, color: rgb(...GRIS) });
@@ -117,6 +118,34 @@ export class Pliego {
       this.p.drawLine({ start: { x: this.m, y: this.y }, end: { x: this.m + this.ancho, y: this.y }, thickness: 0.5, color: rgb(...RAYA) });
     }
     this.y -= 14;
+  }
+  /** Fotos de tres en tres, enteras y con su pie. */
+  fotos(l: { im: PDFImage; pie: string }[]) {
+    const n = 3, g = 10, w = (this.ancho - g * (n - 1)) / n, h = w * 0.75;
+    for (let i = 0; i < l.length; i += n) {
+      this.cabe(h + 22);
+      l.slice(i, i + n).forEach(({ im, pie }, k) => {
+        const x = this.m + k * (w + g), e = Math.min(w / im.width, h / im.height);
+        this.caja(x, this.y - h, w, h, SUAVE);
+        this.p.drawImage(im, { x: x + (w - im.width * e) / 2, y: this.y - h + (h - im.height * e) / 2, width: im.width * e, height: im.height * e });
+        this.texto(this.parte(pie, w, 8)[0]!, { x, w, y: this.y - h - 11, t: 8, c: GRIS, centro: true });
+      });
+      this.y -= h + 22;
+    }
+    this.y -= 6;
+  }
+  /** Una barra por línea, con su nombre, su detalle y su cifra. */
+  barras(l: { t: string; sub: string; n: number; texto: string }[]) {
+    const max = Math.max(1, ...l.map((x) => x.n)), wt = this.ancho * 0.5, wb = this.ancho * 0.4;
+    for (const x of l) {
+      this.cabe(34);
+      this.texto(this.parte(x.t, wt - 12, 9, true)[0]!, { x: this.m + 6, y: this.y - 13, t: 9, b: true });
+      this.texto(this.parte(x.sub, wt - 12, 8)[0]!, { x: this.m + 6, y: this.y - 25, t: 8, c: GRIS });
+      this.caja(this.m + wt, this.y - 23, Math.max(2, (x.n / max) * wb), 12, VERDE);
+      this.texto(x.texto, { x: this.m, w: this.ancho - 6, y: this.y - 21, t: 10, b: true, der: true });
+      this.y -= 32;
+    }
+    this.y -= 8;
   }
   async guarda(): Promise<Uint8Array> {
     const l = this.#d.getPages();

@@ -3,7 +3,8 @@
 import { diaDe, enCorto, esDia, esHora, nombreMes, type Dia } from './fechas.ts';
 import { numero } from './dinero.ts';
 import { MODULOS, puede, ve, type Miembro, type Modulo, type Permiso } from './permisos.ts';
-import type { Autoria, CampoMedida, Comprobacion, Estado, Trabajo } from './tipos.ts';
+import { CLASES, COLORES, claveR, conNa, fueraDeLimite, responde, type Bloque, type Plantilla, type Respuesta } from './fichas.ts';
+import type { Autoria, Estado, Trabajo } from './tipos.ts';
 
 export type Editable = Pick<Trabajo, 'titulo' | 'descripcion' | 'lugar' | 'zona' | 'categoria' | 'previsto' | 'hora' | 'tecnicos' | 'aviso' | 'maximo' | 'menor' | 'pedido'>;
 export type Parte = Pick<Trabajo, 'horaInicio' | 'horaFin' | 'informe'>;
@@ -11,7 +12,7 @@ export type EstadoAMano = Exclude<Estado, 'completado'>;
 
 type OpcionalAlCrear = 'aviso' | 'maximo' | 'menor' | 'pedido';
 export interface Datos {
-  crear: Omit<Editable, OpcionalAlCrear> & Partial<Pick<Editable, OpcionalAlCrear>> & { modulo: Modulo; campos?: CampoMedida[]; comprobaciones?: Comprobacion[] };
+  crear: Omit<Editable, OpcionalAlCrear> & Partial<Pick<Editable, OpcionalAlCrear>> & { modulo: Modulo; tipo?: string; tipoVersion?: number; ficha?: Pick<Plantilla, 'bloques' | 'importante' | 'herramienta' | 'color' | 'fotoOpcional'>; aposta?: boolean };
   editar: { cambios: Partial<Editable>; antes: Partial<Editable> };
   estado: { estado: EstadoAMano; motivo?: string; antes: Estado };
   completar: Record<string, never>;
@@ -21,13 +22,13 @@ export interface Datos {
   comentar: { comentario: string; texto: string; menciones?: string[] };
   parte: { cambios: Partial<Parte>; antes: Partial<Parte> };
   /** Apuntar material gastado. Cantidad null lo quita. */
-  gastar: { gasto: string; nombre: string; cantidad: number | null; material?: string };
+  gastar: { gasto: string; nombre: string; cantidad: number | null; material?: string; lugar?: string };
   borrarComentario: { comentario: string };
-  foto: { foto: string; archivo: string; tipo: string; ancho?: number; alto?: number };
+  foto: { foto: string; archivo: string; tipo: string; ancho?: number; alto?: number; bloque?: string };
   quitarFoto: { foto: string };
   sinFoto: { motivo: string };
-  medir: { campo: string; valor: number; motivo?: string; antes: number | null };
-  comprobar: { comprobacion: string; valor: 'bien' | 'mal' | null };
+  /** Contestar un punto de la ficha. `valor` null lo deja sin contestar. */
+  responder: { bloque: string; valor: number | string | null; na?: boolean; motivo?: string; donde?: string; antes: number | string | null };
   baja: { motivo: string };
   recuperar: Record<string, never>;
 }
@@ -91,28 +92,43 @@ function editable<K extends keyof Editable>(k: K, v: unknown): Editable[K] {
 }
 export const EDITABLES = Object.keys(NOMBRE_CAMPO) as (keyof Editable)[];
 
-function campos(v: unknown): CampoMedida[] {
+const OPCIONES_MAX = 60;
+/** Comprueba la ficha de un tipo y la deja limpia, sin nada que no toque a cada clase de bloque. */
+export function leeBloques(v: unknown): Bloque[] {
   if (v === undefined) return [];
-  if (!Array.isArray(v) || v.length > 60) return no('datos', 'Medidas no válidas');
-  return v.map((c: CampoMedida) => {
-    const lim = [c?.min, c?.max].filter((x) => x !== undefined);
-    if (!esId(c?.id) || !lim.every(Number.isFinite) || (c.min !== undefined && c.max !== undefined && c.min > c.max)) return no('datos', 'Medidas no válidas');
-    return { id: c.id, nombre: texto(c.nombre, 80, 'Medida', true), unidad: texto(c.unidad, 12, 'Unidad'), ...(c.min !== undefined && { min: c.min }), ...(c.max !== undefined && { max: c.max }) };
+  if (!Array.isArray(v) || v.length > 120) return no('datos', 'La ficha no es válida');
+  const ids = new Set<string>();
+  return v.map((b: Bloque) => {
+    if (!esId(b?.id) || ids.has(b.id) || !CLASES.includes(b.clase)) return no('datos', 'La ficha no es válida');
+    ids.add(b.id);
+    const l = { ...b }, t = texto(l.texto, l.clase === 'texto' ? 2000 : 200, 'Nombre del bloque', !['imagen', 'foto', 'material'].includes(l.clase));
+    const lista = (x: unknown, que: string) => { if (!Array.isArray(x) || x.length > OPCIONES_MAX) return no('datos', `${que}: máximo ${OPCIONES_MAX}`); return x.map((y) => texto(y, 120, que)).filter(Boolean); };
+    const o: Bloque = { id: l.id, clase: l.clase, texto: t };
+    if (l.ayuda) o.ayuda = texto(l.ayuda, 160, 'Ayuda');
+    if (l.opcional) o.opcional = true;
+    if (l.oculto) o.oculto = true;
+    if (l.clase === 'numero') {
+      o.unidad = texto(l.unidad, 12, 'Unidad');
+      for (const k of ['min', 'max'] as const) if (l[k] !== undefined && l[k] !== null) o[k] = typeof l[k] === 'number' && Number.isFinite(l[k]) ? l[k] : no('datos', `${t}: el límite no es un número`);
+      if (o.min !== undefined && o.max !== undefined && o.min > o.max) return no('datos', `${t}: el mínimo es mayor que el máximo`);
+      if (l.riesgo) o.riesgo = true;
+    }
+    if (l.clase === 'sino') { if (l.donde) o.donde = true; if (l.malo === 'si' || l.malo === 'no') o.malo = l.malo; }
+    if (l.clase === 'elige') { o.opciones = lista(l.opciones, 'Opciones'); if (o.opciones.length < 2) return no('datos', `${t}: pon al menos dos opciones`); }
+    if (l.clase === 'material') { o.lugares = lista(l.lugares ?? [], 'Ubicaciones'); o.opciones = lista(l.opciones ?? [], 'Materiales'); }
+    if (l.clase === 'imagen') {
+      if (l.archivo) o.archivo = esId(l.archivo) ? l.archivo : no('datos', 'Imagen no válida');
+      if (l.tabla) { if (!Array.isArray(l.tabla) || l.tabla.length > 80) return no('datos', 'Tabla del plano: máximo 80 filas'); o.tabla = l.tabla.map((f) => ({ a: texto(f?.a, 30, 'Código'), b: texto(f?.b, 120, 'Nombre') })).filter((f) => f.a || f.b); }
+    }
+    return o;
   });
-}
-function comprobaciones(v: unknown): Comprobacion[] {
-  if (v === undefined) return [];
-  if (!Array.isArray(v) || v.length > 100) return no('datos', 'Comprobaciones no válidas');
-  return v.map((c: Comprobacion) => (esId(c?.id) ? { id: c.id, texto: texto(c.texto, 200, 'Comprobación', true) } : no('datos', 'Comprobaciones no válidas')));
 }
 
 /* ---------- Consultas sobre un trabajo ---------- */
-export const fueraDeLimite = (c: CampoMedida, v: number): 'bajo' | 'alto' | null =>
-  c.min !== undefined && v < c.min ? 'bajo' : c.max !== undefined && v > c.max ? 'alto' : null;
 export const fotosDe = (t: Trabajo) => Object.entries(t.fotos).filter(([, f]) => !f.baja).sort(([, a], [, b]) => a.en.localeCompare(b.en));
 export const comentariosDe = (t: Trabajo) => Object.entries(t.comentarios).filter(([, c]) => !c.baja).sort(([, a], [, b]) => a.en.localeCompare(b.en));
 export const gastosDe = (t: Trabajo) => Object.entries(t.materiales).filter(([, g]) => !g.baja).sort(([, a], [, b]) => a.en.localeCompare(b.en));
-export const estaFuera = (t: Trabajo): boolean => t.campos.some((c) => { const m = t.medidas[c.id]; return !!m && !!fueraDeLimite(c, m.valor); });
+export const estaFuera = (t: Trabajo): boolean => t.bloques.some((b) => b.clase === 'numero' && !!fueraDeLimite(b, t.respuestas[b.id]?.valor));
 export const estaAtrasado = (t: Trabajo, hoy: Dia): boolean => t.abierto && t.previsto < hoy;
 
 /** Se cobra por un importe aprobado y no por el material gastado. */
@@ -128,20 +144,22 @@ export function minutos(inicio: string, fin: string): number | null {
 }
 
 /** Qué falta para poder completar, en el orden en que se hace. */
-export type Falta = { que: 'foto' } | { que: 'comprobar'; n: number } | { que: 'medir'; campo: CampoMedida };
+export type Falta = { que: 'foto'; bloque?: Bloque } | { que: 'responder'; bloque: Bloque; n: number };
+export const visibles = (t: Pick<Trabajo, 'bloques'>) => t.bloques.filter((b) => !b.oculto);
 export function falta(t: Trabajo): Falta | null {
-  if (!fotosDe(t).length && !t.sinFoto) return { que: 'foto' };
-  const n = t.comprobaciones.filter((c) => !t.resultados[c.id]).length;
-  if (n) return { que: 'comprobar', n };
-  const campo = t.campos.find((c) => !t.medidas[c.id]);
-  return campo ? { que: 'medir', campo } : null;
+  const fotos = fotosDe(t), V = visibles(t), pideFoto = !t.sinFoto && !t.fotoOpcional && !fotos.length;
+  // Si la ficha dice dónde va cada foto, se sigue su orden; si no, la foto va primero.
+  if (pideFoto && !V.some((b) => b.clase === 'foto')) return { que: 'foto' };
+  const l = V.filter((b) => !b.opcional && (b.clase === 'foto' ? !t.sinFoto && !fotos.some(([, f]) => f.bloque === b.id) : responde(b) && !t.respuestas[b.id])), b = l[0];
+  if (b) return b.clase === 'foto' ? { que: 'foto', bloque: b } : { que: 'responder', bloque: b, n: l.length };
+  return pideFoto ? { que: 'foto' } : null;
 }
 
 /* ---------- Permisos ---------- */
 const PERMISO_OP: Record<TipoOp, Permiso> = {
   crear: 'planificar', editar: 'planificar', baja: 'planificar', recuperar: 'planificar', reabrir: 'planificar', resuelto: 'planificar',
   estado: 'trabajar', completar: 'trabajar', comentar: 'trabajar', borrarComentario: 'trabajar', foto: 'trabajar',
-  quitarFoto: 'trabajar', sinFoto: 'trabajar', medir: 'trabajar', comprobar: 'trabajar', parte: 'trabajar', gastar: 'trabajar',
+  quitarFoto: 'trabajar', sinFoto: 'trabajar', responder: 'trabajar', parte: 'trabajar', gastar: 'trabajar',
 };
 /** Un técnico puede avisar de algo nuevo, pero no planificar preventivos ni limpiezas. */
 const AVISABLES: readonly Modulo[] = ['incidencias', 'vegetacion'];
@@ -151,13 +169,23 @@ export function puedeOperar(m: Miembro | null, uid: string, op: Operacion, t: Tr
   if (!mod || !ve(m, mod)) return false;
   if (puede(m, PERMISO_OP[op.tipo])) return true;
   if (!puede(m, 'trabajar')) return false;
-  if (op.tipo === 'crear') return AVISABLES.includes(op.datos.modulo) && !op.datos.campos?.length && !op.datos.comprobaciones?.length && !Object.keys(op.datos.tecnicos ?? {}).length;
+  if (op.tipo === 'crear') return AVISABLES.includes(op.datos.modulo) && !op.datos.tipo && !op.datos.ficha && !Object.keys(op.datos.tecnicos ?? {}).length;
   // «Deshacer»: quien lo completó puede reabrirlo ese mismo día.
   if (op.tipo === 'reabrir') return t?.completado?.por === uid && diaDe(op.momento) === t.completado.dia;
   return false;
 }
 
 /* ---------- Aplicar ---------- */
+/** Una ficha larga, como la de cubiertas, puede llevar varias por edificio. */
+const FOTOS_MAX = 60;
+const FIJAS: Record<string, string> = { si: 'Sí', no: 'No', bien: 'Bien', mal: 'Mal' };
+/** Lo contestado, como se lee en la ficha, el historial y los documentos. */
+export function enRespuesta(b: Bloque, r: Respuesta | undefined): string {
+  if (!r) return '';
+  if (r.na) return 'N/A';
+  const v = typeof r.valor === 'number' ? `${numero(r.valor)}${b.unidad ? ` ${b.unidad}` : ''}` : b.clase === 'sino' || b.clase === 'comprobar' ? (FIJAS[r.valor] ?? r.valor) : r.valor;
+  return `${v}${r.donde ? `, ${r.donde}` : ''}${r.motivo ? `. Motivo: ${r.motivo}` : ''}`;
+}
 const igual = (a: unknown, b: unknown): boolean => {
   if (a && b && typeof a === 'object' && typeof b === 'object') {
     const k = Object.keys(a).sort();
@@ -172,7 +200,7 @@ export const enTexto = (campo: string, v: unknown): string => {
   if (campo === 'pedido') return PEDIDO[v as Trabajo['pedido']] ?? String(v);
   if (typeof v === 'boolean') return v ? 'Sí' : 'No';
   if (campo === 'estado') return ESTADO[v as Estado] ?? String(v);
-  return typeof v === 'number' ? numero(v) : String(v);
+  return typeof v === 'number' ? numero(v) : (FIJAS[String(v)] ?? String(v));
 };
 
 export interface Quien { uid: string; nombre: string; miembro: Miembro | null }
@@ -193,10 +221,13 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
     if (t) return no('estado', 'Este trabajo ya existe');
     const d = op.datos;
     const base = Object.fromEntries(EDITABLES.map((k) => [k, editable(k, d[k] ?? (k === 'tecnicos' ? {} : k === 'maximo' || k === 'menor' ? false : ''))])) as unknown as Editable;
+    if (d.tipo !== undefined && !esId(d.tipo)) return no('datos', 'Tipo no válido');
+    const fi = d.ficha;
     const nuevo: Trabajo = {
       ...base, id: op.trabajo, modulo: d.modulo, estado: 'previsto', motivo: '', abierto: true,
-      campos: campos(d.campos), comprobaciones: comprobaciones(d.comprobaciones),
-      medidas: {}, resultados: {}, fotos: {}, sinFoto: '', comentarios: {},
+      bloques: leeBloques(fi?.bloques), respuestas: {}, importante: texto(fi?.importante, 2000, 'Importante'), herramienta: texto(fi?.herramienta, 160, 'Herramienta'),
+      ...(d.tipo && { tipo: d.tipo, tipoVersion: Number(d.tipoVersion) || 1 }), ...(fi?.color && Object.hasOwn(COLORES, fi.color) && { color: fi.color }), ...(fi?.fotoOpcional && { fotoOpcional: true }),
+      fotos: {}, sinFoto: '', comentarios: {},
       horaInicio: '', horaFin: '', informe: '', materiales: {}, porCobrar: false, creado: firma, cambiado: firma, version: 1,
     };
     return { trabajo: nuevo, cambios: [{ campo: 'Trabajo creado', antes: '', despues: nuevo.titulo }] };
@@ -230,17 +261,17 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
     case 'gastar': {
       soloOficina();
       cobrado();
-      const { gasto, cantidad, material } = op.datos;
+      const { gasto, cantidad, material } = op.datos, lugar = texto(op.datos.lugar, 120, 'Ubicación');
       if (!esId(gasto) || (material !== undefined && !esId(material))) return no('datos', 'Material no válido');
-      const a = v.materiales[gasto], tx = (g: { nombre: string; cantidad: number }) => `${numero(g.cantidad)} × ${g.nombre}`;
+      const a = v.materiales[gasto], tx = (g: { nombre: string; cantidad: number; lugar?: string }) => `${numero(g.cantidad)} × ${g.nombre}${g.lugar ? `, ${g.lugar}` : ''}`;
       if (cantidad === null) {
         if (!a || a.baja) return { trabajo: v, cambios: [] };
         n.materiales = { ...v.materiales, [gasto]: { ...a, baja: firma } };
         return fin({ campo: 'Material', antes: tx(a), despues: '' });
       }
       if (typeof cantidad !== 'number' || !(cantidad > 0) || cantidad > 100_000 || Math.abs(Math.round(cantidad * 1000) - cantidad * 1000) > 1e-6) return no('datos', 'La cantidad no es válida');
-      const nuevo = { ...firma, nombre: texto(op.datos.nombre, 160, 'Material', true), cantidad, ...(material && { material }) };
-      if (a && !a.baja && a.nombre === nuevo.nombre && a.cantidad === cantidad) return { trabajo: v, cambios: [] };
+      const nuevo = { ...firma, nombre: texto(op.datos.nombre, 160, 'Material', true), cantidad, ...(material && { material }), ...(lugar && { lugar }) };
+      if (a && !a.baja && a.nombre === nuevo.nombre && a.cantidad === cantidad && (a.lugar ?? '') === lugar) return { trabajo: v, cambios: [] };
       if (!a && gastosDe(v).length >= 60) return no('datos', 'Máximo 60 materiales por trabajo');
       n.materiales = { ...v.materiales, [gasto]: nuevo };
       return fin({ campo: 'Material', antes: a && !a.baja ? tx(a) : '', despues: tx(nuevo) });
@@ -278,8 +309,10 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
       // Dos personas lo completan: vale la primera y la segunda queda en el historial.
       if (v.estado === 'completado') return { trabajo: v, cambios: [{ campo: 'Completado también por', antes: '', despues: quien.nombre }] };
       const f = falta(v);
-      if (f) return no('estado', f.que === 'foto' ? 'Falta la foto o el motivo de no hacerla' : f.que === 'medir' ? `Falta anotar: ${f.campo.nombre}` : 'Faltan comprobaciones');
+      if (f) return no('estado', f.que === 'foto' ? 'Falta la foto o el motivo de no hacerla' : `Falta contestar: ${f.bloque.texto}`);
       Object.assign(n, { estado: 'completado', motivo: '', abierto: false, cerrado: diaDe(momento), completado: { ...firma, dia: diaDe(momento) } });
+      // Si no era de nadie, pasa a ser de quien lo ha hecho.
+      if (!Object.keys(v.tecnicos).length) n.tecnicos = { [quien.uid]: quien.nombre };
       return fin({ campo: 'Estado', antes: ESTADO[v.estado], despues: ESTADO.completado });
     }
     case 'reabrir': {
@@ -317,15 +350,16 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
       return fin({ campo: 'Mensaje borrado', antes: c.texto, despues: '' });
     }
     case 'foto': {
-      const { foto, archivo, tipo, ancho, alto } = op.datos;
+      const { foto, archivo, tipo, ancho, alto, bloque } = op.datos;
       if (!esId(foto) || !esId(archivo) || !/^image\/(jpeg|png|webp)$/.test(tipo)) return no('datos', 'Foto no válida');
       if (v.fotos[foto]) return { trabajo: v, cambios: [] };
-      if (fotosDe(v).length >= 20) return no('datos', 'Máximo 20 fotos por trabajo');
+      const de = bloque === undefined ? undefined : v.bloques.find((b) => b.id === bloque && b.clase === 'foto') ?? no('datos', 'Ese apartado no admite fotos');
+      if (fotosDe(v).length >= FOTOS_MAX) return no('datos', `Máximo ${FOTOS_MAX} fotos por trabajo`);
       const medida = (x: unknown) => (Number.isInteger(x) && (x as number) > 0 && (x as number) < 20000 ? (x as number) : undefined);
       const an = medida(ancho), al = medida(alto);
-      n.fotos = { ...v.fotos, [foto]: { ...firma, archivo, tipo, ...(an && al && { ancho: an, alto: al }) } };
+      n.fotos = { ...v.fotos, [foto]: { ...firma, archivo, tipo, ...(an && al && { ancho: an, alto: al }), ...(de && { bloque: de.id }) } };
       n.sinFoto = '';
-      return fin({ campo: 'Foto', antes: '', despues: 'Añadida' });
+      return fin({ campo: de?.texto ? `Foto de ${de.texto}` : 'Foto', antes: '', despues: 'Añadida' });
     }
     case 'quitarFoto': {
       const f = v.fotos[op.datos.foto];
@@ -341,30 +375,26 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
       n.sinFoto = motivo;
       return fin({ campo: 'Sin foto', antes: v.sinFoto, despues: motivo });
     }
-    case 'medir': {
+    case 'responder': {
       cerrado();
-      const c = v.campos.find((x) => x.id === op.datos.campo);
-      const { valor, antes } = op.datos;
-      if (!c || !Number.isFinite(valor) || Math.abs(valor) > 1e9) return no('datos', 'Medida no válida');
-      const motivo = texto(op.datos.motivo, 500, 'Motivo', !!fueraDeLimite(c, valor));
-      const m = v.medidas[c.id];
-      if (m && m.valor === valor && (m.motivo ?? '') === motivo) return { trabajo: v, cambios: [] };
-      if (m && m.valor !== antes && m.valor !== valor)
-        throw new ErrorOp('conflicto', `${m.nombre} ha anotado otro valor`, [{ campo: c.nombre, actual: m.valor, mio: valor, por: m.nombre, en: m.en }]);
-      n.medidas = { ...v.medidas, [c.id]: { ...firma, valor, ...(motivo && { motivo }) } };
-      return fin({ campo: c.nombre, antes: m ? `${numero(m.valor)} ${c.unidad}`.trim() : '', despues: `${numero(valor)} ${c.unidad}`.trim() + (motivo ? `: ${motivo}` : '') });
-    }
-    case 'comprobar': {
-      cerrado();
-      const c = v.comprobaciones.find((x) => x.id === op.datos.comprobacion);
-      const { valor } = op.datos;
-      if (!c || !(valor === null || valor === 'bien' || valor === 'mal')) return no('datos', 'Comprobación no válida');
-      const r = { ...v.resultados }, a = r[c.id]?.valor ?? null;
-      if (a === valor) return { trabajo: v, cambios: [] };
-      if (valor) r[c.id] = { ...firma, valor }; else delete r[c.id];
-      n.resultados = r;
-      const t2 = (x: typeof valor) => (x === 'bien' ? 'Bien' : x === 'mal' ? 'Mal' : '');
-      return fin({ campo: c.texto, antes: t2(a), despues: t2(valor) });
+      const b = v.bloques.find((x) => x.id === op.datos.bloque), a = v.respuestas[op.datos.bloque], { valor, antes } = op.datos;
+      if (!b || !responde(b)) return no('datos', 'Ese punto no está en la ficha');
+      const ya = claveR(a), t2 = (r: Respuesta | undefined) => enRespuesta(b, r);
+      let mio: Respuesta | undefined;
+      if (op.datos.na) { if (!conNa(b)) return no('datos', `${b.texto}: aquí no vale N/A`); mio = { ...firma, valor: '', na: true }; }
+      else if (valor !== null) {
+        if (b.clase === 'numero' ? typeof valor !== 'number' || !Number.isFinite(valor) || Math.abs(valor) > 1e9
+          : b.clase === 'sino' ? valor !== 'si' && valor !== 'no' : b.clase === 'comprobar' ? valor !== 'bien' && valor !== 'mal' : b.clase === 'elige' ? !b.opciones?.includes(String(valor)) : typeof valor !== 'string') return no('datos', `${b.texto}: respuesta no válida`);
+        const val = b.clase === 'corto' || b.clase === 'largo' ? texto(valor, b.clase === 'corto' ? 200 : 2000, b.texto) : valor;
+        const motivo = b.clase === 'numero' ? texto(op.datos.motivo, 500, 'Motivo', !!fueraDeLimite(b, val)) : '', donde = b.donde ? texto(op.datos.donde, 200, 'Dónde') : '';
+        if (val !== '') mio = { ...firma, valor: val, ...(motivo && { motivo }), ...(donde && { donde }) };
+      }
+      const nueva = claveR(mio);
+      if (ya === nueva && (a?.motivo ?? '') === (mio?.motivo ?? '') && (a?.donde ?? '') === (mio?.donde ?? '')) return { trabajo: v, cambios: [] };
+      if (a && ya !== antes && ya !== nueva) throw new ErrorOp('conflicto', `${a.nombre} ha anotado otra cosa en «${b.texto}»`, [{ campo: b.texto, actual: ya, mio: nueva, por: a.nombre, en: a.en }]);
+      n.respuestas = { ...v.respuestas };
+      if (mio) n.respuestas[b.id] = mio; else delete n.respuestas[b.id];
+      return fin({ campo: b.texto, antes: t2(a), despues: t2(mio) });
     }
     case 'baja': {
       cobrado();

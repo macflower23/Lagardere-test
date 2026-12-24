@@ -20,4 +20,5 @@ export async function olvida() {
   await auth.signOut();
   await terminate(db);
   await clearIndexedDbPersistence(db).catch(() => {});
+  await globalThis.caches?.delete('planos-saidres').catch(() => {});
 }

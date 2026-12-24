@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { aplica, conPendientes, ErrorOp, falta, fotosDe, type Datos, type Operacion, type Quien, type TipoOp } from '../../src/comun/operaciones.ts';
+import type { Bloque } from '../../src/comun/fichas.ts';
 import { PERFIL, type Perfil } from '../../src/comun/permisos.ts';
 import type { Trabajo } from '../../src/comun/tipos.ts';
 
@@ -12,16 +13,19 @@ const ANA = q('ana'), BLAS = q('blas'), JEFE = q('jefe', 'jefe'), VISOR = q('vis
 const nuevo = (c: Partial<Datos['crear']> = {}): Trabajo => aplica(null, op('crear', { modulo: 'incidencias', titulo: 'Grifo', descripcion: '', lugar: 'Aseo', zona: '', categoria: '', previsto: '2026-12-24', hora: '', tecnicos: {}, ...c }), JEFE, EN).trabajo;
 const pasa = (t: Trabajo, ...l: [Operacion, Quien][]) => l.reduce((a, [o, w]) => aplica(a, o, w, EN).trabajo, t);
 const falla = (f: () => unknown): ErrorOp => { try { f(); } catch (e) { return e as ErrorOp; } throw new Error('tenía que fallar'); };
+const ficha = (...bloques: Bloque[]) => ({ bloques, importante: '', herramienta: '', color: 'azul' as const, fotoOpcional: false });
+const num = (id: string, texto: string, mas: Partial<Bloque> = {}): Bloque => ({ id, clase: 'numero', texto, ...mas });
+const mide = (bloque: string, valor: number, antes: number | null = null, motivo = '') => op('responder', { bloque, valor, antes, motivo });
 const foto = (id = 'foto-1') => op('foto', { foto: id, archivo: `ar-${id}`, tipo: 'image/jpeg' });
 
 describe('trabajar a la vez sin pisarse', () => {
   it('fotos, mensajes y medidas de dos personas se conservan', () => {
-    const t = pasa(nuevo({ campos: [{ id: 'temp', nombre: 'Temperatura', unidad: '°C' }, { id: 'pres', nombre: 'Presión', unidad: 'bar' }] }),
+    const t = pasa(nuevo({ ficha: ficha(num('temp', 'Temperatura'), num('pres', 'Presión')) }),
       [foto('foto-a'), ANA], [foto('foto-b'), BLAS], [op('comentar', { comentario: 'com-1', texto: 'Uno' }), ANA], [op('comentar', { comentario: 'com-2', texto: 'Dos' }), BLAS],
-      [op('medir', { campo: 'temp', valor: 55, antes: null }), ANA], [op('medir', { campo: 'pres', valor: 3.2, antes: null }), BLAS]);
+      [mide('temp', 55), ANA], [mide('pres', 3.2), BLAS]);
     expect(fotosDe(t)).toHaveLength(2);
     expect(Object.keys(t.comentarios)).toEqual(['com-1', 'com-2']);
-    expect([t.medidas.temp!.valor, t.medidas.pres!.valor]).toEqual([55, 3.2]);
+    expect([t.respuestas.temp!.valor, t.respuestas.pres!.valor]).toEqual([55, 3.2]);
   });
   it('campos distintos: valen los dos cambios', () => {
     const t = nuevo(), a = op('editar', { cambios: { lugar: 'Puerta 4' }, antes: { lugar: 'Aseo' } }), b = op('editar', { cambios: { titulo: 'Grifo roto' }, antes: { titulo: 'Grifo' } });
@@ -34,9 +38,9 @@ describe('trabajar a la vez sin pisarse', () => {
     expect(e.conflictos[0]).toMatchObject({ campo: 'lugar', actual: 'Puerta 4', mio: 'Puerta 5', por: 'jefe' });
   });
   it('la misma medida con otro valor: avisa', () => {
-    const t = pasa(nuevo({ campos: [{ id: 'temp', nombre: 'Temperatura', unidad: '°C' }] }), [op('medir', { campo: 'temp', valor: 55, antes: null }), ANA]);
-    expect(falla(() => pasa(t, [op('medir', { campo: 'temp', valor: 56, antes: null }), BLAS])).codigo).toBe('conflicto');
-    expect(pasa(t, [op('medir', { campo: 'temp', valor: 56, antes: 55 }), BLAS]).medidas.temp!.valor).toBe(56);
+    const t = pasa(nuevo({ ficha: ficha(num('temp', 'Temperatura')) }), [mide('temp', 55), ANA]);
+    expect(falla(() => pasa(t, [mide('temp', 56), BLAS])).codigo).toBe('conflicto');
+    expect(pasa(t, [mide('temp', 56, 55), BLAS]).respuestas.temp!.valor).toBe(56);
   });
   it('completar dos veces: queda la primera y la segunda va al historial', () => {
     const t = pasa(nuevo(), [foto(), ANA], [op('completar', {}), ANA]), r = aplica(t, op('completar', {}), BLAS, EN);
@@ -48,16 +52,16 @@ describe('trabajar a la vez sin pisarse', () => {
 });
 
 describe('completar', () => {
-  it('pide foto o motivo, comprobaciones y medidas, en ese orden', () => {
-    let t = nuevo({ modulo: 'preventivos', comprobaciones: [{ id: 'pila', texto: 'Pilas' }], campos: [{ id: 'temp', nombre: 'Temperatura', unidad: '°C', min: 50 }] });
+  it('pide foto o motivo y, después, lo que falta de la ficha en su orden', () => {
+    let t = nuevo({ modulo: 'preventivos', ficha: ficha({ id: 'pila', clase: 'comprobar', texto: 'Pilas' }, num('temp', 'Temperatura', { min: 50 })) });
     expect(falta(t)?.que).toBe('foto');
     expect(falla(() => pasa(t, [op('completar', {}), ANA])).message).toMatch(/foto/);
     t = pasa(t, [op('sinFoto', { motivo: 'Sin luz' }), ANA]);
-    expect(falta(t)).toEqual({ que: 'comprobar', n: 1 });
-    t = pasa(t, [op('comprobar', { comprobacion: 'pila', valor: 'mal' }), ANA]);
-    expect(falta(t)?.que).toBe('medir');
-    expect(falla(() => pasa(t, [op('medir', { campo: 'temp', valor: 46.7, antes: null }), ANA])).message).toMatch(/motivo/);
-    t = pasa(t, [op('medir', { campo: 'temp', valor: 46.7, motivo: 'Caldera en rearme', antes: null }), ANA]);
+    expect(falta(t)).toMatchObject({ que: 'responder', n: 2, bloque: { id: 'pila' } });
+    t = pasa(t, [op('responder', { bloque: 'pila', valor: 'mal', antes: null }), ANA]);
+    expect(falta(t)).toMatchObject({ que: 'responder', n: 1, bloque: { id: 'temp' } });
+    expect(falla(() => pasa(t, [mide('temp', 46.7), ANA])).message).toMatch(/motivo/);
+    t = pasa(t, [mide('temp', 46.7, null, 'Caldera en rearme'), ANA]);
     expect(falta(t)).toBeNull();
     t = pasa(t, [op('completar', {}), ANA]);
     expect(t).toMatchObject({ estado: 'completado', abierto: false, cerrado: '2026-12-24' });
@@ -109,7 +113,7 @@ describe('datos que llegan mal', () => {
     const t = nuevo();
     const malas: Operacion[] = [op('editar', { cambios: { previsto: '2026-02-30' }, antes: { previsto: t.previsto } }), op('editar', { cambios: { estado: 'completado' } as never, antes: {} }), op('editar', { cambios: { titulo: ' ' }, antes: { titulo: 'Grifo' } }),
       op('editar', { cambios: { titulo: 'x'.repeat(500) }, antes: { titulo: 'Grifo' } }), op('estado', { estado: 'completado' as never, antes: 'previsto' }), op('estado', { estado: 'noaplica', antes: 'previsto' }), op('comentar', { comentario: 'com-1', texto: '  ' }), op('comentar', { comentario: '__proto__' as string, texto: 'x' }),
-      op('foto', { foto: 'foto-1', archivo: 'ar-1x', tipo: 'text/html' }), op('medir', { campo: 'nada', valor: 1, antes: null }), op('inventada' as never, {} as never)];
+      op('foto', { foto: 'foto-1', archivo: 'ar-1x', tipo: 'text/html' }), mide('nada', 1), op('inventada' as never, {} as never)];
     for (const o of malas) { const e = falla(() => aplica(t, o, JEFE, EN)); expect(e, JSON.stringify(o.datos)).toBeInstanceOf(ErrorOp); }
   });
 });

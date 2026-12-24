@@ -4,6 +4,7 @@ import * as avisos from './avisos.ts';
 import { base } from './base.ts';
 import * as economia from './economia.ts';
 import * as personas from './personas.ts';
+import * as preventivos from './preventivos.ts';
 import { Fallo, json } from './respuesta.ts';
 import * as sesion from './sesion.ts';
 import * as trabajos from './trabajos.ts';
@@ -42,6 +43,11 @@ const CON_SESION: Record<string, (s: sesion.Sesion, d: Cuerpo) => Promise<unknow
   'albaran/guardar': albaranes.guarda,
   'albaran/adjunto': (s, d) => albaranes.adjunta(s, d, almacen()),
   'albaran/baja': albaranes.baja,
+  'tipo/guardar': (s, d) => preventivos.guardaTipo(s, d, almacen()),
+  'tipo/baja': preventivos.bajaTipo,
+  'serie/guardar': preventivos.guardaSerie,
+  'serie/quitar': preventivos.quitaSerie,
+  'festivos/guardar': preventivos.guardaFestivos,
   'avisos/limpiar': avisos.limpia,
   'avisos/preferencias': avisos.preferencias,
 };

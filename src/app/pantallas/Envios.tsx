@@ -6,7 +6,7 @@ import { Ic } from '../iconos.tsx';
 import { descarta, ponLoMio, reintenta, trabajos, useEstado } from '../nucleo.ts';
 import { Pregunta } from '../piezas.tsx';
 
-const QUE: Record<TipoOp, string> = { crear: 'Trabajo nuevo', editar: 'Cambio de datos', estado: 'Cambio de estado', completar: 'Trabajo completado', reabrir: 'Trabajo reabierto', resuelto: 'Fecha de resolución', comentar: 'Mensaje', borrarComentario: 'Mensaje borrado', foto: 'Foto', quitarFoto: 'Foto quitada', sinFoto: 'Motivo sin foto', medir: 'Medida', comprobar: 'Comprobación', baja: 'Baja', recuperar: 'Recuperación', parte: 'Horas y nota', gastar: 'Material usado' };
+const QUE: Record<TipoOp, string> = { crear: 'Trabajo nuevo', editar: 'Cambio de datos', estado: 'Cambio de estado', completar: 'Trabajo completado', reabrir: 'Trabajo reabierto', resuelto: 'Fecha de resolución', comentar: 'Mensaje', borrarComentario: 'Mensaje borrado', foto: 'Foto', quitarFoto: 'Foto quitada', sinFoto: 'Motivo sin foto', responder: 'Respuesta de la ficha', baja: 'Baja', recuperar: 'Recuperación', parte: 'Horas y nota', gastar: 'Material usado' };
 export function ListaEnvios() {
   const s = useEstado(), ts = trabajos(s), [quita, ponQuita] = useState<Envio | null>(null);
   if (!s.envios.length) return <p className="nadie">Todo enviado.</p>;

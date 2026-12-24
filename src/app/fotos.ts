@@ -3,11 +3,11 @@ import { pide } from './api.ts';
 
 const LADO = 1600;
 /** Reduce la foto en el móvil. De paso pierde los datos ocultos, como la ubicación. */
-export async function reduce(origen: Blob | HTMLVideoElement): Promise<{ bytes: ArrayBuffer; ancho: number; alto: number }> {
+export async function reduce(origen: Blob | HTMLVideoElement, lado = LADO): Promise<{ bytes: ArrayBuffer; ancho: number; alto: number }> {
   const img = origen instanceof Blob ? await createImageBitmap(origen, { imageOrientation: 'from-image' }) : origen;
   const [w, h] = img instanceof ImageBitmap ? [img.width, img.height] : [img.videoWidth, img.videoHeight];
   if (!w || !h) throw new Error('La imagen no se puede leer');
-  const k = Math.min(1, LADO / Math.max(w, h)), c = document.createElement('canvas');
+  const k = Math.min(1, lado / Math.max(w, h)), c = document.createElement('canvas');
   c.width = Math.round(w * k);
   c.height = Math.round(h * k);
   c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
@@ -16,16 +16,16 @@ export async function reduce(origen: Blob | HTMLVideoElement): Promise<{ bytes: 
   if (!b) throw new Error('La imagen no se puede guardar');
   return { bytes: await b.arrayBuffer(), ancho: c.width, alto: c.height };
 }
-export async function guardaFoto(trabajo: string, f: Awaited<ReturnType<typeof reduce>>): Promise<boolean> {
+export async function guardaFoto(trabajo: string, f: Awaited<ReturnType<typeof reduce>>, bloque?: string): Promise<boolean> {
   const archivo = nuevoId();
-  return !!(await opera('foto', trabajo, { foto: nuevoId(), archivo, tipo: 'image/jpeg', ancho: f.ancho, alto: f.alto }, { id: archivo, tipo: 'image/jpeg', bytes: f.bytes }));
+  return !!(await opera('foto', trabajo, { foto: nuevoId(), archivo, tipo: 'image/jpeg', ancho: f.ancho, alto: f.alto, ...(bloque && { bloque }) }, { id: archivo, tipo: 'image/jpeg', bytes: f.bytes }));
 }
 
 /* ---------- Ver ---------- */
 const VIDA = 50 * 60_000;
 const enlaces = new Map<string, { url: string; hasta: number }>(), pidiendo = new Map<string, Promise<void>>();
 /** Primero la copia del móvil, si aún no se ha enviado; si no, un enlace que caduca. */
-export async function direccion(trabajo: string, archivo: string, de?: 'presupuesto' | 'albaran'): Promise<string | null> {
+export async function direccion(trabajo: string, archivo: string, de?: 'presupuesto' | 'albaran' | 'tipo'): Promise<string | null> {
   const ya = enlaces.get(archivo);
   if (ya && ya.hasta > Date.now()) return ya.url;
   const l = await fotoLocal(archivo).catch(() => undefined);
@@ -39,4 +39,23 @@ export async function direccion(trabajo: string, archivo: string, de?: 'presupue
     .then((r) => { for (const [k, url] of Object.entries(r.enlaces)) enlaces.set(k, { url, hasta: Date.now() + VIDA }); }, () => {}).finally(() => pidiendo.delete(k0)));
   await pidiendo.get(k0);
   return enlaces.get(archivo)?.url ?? null;
+}
+
+/** Imágenes y planos de un tipo. Se quedan en el móvil: hacen falta justo donde no hay cobertura. */
+const PLANOS = 'planos-saidres';
+export async function direccionTipo(tipo: string, archivo: string): Promise<string | null> {
+  const ya = enlaces.get(`p-${archivo}`);
+  if (ya) return ya.url;
+  const c = await globalThis.caches?.open(PLANOS).catch(() => null) ?? null, k = `/planos/${encodeURIComponent(archivo)}`;
+  let r = await c?.match(k).catch(() => undefined);
+  if (!r) {
+    const u = await direccion(tipo, archivo, 'tipo');
+    if (!u) return null;
+    r = await fetch(u).catch(() => undefined);
+    if (!r?.ok) { enlaces.delete(archivo); return null; }
+    await c?.put(k, r.clone()).catch(() => {});
+  }
+  const url = URL.createObjectURL(await r.blob());
+  enlaces.set(`p-${archivo}`, { url, hasta: Infinity });
+  return url;
 }

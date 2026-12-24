@@ -61,7 +61,7 @@ describe('guardar', () => {
   it('otro aeropuerto u otro módulo: denegado', async () => {
     expect((await neus.op('VGO', 't-luz', 'comentar', { comentario: 'com-n1', texto: 'x' })).estado).toBe(403);
     expect((await iago.op('IBZ', 't-zona12', 'completar', {})).estado).toBe(403);
-    expect((await marta.op('VGO', 't-calor', 'medir', { campo: 'temp', valor: 60, antes: null })).estado).toBe(403);
+    expect((await marta.op('VGO', 't-calor', 'responder', { bloque: 'b-temp', valor: 60, antes: null })).estado).toBe(403);
     expect((await iago.op('../x' as string, 't-luz', 'completar', {})).estado).toBe(400);
   });
   it('el técnico ve el historial del trabajo', async () => {

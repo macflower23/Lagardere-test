@@ -216,8 +216,8 @@ export function Formulario({ t, texto, b, campos, haz, cierra, otro }: { t: stri
   );
 }
 /** Campo que propone mientras se escribe. Lo que se propone son botones: valen con teclado y con guantes. */
-export function Sugiere<T>({ t, v, pon, busca, elige, texto, max = 5 }: { t: string; v: string; pon: (v: string) => void; busca: (v: string) => T[]; elige: (x: T) => void; texto: (x: T) => ReactNode; max?: number }) {
-  const [foco, ponFoco] = useState(false), l = foco && v.trim().length > 1 ? busca(v).slice(0, max) : [], caja = useRef<HTMLDivElement>(null);
+export function Sugiere<T>({ t, v, pon, busca, elige, texto, max = 5, todas }: { /** Lo que se enseña antes de escribir */ todas?: T[] | undefined; t: string; v: string; pon: (v: string) => void; busca: (v: string) => T[]; elige: (x: T) => void; texto: (x: T) => ReactNode; max?: number }) {
+  const [foco, ponFoco] = useState(false), l = !foco ? [] : v.trim().length > 1 ? busca(v).slice(0, max) : v.trim() ? busca(v).slice(0, max) : (todas ?? []).slice(0, max), caja = useRef<HTMLDivElement>(null);
   return (
     <div className="sugiere" ref={caja} onFocus={() => ponFoco(true)} onBlur={(e) => { if (!caja.current?.contains(e.relatedTarget as Node)) ponFoco(false); }}>
       <Campo t={t}>{(id) => <input id={id} value={v} autoComplete="off" maxLength={160} onChange={(e) => pon(e.target.value)} />}</Campo>

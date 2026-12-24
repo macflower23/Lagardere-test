@@ -2,8 +2,10 @@
 import type { Albaran } from './albaranes.ts';
 import { EMPRESA, type Certificacion, type Empresa } from './certificacion.ts';
 import { eur, numero } from './dinero.ts';
-import { diaDe, enCorto, nombreMes } from './fechas.ts';
-import { gastosDe } from './operaciones.ts';
+import { diaDe, enCorto, enLargo, horaDe, nombreMes } from './fechas.ts';
+import { comentariosDe, enRespuesta, ESTADO, fotosDe, gastosDe, visibles } from './operaciones.ts';
+import { fueraDeLimite, responde } from './fichas.ts';
+import { resumenMaterial } from './resumen.ts';
 import { GRIS, Pliego, SUAVE, VERDE, type Celda } from './pdf.ts';
 import type { Trabajo } from './tipos.ts';
 
@@ -86,6 +88,63 @@ export async function pdfAlbaranes(l: Albaran[], rango: string, archivos: (a: Al
     if (pdfs.length) p.parrafo(`${pdfs.length === 1 ? 'Documento adjunto' : 'Documentos adjuntos'} a continuación: ${pdfs.map((x) => x.nombre).join(', ')}`, { c: GRIS });
     for (const f of pdfs) if (!(await p.anexa(f.bytes))) raros.push(f.nombre);
     if (raros.length) { p.pagina(); p.parrafo(`Archivos de ${a.codigo} que no se pueden incluir aquí: ${raros.join(', ')}`, { c: GRIS }); }
+  }
+  return p.guarda();
+}
+
+/* ---------- Preventivos ---------- */
+export type FotosDe = (t: Trabajo) => Promise<Record<string, Imagen>>;
+export interface Marcado { aeropuerto: string; en: string; logo?: Uint8Array | undefined }
+/** Toda la ficha: es la misma en el documento de uno solo y en los informes. */
+async function fichaPreventivo(p: Pliego, t: Trabajo, F: Record<string, Imagen>, entera: boolean) {
+  const c = t.completado, estado = t.estado === 'noaplica' ? `No aplica: ${t.motivo}` : c ? `Completado el ${enCorto(c.dia)} a las ${horaDe(c.movil ?? c.en)}` : ESTADO[t.estado];
+  const V = visibles(t).filter((b) => responde(b) || b.clase === 'titulo' || b.clase === 'subtitulo'), g = gastosDe(t);
+  // Un trabajo no se parte entre dos páginas si cabe entero en una.
+  if (!entera) p.cabe(Math.min(560, 70 + (V.some(responde) ? 28 + V.length * 20 : 0) + (g.length ? 28 + g.length * 20 : 0) + (fotosDe(t).length ? 160 : 20)));
+  p.titulo(entera ? t.titulo : `${enCorto(t.previsto)} · ${t.titulo}`, t.numero ?? '');
+  const datos: [string, string][] = [['Estado', estado], ['Técnico', c?.nombre ?? (Object.values(t.tecnicos).join(', ') || 'Sin asignar')], ['Lugar', t.lugar || 'Sin lugar'], ...(entera ? [['Previsto', `${enLargo(t.previsto)} de ${t.previsto.slice(0, 4)}`] as [string, string]] : []), ...(t.herramienta && entera ? [['Herramienta', t.herramienta] as [string, string]] : []), ...(t.horaInicio || t.horaFin ? [['Horas', [t.horaInicio, t.horaFin].filter(Boolean).join(' a ')] as [string, string]] : [])];
+  if (entera) p.tabla([{ t: '', w: 120 }, { t: '', w: 400 }], datos.map(([a, b]) => [a, b]), { sinCab: true });
+  else p.parrafo(datos.map(([a, b]) => (a === 'Horas' ? `De ${b}` : b)).join(' · '));
+  if (entera && t.descripcion) p.parrafo(t.descripcion);
+  if (entera && t.importante) p.parrafo(`Importante: ${t.importante}`, { b: true });
+  if (V.some(responde)) p.tabla([{ t: 'Punto', w: 290 }, { t: 'Respuesta', w: 160 }, { t: 'Límite', w: 90 }], V.map((b) => {
+    if (!responde(b)) return [b.texto.toUpperCase(), '', ''];
+    const r = t.respuestas[b.id], lim = [b.min !== undefined && `mín. ${numero(b.min)}`, b.max !== undefined && `máx. ${numero(b.max)}`].filter(Boolean).join(', ');
+    return [b.texto, `${enRespuesta(b, r) || 'Sin contestar'}${r && !r.na && fueraDeLimite(b, r.valor) ? ' (FUERA DE LÍMITE)' : ''}`, lim];
+  }));
+  if (g.length) p.tabla([{ t: 'Ubicación', w: 300 }, { t: 'Material', w: 160 }, { t: 'Unidades', w: 70, der: true }], g.map(([, x]) => [x.lugar || 'Sin ubicación', x.nombre, numero(x.cantidad)]));
+  if (t.informe) p.parrafo(`Observaciones: ${t.informe}`);
+  const nombres = Object.fromEntries(t.bloques.map((b) => [b.id, b.texto])), im: { im: NonNullable<Awaited<ReturnType<Pliego['imagen']>>>; pie: string }[] = [];
+  let perdidas = 0;
+  for (const [k, f] of fotosDe(t)) { const x = F[k], i = x ? await p.imagen(x.bytes, x.tipo) : null; if (i) im.push({ im: i, pie: [f.bloque && nombres[f.bloque], `${enCorto(diaDe(f.movil ?? f.en))} ${horaDe(f.movil ?? f.en)}`].filter(Boolean).join(' · ') }); else perdidas++; }
+  if (im.length) p.fotos(im); else if (t.sinFoto) p.parrafo(`Sin foto: ${t.sinFoto}`, { c: GRIS });
+  if (perdidas) p.parrafo(`${perdidas} ${perdidas === 1 ? 'foto no se ha podido leer' : 'fotos no se han podido leer'} al crear este documento.`, { c: GRIS });
+  if (entera) for (const [, m] of comentariosDe(t)) p.parrafo(`${m.nombre}, ${enCorto(diaDe(m.en))}: ${m.texto}`, { c: GRIS });
+}
+export async function pdfPreventivo(t: Trabajo, fotos: FotosDe, m: Marcado): Promise<Uint8Array> {
+  const p = await Pliego.crea({ logo: m.logo, titulo: `Preventivo ${t.numero ?? ''}`.trim(), sub: `Aeropuerto de ${m.aeropuerto} · ${enCorto(t.previsto)}`, en: m.en });
+  await fichaPreventivo(p, t, await fotos(t), true);
+  return p.guarda();
+}
+/** Informe entre dos fechas, un tipo detrás de otro. Con `material`, el total puesto y dónde se gasta más. */
+export async function pdfPreventivos(l: Trabajo[], rango: string, fotos: FotosDe, m: Marcado): Promise<Uint8Array> {
+  const tipos = [...new Set(l.map((t) => t.categoria || t.titulo))].sort((a, b) => a.localeCompare(b, 'es'));
+  const p = await Pliego.crea({ logo: m.logo, titulo: tipos.length === 1 ? tipos[0]! : 'Preventivos', sub: `Aeropuerto de ${m.aeropuerto} · ${rango}`, en: m.en });
+  if (!l.length) p.parrafo('No hay preventivos entre esas fechas.', { c: GRIS });
+  const cuenta = (x: Trabajo[]) => [x.length, x.filter((t) => t.estado === 'completado').length, x.filter((t) => t.estado === 'noaplica').length] as const;
+  if (tipos.length > 1) { p.titulo('Resumen'); p.tabla([{ t: 'Tipo', w: 280 }, { t: 'Previstos', w: 70, der: true }, { t: 'Completados', w: 80, der: true }, { t: 'No aplica', w: 70, der: true }], [...tipos.map((k) => [k, ...cuenta(l.filter((t) => (t.categoria || t.titulo) === k)).map(String)]), ['Total', ...cuenta(l).map(String)]]); }
+  for (const k of tipos) {
+    const x = l.filter((t) => (t.categoria || t.titulo) === k).sort((a, b) => a.previsto.localeCompare(b.previsto)), [n, h, na] = cuenta(x), r = resumenMaterial(x);
+    if (tipos.length > 1) p.pagina();
+    p.parrafo(k, { t: 14, b: true });
+    p.parrafo([`${h} de ${n} completados`, na && `${na} no ${na === 1 ? 'aplica' : 'aplican'}`].filter(Boolean).join(' · '), { c: GRIS });
+    if (r.materiales.length) {
+      p.titulo('Material puesto', `${numero(r.total)} unidades`);
+      p.tabla([{ t: 'Material', w: 420 }, { t: 'Unidades', w: 100, der: true }], r.materiales.map(([a, c]) => [a, numero(c)]));
+      p.titulo('Dónde se gasta más');
+      p.barras(r.lugares.slice(0, 12).map((y) => ({ t: y.lugar, sub: y.detalle.map(([a, c]) => `${a} ${numero(c)}`).join(', '), n: y.n, texto: numero(y.n) })));
+    }
+    for (let i = 0; i < x.length; i += 6) { const g = x.slice(i, i + 6), F = await Promise.all(g.map(fotos)); for (const [j, t] of g.entries()) await fichaPreventivo(p, t, F[j]!, false); }
   }
   return p.guarda();
 }

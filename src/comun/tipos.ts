@@ -1,4 +1,5 @@
 import type { Dia } from './fechas.ts';
+import type { Bloque, ColorTipo, Respuesta } from './fichas.ts';
 import type { Modulo } from './permisos.ts';
 
 export interface Aeropuerto { id: string; nombre: string; modulos: Modulo[] }
@@ -9,21 +10,16 @@ export type Estado = (typeof ESTADOS)[number];
 /** Quién y cuándo. `en` es la hora del servidor; `movil`, la del aparato si se hizo sin cobertura. */
 export interface Autoria { por: string; nombre: string; en: string; movil?: string }
 
-export interface Foto extends Autoria { archivo: string; tipo: string; ancho?: number; alto?: number; baja?: Autoria }
+export interface Foto extends Autoria { archivo: string; tipo: string; ancho?: number; alto?: number; bloque?: string; baja?: Autoria }
 export interface Comentario extends Autoria { texto: string; baja?: Autoria }
-export interface Medida extends Autoria { valor: number; motivo?: string }
-export interface Resultado extends Autoria { valor: 'bien' | 'mal' }
-
-export interface CampoMedida { id: string; nombre: string; unidad: string; min?: number; max?: number }
 /** Material gastado en un trabajo. Lo ve todo el mundo; el precio va aparte. */
-export interface Gasto extends Autoria { nombre: string; cantidad: number; material?: string; baja?: Autoria }
+export interface Gasto extends Autoria { nombre: string; cantidad: number; material?: string; lugar?: string; baja?: Autoria }
 export type Pedido = '' | 'solicitado' | 'listo';
 /** En qué punto está el presupuesto. Se calcula en el servidor a partir de los importes, que no todos ven. */
 export type Paso = 'oferta' | 'propio' | 'aprobar' | 'interno' | 'aena' | 'rechazado';
-export interface Comprobacion { id: string; texto: string }
 
 /**
- * Un trabajo de cualquier módulo. Fotos, comentarios, medidas y comprobaciones van
+ * Un trabajo de cualquier módulo. Fotos, comentarios y respuestas van
  * por identificador: añadir una nunca toca las demás.
  */
 export interface Trabajo {
@@ -42,10 +38,20 @@ export interface Trabajo {
   estado: Estado;
   motivo: string;
   abierto: boolean;
-  campos: CampoMedida[];
-  comprobaciones: Comprobacion[];
-  medidas: Record<string, Medida>;
-  resultados: Record<string, Resultado>;
+  /** Lo que hay que mirar, medir o fotografiar, y lo que se ha contestado */
+  bloques: Bloque[];
+  respuestas: Record<string, Respuesta>;
+  importante: string;
+  herramienta: string;
+  /** Tipo de preventivo del que sale, y con qué versión */
+  tipo?: string;
+  tipoVersion?: number;
+  color?: ColorTipo;
+  fotoOpcional?: boolean;
+  /** Si es de una serie: cuál, la fecha de la regla y el día al que la llevó */
+  serie?: string;
+  base?: Dia;
+  plan?: Dia;
   fotos: Record<string, Foto>;
   sinFoto: string;
   comentarios: Record<string, Comentario>;
@@ -71,7 +77,8 @@ export interface Trabajo {
   cerrado?: Dia;
   creado: Autoria;
   cambiado: Autoria;
-  baja?: Autoria & { motivo: string };
+  /** `serie`: la quitó un cambio de la serie, no una persona */
+  baja?: Autoria & { motivo: string; serie?: boolean };
   version: number;
 }
 

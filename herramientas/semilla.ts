@@ -10,6 +10,7 @@ import { base, ruta } from '../src/servidor/base.ts';
 import { cifra, guardaPin, huella } from '../src/servidor/claves.ts';
 import { opera } from '../src/servidor/trabajos.ts';
 import { economiaDePrueba } from './semilla-economia.ts';
+import { preventivos, tipos } from './semilla-preventivos.ts';
 
 export const PIN = '274915';
 export const CLAVE = 'prueba-local-1';
@@ -49,25 +50,32 @@ export async function gente() {
   await w.commit();
 }
 
+async function guardaArchivo(id: string, b: Uint8Array) {
+  const c = join(base().cfg.archivos, 'VGO');
+  await mkdir(c, { recursive: true });
+  await writeFile(join(c, id), b);
+}
+
 const H = hoy(), D = (n: number) => sumaDias(H, n);
 type Nuevo = Partial<Extract<Operacion, { tipo: 'crear' }>['datos']> & { modulo: Modulo; titulo: string };
 const TRABAJOS: [string, string, Nuevo][] = [
   ['VGO', 't-persiana', { modulo: 'incidencias', titulo: 'Sustitución de la persiana del almacén', descripcion: 'La persiana no baja del todo.', lugar: 'Bloque técnico', zona: 'Planta 0', categoria: 'Cerrajería', previsto: D(-6), tecnicos: { marta: '' } }],
-  ['VGO', 't-pozos', { modulo: 'preventivos', titulo: 'Limpieza de pozos', descripcion: 'Retira lodos y comprueba las boyas.', lugar: 'Aparcamiento', zona: 'Exterior', previsto: D(-5) }],
+  ['VGO', 't-pozos', { modulo: 'preventivos', tipo: 'tp-pozos', titulo: 'Limpieza de pozos', descripcion: 'Retira lodos y comprueba las boyas.', lugar: 'Aparcamiento', zona: 'Exterior', previsto: D(-5) }],
   ['VGO', 't-puerta', { modulo: 'incidencias', titulo: 'Puerta que no cierra', descripcion: 'Roza en el marco por abajo.', lugar: 'Sala de reuniones', zona: 'Terminal, planta 2', categoria: 'Carpintería', previsto: H, tecnicos: { marta: '' } }],
   ['VGO', 't-grifo', { modulo: 'incidencias', titulo: 'Grifo que no cierra', descripcion: 'Pierde agua de forma continua. Corta la llave de paso, debajo del lavabo.', lugar: 'Aseo de la puerta 4', zona: 'Terminal, planta 1', categoria: 'Fontanería', previsto: D(-2), hora: '08:00', tecnicos: { iago: '' } }],
-  ['VGO', 't-calor', { modulo: 'preventivos', titulo: 'Temperatura del agua caliente', descripcion: 'Deja correr el agua un minuto antes de medir.', lugar: 'Vestuario del bloque técnico', zona: 'Bloque técnico, planta 0', previsto: H, hora: '09:00', tecnicos: { iago: '' }, campos: [{ id: 'temp', nombre: 'Temperatura', unidad: '°C', min: 50 }] }],
+  ['VGO', 't-calor', { modulo: 'preventivos', tipo: 'tp-calor', titulo: 'Temperatura del agua caliente', descripcion: 'Deja correr el agua un minuto antes de medir.', lugar: 'Vestuario del bloque técnico', zona: 'Bloque técnico, planta 0', previsto: H, hora: '09:00', tecnicos: { iago: '' } }],
   ['VGO', 't-luz', { modulo: 'incidencias', titulo: 'Luminaria fundida', descripcion: 'Es la segunda sobre la cinta. Hace falta escalera.', lugar: 'Cinta 2 de equipajes', zona: 'Terminal, planta 0', categoria: 'Electricidad', previsto: H, hora: '10:00', tecnicos: { iago: '' } }],
-  ['VGO', 't-aseos', { modulo: 'preventivos', titulo: 'Ruta de aseos', descripcion: 'Revisa pilas, cisternas y secamanos.', lugar: 'Aseos de llegadas', zona: 'Terminal, planta 0', previsto: H, hora: '11:30', tecnicos: { iago: '' }, comprobaciones: [{ id: 'pilas', texto: 'Pilas' }, { id: 'cisternas', texto: 'Cisternas' }, { id: 'secamanos', texto: 'Secamanos' }] }],
-  ['VGO', 't-grasas', { modulo: 'preventivos', titulo: 'Separador de grasas', descripcion: 'Mide el nivel de lodo y anota si hay olor.', lugar: 'Salida del aparcamiento', zona: 'Exterior', previsto: H, hora: '12:30', tecnicos: { iago: '' } }],
-  ['VGO', 't-presion', { modulo: 'preventivos', titulo: 'Presión del grupo de agua', descripcion: 'Lectura de los tres manómetros.', lugar: 'Sala de bombas', zona: 'Bloque técnico, sótano', previsto: H, hora: '07:40', tecnicos: { iago: '' } }],
+  ['VGO', 't-aseos', { modulo: 'preventivos', tipo: 'tp-aseos', titulo: 'Ruta de aseos', descripcion: 'Revisa pilas, cisternas y secamanos.', lugar: 'Aseos de llegadas', zona: 'Terminal, planta 0', previsto: H, hora: '11:30', tecnicos: { iago: '' } }],
+  ['VGO', 't-grasas', { modulo: 'preventivos', tipo: 'tp-grasas', titulo: 'Separador de grasas', descripcion: 'Mide el nivel de lodo y anota si hay olor.', lugar: 'Salida del aparcamiento', zona: 'Exterior', previsto: H, hora: '12:30', tecnicos: { iago: '' } }],
+  ['VGO', 't-presion', { modulo: 'preventivos', tipo: 'tp-presion', titulo: 'Presión del grupo de agua', descripcion: 'Lectura de los tres manómetros.', lugar: 'Sala de bombas', zona: 'Bloque técnico, sótano', previsto: H, hora: '07:40', tecnicos: { iago: '' } }],
   ['VGO', 't-fluxor', { modulo: 'incidencias', titulo: 'Fluxor de urinario', descripcion: 'No corta. Hay que cambiar la membrana.', lugar: 'Aseo de salidas', zona: 'Terminal, planta 1', categoria: 'Fontanería', previsto: D(4), tecnicos: { marta: '' } }],
   ['VGO', 't-techo', { modulo: 'incidencias', titulo: 'Placa de techo suelta', descripcion: 'Sujeta la placa y revisa las de alrededor.', lugar: 'Pasillo de personal', zona: 'Terminal, planta 2', categoria: 'Albañilería', previsto: D(1) }],
   ['IBZ', 't-zona12', { modulo: 'vegetacion', titulo: 'Desbroce de la zona 12', descripcion: 'Avisa a la torre antes de entrar. Repasa el borde del camino.', lugar: 'Campo de vuelo', zona: 'Lado norte', previsto: H, hora: '08:00', tecnicos: { neus: '' } }],
   ['IBZ', 't-vallado', { modulo: 'vegetacion', titulo: 'Corte junto al vallado', descripcion: 'Deja libre un metro a cada lado.', lugar: 'Vallado norte, tramo 6', zona: 'Camino perimetral', previsto: D(-3), hora: '10:00', tecnicos: { neus: '' } }],
-  ['IBZ', 't-plataforma', { modulo: 'limpieza', titulo: 'Limpieza de plataforma', descripcion: 'Repasa las manchas de aceite del puesto 7.', lugar: 'Plataforma, 39 puestos', zona: 'Lado aire', previsto: H, hora: '12:00', tecnicos: { neus: '' } }],
+  ['IBZ', 't-plataforma', { modulo: 'limpieza', tipo: 'tp-plataforma', titulo: 'Limpieza de plataforma', descripcion: 'Repasa las manchas de aceite del puesto 7.', lugar: 'Plataforma, 39 puestos', zona: 'Lado aire', previsto: H, hora: '12:00', tecnicos: { neus: '' } }],
 ];
 export async function trabajos() {
+  await tipos(guardaArchivo);
   const nadie = { permiso: async () => ({ url: '', campos: {} }), existe: async () => true, enlace: () => '' };
   const yo = { uid: 'jefe', nombre: 'Jefe de proyecto', id: 'semilla' }, momento = new Date().toISOString();
   const haz = (uid: string, ap: string, trabajo: string, n: number, resto: Pick<Operacion, 'tipo' | 'datos'>) =>
@@ -78,17 +86,15 @@ export async function trabajos() {
   await haz('marta', 'VGO', 't-puerta', 1, { tipo: 'estado', datos: { estado: 'curso', antes: 'previsto' } });
   await haz('marta', 'VGO', 't-fluxor', 1, { tipo: 'estado', datos: { estado: 'material', motivo: 'Membrana pedida', antes: 'previsto' } });
   await haz('iago', 'VGO', 't-presion', 1, { tipo: 'sinFoto', datos: { motivo: 'Sin luz en la sala' } });
+  for (const [i, b] of ['b-p1', 'b-p2', 'b-p3'].entries()) await haz('iago', 'VGO', 't-presion', 3 + i, { tipo: 'responder', datos: { bloque: b, valor: 4 + i / 10, antes: null } });
+  await haz('iago', 'VGO', 't-presion', 6, { tipo: 'responder', datos: { bloque: 'b-ruido', valor: 'no', antes: null } });
   await haz('iago', 'VGO', 't-presion', 2, { tipo: 'completar', datos: {} });
 }
-const guardaArchivo = async (id: string, b: Uint8Array) => {
-  const c = join(base().cfg.archivos, 'VGO');
-  await mkdir(c, { recursive: true });
-  await writeFile(join(c, id), b);
-};
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await borra();
   await gente();
   await trabajos();
+  await preventivos();
   await economiaDePrueba(guardaArchivo);
   console.log(`Datos inventados cargados. Oficina: jefe@ejemplo.test / ${CLAVE}. Técnicos: PIN ${PIN}.`);
   process.exit(0);

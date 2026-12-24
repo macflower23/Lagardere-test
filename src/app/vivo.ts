@@ -1,11 +1,14 @@
 // Lecturas en directo que solo necesita una pantalla: se abren al entrar y se cierran al salir.
-import { collection, doc, onSnapshot, query, type QueryConstraint } from 'firebase/firestore';
-import { useEffect, useState } from 'react';
+import { collection, doc, getDocs, onSnapshot, query, where, type QueryConstraint } from 'firebase/firestore';
+import { useEffect, useMemo, useState } from 'react';
 import { FalloApi, sube } from './api.ts';
 import { tipoDe } from '../comun/albaranes.ts';
 import { db } from './firebase.ts';
-import { reduce } from './fotos.ts';
-import { di, lee, nuevoId, pideSeguro } from './nucleo.ts';
+import { direccionTipo, reduce } from './fotos.ts';
+import type { Tipo } from '../comun/fichas.ts';
+import type { Modulo } from '../comun/permisos.ts';
+import type { Trabajo } from '../comun/tipos.ts';
+import { di, lee, nuevoId, pideSeguro, trabajos, useEstado, type Vista } from './nucleo.ts';
 
 export interface Vivo<T> { d: T | null; mal: boolean }
 /** `clave` cambia cuando cambia la consulta; null mientras no haya nada que leer. */
@@ -40,13 +43,52 @@ export async function manda(que: string, d: Record<string, unknown>, hecho?: str
 /** Igual, pero el fallo sale como aviso breve. */
 export const mandaYa = async (que: string, d: Record<string, unknown>, hecho?: string) => { const m = await manda(que, d, hecho); if (m) di(m, 'alerta'); return !m; };
 
+/** Como `manda`, pero con lo que contesta el servidor. */
+export async function pideD<T>(que: string, d: Record<string, unknown>): Promise<{ d: T | null; mal: string }> {
+  try { return { d: await pideSeguro<T>(que, { ap: lee().ap, ...d }), mal: '' }; } catch (e) { return { d: null, mal: (e as Error).message }; }
+}
+/** Trabajos entre dos fechas, más allá de lo que lleva encima el móvil. Con lo pendiente de enviar aplicado. */
+export function usePrevistos(mods: Modulo[], desde: string | null, hasta: string, cerrados = false): Vivo<Vista[]> {
+  const s = useEstado(), clave = desde && mods.length ? [s.ap, mods.join(), desde, hasta, cerrados].join('|') : null, [v, pon] = useState<{ k: string | null; l: Record<string, Trabajo[]>; mal: boolean }>({ k: null, l: {}, mal: false });
+  useEffect(() => {
+    if (!clave) return;
+    const r = collection(db, `aeropuertos/${s.ap}/trabajos`), campos = cerrados ? ['previsto', 'cerrado'] : ['previsto'], cortes = mods.flatMap((m) => campos.map((c) => onSnapshot(query(r, where('modulo', '==', m), where(c, '>=', desde), where(c, '<=', hasta)), { includeMetadataChanges: true }, (x) => {
+      if (x.metadata.fromCache && x.empty) return;
+      pon((a) => ({ k: clave, l: { ...(a.k === clave ? a.l : {}), [m + c]: x.docs.map((y) => y.data() as Trabajo) }, mal: false }));
+    }, () => pon({ k: clave, l: {}, mal: true }))));
+    const t = setTimeout(() => pon((a) => (a.k === clave ? a : { k: clave, l: {}, mal: true })), 10_000);
+    return () => { clearTimeout(t); for (const f of cortes) f(); };
+  }, [clave]);
+  const n = mods.length * (cerrados ? 2 : 1), listo = v.k === clave && Object.keys(v.l).length === n, d = useMemo(() => {
+    if (!listo) return null;
+    const mios = new Map(trabajos(s).map((t) => [t.id, t])), l = new Map(Object.values(v.l).flat().map((t) => [t.id, mios.get(t.id) ?? ({ ...t, porEnviar: 0, rechazados: 0 } as Vista)]));
+    // Lo que se acaba de mover aquí y el servidor todavía no ha devuelto.
+    for (const t of mios.values()) if (t.porEnviar && mods.includes(t.modulo) && t.previsto >= desde! && t.previsto <= hasta) l.set(t.id, t);
+    return [...l.values()].filter((t) => !t.baja && (t.previsto >= desde! && t.previsto <= hasta || (cerrados && !!t.cerrado && t.cerrado >= desde! && t.cerrado <= hasta)));
+  }, [listo, v.l, s.crudos, s.envios, s.confirmados, clave]);
+  return { d, mal: v.k === clave && v.mal };
+}
+
 export interface Subido { archivo: string; nombre: string; tipo: string }
 /** Sube un documento. Las fotos se reducen antes, como las del móvil. */
-export async function subeArchivo(dueno: string, f: File): Promise<Subido> {
+export async function subeArchivo(dueno: string, f: File, modulo: Modulo = 'incidencias', lado?: number): Promise<Subido> {
   const tipo = tipoDe(f.name) ?? (/^image\/|^application\/pdf$/.test(f.type) ? f.type : undefined), id = nuevoId();
   if (!tipo) throw new FalloApi('datos', `${f.name}: ese tipo de archivo no se admite`);
-  const foto = tipo.startsWith('image/'), bytes = foto ? (await reduce(f).catch(() => { throw new FalloApi('datos', `${f.name}: la imagen no se puede leer`); })).bytes : await f.arrayBuffer();
+  const foto = tipo.startsWith('image/'), bytes = foto ? (await reduce(f, lado).catch(() => { throw new FalloApi('datos', `${f.name}: la imagen no se puede leer`); })).bytes : await f.arrayBuffer();
   const t = foto ? 'image/jpeg' : tipo;
-  await sube(lee().ap, dueno, 'incidencias', { id, tipo: t, bytes });
+  await sube(lee().ap, dueno, modulo, { id, tipo: t, bytes });
   return { archivo: id, nombre: f.name.slice(0, 160), tipo: t };
+}
+
+const llevados = new Set<string>();
+/** Fichas y planos, al móvil en cuanto hay cobertura: hacen falta donde no la hay. */
+export async function llevaPlanos(ap: string, mods: Modulo[]) {
+  for (const m of mods) {
+    if (m === 'incidencias' || llevados.has(ap + m)) continue;
+    llevados.add(ap + m);
+    try {
+      const l = (await getDocs(query(collection(db, `aeropuertos/${ap}/tipos`), where('modulo', '==', m)))).docs.map((x) => x.data() as Tipo).filter((t) => t.activo);
+      for (const t of l) for (const b of t.bloques) if (b.archivo && !b.oculto) await direccionTipo(t.id, b.archivo);
+    } catch { llevados.delete(ap + m); }
+  }
 }

@@ -2,7 +2,7 @@ import { collection, getDocs, query, where } from 'firebase/firestore';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { refDe } from '../../comun/certificacion.ts';
 import { diaDe, diasEntre, enCorto, primerDia, sumaDias } from '../../comun/fechas.ts';
-import { fotosDe, gastosDe } from '../../comun/operaciones.ts';
+import { estaFuera, fotosDe, gastosDe } from '../../comun/operaciones.ts';
 import { MODULO, type Modulo } from '../../comun/permisos.ts';
 import type { Trabajo } from '../../comun/tipos.ts';
 import { db } from '../firebase.ts';
@@ -13,12 +13,13 @@ import { di, ficha, useEstado, type Vista } from '../nucleo.ts';
 import { Campo, HuecoPc, Kpis, Seg, Vacio } from '../piezas.tsx';
 import { abre } from '../ruta.ts';
 import { baja } from './Documento.tsx';
+import { fotosPdf, guardaPdf, marcado } from './Preventivo.tsx';
 import { Barra, Buscador, Item } from './Oficina.tsx';
 import { CATEGORIAS } from './FormTrabajo.tsx';
 import { coincide } from './Tecnico.tsx';
 
-type F = 'todos' | 'hechos' | 'abiertos' | 'maximo' | 'menor' | 'material';
-const FI: Record<F, (t: Trabajo) => boolean> = { todos: () => true, hechos: (t) => t.estado === 'completado', abiertos: (t) => t.abierto, maximo: (t) => t.maximo, menor: (t) => t.menor, material: (t) => gastosDe(t).length > 0 };
+type F = 'todos' | 'hechos' | 'abiertos' | 'maximo' | 'menor' | 'material' | 'noaplica' | 'fuera';
+const FI: Record<F, (t: Trabajo) => boolean> = { todos: () => true, hechos: (t) => t.estado === 'completado', abiertos: (t) => t.abierto, maximo: (t) => t.maximo, menor: (t) => t.menor, material: (t) => gastosDe(t).length > 0, noaplica: (t) => t.estado === 'noaplica', fuera: (t) => estaFuera(t) };
 // Se recuerda al abrir una ficha y volver.
 let previo: { ap: string; mod: Modulo; desde: string; hasta: string; f: F; q: string; cat: string } | null = null;
 const PAG = 60;
@@ -47,8 +48,19 @@ export function Historico() {
   }, [x.q, x.mod, s.ap]);
   const T = useMemo(() => (Array.isArray(l) ? l : []).map((t) => ({ ...t, porEnviar: 0, rechazados: 0 }) as Vista), [l]);
   const B0 = x.q.trim() ? [...new Map([...exacto.map((t) => ({ ...t, porEnviar: 0, rechazados: 0 }) as Vista), ...T.filter((t) => coincide(t, x.q))].map((t) => [t.id, t])).values()] : T;
-  const G = x.cat ? B0.filter((t) => t.categoria === x.cat) : B0, cats = [...new Set([...CATEGORIAS, ...B0.map((t) => t.categoria).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'es'));
+  const G = x.cat ? B0.filter((t) => t.categoria === x.cat) : B0, inc = x.mod === 'incidencias', cats = [...new Set([...(inc ? CATEGORIAS : []), ...(x.cat ? [x.cat] : []), ...B0.map((t) => t.categoria).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'es'));
   const V = G.filter(FI[x.f]).sort((a, b) => (b.cerrado ?? b.previsto).localeCompare(a.cerrado ?? a.previsto) || (b.numero ?? '').localeCompare(a.numero ?? '', 'es', { numeric: true })), k = (f: F) => G.filter(FI[f]).length;
+  const informeP = async () => {
+    if (va) return;
+    if (!V.length) return di('No hay ninguno en esta lista', 'alerta');
+    ponVa(true);
+    try {
+      const m = await import('../../comun/documentos.ts');
+      guardaPdf(await m.pdfPreventivos(V, `${enCorto(x.desde)} a ${enCorto(x.hasta)}`, fotosPdf, await marcado()), `${x.cat || MODULO[x.mod].nombre} ${x.desde} a ${x.hasta}`);
+      di(`Informe con ${V.length} ${V.length === 1 ? 'trabajo' : 'trabajos'}`);
+    } catch { di('No se ha podido crear el informe. Vuelve a intentarlo', 'alerta'); }
+    ponVa(false);
+  };
   const informe = async () => {
     const h = V.filter((t) => t.estado === 'completado').sort((a, b) => a.completado!.dia.localeCompare(b.completado!.dia) || refDe(a).localeCompare(refDe(b)));
     if (va) return;
@@ -68,11 +80,11 @@ export function Historico() {
     ponVa(false);
   };
   return (
-    <main><Barra t="Histórico"><Buscador v={x.q} pon={(q) => cambia({ q })} que="Buscar por número, aviso, trabajo o lugar" />{x.mod === 'incidencias' && <button className="b1" disabled={va || !Array.isArray(l)} onClick={() => void informe()}><Ic n="bajar" />{va ? 'Preparando' : 'Informe'}</button>}</Barra>
+    <main><Barra t="Histórico"><Buscador v={x.q} pon={(q) => cambia({ q })} que="Buscar por número, aviso, trabajo o lugar" /><button className="b1" disabled={va || !Array.isArray(l)} onClick={() => void (inc ? informe() : informeP())}><Ic n="bajar" />{va ? 'Preparando' : 'Informe'}</button></Barra>
       <div className="lienzo">{mods.length > 1 && <Seg nombre="Módulo" v={x.mod} pon={(mod) => cambia({ mod, f: 'todos', cat: '' })} ops={mods.map((m) => [m, MODULO[m].nombre] as const)} />}
-        <section className="tar panel rango"><Campo t="Desde">{(id) => <input id={id} type="date" value={x.desde} onChange={(e) => e.target.value && cambia({ desde: e.target.value })} />}</Campo><Campo t="Hasta">{(id) => <input id={id} type="date" value={x.hasta} onChange={(e) => e.target.value && cambia({ hasta: e.target.value })} />}</Campo>{x.mod === 'incidencias' && <Campo t="Categoría">{(id) => <select id={id} value={x.cat} onChange={(e) => cambia({ cat: e.target.value })}><option value="">Todas</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>}</Campo>}</section>
+        <section className="tar panel rango"><Campo t="Desde">{(id) => <input id={id} type="date" value={x.desde} onChange={(e) => e.target.value && cambia({ desde: e.target.value })} />}</Campo><Campo t="Hasta">{(id) => <input id={id} type="date" value={x.hasta} onChange={(e) => e.target.value && cambia({ hasta: e.target.value })} />}</Campo><Campo t={inc ? 'Categoría' : 'Tipo'}>{(id) => <select id={id} value={x.cat} onChange={(e) => cambia({ cat: e.target.value })}><option value="">{inc ? 'Todas' : 'Todos'}</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>}</Campo></section>
         {malas ? <Vacio i="plan" t="Revisa las fechas">La de inicio tiene que ser anterior a la de fin, con un año como máximo.</Vacio> : l === 'mal' ? <Vacio i="sinred" t="No se ha podido cargar" b="Volver a intentar" haz={() => cambia({ desde: x.desde, hasta: x.hasta })}>El histórico necesita conexión.</Vacio> : !l ? <HuecoPc /> : <>
-          <section className="tar panel"><Kpis v={x.f} pon={(f) => cambia({ f })} l={[{ k: 'todos', n: k('todos'), t: 'Trabajos', c: 'sum' }, { k: 'hechos', n: k('hechos'), t: 'Completados', c: 'k-verde' }, { k: 'abiertos', n: k('abiertos'), t: 'Abiertos', c: 'k-ambar' }, ...(x.mod === 'incidencias' ? [{ k: 'maximo' as F, n: k('maximo'), t: 'MÁXIMO', c: 'k-gris' }, { k: 'menor' as F, n: k('menor'), t: 'Obra menor', c: 'k-gris' }, { k: 'material' as F, n: k('material'), t: 'Con material', c: 'k-gris' }] : [])]} /></section>
+          <section className="tar panel"><Kpis v={x.f} pon={(f) => cambia({ f })} l={[{ k: 'todos', n: k('todos'), t: 'Trabajos', c: 'sum' }, { k: 'hechos', n: k('hechos'), t: 'Completados', c: 'k-verde' }, { k: 'abiertos', n: k('abiertos'), t: 'Abiertos', c: 'k-ambar' }, ...(x.mod === 'incidencias' ? [{ k: 'maximo' as F, n: k('maximo'), t: 'MÁXIMO', c: 'k-gris' }, { k: 'menor' as F, n: k('menor'), t: 'Obra menor', c: 'k-gris' }, { k: 'material' as F, n: k('material'), t: 'Con material', c: 'k-gris' }] : [{ k: 'noaplica' as F, n: k('noaplica'), t: 'No aplica', c: 'k-gris' }, { k: 'fuera' as F, n: k('fuera'), t: 'Fuera límite', c: 'k-rojo' }])]} /></section>
           <div className="gente suelta">{V.slice(0, n).map((t) => <Item key={t.id} t={t} sel={false} elige={() => abre(t.id)} />)}
             {V.length > n && <button className="b2" onClick={() => ponN(n + PAG)}>Ver más ({V.length - n})</button>}
             {!V.length && <p className="tar nada">{G.length || B0.length ? 'Nada en este filtro.' : 'Nada entre esas fechas.'}</p>}</div></>}</div></main>

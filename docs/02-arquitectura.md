@@ -58,7 +58,7 @@ aeropuertos/{ap}
   certificaciones/{año-mes}/lineas/{id}
   partes/{id}                            RGS01, RGS02, RGS03 y limpieza
   tipos/{tipo}/versiones/{n}             plantillas de preventivos
-  recurrencias/{id}   zonas/{id}   festivos/{fecha}   limites/{id}
+  tipos/{id}/versiones/{n}   series/{id}   config/festivos   zonas/{id}
 ```
 
 Reglas que cumple todo registro:
@@ -143,6 +143,7 @@ La caché de Firestore se usa **para leer**. Para escribir habrá una **cola pro
 - **Partes de AENA.** Solo incluyen trabajo registrado. Un día sin registro sale vacío o marcado, nunca relleno (V-A1), y «Correcto» solo aparece si alguien lo anotó (V-A2). Firma quien cierra el parte.
 - **Límites.** Una tabla única por aeropuerto, con mínimo, máximo, unidad y fecha. Aceptan coma decimal. Fuera de límite se puede cerrar con motivo, y la oficina recibe aviso. **Cloro y pH quedan sin límite cargado hasta que los confirmes.**
 - **Recurrencias.** Se guarda la regla («primer lunes», «último día del mes») y el servidor mantiene siempre 12 meses por delante, con los festivos del aeropuerto. Desaparece el final de la planificación en febrero de 2027 (P-A3).
+- **Tipos y límites.** Los límites viven en la ficha del tipo, junto a la medida. Cada trabajo lleva su copia de la ficha y la versión: un cambio de hoy no altera lo medido ayer. Los festivos de cada aeropuerto van en un solo documento.
 - **Metros desbrozados.** Se guardan por zona y fecha, y se dan dos cifras: superficie trabajada y superficie cubierta (V-A6).
 
 ## 8. Avisos

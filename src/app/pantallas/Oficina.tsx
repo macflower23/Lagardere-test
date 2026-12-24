@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { enCorto, sumaDias } from '../../comun/fechas.ts';
 import { comentariosDe, estaAtrasado, estaFuera, fotosDe } from '../../comun/operaciones.ts';
+import { esMala } from '../../comun/fichas.ts';
 import { MODULO, PERFIL, type Modulo } from '../../comun/permisos.ts';
 import { ENTORNO } from '../firebase.ts';
 import { Ic, Tile, type Icono } from '../iconos.tsx';
@@ -12,6 +13,8 @@ import { Campana } from './Avisos.tsx';
 import { Certificaciones } from './Certificacion.tsx';
 import { Estadisticas } from './Estadisticas.tsx';
 import { Historico } from './Historico.tsx';
+import { Calendario } from './Calendario.tsx';
+import { Tipos } from './Tipos.tsx';
 import { Presupuestos } from './Presupuestos.tsx';
 import { FormTrabajo } from './FormTrabajo.tsx';
 import { Personas } from './Personas.tsx';
@@ -59,8 +62,9 @@ export function Item({ t, sel, elige }: { t: Vista; sel: boolean; elige: () => v
 }
 function situaTexto(t: Vista, hoy: string): string {
   if (t.rechazados) return 'Hay cambios que no se han podido enviar. Abre el trabajo para verlos.';
-  const m = t.campos.map((c) => t.medidas[c.id]).find((x) => x?.motivo);
+  const m = Object.values(t.respuestas).find((x) => x.motivo), mal = t.bloques.filter((b) => esMala(b, t.respuestas[b.id]));
   if (estaFuera(t)) return `Medida fuera de límite.${m?.motivo ? ` Motivo anotado: ${m.motivo}.` : ''}`;
+  if (mal.length) return `Anotado como mal: ${mal.map((b) => `${b.texto}${t.respuestas[b.id]!.donde ? ` (${t.respuestas[b.id]!.donde})` : ''}`).join(', ')}.`;
   if (t.presupuesto === 'aprobar') return 'El presupuesto está listo y falta aprobarlo.';
   if (t.motivo) return t.motivo;
   if (!Object.keys(t.tecnicos).length && t.abierto) return 'Nadie lo tiene asignado. Ábrelo y elige técnico.';
@@ -96,9 +100,10 @@ function Trabajos() {
 type Pant = [clave: string, icono: Icono, nombre: string, pantalla: () => ReactNode];
 export function Oficina() {
   const s = useEstado(), r = useRuta(), m = ficha(s), inc = !!m?.modulos.includes('incidencias'), dinero = inc && puedo('importes', s), { boton, dialogo } = usaSalida('b2 sale');
-  const menu: Pant[] = [['trabajos', 'lista', 'Trabajos', () => <Trabajos key={s.ap} />], ['historico', 'libro', 'Histórico', () => <Historico key={s.ap} />],
+  const menu: Pant[] = [['trabajos', 'lista', 'Trabajos', () => <Trabajos key={s.ap} />], ['calendario', 'plan', 'Calendario', () => <Calendario key={s.ap} />], ['historico', 'libro', 'Histórico', () => <Historico key={s.ap} />],
     ...(dinero ? [['presupuestos', 'euro', 'Presupuestos', () => <Presupuestos key={s.ap} />] as Pant] : []), ...(inc && (dinero || puedo('planificar', s)) ? [['albaranes', 'albaran', 'Albaranes', () => <Albaranes key={s.ap} />] as Pant] : []),
     ...(dinero ? [['certificacion', 'sello', 'Certificación', () => <Certificaciones key={s.ap} />] as Pant] : []), ['estadisticas', 'grafico', 'Estadísticas', () => <Estadisticas key={s.ap} />],
+    ...(puedo('planificar', s) && m?.modulos.some((x) => x !== 'incidencias') ? [['tipos', 'doc', 'Tipos y series', () => <Tipos key={s.ap} />] as Pant] : []),
     ...(puedo('personas', s) ? [['personas', 'personas', 'Personas', () => <Personas key={s.ap} />] as Pant] : []), ['ajustes', 'menu', 'Ajustes', () => <main><Barra t="Ajustes" /><div className="lienzo"><div className="estrecho"><Ajustes /></div></div></main>]];
   const v = menu.find(([k]) => k === (r[0] === 'envios' ? 'ajustes' : r[0])) ?? menu[0]!;
   const menuCaja = useRef<HTMLElement>(null);

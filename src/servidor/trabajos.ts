@@ -8,6 +8,8 @@ import { base, ruta } from './base.ts';
 import { apVale } from './personas.ts';
 import { avisa, paraTrabajo } from './avisos.ts';
 import { Fallo } from './respuesta.ts';
+import { fichaDe } from './preventivos.ts';
+import { relleno } from './planificar.ts';
 import type { Sesion } from './sesion.ts';
 
 export const claveArchivo = (ap: string, id: string) => `${ap}/${id}`;
@@ -38,6 +40,14 @@ export async function opera(s: Sesion, op: Operacion, almacen: Almacen) {
           if (!ya && !(mod && ve(m, mod) && puede(m, 'trabajar'))) throw new Fallo('datos', 'Esa persona no puede hacer este trabajo');
           tec[ids[i]!] = m?.nombre ?? ya!;
         });
+      }
+      if (envio.tipo === 'crear') {
+        const c = envio.datos;
+        delete c.ficha;
+        if (c.tipo !== undefined && puede(miembro, 'planificar')) {
+          const t = await fichaDe(tx, ap, c.tipo, c.modulo, c.previsto, c.aposta === true);
+          Object.assign(c, { ficha: t, tipoVersion: t.version, descripcion: c.descripcion || t.descripcion, categoria: t.nombre, lugar: c.lugar || relleno(t, c.previsto).lugar });
+        }
       }
       if (envio.tipo === 'foto') {
         const a = (await tx.get(db.doc(ruta.archivo(ap, envio.datos.archivo)))).data();
@@ -99,6 +109,15 @@ export async function enlaces(s: Sesion, d: { ap?: unknown; trabajo?: unknown; d
     const x = (await base().db.doc((pre ? ruta.importe : ruta.albaran)(ap, d.trabajo)).get()).data() as (Importe & Albaran) | undefined;
     const l = Object.values((pre ? x?.presupuesto?.documentos : x?.adjuntos) ?? {}) as Adjunto[];
     return { enlaces: Object.fromEntries(l.filter((f) => !f.baja).map((f) => [f.archivo, almacen.enlace(claveArchivo(ap, f.archivo), f.tipo)])) };
+  }
+  if (d.de === 'tipo') {
+    // Los planos y las imágenes de un tipo, también los de versiones anteriores: un trabajo antiguo los sigue enseñando.
+    if (!esId(d.trabajo)) throw new Fallo('datos', 'Tipo no válido');
+    const tp = (await base().db.doc(ruta.tipo(ap, d.trabajo)).get()).data();
+    if (!tp) throw new Fallo('noexiste', 'Este tipo no existe');
+    await miembroVe(s, ap, tp.modulo);
+    const l = (await base().db.collection(`aeropuertos/${ap}/archivos`).where('trabajo', '==', d.trabajo).get()).docs;
+    return { enlaces: Object.fromEntries(l.map((x) => [x.id, almacen.enlace(claveArchivo(ap, x.id), x.data().tipo)])) };
   }
   if (!esId(d.trabajo)) throw new Fallo('datos', 'Trabajo no válido');
   const t = (await base().db.doc(ruta.trabajo(ap, d.trabajo)).get()).data() as Trabajo | undefined;

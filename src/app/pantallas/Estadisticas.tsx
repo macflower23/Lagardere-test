@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { mesMas } from '../../comun/certificacion.ts';
 import { numero } from '../../comun/dinero.ts';
 import { diaDe, diasEntre, mesDe, nombreMes, primerDia, ultimoDia } from '../../comun/fechas.ts';
-import { ESTADO, gastosDe, minutos } from '../../comun/operaciones.ts';
+import { ESTADO, estaFuera, gastosDe, minutos } from '../../comun/operaciones.ts';
+import { resumenMaterial } from '../../comun/resumen.ts';
 import { MODULO, type Modulo } from '../../comun/permisos.ts';
 import type { Estado, Trabajo } from '../../comun/tipos.ts';
 import { db } from '../firebase.ts';
@@ -16,20 +17,20 @@ interface D { serie: Punto[]; hechas: Trabajo[]; estados: [Estado, number][] }
 const corto = (m: string) => nombreMes(m).slice(0, 3);
 
 /** Dos barras por mes. El valor va encima de cada una, así que no hace falta eje. */
-function Grafico({ l, sel, elige, uno }: { l: Punto[]; sel: string; elige: (m: string) => void; uno: string }) {
+function Grafico({ l, sel, elige, uno, hec }: { l: Punto[]; sel: string; elige: (m: string) => void; uno: string; hec: string }) {
   const [ve, ponVe] = useState<string | null>(null), max = Math.max(1, ...l.flatMap((p) => [p.abiertas, p.hechas])), W = 100 / l.length, x = l.find((p) => p.mes === ve);
   return (
-    <div className="graf"><div className="leyenda"><span><i className="s1" />{uno}</span><span><i className="s2" />Completadas</span></div>
-      <div className="barras" onPointerLeave={() => ponVe(null)}>{l.map((p) => <button key={p.mes} aria-pressed={p.mes === sel} aria-label={`${nombreMes(p.mes)}: ${p.abiertas} ${uno.toLowerCase()}, ${p.hechas} completadas`} onClick={() => elige(p.mes)} onPointerEnter={() => ponVe(p.mes)} onFocus={() => ponVe(p.mes)} onBlur={() => ponVe(null)}>
+    <div className="graf"><div className="leyenda"><span><i className="s1" />{uno}</span><span><i className="s2" />{hec}</span></div>
+      <div className="barras" onPointerLeave={() => ponVe(null)}>{l.map((p) => <button key={p.mes} aria-pressed={p.mes === sel} aria-label={`${nombreMes(p.mes)}: ${p.abiertas} ${uno.toLowerCase()}, ${p.hechas} ${hec.toLowerCase()}`} onClick={() => elige(p.mes)} onPointerEnter={() => ponVe(p.mes)} onFocus={() => ponVe(p.mes)} onBlur={() => ponVe(null)}>
         <span className="col">{([['s1', p.abiertas], ['s2', p.hechas]] as const).map(([c, n]) => <span key={c}><b>{n || ''}</b><i className={c} style={{ height: `${(n / max) * 100}%` }} /></span>)}</span><span className="eje">{corto(p.mes)}</span></button>)}
-        {x && <div className="globo" role="presentation" style={{ left: `${Math.min(82, Math.max(18, (l.indexOf(x) + 0.5) * W))}%` }}><b>{nombreMes(x.mes)}</b><span>{uno} <b>{x.abiertas}</b></span><span>Completadas <b>{x.hechas}</b></span></div>}</div></div>
+        {x && <div className="globo" role="presentation" style={{ left: `${Math.min(82, Math.max(18, (l.indexOf(x) + 0.5) * W))}%` }}><b>{nombreMes(x.mes)}</b><span>{uno} <b>{x.abiertas}</b></span><span>{hec} <b>{x.hechas}</b></span></div>}</div></div>
   );
 }
 const Reparto = ({ l, total }: { l: [string, number][]; total: number }) => { const max = Math.max(1, ...l.map(([, n]) => n)); return <ul className="reparto">{l.map(([t, n]) => <li key={t}><span>{t}</span><b>{n}<small>{total ? `${Math.round((n / total) * 100)} %` : ''}</small></b><i><i style={{ width: `${(n / max) * 100}%` }} /></i></li>)}</ul>; };
 
 export function Estadisticas() {
   const s = useEstado(), mods = ficha(s)?.modulos ?? [], act = mesDe(s.hoy), [mod, ponMod] = useState<Modulo>(mods[0]!), [mes, ponMes] = useState(act), [d, pon] = useState<D | null | 'mal'>(null), [otra, ponOtra] = useState(0), vez = useRef(0);
-  const inc = mod === 'incidencias', campo = inc ? 'creado.en' : 'previsto', uno = inc ? 'Abiertas' : 'Previstas';
+  const inc = mod === 'incidencias', campo = inc ? 'creado.en' : 'previsto', uno = inc ? 'Abiertas' : 'Previstos', hec = inc ? 'Completadas' : 'Completados';
   useEffect(() => {
     if (!mod) return;
     const yo = ++vez.current, r = collection(db, `aeropuertos/${s.ap}/trabajos`), m = where('modulo', '==', mod), meses = Array.from({ length: 6 }, (_, i) => mesMas(mes, i - 5));
@@ -39,21 +40,24 @@ export function Estadisticas() {
       Promise.all(meses.map(async (x) => ({ mes: x, abiertas: await cuenta(where(campo, '>=', primerDia(x)), where(campo, '<', primerDia(mesMas(x, 1)))), hechas: await cuenta(where('estado', '==', 'completado'), where('cerrado', '>=', primerDia(x)), where('cerrado', '<=', ultimoDia(x))) }))),
       getDocs(query(r, m, where('cerrado', '>=', primerDia(mes)), where('cerrado', '<=', ultimoDia(mes)))),
       Promise.all((['previsto', 'curso', 'material'] as Estado[]).map(async (e) => [e, await cuenta(where('estado', '==', e), where('abierto', '==', true), where('previsto', '<=', s.hoy))] as [Estado, number])),
-    ]).then(([serie, h, estados]) => vez.current === yo && pon({ serie, hechas: h.docs.map((x) => x.data() as Trabajo).filter((t) => t.estado === 'completado' && !t.baja), estados }), () => vez.current === yo && pon('mal'));
+      // Lo dado de baja no cuenta, y el recuento del servidor no sabe distinguirlo: se resta aquí.
+      getDocs(query(r, m, where('baja.en', '>=', primerDia(mesMas(mes, -17))))),
+    ]).then(([todo, h, estados, bajas]) => { if (vez.current !== yo) return; const B = bajas.docs.map((x) => x.data() as Trabajo), en = (x: string | undefined, a: string) => !!x && x >= primerDia(a) && x < primerDia(mesMas(a, 1)), serie = todo.map((p) => ({ mes: p.mes, abiertas: p.abiertas - B.filter((t) => en(inc ? t.creado.en : t.previsto, p.mes)).length, hechas: p.hechas - B.filter((t) => t.estado === 'completado' && en(t.cerrado ?? undefined, p.mes)).length })); pon({ serie, hechas: h.docs.map((x) => x.data() as Trabajo).filter((t) => t.estado === 'completado' && !t.baja), estados }); }, () => vez.current === yo && pon('mal'));
   }, [s.ap, mod, mes, otra]);
   let c;
   if (d === 'mal') c = <Vacio i="sinred" t="No se han podido calcular" b="Volver a intentar" haz={() => ponOtra(otra + 1)}>Las estadísticas necesitan conexión.</Vacio>;
   else if (!d) c = <HuecoPc />;
   else {
     const H = d.hechas, por: Record<string, number> = {}, cat: Record<string, number> = {}, min = H.reduce((a, t) => a + (minutos(t.horaInicio, t.horaFin) ?? 0), 0), dias = H.map((t) => Math.max(0, diasEntre(diaDe(t.creado.en), t.completado!.dia)));
-    for (const t of H) { const l = Object.values(t.tecnicos); for (const n of l.length ? l : ['Sin asignar']) por[n] = (por[n] ?? 0) + 1; const k = t.categoria || 'Sin categoría'; cat[k] = (cat[k] ?? 0) + 1; }
-    const ord = (o: Record<string, number>) => Object.entries(o).sort(([a, x], [b, y]) => y - x || a.localeCompare(b, 'es')), abiertos = d.estados.reduce((a, [, n]) => a + n, 0), cats = ord(cat), pocas = cats.length > 7 ? [...cats.slice(0, 6), ['Otras', cats.slice(6).reduce((a, [, n]) => a + n, 0)] as [string, number]] : cats;
+    for (const t of H) { const l = Object.values(t.tecnicos); for (const n of l.length ? l : [t.completado!.nombre]) por[n] = (por[n] ?? 0) + 1; const k = t.categoria || (inc ? 'Sin categoría' : t.titulo); cat[k] = (cat[k] ?? 0) + 1; }
+    const ord = (o: Record<string, number>) => Object.entries(o).sort(([a, x], [b, y]) => y - x || a.localeCompare(b, 'es')), abiertos = d.estados.reduce((a, [, n]) => a + n, 0), cats = ord(cat), mat = resumenMaterial(H), pocas = cats.length > 7 ? [...cats.slice(0, 6), ['Otras', cats.slice(6).reduce((a, [, n]) => a + n, 0)] as [string, number]] : cats;
     c = <div className="tablero">
-      <section className="tar cuadro ancho"><Apt i="grafico" t="Últimos seis meses"><Grafico l={d.serie} sel={mes} elige={(m) => ponMes(m)} uno={uno} /></Apt></section>
-      <section className="tar cuadro"><Apt i="ok" t={nombreMes(mes)} c="filas"><Datos l={[['Completadas', <b>{H.length}</b>], [uno, d.serie.at(-1)!.abiertas], ['Horas anotadas', min ? `${numero(Math.round(min / 6) / 10)} h` : 'Sin anotar'], inc && ['Días hasta resolver', dias.length ? numero(Math.round((dias.reduce((a, b) => a + b, 0) / dias.length) * 10) / 10) : 'Sin datos'], inc && ['MÁXIMO', H.filter((t) => t.maximo).length], inc && ['Obra menor', H.filter((t) => t.menor).length], inc && ['Con material', H.filter((t) => gastosDe(t).length).length]]} /></Apt></section>
-      <section className="tar cuadro"><Apt i="persona" t="Completadas por técnico">{H.length ? <Reparto l={ord(por)} total={H.length} /> : <p className="nadie">Ninguna este mes.</p>}</Apt></section>
-      <section className="tar cuadro"><Apt i="hora" t="Abiertas hoy" n={abiertos}>{abiertos ? <Reparto l={d.estados.map(([e, n]) => [ESTADO[e], n])} total={abiertos} /> : <p className="nadie">No hay ninguna abierta.</p>}</Apt></section>
-      {inc && <section className="tar cuadro"><Apt i="obra" t="Completadas por categoría">{H.length ? <Reparto l={pocas} total={H.length} /> : <p className="nadie">Ninguna este mes.</p>}</Apt></section>}</div>;
+      <section className="tar cuadro ancho"><Apt i="grafico" t="Últimos seis meses"><Grafico l={d.serie} sel={mes} elige={(m) => ponMes(m)} uno={uno} hec={hec} /></Apt></section>
+      <section className="tar cuadro"><Apt i="ok" t={nombreMes(mes)} c="filas"><Datos l={[[hec, <b>{H.length}</b>], [uno, d.serie.at(-1)!.abiertas], ['Horas anotadas', min ? `${numero(Math.round(min / 6) / 10)} h` : 'Sin anotar'], !inc && ['Hechos en su día o antes', H.filter((t) => t.completado!.dia <= t.previsto).length], !inc && ['Fuera de límite', H.filter(estaFuera).length], inc && ['Días hasta resolver', dias.length ? numero(Math.round((dias.reduce((a, b) => a + b, 0) / dias.length) * 10) / 10) : 'Sin datos'], inc && ['MÁXIMO', H.filter((t) => t.maximo).length], inc && ['Obra menor', H.filter((t) => t.menor).length], inc && ['Con material', H.filter((t) => gastosDe(t).length).length]]} /></Apt></section>
+      <section className="tar cuadro"><Apt i="persona" t={`${hec} por técnico`}>{H.length ? <Reparto l={ord(por)} total={H.length} /> : <p className="nadie">{inc ? 'Ninguna' : 'Ninguno'} este mes.</p>}</Apt></section>
+      <section className="tar cuadro"><Apt i="hora" t={inc ? 'Abiertas hoy' : 'Abiertos hoy'} n={abiertos}>{abiertos ? <Reparto l={d.estados.map(([e, n]) => [ESTADO[e], n])} total={abiertos} /> : <p className="nadie">{inc ? 'No hay ninguna abierta.' : 'No hay ninguno abierto.'}</p>}</Apt></section>
+      <section className="tar cuadro"><Apt i={inc ? 'obra' : 'doc'} t={inc ? 'Completadas por categoría' : 'Completados por tipo'}>{H.length ? <Reparto l={pocas} total={H.length} /> : <p className="nadie">{inc ? 'Ninguna' : 'Ninguno'} este mes.</p>}</Apt></section>
+      {!inc && mat.total > 0 && <><section className="tar cuadro"><Apt i="caja" t="Material puesto" n={numero(mat.total)}><Reparto l={mat.materiales.slice(0, 7)} total={mat.total} /></Apt></section><section className="tar cuadro"><Apt i="lugar" t="Dónde se gasta más"><Reparto l={mat.lugares.slice(0, 7).map((y) => [y.lugar, y.n])} total={mat.total} /></Apt></section></>}</div>;
   }
   return <main><Barra t="Estadísticas"><Meses mes={mes} pon={ponMes} max={act} /></Barra><div className="lienzo">{mods.length > 1 && <Seg nombre="Módulo" v={mod} pon={ponMod} ops={mods.map((m) => [m, MODULO[m].nombre] as const)} />}{c}</div></main>;
 }

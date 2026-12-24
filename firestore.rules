@@ -39,6 +39,11 @@ service cloud.firestore {
         match /emisiones/{v} { allow read: if puede('importes'); }
       }
       match /albaranes/{id} { allow read: if ve('incidencias') && (puede('planificar') || puede('importes')); }
+      match /tipos/{id} {
+        allow read: if ve(resource.data.modulo);
+        match /versiones/{n} { allow read: if ve(resource.data.modulo); }
+      }
+      match /series/{id} { allow read: if ve(resource.data.modulo); }
       match /config/{id} { allow read: if miembro(); }
     }
   }

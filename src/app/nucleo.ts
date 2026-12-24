@@ -121,7 +121,7 @@ export const ponLoMio = (x: Envio) => cola?.reintenta(x.op.trabajo, (op) => {
   const actual = x.conflictos[0]?.actual;
   if (op.tipo === 'editar' || op.tipo === 'parte') return { ...op, datos: { ...op.datos, antes: { ...op.datos.antes, ...Object.fromEntries(x.conflictos.map((c) => [c.campo, c.actual])) } } } as Operacion;
   if (op.tipo === 'estado') return { ...op, datos: { ...op.datos, antes: actual as never } };
-  if (op.tipo === 'medir') return { ...op, datos: { ...op.datos, antes: actual as number } };
+  if (op.tipo === 'responder') return { ...op, datos: { ...op.datos, antes: actual as number | string | null } };
   return op;
 });
 export const descarta = (x: Envio) => cola?.retira(x.op.id);
@@ -130,6 +130,8 @@ export const fotoLocal = (archivo: string) => cola?.archivo(archivo) ?? Promise.
 /* ---------- Leer ---------- */
 const sueltos = new Set<string>();
 let uneSuelto: (id: string) => void = () => {};
+/** Deja a mano un trabajo que ya se ha leído en otra lista, para poder cambiarlo. */
+export function conoce(t: Trabajo) { if (!e.crudos[t.id]) pon({ crudos: { ...e.crudos, [t.id]: t } }); trae(t.id); }
 /** Trae un trabajo que no está entre los recientes: del histórico, de un aviso o de un enlace. */
 export const trae = (id: string) => uneSuelto(id);
 const HORIZONTE = 14, ATRAS = 7;

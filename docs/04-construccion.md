@@ -65,3 +65,44 @@ Los importes están en fichas aparte. A quien no tiene ese permiso no le llegan,
 - «Material solicitado» y «Material listo» no son marcas aparte: se escribe qué falta al pasar a «Sin material», y al llegar se vuelve a «Pendiente».
 - El número de aviso sustituye a la referencia escrita a mano. Si no hay aviso, sale el número de la incidencia.
 - Corregir el día en que se resolvió una incidencia cambia el mes en que se cobra. Solo lo hace la oficina y queda en el historial.
+
+## Paso 3 · Preventivos de Vigo
+
+| Qué | Cómo queda |
+|---|---|
+| Ficha del técnico | La que diseña la oficina para cada tipo: comprobaciones, medidas con límite, Sí o No, opciones, fotos concretas, plano y material por ubicación. El botón de abajo dice siempre qué falta |
+| Fuera de límite | Avisa al escribir y pide el motivo. Queda señalado en la oficina y en el PDF |
+| Plano | Se amplía con dos dedos, rueda, botones o teclado. Se guarda solo en el móvil para verlo sin cobertura |
+| Tipos | Editor con bloques que se añaden, ordenan, ocultan y quitan. Cambiar un tipo pone al día lo que nadie ha empezado; lo hecho no cambia |
+| Series | De lunes a viernes, L-X-V, cada semana, dos semanas, mes, tres o seis meses, o año. En las mensuales se elige «el día 15» o «el tercer martes». Enseña las próximas fechas antes de guardar |
+| Planificación | Siempre hay doce meses por delante. Un repaso nocturno añade los días nuevos |
+| Festivos | El trabajo pasa al siguiente laborable. Los diarios se saltan el festivo. Quitar un festivo devuelve los trabajos a su día |
+| Ubicaciones que rotan | Por día laborable o por mes. El técnico ve cuál toca y cuál viene después |
+| Límites | Todas las medidas en una sola tabla |
+| Calendario | Semana y mes, con hechos y total por día. Se arrastra un trabajo a otro día y se puede deshacer |
+| Semana del técnico | Puede ir a semanas anteriores y siguientes |
+| Histórico y estadísticas | Por tipo, técnico y fechas; material puesto y dónde se gasta más |
+| Documentos | Un preventivo, todos los de unas fechas o solo un tipo, con su material |
+
+### Probado
+
+- 99 pruebas de cálculo, fechas, series, fichas y documentos, y 53 contra el servidor local, con accesos denegados por perfil.
+- Los casos de fechas que fallan en la app actual: mensual desde el día 31, trimestral desde el 30 de noviembre y ubicación del 24 de diciembre.
+- 8 recorridos nuevos en navegador: crear un tipo y su serie, cambiarla y quitarla; mover y deshacer; ruta de aseos completa; medida fuera de límite sin cobertura; plano sin cobertura; tres PDF; semanas lejanas; límites y festivos.
+- Los 9 recorridos de los pasos 1 y 2, repetidos.
+- 148 vistas nuevas medidas en claro y oscuro, de 360 a 1440 px, y las de los pasos 1 y 2 que han cambiado.
+
+### Sin probar
+
+- Los tipos, el plano y las series reales de Vigo. Se cargan en la fase 4 desde la copia de pruebas.
+- El repaso nocturno en internet. Aquí se ha ejecutado a mano, dos veces a la vez, sin duplicar nada.
+
+### A tener en cuenta
+
+- No hay ningún límite de cloro ni de pH puesto. Los pone el jefe de proyecto en Límites.
+- La foto y el trabajo completado siguen siendo 3 toques si el tipo no pide respuestas. Cada respuesta obligatoria añade el suyo: la ruta de aseos son 7.
+- Quitar una serie borra los huecos futuros que nadie ha tocado. Lo hecho, lo empezado y lo atrasado se queda.
+- Los colores de los tipos son seis y no hay rojo: el rojo queda para lo que exige actuar.
+- No se han llevado, y se preguntará: trabajos de varios días, aviso del viernes para el agua caliente y reparto automático por carga.
+- En Estadísticas ya no cuentan los trabajos dados de baja.
+- En el móvil se cortan con «…» algunos lugares muy largos de las tarjetas de oficina. Al abrir se leen enteros.
