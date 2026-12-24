@@ -19,7 +19,7 @@ export function App() {
   const [lento, ponLento] = useState(false);
   useEffect(() => { if (s.fase !== 'arranque') return ponLento(false); const t = setTimeout(() => ponLento(true), 12_000); return () => clearTimeout(t); }, [s.fase]);
   // La primera pantalla depende del perfil. Un enlace directo a un trabajo se respeta.
-  useEffect(() => { if (s.fase === 'dentro' && (!r[0] || r[0] === 'invitacion')) ve(oficina ? 'trabajos' : 'hoy'); }, [s.fase, r[0]]);
+  useEffect(() => { if (s.fase === 'dentro' && (!r[0] || r[0] === 'invitacion')) ve(oficina ? 'inicio' : 'hoy'); }, [s.fase, r[0]]);
   // La invitación manda aunque haya otra sesión: primero se sale de ella.
   if (s.fase === 'dentro' && r[0] === 'invitacion' && r[1]) return null;
   let c: ReactNode;

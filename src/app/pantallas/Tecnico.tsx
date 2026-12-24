@@ -10,6 +10,7 @@ import { abre, useRuta, ve } from '../ruta.ts';
 import { Campana, PreferenciasAvisos } from './Avisos.tsx';
 import { ListaEnvios } from './Envios.tsx';
 import { FormTrabajo } from './FormTrabajo.tsx';
+import { EnOtros } from './Inicio.tsx';
 import { Semanas } from './Calendario.tsx';
 import { llevaPlanos, usePrevistos } from '../vivo.ts';
 import { llevaFotos } from '../Mapa.tsx';
@@ -57,6 +58,7 @@ function Hoy({ foto }: { foto: (id: string) => void }) {
     <Kpis v={f} pon={ponF} l={[{ k: 'todos', n: T.length, t: 'Todos', c: 'sum' }, { k: 'tarde', n: n('tarde'), t: 'Atrasados', c: 'k-rojo' }, { k: 'pend', n: n('pend'), t: 'Pendientes', c: 'k-ambar' }, { k: 'hechos', n: n('hechos'), t: 'Hechos', c: 'k-verde' }]} />
     {s.carga === 'cargando' ? <p className="aviso azul" role="status"><Ic n="nube" />Cargando el resto</p> : s.carga === 'error' && s.enLinea ? <Atrasada /> : !s.enLinea ? <p className="aviso azul"><Ic n="sinred" />Sin conexión. Se enviará solo.</p> : T.length > 0 && !T.some((t) => t.abierto) && <p className="aviso verde"><Ic n="ok" />Todo hecho por hoy.</p>}
     <Bloque i="alerta" t="Actuación extraordinaria" l={extra} foto={foto} /><Bloque i="lista" t="Por hacer" l={por} foto={foto} /><Bloque i="ok" t="Hechos" l={hechos} />
+    <EnOtros />
     {!T.length ? <Vacio i="ok" t="Hoy no tienes trabajos" b="Ver la semana" haz={() => ve('semana')}>Tu lista está al día. Si te falta alguno, avisa a la oficina.</Vacio> : !L.length && <p className="nada">Ningún trabajo en este filtro.</p>}
   </>;
   return <><div className="tit"><h1>Hoy</h1><span>{enLargo(s.hoy)}</span></div>{c}</>;

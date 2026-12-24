@@ -11,6 +11,7 @@ import { Apt, Campo, Elegir, Hoja, HuecoPc, Kpis, llano, Seg, Vacio } from '../p
 import { abre, useRuta, ve } from '../ruta.ts';
 import { manda } from '../vivo.ts';
 import { Buscador } from './Oficina.tsx';
+import { tomaPedido } from './Inicio.tsx';
 import { abreZona, DetalleZona, EditaZona, empieza, laborDe, PilN } from './Zonas.tsx';
 
 /** Avisos, peligros y actuaciones con sitio en el plano. */
@@ -96,7 +97,7 @@ function Reglas({ cierra }: { cierra: () => void }) {
 }
 
 export function Revisiones({ oficina = false }: { oficina?: boolean }) {
-  const s = useEstado(), Z = (zonas(s) ?? []).filter((z) => z.clase !== 'senal'), n = N0(Z, s.hoy, s.cfgVeg), [f, ponF] = useState<Nivel | 'todas'>('todas'), [q, ponQ] = useState(''), r = useRuta();
+  const s = useEstado(), Z = (zonas(s) ?? []).filter((z) => z.clase !== 'senal'), n = N0(Z, s.hoy, s.cfgVeg), [f, ponF] = useState<Nivel | 'todas'>(() => (oficina && (tomaPedido() as Nivel | null)) || 'todas'), [q, ponQ] = useState(''), r = useRuta();
   if (!s.zonas) return oficina ? <HuecoPc /> : <p className="nadie" role="status">Cargando las zonas</p>;
   const V = Z.filter((z) => (f === 'todas' || situa(z, s.hoy, s.cfgVeg).nivel === f) && (!q.trim() || llano(`${z.codigo} ${z.nombre} ${CATEGORIA[z.categoria]}`).includes(llano(q.trim())))), cats = CATEGORIAS_Z.filter((c) => V.some((z) => z.categoria === c));
   return (
