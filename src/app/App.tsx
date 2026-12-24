@@ -3,17 +3,17 @@ import { puedo, sal, useEstado } from './nucleo.ts';
 import { Avisito, Logo, Vacio } from './piezas.tsx';
 import { Entrar, SinAcceso } from './pantallas/Entrar.tsx';
 import { Ficha } from './pantallas/Ficha.tsx';
+import { FichaZona } from './pantallas/Zonas.tsx';
 import { Oficina } from './pantallas/Oficina.tsx';
 import { Segundo } from './pantallas/Segundo.tsx';
 import { Tecnico } from './pantallas/Tecnico.tsx';
-import { useRuta, ve } from './ruta.ts';
+import { CAMPO, useRuta, ve } from './ruta.ts';
 
 export class Red extends Component<{ children: ReactNode }, { mal: boolean }> {
   override state = { mal: false };
   static getDerivedStateFromError() { return { mal: true }; }
   override render() { return this.state.mal ? <main className="acceso"><Vacio i="alerta" t="Algo ha fallado" b="Volver a abrir" haz={() => location.reload()}>Lo que tenías guardado sigue en este móvil. Vuelve a abrir la app.</Vacio></main> : this.props.children; }
 }
-const CAMPO = ['hoy', 'semana', 'buscar', 'mas'];
 export function App() {
   const s = useEstado(), r = useRuta(), oficina = s.fase === 'dentro' && (puedo('planificar', s) || s.fichas[s.ap]?.perfil !== 'tecnico');
   const [lento, ponLento] = useState(false);
@@ -29,7 +29,7 @@ export function App() {
   else {
     const camara = sessionStorage.getItem('camara') === r[1];
     if (r[1]) sessionStorage.removeItem('camara');
-    c = <><div className="esc">{oficina && !CAMPO.includes(r[0] ?? '') ? <Oficina /> : <Tecnico />}{r[1] && <div className={oficina && !CAMPO.includes(r[0] ?? '') ? 'capa pc' : 'capa movil'}><Ficha key={r[1]} id={r[1]} camara={camara} /></div>}</div></>;
+    c = <><div className="esc">{oficina && !CAMPO.includes(r[0] ?? '') ? <Oficina /> : <Tecnico />}{r[1] && <div className={oficina && !CAMPO.includes(r[0] ?? '') ? 'capa pc' : 'capa movil'}>{r[1].startsWith('z:') ? <FichaZona key={r[1]} id={r[1].slice(2)} /> : <Ficha key={r[1]} id={r[1]} camara={camara} />}</div>}</div></>;
   }
   return <>{c}{s.segundo && <Segundo />}<Avisito /></>;
 }

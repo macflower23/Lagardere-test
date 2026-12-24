@@ -18,6 +18,8 @@ import { Tipos } from './Tipos.tsx';
 import { Presupuestos } from './Presupuestos.tsx';
 import { FormTrabajo } from './FormTrabajo.tsx';
 import { Personas } from './Personas.tsx';
+import { PantallaMapa, Revisiones } from './PantallaMapa.tsx';
+import { Partes } from './Partes.tsx';
 import { usaSalida } from './Salida.tsx';
 import { Ajustes, Atrasada, coincide, Fallida } from './Tecnico.tsx';
 
@@ -75,7 +77,7 @@ function Trabajos() {
   const s = useEstado(), mods = ficha(s)?.modulos ?? [], [cat0, ponCat] = useState<'todo' | Modulo>('todo'), [f, ponF] = useState<Filtro>('todos'), [q, ponQ] = useState(''), [sel, ponSel] = useState(''), [crea, ponCrea] = useState(false), [lista, ponLista] = useEncuadre(), det = useRef<HTMLDivElement>(null);
   const cat = cat0 !== 'todo' && !mods.includes(cat0) ? 'todo' : cat0, todos = trabajos(s);
   const T = useMemo(() => todos.filter((t) => (cat === 'todo' || t.modulo === cat) && (t.abierto ? t.previsto <= sumaDias(s.hoy, 7) : t.cerrado === s.hoy || t.presupuesto === 'aprobar')), [todos, cat, s.hoy]);
-  const grupo = (t: Vista): Filtro => (estaFuera(t) || t.rechazados ? 'atencion' : t.presupuesto === 'aprobar' ? 'aprobar' : (t.estado === 'previsto' && t.previsto < s.hoy) ? 'atencion' : !t.abierto ? 'hechos' : t.estado === 'curso' ? 'curso' : t.estado === 'material' ? 'material' : 'pend');
+  const grupo = (t: Vista): Filtro => (estaFuera(t) || t.rechazados ? 'atencion' : t.presupuesto === 'aprobar' ? 'aprobar' : (t.estado === 'previsto' && estaAtrasado(t, s.hoy)) ? 'atencion' : !t.abierto ? 'hechos' : t.estado === 'curso' ? 'curso' : t.estado === 'material' ? 'material' : 'pend');
   const n = (k: Filtro) => T.filter((t) => grupo(t) === k).length, peso = { atencion: 0, aprobar: 1, curso: 2, pend: 3, material: 4, hechos: 5, todos: 6 };
   const V = T.filter((t) => (f === 'todos' || grupo(t) === f) && (!q.trim() || coincide(t, q))).sort((a, b) => peso[grupo(a)] - peso[grupo(b)] || a.previsto.localeCompare(b.previsto) || (a.hora || '99').localeCompare(b.hora || '99'));
   const x = V.find((t) => t.id === sel) ?? V[0], plan = puedo('planificar', s);
@@ -99,8 +101,8 @@ function Trabajos() {
 }
 type Pant = [clave: string, icono: Icono, nombre: string, pantalla: () => ReactNode];
 export function Oficina() {
-  const s = useEstado(), r = useRuta(), m = ficha(s), inc = !!m?.modulos.includes('incidencias'), dinero = inc && puedo('importes', s), { boton, dialogo } = usaSalida('b2 sale');
-  const menu: Pant[] = [['trabajos', 'lista', 'Trabajos', () => <Trabajos key={s.ap} />], ['calendario', 'plan', 'Calendario', () => <Calendario key={s.ap} />], ['historico', 'libro', 'Histórico', () => <Historico key={s.ap} />],
+  const s = useEstado(), r = useRuta(), m = ficha(s), inc = !!m?.modulos.includes('incidencias'), veg = !!m?.modulos.includes('vegetacion'), dinero = inc && puedo('importes', s), { boton, dialogo } = usaSalida('b2 sale');
+  const menu: Pant[] = [['trabajos', 'lista', 'Trabajos', () => <Trabajos key={s.ap} />], ['calendario', 'plan', 'Calendario', () => <Calendario key={s.ap} />], ...(veg ? [['mapa', 'mapa', 'Plano', () => <main><Barra t="Plano" /><div className="lienzo"><PantallaMapa key={s.ap} oficina /></div></main>], ['revisiones', 'regla', 'Revisiones', () => <main><Barra t="Revisiones" /><div className="lienzo"><Revisiones key={s.ap} oficina /></div></main>], ['partes', 'sello', 'Partes', () => <Partes key={s.ap} />]] as Pant[] : []), ['historico', 'libro', 'Histórico', () => <Historico key={s.ap} />],
     ...(dinero ? [['presupuestos', 'euro', 'Presupuestos', () => <Presupuestos key={s.ap} />] as Pant] : []), ...(inc && (dinero || puedo('planificar', s)) ? [['albaranes', 'albaran', 'Albaranes', () => <Albaranes key={s.ap} />] as Pant] : []),
     ...(dinero ? [['certificacion', 'sello', 'Certificación', () => <Certificaciones key={s.ap} />] as Pant] : []), ['estadisticas', 'grafico', 'Estadísticas', () => <Estadisticas key={s.ap} />],
     ...(puedo('planificar', s) && m?.modulos.some((x) => x !== 'incidencias') ? [['tipos', 'doc', 'Tipos y series', () => <Tipos key={s.ap} />] as Pant] : []),

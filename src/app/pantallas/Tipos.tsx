@@ -2,7 +2,7 @@ import { where } from 'firebase/firestore';
 import { useRef, useState } from 'react';
 import { leeNumero, numero } from '../../comun/dinero.ts';
 import { diaSemana, enCorto, enLargo } from '../../comun/fechas.ts';
-import { CLASE, CLASES, COLORES, responde, type Bloque, type Clase, type ColorTipo, type Tipo } from '../../comun/fichas.ts';
+import { COLUMNAS, escribeFilas, leeFilas, MODELO, CLASE, CLASES, COLORES, responde, type Bloque, type Clase, type ColorTipo, type Tipo } from '../../comun/fichas.ts';
 import { MODULO, type Modulo } from '../../comun/permisos.ts';
 import { DIAS, ubicacion, type Serie } from '../../comun/series.ts';
 import { Ic, Tile } from '../iconos.tsx';
@@ -25,6 +25,13 @@ function Limite({ t, v, pon, u }: { t: string; v: number | undefined; pon: (v: n
 }
 const sin = <T extends object, K extends keyof T>(o: T, k: K): T => { const { [k]: _, ...r } = o; return r as T; };
 
+function EditaTabla({ b, pon }: { b: Bloque; pon: (c: Partial<Bloque>) => void }) {
+  const [antes] = useState(b.filas ?? []), [x, ponX] = useState(() => escribeFilas(antes)), C = b.columnas ?? [], cual = (Object.keys(COLUMNAS) as (keyof typeof COLUMNAS)[]).find((k) => JSON.stringify(COLUMNAS[k].columnas) === JSON.stringify(C));
+  return (
+    <>{b.modelo ? <p className="nota-e">Se imprime como {MODELO[b.modelo]}. En cada fila se anota: {C.map((c) => c.texto.toLowerCase()).join(', ')}.</p> : <div className="campo"><span className="rot">Qué se anota en cada fila</span><Seg nombre="Qué se anota" v={cual ?? ''} pon={(k) => k && pon({ columnas: COLUMNAS[k].columnas })} ops={Object.entries(COLUMNAS).map(([k, v]) => [k as keyof typeof COLUMNAS, v.nombre] as const)} /></div>}
+      <Campo t={`Filas (${b.filas?.length ?? 0})`} ayuda="Una por línea: nombre; aclaración; colores. Una línea acabada en dos puntos abre un grupo.">{(id) => <textarea id={id} className="alta" value={x} placeholder={'Letreros:\nL01; Punto de espera; rojo, blanco'} onChange={(e) => { ponX(e.target.value); pon({ filas: leeFilas(e.target.value, antes, nuevoB) }); }} />}</Campo></>
+  );
+}
 function EditaBloque({ b, pon, quita, tipo, modulo }: { b: Bloque; pon: (b: Bloque) => void; quita: () => void; tipo: string; modulo: Modulo }) {
   const [va, ponVa] = useState(false), c = (x: Partial<Bloque>) => pon({ ...b, ...x }), lim = (k: 'min' | 'max') => (v: number | undefined) => pon(v === undefined ? sin(b, k) : { ...b, [k]: v });
   const sube = async (f: File | undefined) => { if (!f || va) return; ponVa(true); try { const r = await subeArchivo(tipo, f, modulo, 3200); c({ archivo: r.archivo }); di('Imagen subida. Guarda el tipo para usarla'); } catch (e) { di((e as Error).message, 'alerta'); } ponVa(false); };
@@ -37,6 +44,7 @@ function EditaBloque({ b, pon, quita, tipo, modulo }: { b: Bloque; pon: (b: Bloq
       {b.clase === 'sino' && <div className="campo"><span className="rot">Respuesta que avisa de un problema</span><Seg nombre="Respuesta que avisa" v={b.malo ?? '-'} pon={(v) => pon(v === '-' ? sin(b, 'malo') : { ...b, malo: v as 'si' | 'no' })} ops={[['-', 'Ninguna'], ['si', 'Sí'], ['no', 'No']]} /></div>}
       {b.clase === 'elige' && <Lista t="Opciones, una por línea" v={b.opciones ?? []} pon={(opciones) => c({ opciones })} ej={'Limpio\nSucio'} />}
       {b.clase === 'material' && <><Lista t="Ubicaciones, una por línea" v={b.lugares ?? []} pon={(lugares) => c({ lugares })} ej="Aseo planta 0" /><Lista t="Materiales, uno por línea" v={b.opciones ?? []} pon={(opciones) => c({ opciones })} ej="Pila AA" /></>}
+      {b.clase === 'tabla' && <EditaTabla b={b} pon={c} />}
       {b.clase === 'imagen' && <><label className="b2 sube"><Ic n="imagen" />{va ? 'Subiendo' : b.archivo ? 'Cambiar la imagen' : 'Elegir una imagen'}<input type="file" accept="image/*" disabled={va} onChange={(e) => { void sube(e.target.files?.[0]); e.target.value = ''; }} /></label><Lista t="Zonas del plano: código; nombre" v={(b.tabla ?? []).map((f) => `${f.a}; ${f.b}`)} pon={(l) => c({ tabla: l.map((x) => { const i = x.indexOf(';'); return i < 0 ? { a: '', b: x } : { a: x.slice(0, i).trim(), b: x.slice(i + 1).trim() }; }) })} ej="1; Zona norte" /></>}
       <div className="casillas">{responde(b) || b.clase === 'foto' ? <Casilla t="Obligatorio" v={!b.opcional} pon={(v) => c({ opcional: !v })} /> : null}{b.clase === 'numero' && <Casilla t="Zona de riesgo: avisar de que no se entra" v={!!b.riesgo} pon={(riesgo) => c({ riesgo })} />}{b.clase === 'sino' && <Casilla t="Preguntar también dónde" v={!!b.donde} pon={(donde) => c({ donde })} />}<Casilla t="Ocultar al técnico" v={!!b.oculto} pon={(oculto) => c({ oculto })} /></div>
       <button type="button" className="b2" onClick={quita}><Ic n="x" />Quitar de la ficha</button>
@@ -46,7 +54,7 @@ function EditaBloque({ b, pon, quita, tipo, modulo }: { b: Bloque; pon: (b: Bloq
 function Bloques({ l, pon, tipo, modulo }: { l: Bloque[]; pon: (l: Bloque[]) => void; tipo: string; modulo: Modulo }) {
   const [ab, ponAb] = useState(''), [cl, ponCl] = useState<Clase>('sino'), lleva = useRef(''), [sobre, ponSobre] = useState('');
   const mueve = (de: number, a: number) => { if (a < 0 || a >= l.length || de === a || de < 0) return; const x = [...l], [b] = x.splice(de, 1); x.splice(a, 0, b!); pon(x); };
-  const mas = () => { const b: Bloque = { id: nuevoB(), clase: cl, texto: '' }; pon([...l, b]); ponAb(b.id); setTimeout(() => document.querySelector<HTMLElement>(`[data-b="${b.id}"] .edita-b input,[data-b="${b.id}"] .edita-b textarea`)?.focus(), 40); };
+  const mas = () => { const b: Bloque = { id: nuevoB(), clase: cl, texto: '', ...(cl === 'tabla' && { filas: [], columnas: COLUMNAS.estado.columnas }) }; pon([...l, b]); ponAb(b.id); setTimeout(() => document.querySelector<HTMLElement>(`[data-b="${b.id}"] .edita-b input,[data-b="${b.id}"] .edita-b textarea`)?.focus(), 40); };
   return (
     <>{l.length > 0 && <ol className="bloques">{l.map((b, i) => (
       <li key={b.id} data-b={b.id} className={`${b.oculto ? 'oculta-b' : ''} ${sobre === b.id ? 'sobre' : ''} ${b.clase === 'titulo' ? 'cab-b' : ''}`} onDragOver={(e) => { if (lleva.current) { e.preventDefault(); if (sobre !== b.id) ponSobre(b.id); } }} onDrop={(e) => { e.preventDefault(); mueve(l.findIndex((x) => x.id === lleva.current), i); ponSobre(''); lleva.current = ''; }}>
@@ -63,7 +71,8 @@ function HojaTipo({ t, mods, series, cierra }: { t: Tipo | null; mods: Modulo[];
   const pon = (c: Partial<Edita>) => { ponMal(''); ponD({ ...d, ...c }); }, c = d.ciclo;
   const guarda = async () => {
     if (va) return;
-    const sinN = d.bloques.find((b) => !b.texto.trim() && !['imagen', 'foto', 'material'].includes(b.clase));
+    const sinN = d.bloques.find((b) => !b.texto.trim() && !['imagen', 'foto', 'material', 'tabla'].includes(b.clase)), sinF = d.bloques.find((b) => b.clase === 'tabla' && !b.filas?.length);
+    if (sinF) return ponMal('Escribe al menos una fila en la tabla');
     if (!d.nombre.trim() || sinN) return ponMal(sinN ? `Falta el nombre de un bloque: ${CLASE[sinN.clase].toLowerCase()}` : 'Falta el nombre');
     ponVa(true);
     const { ciclo, ...x } = d, r = await pideD<{ cambiados: number }>('tipo/guardar', { id, version: v0?.version ?? 0, tipo: { ...x, ...(ciclo?.lugares.length && { ciclo: { ...ciclo, empieza: Math.min(ciclo.empieza, ciclo.lugares.length) } }) } });
@@ -80,6 +89,7 @@ function HojaTipo({ t, mods, series, cierra }: { t: Tipo | null; mods: Modulo[];
       <Apt i="doc" t="Qué es">
         {!t && mods.length > 1 && <Seg nombre="Módulo" v={d.modulo} pon={(modulo) => pon({ modulo })} ops={mods.map((m) => [m, MODULO[m].nombre] as const)} />}
         {T('nombre', 'Nombre', 120)}{T('descripcion', 'Qué hacer', 4000, true)}{T('importante', 'Importante', 2000, true)}{T('herramienta', 'Herramienta', 160)}
+        <div className="campo"><span className="rot">Se puede hacer durante</span><Seg nombre="Duración" v={d.dura ?? 'dia'} pon={(v) => (v === 'dia' ? ponD(sin(d, 'dura')) : pon({ dura: v }))} ops={[['dia', 'Su día'], ['semana', 'La semana'], ['mes', 'El mes']]} /></div>
         <div className="campo"><span className="rot">Color en el calendario</span><div className="elige tres" role="group" aria-label="Color">{(Object.keys(COLORES) as ColorTipo[]).map((k) => <button type="button" key={k} aria-pressed={d.color === k} onClick={() => pon({ color: k })}><Marca c={k} />{COLORES[k]}</button>)}</div></div>
       </Apt>
       <Apt i="lugar" t="Dónde">
@@ -148,7 +158,7 @@ export function Tipos() {
       <div className="lienzo">{mods.length > 1 && <Seg nombre="Módulo" v={mod} pon={ponMod} ops={mods.map((m) => [m, MODULO[m].nombre] as const)} />}
         <Seg nombre="Apartado" v={v} pon={pon} ops={[['tipos', 'Tipos'], ['series', 'Series'], ['limites', 'Límites'], ['festivos', 'Festivos']]} />
         {v === 'festivos' ? <FestivosV /> : tv.mal || sv.mal ? <Vacio i="sinred" t="No se han podido cargar">Comprueba la conexión. Se cargarán solos.</Vacio> : !tv.d ? <HuecoPc /> : v === 'limites' ? <Limites T={T} /> : <div className="gente suelta">
-          {v === 'tipos' ? <>{VT.map((t) => { const n = S.filter((x) => x.tipo === t.id).length, m = t.bloques.filter(responde).length; return <button className="tar it b-gris tipo-l" key={t.id} onClick={() => ponEd(t)}><Tile n="doc" c="p" /><span className="l1 sola"><strong><Marca c={t.color} />{t.nombre}</strong></span><Pil c={n ? 'verde' : 'gris'}>{n ? `${n} ${n === 1 ? 'serie' : 'series'}` : 'Sin series'}</Pil><span className="l2 una"><Chip i="lista">{m} {m === 1 ? 'dato' : 'datos'}</Chip><Chip i="lugar">{t.ciclo ? `Rota entre ${t.ciclo.lugares.length}` : t.lugar || 'Sin lugar'}</Chip></span><span className="l3 der">Versión {t.version}</span></button>; })}
+          {v === 'tipos' ? <>{VT.map((t) => { const n = S.filter((x) => x.tipo === t.id).length, m = t.bloques.reduce((a, b) => a + (b.clase === 'tabla' ? (b.filas?.length ?? 0) : responde(b) ? 1 : 0), 0); return <button className="tar it b-gris tipo-l" key={t.id} onClick={() => ponEd(t)}><Tile n="doc" c="p" /><span className="l1 sola"><strong><Marca c={t.color} />{t.nombre}</strong></span><Pil c={n ? 'verde' : 'gris'}>{n ? `${n} ${n === 1 ? 'serie' : 'series'}` : 'Sin series'}</Pil><span className="l2 una"><Chip i="lista">{m} {m === 1 ? 'dato' : 'datos'}</Chip><Chip i="lugar">{t.ciclo ? `Rota entre ${t.ciclo.lugares.length}` : t.lugar || 'Sin lugar'}</Chip></span><span className="l3 der">Versión {t.version}</span></button>; })}
             {!VT.length && (ret ? <p className="tar nada">Ninguno retirado.</p> : <Vacio i="doc" t="Todavía no hay tipos" b="Crear el primero" haz={() => ponEd('nuevo')}>Un tipo dice qué tiene que mirar, medir y fotografiar el técnico.</Vacio>)}
             {(nR > 0 || ret) && <button className="enlace" onClick={() => ponRet(!ret)}>{ret ? 'Ver los que se usan' : `Ver los retirados (${nR})`}</button>}</>
             : <>{S.sort((a, b) => nombreS(a).localeCompare(nombreS(b), 'es')).map((x) => { const tec = Object.values(x.tecnicos).join(', '); return <button className="tar it b-gris tipo-l serie-l" key={x.id} onClick={() => ponSe(x)}><Tile n="repite" c="p" /><span className="l1 sola"><strong><Marca c={de(x.tipo)?.color} />{nombreS(x)}</strong></span><Pil c="azul">En marcha</Pil><span className="l2 una"><Chip i="persona" c={tec ? 'si' : 'no'}>{tec || 'Sin asignar'}</Chip><Chip i="repite">{lineaSerie(x)}</Chip></span><span className="l3 der">Desde {enCorto(x.desde)}</span></button>; })}

@@ -7,6 +7,7 @@ import { aplica, conPendientes, ErrorOp, type Datos, type Operacion, type Quien,
 import { puede, type Miembro, type Permiso } from '../comun/permisos.ts';
 import type { Aviso } from '../comun/avisos.ts';
 import type { Aeropuerto, Trabajo } from '../comun/tipos.ts';
+import { CFG_VEG, conTrabajos, type CfgVeg, type Zona } from '../comun/vegetacion.ts';
 import { enviar, FalloApi, pide } from './api.ts';
 import { Cola, type Archivo, type Envio } from './cola.ts';
 import { auth, db, olvida } from './firebase.ts';
@@ -25,6 +26,9 @@ export interface Estado {
   equipo: Compa[];
   crudos: Record<string, Trabajo>;
   carga: 'cargando' | 'lista' | 'error';
+  /** El plano del aeropuerto: null mientras se lee o si no tiene vegetación */
+  zonas: Zona[] | null;
+  cfgVeg: CfgVeg;
   /** Trabajos buscados que no existen o no se pueden ver */
   faltan: string[];
   avisos: (Aviso & { id: string })[];
@@ -39,7 +43,7 @@ export interface Estado {
 const guarda = { lee: (k: string) => { try { return localStorage.getItem(`saidres-${k}`); } catch { return null; } }, pon: (k: string, v: string) => { try { localStorage.setItem(`saidres-${k}`, v); } catch { /* sin sitio: no es grave */ } } };
 
 let e: Estado = {
-  fase: 'arranque', yo: null, ap: guarda.lee('ap') ?? '', aeropuertos: {}, fichas: {}, equipo: [], crudos: {}, carga: 'cargando', faltan: [], avisos: [], envios: [], confirmados: [],
+  fase: 'arranque', yo: null, ap: guarda.lee('ap') ?? '', aeropuertos: {}, fichas: {}, equipo: [], crudos: {}, carga: 'cargando', zonas: null, cfgVeg: CFG_VEG, faltan: [], avisos: [], envios: [], confirmados: [],
   hoy: hoy(), enLinea: navigator.onLine, tema: (guarda.lee('tema') as Tema) ?? 'auto', toast: null, segundo: null,
 };
 const oyen = new Set<() => void>();
@@ -91,6 +95,14 @@ export function trabajos(s: Estado = e): Vista[] {
   memo = { claves, v };
   return v;
 }
+let memoZ: { claves: unknown[]; v: Zona[] | null } = { claves: [], v: null };
+/** Las zonas con lo que se acaba de hacer, esté enviado o no. */
+export function zonas(s: Estado = e): Zona[] | null {
+  const T = trabajos(s), claves = [s.zonas, T];
+  if (!claves.every((c, i) => c === memoZ.claves[i])) memoZ = { claves, v: s.zonas && conTrabajos(s.zonas, T).filter((z) => !z.baja).sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true })) };
+  return memoZ.v;
+}
+export const zona = (id: string, s: Estado = e) => zonas(s)?.find((z) => z.id === id);
 export const trabajo = (id: string, s: Estado = e) => trabajos(s).find((t) => t.id === id);
 
 /* ---------- Escribir: todo pasa por la cola ---------- */
@@ -121,6 +133,8 @@ export const ponLoMio = (x: Envio) => cola?.reintenta(x.op.trabajo, (op) => {
   const actual = x.conflictos[0]?.actual;
   if (op.tipo === 'editar' || op.tipo === 'parte') return { ...op, datos: { ...op.datos, antes: { ...op.datos.antes, ...Object.fromEntries(x.conflictos.map((c) => [c.campo, c.actual])) } } } as Operacion;
   if (op.tipo === 'estado') return { ...op, datos: { ...op.datos, antes: actual as never } };
+  if (op.tipo === 'tabla') { const c = { ...op.datos.cambios }; for (const x2 of x.conflictos) if (c[x2.campo]) c[x2.campo] = { ...c[x2.campo]!, antes: x2.actual as number | string | null }; return { ...op, datos: { ...op.datos, cambios: c } }; }
+  if (op.tipo === 'pintar') return { ...op, datos: { ...op.datos, antes: String(actual ?? '') } };
   if (op.tipo === 'responder') return { ...op, datos: { ...op.datos, antes: actual as number | string | null } };
   return op;
 });
@@ -146,7 +160,7 @@ function escuchaAeropuerto() {
   corta(cortesAp);
   if (!s.yo || !m?.activo) return;
   const raiz = collection(db, `aeropuertos/${s.ap}/trabajos`), trozos: Record<string, Record<string, Trabajo>> = {}, faltan = new Set<string>();
-  if (!mismoAp) pon({ crudos: {}, equipo: [], confirmados: [], faltan: [] });
+  if (!mismoAp) pon({ crudos: {}, equipo: [], confirmados: [], faltan: [], zonas: null, cfgVeg: CFG_VEG });
   pon({ carga: m.modulos.length ? 'cargando' : 'lista' });
   const junta = () => pon({ crudos: Object.assign({}, ...Object.values(trozos)), ...(!faltan.size && { carga: 'lista' as const }) });
   const oye = (k: string, q: Query) => {
@@ -164,6 +178,10 @@ function escuchaAeropuerto() {
   for (const mod of m.modulos) {
     oye(`${mod}-a`, query(raiz, where('modulo', '==', mod), where('abierto', '==', true), where('previsto', '<=', sumaDias(s.hoy, HORIZONTE))));
     oye(`${mod}-c`, query(raiz, where('modulo', '==', mod), where('cerrado', '>=', sumaDias(s.hoy, -ATRAS))));
+  }
+  if (m.modulos.includes('vegetacion')) {
+    cortesAp.push(onSnapshot(collection(db, `aeropuertos/${s.ap}/zonas`), { includeMetadataChanges: true }, (d) => { if (d.size || !d.metadata.fromCache) pon({ zonas: d.docs.map((x) => x.data() as Zona) }); }, () => {}));
+    cortesAp.push(onSnapshot(doc(db, `aeropuertos/${s.ap}/config/vegetacion`), (d) => { if (d.exists()) pon({ cfgVeg: { ...CFG_VEG, ...(d.data() as CfgVeg) } }); }, () => {}));
   }
   const t = setTimeout(() => faltan.size && pon({ carga: 'error' }), 10_000);
   cortesAp.push(() => clearTimeout(t));

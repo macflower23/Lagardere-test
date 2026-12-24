@@ -10,3 +10,7 @@ const a = (l: string[]) => `#/${l.filter(Boolean).map(encodeURIComponent).join('
 export const ve = (...l: string[]) => { dentro = 0; location.replace(a(l)); };
 export const abre = (id: string) => { dentro++; location.hash = a([actual[0] || 'hoy', id]); };
 export const cierra = () => { if (dentro > 0) { dentro--; history.back(); } else ve(actual[0] ?? ''); };
+/** Pantallas del móvil. Las demás son de la oficina. */
+export const CAMPO = ['hoy', 'semana', 'buscar', 'mas', 'plano', 'revisa'];
+/** Lleva al plano y lo centra en una zona o en un punto. */
+export const alPlano = (que: string) => { sessionStorage.setItem('plano', que); ve(CAMPO.includes(actual[0] ?? '') ? 'plano' : 'mapa'); };

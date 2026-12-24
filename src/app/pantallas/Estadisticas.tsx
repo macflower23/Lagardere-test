@@ -1,5 +1,5 @@
 import { collection, getCountFromServer, getDocs, query, where } from 'firebase/firestore';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { mesMas } from '../../comun/certificacion.ts';
 import { numero } from '../../comun/dinero.ts';
 import { diaDe, diasEntre, mesDe, nombreMes, primerDia, ultimoDia } from '../../comun/fechas.ts';
@@ -8,7 +8,9 @@ import { resumenMaterial } from '../../comun/resumen.ts';
 import { MODULO, type Modulo } from '../../comun/permisos.ts';
 import type { Estado, Trabajo } from '../../comun/tipos.ts';
 import { db } from '../firebase.ts';
-import { ficha, useEstado } from '../nucleo.ts';
+import { CATEGORIA, CATEGORIAS_Z, cuentaMes, type CuentaZ } from '../../comun/vegetacion.ts';
+import { Ic } from '../iconos.tsx';
+import { ficha, useEstado, zonas } from '../nucleo.ts';
 import { Apt, Datos, HuecoPc, Meses, Seg, Vacio } from '../piezas.tsx';
 import { Barra } from './Oficina.tsx';
 
@@ -28,6 +30,22 @@ function Grafico({ l, sel, elige, uno, hec }: { l: Punto[]; sel: string; elige: 
 }
 const Reparto = ({ l, total }: { l: [string, number][]; total: number }) => { const max = Math.max(1, ...l.map(([, n]) => n)); return <ul className="reparto">{l.map(([t, n]) => <li key={t}><span>{t}</span><b>{n}<small>{total ? `${Math.round((n / total) * 100)} %` : ''}</small></b><i><i style={{ width: `${(n / max) * 100}%` }} /></i></li>)}</ul>; };
 
+const pc = (c: CuentaZ) => (c.total ? Math.round((c.cubierta / c.total) * 100) : 0);
+const suma = (l: CuentaZ[]): CuentaZ => l.reduce((a, c) => ({ trabajada: a.trabajada + c.trabajada, cubierta: a.cubierta + c.cubierta, total: a.total + c.total, veces: a.veces + c.veces }), { trabajada: 0, cubierta: 0, total: 0, veces: 0 });
+/** Lo desbrozado en el mes. «Cubierto» cuenta cada metro una vez; «trabajado», todas las pasadas. */
+function Superficie({ mes }: { mes: string }) {
+  const s = useEstado(), [ab, ponAb] = useState(''), Z = useMemo(() => (zonas(s) ?? []).filter((z) => z.clase !== 'senal' && !z.baja).map((z) => ({ z, c: cuentaMes(z, mes) })), [s, mes]);
+  if (!s.zonas) return null;
+  const A = Z.filter((x) => x.z.clase === 'area'), V = Z.filter((x) => x.z.clase === 'vallado'), a = suma(A.map((x) => x.c)), v = suma(V.map((x) => x.c)), cats = CATEGORIAS_Z.map((k) => ({ k, l: Z.filter((x) => x.z.categoria === k) })).filter((x) => x.l.length);
+  const Linea = ({ t, c, u, k }: { t: ReactNode; c: CuentaZ; u: string; k?: string }) => { const d = <><strong>{t}</strong><i className="bar-s"><i style={{ width: `${pc(c)}%` }} /></i><b>{pc(c)} %</b><span>{numero(Math.round(c.cubierta))} de {numero(Math.round(c.total))} {u}</span><span>{numero(Math.round(c.trabajada))} {u}</span></>; return k ? <button className="sup" aria-expanded={ab === k} onClick={() => ponAb(ab === k ? '' : k)}>{d}<Ic n={ab === k ? 'arriba' : 'abajo'} /></button> : <div className="sup hija">{d}<i /></div>; };
+  return (
+    <section className="tar cuadro ancho"><Apt i="verde" t="Desbroce del mes">
+      <div className="cifras-s"><div><b>{pc(a)} %</b><span>de la superficie</span></div><div><b>{numero(Math.round(a.cubierta))} m²</b><span>cubiertos</span></div><div><b>{numero(Math.round(a.trabajada))} m²</b><span>trabajados</span></div><div><b>{numero(Math.round(v.trabajada))} m</b><span>de vallado</span></div></div>
+      <div className="sups"><div className="sup cab-s" aria-hidden="true"><strong>Categoría</strong><i /><b /><span>Cubierto</span><span>Trabajado</span><i /></div>
+        {cats.map(({ k, l }) => { const u = k === 'vallado' ? 'm' : 'm²'; return <Fragment key={k}><Linea t={CATEGORIA[k]} c={suma(l.map((x) => x.c))} u={u} k={k} />{ab === k && l.map((x) => <Linea key={x.z.id} t={`${x.z.codigo} ${x.z.nombre}`} c={x.c} u={u} />)}</Fragment>; })}</div>
+      <p className="nadie">Cubierto cuenta cada metro una vez. Trabajado suma todas las pasadas.</p></Apt></section>
+  );
+}
 export function Estadisticas() {
   const s = useEstado(), mods = ficha(s)?.modulos ?? [], act = mesDe(s.hoy), [mod, ponMod] = useState<Modulo>(mods[0]!), [mes, ponMes] = useState(act), [d, pon] = useState<D | null | 'mal'>(null), [otra, ponOtra] = useState(0), vez = useRef(0);
   const inc = mod === 'incidencias', campo = inc ? 'creado.en' : 'previsto', uno = inc ? 'Abiertas' : 'Previstos', hec = inc ? 'Completadas' : 'Completados';
@@ -53,6 +71,7 @@ export function Estadisticas() {
     const ord = (o: Record<string, number>) => Object.entries(o).sort(([a, x], [b, y]) => y - x || a.localeCompare(b, 'es')), abiertos = d.estados.reduce((a, [, n]) => a + n, 0), cats = ord(cat), mat = resumenMaterial(H), pocas = cats.length > 7 ? [...cats.slice(0, 6), ['Otras', cats.slice(6).reduce((a, [, n]) => a + n, 0)] as [string, number]] : cats;
     c = <div className="tablero">
       <section className="tar cuadro ancho"><Apt i="grafico" t="Últimos seis meses"><Grafico l={d.serie} sel={mes} elige={(m) => ponMes(m)} uno={uno} hec={hec} /></Apt></section>
+      {mod === 'vegetacion' && <Superficie mes={mes} />}
       <section className="tar cuadro"><Apt i="ok" t={nombreMes(mes)} c="filas"><Datos l={[[hec, <b>{H.length}</b>], [uno, d.serie.at(-1)!.abiertas], ['Horas anotadas', min ? `${numero(Math.round(min / 6) / 10)} h` : 'Sin anotar'], !inc && ['Hechos en su día o antes', H.filter((t) => t.completado!.dia <= t.previsto).length], !inc && ['Fuera de límite', H.filter(estaFuera).length], inc && ['Días hasta resolver', dias.length ? numero(Math.round((dias.reduce((a, b) => a + b, 0) / dias.length) * 10) / 10) : 'Sin datos'], inc && ['MÁXIMO', H.filter((t) => t.maximo).length], inc && ['Obra menor', H.filter((t) => t.menor).length], inc && ['Con material', H.filter((t) => gastosDe(t).length).length]]} /></Apt></section>
       <section className="tar cuadro"><Apt i="persona" t={`${hec} por técnico`}>{H.length ? <Reparto l={ord(por)} total={H.length} /> : <p className="nadie">{inc ? 'Ninguna' : 'Ninguno'} este mes.</p>}</Apt></section>
       <section className="tar cuadro"><Apt i="hora" t={inc ? 'Abiertas hoy' : 'Abiertos hoy'} n={abiertos}>{abiertos ? <Reparto l={d.estados.map(([e, n]) => [ESTADO[e], n])} total={abiertos} /> : <p className="nadie">{inc ? 'No hay ninguna abierta.' : 'No hay ninguno abierto.'}</p>}</Apt></section>

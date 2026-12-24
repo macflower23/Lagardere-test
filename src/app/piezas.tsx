@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { estaAtrasado, estaFuera } from '../comun/operaciones.ts';
 import { mesMas } from '../comun/certificacion.ts';
-import { nombreMes, relativo, type Dia } from '../comun/fechas.ts';
+import { enLargo, nombreMes, relativo, type Dia } from '../comun/fechas.ts';
 import type { Trabajo } from '../comun/tipos.ts';
 import { Ic, Tile, type Icono } from './iconos.tsx';
 import { callaToast, lee, ponAp, useEstado, type Vista } from './nucleo.ts';
@@ -93,7 +93,7 @@ export const Est = ({ s }: { s: Sit }) => <Pil c={s[1]}>{s[2]}</Pil>;
 const OFICIO: [RegExp, Icono][] = [[/font|agua|grifo|ba[ñn]o|bomba/i, 'agua'], [/elect|lumin|alumb/i, 'luz'], [/temperatura|acs|clima|calef/i, 'calor'], [/puerta|carpint|cerraj|vallado|persiana/i, 'puerta'], [/pozo|fosa|grasas|arqueta|sanea/i, 'fosa'], [/limpi|aseo/i, 'limpio'], [/alba[ñn]il|techo|pintura|obra/i, 'obra']];
 export const oficio = (t: Trabajo): Icono => (t.modulo === 'vegetacion' ? 'verde' : (OFICIO.find(([r]) => r.test(t.categoria)) ?? OFICIO.find(([r]) => r.test(t.titulo)))?.[1] ?? (t.modulo === 'preventivos' ? 'plan' : 'lista'));
 export const tecnicosDe = (t: Trabajo) => Object.values(t.tecnicos).join(', ');
-export const cuando = (t: Trabajo, hoy: Dia) => [relativo(t.previsto, hoy), t.hora].filter(Boolean).join(', ');
+export const cuando = (t: Trabajo, hoy: Dia) => t.hasta && t.hasta > t.previsto ? `Hasta el ${enLargo(t.hasta).toLowerCase()}` : [relativo(t.previsto, hoy), t.hora].filter(Boolean).join(', ');
 
 /* ---------- Movimiento de las tarjetas al cambiar de sitio ---------- */
 export function useMudanza(dep: unknown) {
@@ -176,6 +176,12 @@ export function Pregunta({ t, texto, b, motivo, haz, cierra }: { t: string; text
   );
 }
 
+/** Dos o más salidas, sin que ninguna sea la de cancelar. */
+export function Elegir({ t, texto, ops, cierra }: { t: string; texto?: string; ops: [string, () => unknown][]; cierra: () => void }) {
+  const d = useRef<HTMLDialogElement>(null), id = useId();
+  useEffect(() => { d.current?.showModal(); }, []);
+  return <dialog ref={d} className="preg" onClose={cierra} onCancel={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} aria-labelledby={id}><div className="opc"><h2 id={id}>{t}</h2>{texto && <p>{texto}</p>}{ops.map(([n, haz], i) => <button type="button" key={n} className={i ? 'b2' : 'b1'} onClick={() => { haz(); d.current?.close(); }}>{n}</button>)}<button type="button" className="enlace" onClick={() => d.current?.close()}>Cancelar</button></div></dialog>;
+}
 export function Avisito() {
   const t = useEstado().toast;
   if (!t) return null;

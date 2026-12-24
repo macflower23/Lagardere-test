@@ -2,7 +2,7 @@ import { collection, getDocs, orderBy, query, where } from 'firebase/firestore';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { leeNumero, numero } from '../../comun/dinero.ts';
 import { diaDe, enCorto, horaDe, momentoCorto, nombreMes } from '../../comun/fechas.ts';
-import { comentariosDe, estaAtrasado, falta, fotosDe, gastosDe, minutos, PEDIDO, type EstadoAMano, type Parte as ParteT } from '../../comun/operaciones.ts';
+import { comentariosDe, esSuyo, estaAtrasado, falta, fotosDe, gastosDe, minutos, PEDIDO, type EstadoAMano, type Parte as ParteT } from '../../comun/operaciones.ts';
 import { MODULO, ve } from '../../comun/permisos.ts';
 import type { Catalogo } from '../../comun/certificacion.ts';
 import { PASO } from '../../comun/importes.ts';
@@ -13,7 +13,7 @@ import { direccion, guardaFoto } from '../fotos.ts';
 import { Ic } from '../iconos.tsx';
 import { deshaz, di, nuevoId, opera, puedo, trabajo, trae, useEstado, type Vista } from '../nucleo.ts';
 import { Apt, Campo, cuando, Datos, Est, Formulario, Hoja, llano, Pregunta, Seg, situacion, Sugiere, tecnicosDe, Vacio } from '../piezas.tsx';
-import { cierra } from '../ruta.ts';
+import { alPlano, cierra } from '../ruta.ts';
 import { useDoc } from '../vivo.ts';
 import { limpiaDe } from './Avisos.tsx';
 import { Camara } from './Camara.tsx';
@@ -22,6 +22,7 @@ import { DeTipo, exporta } from './Preventivo.tsx';
 import { Economia } from './Economia.tsx';
 import { FormTrabajo } from './FormTrabajo.tsx';
 import { Visor } from './Visor.tsx';
+import { EnZona, sueltaVacio } from './Zonas.tsx';
 
 export function Foto({ t, archivo, abre, n }: { t: string; archivo: string; abre?: () => void; n: number }) {
   const [url, pon] = useState<string | null | undefined>(undefined);
@@ -102,13 +103,14 @@ function ParteTrabajo({ t, fijo }: { t: Vista; fijo: boolean }) {
 
 export function Ficha({ id, camara = false }: { id: string; camara?: boolean }) {
   const s = useEstado(), t = trabajo(id, s), [hoja, ponHoja] = useState<'t' | 'h'>('t'), [cam, ponCam] = useState<Bloque | boolean>(camara), [sinFoto, ponSinFoto] = useState(false), [edita, ponEdita] = useState(false),
-    [estado, ponEstado] = useState<EstadoAMano | null>(null), [baja, ponBaja] = useState(false), [reabre, ponReabre] = useState(false), [fecha, ponFecha] = useState(false), [ver, ponVer] = useState<number | null>(null), [hecho, ponHecho] = useState(false), [dinero, ponDinero] = useState(false), [borr, ponBorr] = useState<Borradores>({});
+    [estado, ponEstado] = useState<EstadoAMano | null>(null), [baja, ponBaja] = useState(false), [reabre, ponReabre] = useState(false), [fecha, ponFecha] = useState(false), [ver, ponVer] = useState<number | null>(null), [hecho, ponHecho] = useState(false), [dinero, ponDinero] = useState(false), [borr, ponBorr] = useState<Borradores>({}), [dia, ponDia] = useState(s.hoy);
   const escribe = useCallback((k: string, b: Borradores[string] | null) => ponBorr((x) => { if (b) return { ...x, [k]: b }; const { [k]: _, ...r } = x; return r; }), []);
   useEffect(() => { if (!t && s.carga !== 'cargando') trae(id); }, [!t, s.carga, id]);
   useEffect(() => { limpiaDe(id); }, [id, s.avisos.length]);
+  useEffect(() => () => void sueltaVacio(id), [id]);
   if (!t && !s.faltan.includes(id) && s.enLinea) return <Hoja t="Trabajo" cierra={cierra}><p className="nadie" role="status">Abriendo</p></Hoja>;
   if (!t) return <Hoja t="Trabajo" cierra={cierra}><Vacio i="buscar" t="No se encuentra">Puede que se haya dado de baja o que no esté en este móvil.</Vacio></Hoja>;
-  const trab = puedo('trabajar', s), plan = puedo('planificar', s), ok = !t.abierto, fotos = fotosDe(t), fijo = ok || !trab, corrige = plan && t.estado === 'completado' && !t.certificado, inc = t.modulo === 'incidencias', sueltas = fotos.filter(([, x]) => !x.bloque).length;
+  const trab = puedo('trabajar', s), plan = puedo('planificar', s), mio = trab && esSuyo(t, s.yo!.uid), ok = !t.abierto, fotos = fotosDe(t), fijo = ok || !trab, corrige = (plan || mio) && t.estado === 'completado' && !t.certificado, inc = t.modulo === 'incidencias', sueltas = fotos.filter(([, x]) => !x.bloque).length;
   const f = falta(conBorradores(t, borr));
   const comp = async () => {
     if (hecho) return;
@@ -116,7 +118,7 @@ export function Ficha({ id, camara = false }: { id: string; camara?: boolean }) 
     for (const x of sinGuardar(t, borr)) if (!(await guardaR(t, x.b, x.valor, x.motivo ? { motivo: x.motivo } : {}))) return ponHecho(false);
     (document.activeElement as HTMLElement | null)?.blur?.();
     await new Promise((r) => setTimeout(r, matchMedia('(prefers-reduced-motion:reduce)').matches ? 200 : 560));
-    const op = await opera('completar', t.id, {});
+    const op = await opera('completar', t.id, dia !== s.hoy && t.zonaId ? { dia } : {});
     if (!op) return ponHecho(false);
     navigator.vibrate?.(25);
     di(s.enLinea ? `Completado: ${t.titulo}` : 'Se enviará al recuperar cobertura', s.enLinea ? 'ok' : 'nube', { nombre: 'Deshacer', haz: () => void deshaz(op, t.id) });
@@ -124,9 +126,10 @@ export function Ficha({ id, camara = false }: { id: string; camara?: boolean }) 
   };
   const va = (sel: string) => { const x = document.querySelector<HTMLElement>(`.ficha ${sel}`); x?.scrollIntoView({ block: 'center' }); x?.focus({ preventScroll: true }); };
   const boton = () => {
-    if (ok || !trab) return t.estado === 'completado' && plan ? <button className="b2" onClick={() => ponReabre(true)}><Ic n="volver" />Reabrir</button> : <button className="b2" onClick={(e) => e.currentTarget.closest('.ficha')!.querySelector<HTMLElement>('.red')!.click()}>Cerrar</button>;
+    if (ok || !trab) return t.estado === 'completado' && (plan || mio) ? <button className="b2" onClick={() => ponReabre(true)}><Ic n="volver" />Reabrir</button> : <button className="b2" onClick={(e) => e.currentTarget.closest('.ficha')!.querySelector<HTMLElement>('.red')!.click()}>Cerrar</button>;
     if (f?.que === 'foto') return <button className="b1" onClick={() => ponCam(f.bloque ?? true)}><Ic n="foto" />{f.bloque?.texto && f.bloque.texto.length < 26 ? f.bloque.texto : 'Hacer foto'}</button>;
-    if (f) { const m = borr[f.bloque.id]?.pideMotivo; return <button className="b1 sua" onClick={() => va(`[data-${m ? 'mot' : 'pto'}="${f.bloque.id}"]`)}>{m ? 'Escribe el motivo' : f.n > 1 ? `Faltan ${f.n} respuestas` : 'Falta 1 respuesta'}</button>; }
+    if (f?.que === 'pintar') return <button className="b1 sua" onClick={() => document.querySelector('.ficha .mini')?.scrollIntoView({ block: 'center' })}>Falta marcar lo hecho</button>;
+    if (f) { const m = borr[f.bloque.id]?.pideMotivo; return <button className="b1 sua" onClick={() => va(`[data-${m ? 'mot' : 'pto'}="${f.bloque.id}"]`)}>{m ? 'Escribe el motivo' : f.bloque.clase === 'tabla' ? `Faltan ${f.n} ${f.n === 1 ? 'casilla' : 'casillas'}` : f.n > 1 ? `Faltan ${f.n} respuestas` : 'Falta 1 respuesta'}</button>; }
     return <button className={`b1 ${hecho ? 'hecho' : ''}`} onClick={() => void comp()}>{hecho ? <><svg className="hace" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" pathLength="100" /><path pathLength="100" d="m14 25 7 7 14-15" /></svg><span>{s.enLinea ? 'Hecho' : 'Guardado en el móvil'}</span></> : <><Ic n="ok" /><span>Completar</span></>}</button>;
   };
   const pasa = (e: EstadoAMano) => { if (e === t.estado) return; if (e === 'material' || e === 'noaplica') ponEstado(e); else void opera('estado', t.id, { estado: e, antes: t.estado }); };
@@ -137,26 +140,27 @@ export function Ficha({ id, camara = false }: { id: string; camara?: boolean }) 
       <Seg nombre="Apartado" v={hoja} pon={ponHoja} ops={[['t', 'Trabajo'], ['h', 'Historial']]} />
       {hoja === 'h' ? <Historial t={t} /> : <>
         {t.rechazados > 0 && <button className="aviso rojo" onClick={() => { location.hash = '#/envios'; }}><Ic n="alerta" />No se ha podido enviar. Ver motivo</button>}
+        {t.zonaId && <EnZona t={t} fijo={fijo && !corrige} dia={dia} ponDia={ponDia} />}
         {!ok && trab && <Apt i="hora" t="Estado"><Seg nombre="Estado" c={`est e-${t.estado}`} v={t.estado as EstadoAMano} pon={pasa} ops={[['previsto', 'Pendiente'], ['curso', 'En curso'], ['material', 'Sin material']]} />
           {t.motivo && <p className="que">{t.motivo}</p>}<button className="enlace" onClick={() => pasa('noaplica')}>No aplica</button></Apt>}
         <Apt i="lugar" t="Datos" c="filas"><Datos l={[
           (ok || !trab) && ['Estado', <Est s={situacion(t, s.hoy)} />],
           t.completado ? ['Completado', `${t.completado.nombre}, ${diaDe(t.completado.movil ?? t.completado.en) === t.completado.dia ? momentoCorto(t.completado.movil ?? t.completado.en) : enCorto(t.completado.dia)}`] : ['Previsto', estaAtrasado(t, s.hoy) ? <b className="mal">{cuando(t, s.hoy)}</b> : cuando(t, s.hoy)],
-          ['Lugar', t.lugar || 'Sin lugar'], t.zona && ['Zona', t.zona], t.categoria && t.categoria !== t.titulo && [t.tipo ? 'Tipo' : 'Categoría', t.categoria], t.aviso && ['Nº de aviso', t.aviso], (t.maximo || t.menor) && ['Tipo', [t.maximo && 'MÁXIMO', t.menor && 'Obra menor'].filter(Boolean).join(', ')], t.pedido && ['Pedido', PEDIDO[t.pedido]], plan && t.presupuesto && ['Presupuesto', PASO[t.presupuesto].nombre], t.certificado && ['Certificado', nombreMes(t.certificado)],
-          ['Técnico', tecnicosDe(t) || <b className="mal">Sin asignar</b>], t.estado === 'noaplica' && ['Motivo', t.motivo], t.creado.por !== s.yo?.uid && !t.completado && ['Lo pidió', t.creado.nombre]]} />{t.completado && plan && !t.certificado && <button className="enlace" onClick={() => ponFecha(true)}>Corregir la fecha</button>}</Apt>
-        {t.descripcion && <Apt i="doc" t="Qué hacer"><p className="que">{t.descripcion}</p></Apt>}
+          !t.zonaId && ['Lugar', t.lugar || 'Sin lugar'], t.correctiva !== undefined && !!t.labor && ['Actuación', t.correctiva ? 'Correctiva' : 'Preventiva'], !t.zonaId && t.zona && ['Zona', t.zona], t.categoria && !t.zonaId && t.categoria !== t.titulo && [t.tipo ? 'Tipo' : 'Categoría', t.categoria], t.aviso && ['Nº de aviso', t.aviso], (t.maximo || t.menor) && ['Tipo', [t.maximo && 'MÁXIMO', t.menor && 'Obra menor'].filter(Boolean).join(', ')], t.pedido && ['Pedido', PEDIDO[t.pedido]], plan && t.presupuesto && ['Presupuesto', PASO[t.presupuesto].nombre], t.certificado && ['Certificado', nombreMes(t.certificado)],
+          ['Técnico', tecnicosDe(t) || <b className="mal">Sin asignar</b>], t.estado === 'noaplica' && ['Motivo', t.motivo], t.creado.por !== s.yo?.uid && !t.completado && ['Lo pidió', t.creado.nombre]]} />{t.punto && <button className="enlace" onClick={() => alPlano(t.punto!)}>Ver en el plano</button>}{t.completado && (plan || mio) && !t.certificado && <button className="enlace" onClick={() => ponFecha(true)}>Corregir la fecha</button>}</Apt>
+        {t.descripcion && <Apt i="doc" t={t.labor === 'aviso' || t.labor === 'peligro' ? 'Más detalle' : 'Qué hacer'}><p className="que">{t.descripcion}</p></Apt>}
         {(t.importante || t.herramienta || t.tipo) && <DeTipo t={t} />}
-        {t.bloques.length > 0 && <Cuestionario t={t} fijo={fijo} escribe={escribe} camara={ponCam} foto={(x, i) => <Foto key={x.archivo} t={t.id} archivo={x.archivo} n={i + 1} abre={() => ponVer(i)} />} />}
+        {t.bloques.length > 0 && <Cuestionario t={t} fijo={fijo} corrige={corrige} escribe={escribe} camara={ponCam} foto={(x, i) => <Foto key={x.archivo} t={t.id} archivo={x.archivo} n={i + 1} abre={() => ponVer(i)} />} />}
         <Apt i="foto" t={t.bloques.some((b) => b.clase === 'foto' && !b.oculto) ? 'Más fotos' : 'Fotos'}><div className="dos fotos">
           {fotos.map(([k, x], i) => !x.bloque && <Foto key={k} t={t.id} archivo={x.archivo} n={i + 1} abre={() => ponVer(i)} />)}
           {trab && <button className="mete" onClick={() => ponCam(true)}><Ic n={sueltas ? 'mas' : 'foto'} />Añadir</button>}
-          {!sueltas && ((t.sinFoto || fijo) ? <span className="cel">Sin foto</span> : <button className="op" onClick={() => ponSinFoto(true)}><Ic n="x" />Sin foto</button>)}</div>
+          {!sueltas && ((t.sinFoto || fijo || (t.labor && t.fotoOpcional)) ? (fijo || t.sinFoto) && <span className="cel">Sin foto</span> : <button className="op" onClick={() => ponSinFoto(true)}><Ic n="x" />Sin foto</button>)}</div>
           {t.sinFoto && <p className="que">{t.sinFoto}</p>}</Apt>
         {inc && <Material t={t} fijo={fijo && !corrige} />}<ParteTrabajo t={t} fijo={fijo && !corrige} />
         <Conversacion t={t} />
         {inc && puedo('importes', s) && <button className="b2 euros" onClick={() => ponDinero(true)}><Ic n="euro" />Presupuesto e importes</button>}
         {t.tipo && <button className="b2 euros" onClick={() => void exporta(t)}><Ic n="bajar" />Descargar en PDF</button>}
-        {plan && <div className="dos gestion"><button className="b2" onClick={() => ponEdita(true)}><Ic n="lapiz" />Editar</button><button className="b2" onClick={() => ponBaja(true)}><Ic n="borrar" />Dar de baja</button></div>}
+        {(plan || mio) && <div className="dos gestion"><button className="b2" onClick={() => ponEdita(true)}><Ic n="lapiz" />Editar</button><button className="b2" onClick={() => ponBaja(true)}><Ic n="borrar" />Dar de baja</button></div>}
       </>}
     </Hoja>
       {cam && <Camara t={typeof cam === 'object' && cam.texto ? cam.texto : t.titulo} cierra={() => ponCam(false)} hecha={async (x) => { if (await guardaFoto(t.id, x, typeof cam === 'object' ? cam.id : undefined)) ponCam(false); }} />}

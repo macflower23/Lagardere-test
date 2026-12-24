@@ -25,7 +25,7 @@ export async function guardaFoto(trabajo: string, f: Awaited<ReturnType<typeof r
 const VIDA = 50 * 60_000;
 const enlaces = new Map<string, { url: string; hasta: number }>(), pidiendo = new Map<string, Promise<void>>();
 /** Primero la copia del móvil, si aún no se ha enviado; si no, un enlace que caduca. */
-export async function direccion(trabajo: string, archivo: string, de?: 'presupuesto' | 'albaran' | 'tipo'): Promise<string | null> {
+export async function direccion(trabajo: string, archivo: string, de?: 'presupuesto' | 'albaran' | 'tipo' | 'entrega' | 'logo'): Promise<string | null> {
   const ya = enlaces.get(archivo);
   if (ya && ya.hasta > Date.now()) return ya.url;
   const l = await fotoLocal(archivo).catch(() => undefined);

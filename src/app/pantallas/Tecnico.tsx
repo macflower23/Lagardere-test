@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { diaDe, diaSemana, enCorto, enLargo, lunesDe, relativo, sumaDias } from '../../comun/fechas.ts';
+import { estaAtrasado } from '../../comun/operaciones.ts';
 import { MODULO, PERFIL, type Modulo } from '../../comun/permisos.ts';
 import { Ic, type Icono } from '../iconos.tsx';
 import { ficha, ponTema, puedo, trabajos, useEstado, vuelveACargar, type Tema, type Vista } from '../nucleo.ts';
@@ -11,6 +12,8 @@ import { ListaEnvios } from './Envios.tsx';
 import { FormTrabajo } from './FormTrabajo.tsx';
 import { Semanas } from './Calendario.tsx';
 import { llevaPlanos, usePrevistos } from '../vivo.ts';
+import { llevaFotos } from '../Mapa.tsx';
+import { PantallaMapa } from './PantallaMapa.tsx';
 import { usaSalida } from './Salida.tsx';
 
 export const coincide = (t: Vista, q: string) => llano([t.numero, t.aviso, t.titulo, t.lugar, t.zona, t.categoria, t.descripcion, ...Object.values(t.tecnicos)].join(' ')).includes(llano(q.trim()));
@@ -20,7 +23,7 @@ export function Tarjeta({ t, foto }: { t: Vista; foto?: (id: string) => void }) 
   const s = useEstado(), e = situacion(t, s.hoy), ok = !t.abierto;
   return (
     <article className={`tar b-${e[1]}`} data-k={t.id}>
-      <button className="abre" onClick={() => abre(t.id)}><span className="meta"><b className="num">{t.numero ?? 'Nuevo'}</b><span>{t.previsto < s.hoy || t.previsto > s.hoy || !t.hora ? relativo(t.previsto, s.hoy) : t.hora}</span></span><strong>{t.titulo}</strong><span className="lug">{t.lugar || 'Sin lugar'}</span></button>
+      <button className="abre" onClick={() => abre(t.id)}><span className="meta"><b className="num">{t.numero ?? 'Nuevo'}</b><span>{t.hasta && t.hasta > t.previsto && t.abierto && t.hasta >= s.hoy && t.previsto <= s.hoy ? `Hasta el ${enCorto(t.hasta).slice(0, 5)}` : t.previsto < s.hoy || t.previsto > s.hoy || !t.hora ? relativo(t.previsto, s.hoy) : t.hora}</span></span><strong>{t.titulo}</strong><span className="lug">{t.lugar || 'Sin lugar'}</span></button>
       <Est s={e} />{ok ? <span className="cb"><Ic n={t.estado === 'noaplica' ? 'x' : 'ok'} /></span> : foto && puedo('trabajar', s) ? <button className="cb" onClick={() => foto(t.id)} aria-label={`Hacer foto: ${t.titulo}`}><Ic n="foto" /></button> : <span className="cb"><Ic n="der" /></span>}
     </article>
   );
@@ -44,8 +47,8 @@ function Hoy({ foto }: { foto: (id: string) => void }) {
   const s = useEstado(), mios = useMios(), mods = ficha(s)?.modulos ?? [], [cat0, ponCat] = useState<Cat>('todo'), [f, ponF] = useState<Filtro>('todos');
   const cat = cat0 !== 'todo' && !mods.includes(cat0) ? 'todo' : cat0;
   const T = mios.filter((t) => (cat === 'todo' || t.modulo === cat) && (t.abierto ? t.previsto <= s.hoy : t.cerrado === s.hoy));
-  const F: Record<Filtro, (t: Vista) => boolean> = { todos: () => true, tarde: (t) => t.abierto && t.previsto < s.hoy, pend: (t) => t.abierto && t.previsto === s.hoy, hechos: (t) => !t.abierto };
-  const n = (k: Filtro) => T.filter(F[k]).length, L = T.filter(F[f]).sort(orden), por = L.filter((t) => t.abierto), hechos = L.filter((t) => !t.abierto);
+  const F: Record<Filtro, (t: Vista) => boolean> = { todos: () => true, tarde: (t) => estaAtrasado(t, s.hoy), pend: (t) => t.abierto && !estaAtrasado(t, s.hoy), hechos: (t) => !t.abierto };
+  const n = (k: Filtro) => T.filter(F[k]).length, L = T.filter(F[f]).sort(orden), extra = L.filter((t) => t.abierto && t.labor === 'extra'), por = L.filter((t) => t.abierto && t.labor !== 'extra'), hechos = L.filter((t) => !t.abierto);
   let c: ReactNode;
   if (s.carga === 'cargando' && !T.length) c = <HuecoMovil />;
   else if (s.carga === 'error' && !T.length) c = <Fallida />;
@@ -53,7 +56,7 @@ function Hoy({ foto }: { foto: (id: string) => void }) {
     {mods.length > 1 && <Seg nombre="Módulo" v={cat} pon={ponCat} ops={[['todo', 'Todo'], ...mods.map((m) => [m, MODULO[m].nombre] as const)]} />}
     <Kpis v={f} pon={ponF} l={[{ k: 'todos', n: T.length, t: 'Todos', c: 'sum' }, { k: 'tarde', n: n('tarde'), t: 'Atrasados', c: 'k-rojo' }, { k: 'pend', n: n('pend'), t: 'Pendientes', c: 'k-ambar' }, { k: 'hechos', n: n('hechos'), t: 'Hechos', c: 'k-verde' }]} />
     {s.carga === 'cargando' ? <p className="aviso azul" role="status"><Ic n="nube" />Cargando el resto</p> : s.carga === 'error' && s.enLinea ? <Atrasada /> : !s.enLinea ? <p className="aviso azul"><Ic n="sinred" />Sin conexión. Se enviará solo.</p> : T.length > 0 && !T.some((t) => t.abierto) && <p className="aviso verde"><Ic n="ok" />Todo hecho por hoy.</p>}
-    <Bloque i="lista" t="Por hacer" l={por} foto={foto} /><Bloque i="ok" t="Hechos" l={hechos} />
+    <Bloque i="alerta" t="Actuación extraordinaria" l={extra} foto={foto} /><Bloque i="lista" t="Por hacer" l={por} foto={foto} /><Bloque i="ok" t="Hechos" l={hechos} />
     {!T.length ? <Vacio i="ok" t="Hoy no tienes trabajos" b="Ver la semana" haz={() => ve('semana')}>Tu lista está al día. Si te falta alguno, avisa a la oficina.</Vacio> : !L.length && <p className="nada">Ningún trabajo en este filtro.</p>}
   </>;
   return <><div className="tit"><h1>Hoy</h1><span>{enLargo(s.hoy)}</span></div>{c}</>;
@@ -63,7 +66,7 @@ function Semana({ foto }: { foto: (id: string) => void }) {
   // El móvil lleva encima esta semana y la siguiente. Las demás se piden al llegar a ellas.
   const lejos = lunes < act || lunes > sumaDias(act, 7), v = usePrevistos(ficha(s)?.modulos ?? [], lejos ? lunes : null, fin, true), mios = lejos ? (v.d ?? []).filter((t) => esMio(t, uid)) : cerca;
   const dias = Array.from({ length: 7 }, (_, i) => sumaDias(lunes, i)), d = dias.includes(dia) ? dia : dias.includes(s.hoy) ? s.hoy : dias[0]!;
-  const de = (x: string) => mios.filter((t) => (t.abierto ? t.previsto === x : t.cerrado === x)).sort(orden), L = de(d);
+  const de = (x: string) => mios.filter((t) => (t.abierto ? t.previsto <= x && (t.hasta || t.previsto) >= x : t.cerrado === x)).sort(orden), L = de(d);
   return (
     <><div className="tit"><h1>Semana</h1><span>{enCorto(lunes).slice(0, 5)} a {enCorto(fin).slice(0, 5)}</span></div>
       <Semanas lunes={lunes} hoy={s.hoy} pon={ponLunes} />
@@ -90,16 +93,18 @@ export function Ajustes() {
   );
 }
 export function Tecnico() {
-  const s = useEstado(), r = useRuta(), v = r[0] || 'hoy', [crea, ponCrea] = useState(false), plan = puedo('planificar', s), avisa = puedo('trabajar', s) && (plan || !!ficha(s)?.modulos.some((m) => m === 'incidencias' || m === 'vegetacion'));
+  const s = useEstado(), r = useRuta(), v = r[0] || 'hoy', [crea, ponCrea] = useState(false), plan = puedo('planificar', s), avisa = puedo('trabajar', s) && (plan || !!ficha(s)?.modulos.some((m) => m !== 'preventivos'));
+  useEffect(() => { if (s.enLinea && s.zonas?.length) { const t = setTimeout(() => void llevaFotos(s.zonas!), 4000); return () => clearTimeout(t); } }, [s.ap, s.enLinea, !!s.zonas?.length]);
   useEffect(() => { if (s.enLinea) void llevaPlanos(s.ap, ficha(s)?.modulos ?? []); }, [s.ap, s.enLinea, ficha(s)?.modulos.join()]);
-  const pend = s.envios.length, mal = s.envios.some((x) => x.estado === 'rechazado');
+  const mapa = !!ficha(s)?.modulos.includes('vegetacion'), pend = s.envios.length, mal = s.envios.some((x) => x.estado === 'rechazado');
   const foto = (id: string) => { sessionStorage.setItem('camara', id); abre(id); };
-  const Pie = ({ i, t, k }: { i: Icono; t: string; k: string }) => <button aria-current={v === k ? 'page' : undefined} onClick={() => ve(k)}><Ic n={i} />{t}{k === 'mas' && pend > 0 && <i className={mal ? 'mal' : ''}>{pend}</i>}</button>;
+  const Pie = ({ i, t, k }: { i: Icono; t: string; k: string }) => <button aria-current={v === k || (k === 'plano' && v === 'revisa') || (k === 'mas' && v === 'buscar' && mapa) ? 'page' : undefined} onClick={() => ve(k)}><Ic n={i} />{t}{k === 'mas' && pend > 0 && <i className={mal ? 'mal' : ''}>{pend}</i>}</button>;
+  const semana = <Pie i="plan" t="Semana" k="semana" />;
   return (
     <div className="movil">
       <header className="cab"><Logo />{ENTORNO !== 'produccion' && <b className="test">TEST</b>}<Campana /><Aeropuertos /></header>
-      <div className="rollo" key={v}>{v === 'semana' ? <Semana foto={foto} /> : v === 'buscar' ? <Buscar /> : v === 'mas' || v === 'envios' ? <><div className="tit"><h1>Más</h1><span>{enCorto(diaDe(Date.now()))}</span></div>{plan && <button className="b2" onClick={() => ve('trabajos')}><Ic n="lista" />Ir a la oficina</button>}<Ajustes /></> : <Hoy foto={foto} />}</div>
-      <nav className={`pie ${avisa ? '' : 'c4'}`} aria-label="Principal"><Pie i="lista" t="Hoy" k="hoy" /><Pie i="plan" t="Semana" k="semana" />{avisa && <button onClick={() => ponCrea(true)}><Ic n="mas" />Avisar</button>}<Pie i="buscar" t="Buscar" k="buscar" /><Pie i="menu" t="Más" k="mas" /></nav>
+      {(v === 'plano' || v === 'revisa') && mapa ? <PantallaMapa key={s.ap} lista={v === 'revisa'} /> : <div className="rollo" key={v}>{v === 'semana' ? <Semana foto={foto} /> : v === 'buscar' ? <Buscar /> : v === 'mas' || v === 'envios' ? <><div className="tit"><h1>Más</h1><span>{enCorto(diaDe(Date.now()))}</span></div>{plan && <button className="b2" onClick={() => ve('trabajos')}><Ic n="lista" />Ir a la oficina</button>}{mapa && <button className="b2" onClick={() => ve('buscar')}><Ic n="buscar" />Buscar un trabajo</button>}<Ajustes /></> : <Hoy foto={foto} />}</div>}
+      <nav className={`pie ${avisa ? '' : 'c4'}`} aria-label="Principal"><Pie i="lista" t="Hoy" k="hoy" />{mapa && <Pie i="mapa" t="Plano" k="plano" />}{!(mapa && avisa) && semana}{avisa && <button onClick={() => ponCrea(true)}><Ic n="mas" />Avisar</button>}{mapa && avisa ? semana : !mapa && <Pie i="buscar" t="Buscar" k="buscar" />}<Pie i="menu" t="Más" k="mas" /></nav>
       {crea && <FormTrabajo cierra={() => ponCrea(false)} />}
     </div>
   );

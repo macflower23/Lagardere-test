@@ -5,7 +5,7 @@ import { di } from '../nucleo.ts';
 import { Pregunta } from '../piezas.tsx';
 
 export interface Adj { archivo: string; nombre: string; tipo: string }
-type De = 'presupuesto' | 'albaran';
+type De = 'presupuesto' | 'albaran' | 'entrega';
 export const icono = (tipo: string): Icono => (tipo.startsWith('image/') ? 'imagen' : 'doc');
 export const baja = (b: Blob | string, nombre: string) => {
   const a = document.createElement('a'), u = typeof b === 'string' ? b : URL.createObjectURL(b);
@@ -51,16 +51,17 @@ function Tabla({ b, tipo }: { b: ArrayBuffer; tipo: string }) {
   return <>{l.length > 1 && <div className="pestanas" role="group" aria-label="Hojas">{l.map((h, i) => <button key={i} aria-pressed={i === k} onClick={() => ponK(i)}>{h.nombre}</button>)}</div>}
     <div className="hoja" tabIndex={0}><table><tbody>{l[k]!.filas.map((f, i) => <tr key={i}>{f.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table></div></>;
 }
-export function VerDocumento({ a, dueno, de, cierra, quita }: { a: Adj; dueno: string; de: De; cierra: () => void; quita?: () => void }) {
-  const [b, pon] = useState<ArrayBuffer | null>(null), [mal, ponMal] = useState(''), caja = useRef<HTMLDivElement>(null), [seguro, ponSeguro] = useState(false);
-  useEffect(() => { let v = true; trae(dueno, a, de).then((x) => v && pon(x), (e) => v && ponMal((e as Error).message)); caja.current?.focus(); return () => { v = false; }; }, [a.archivo]);
+/** `ya`: el documento recién hecho, sin pasar por el almacén. `otra`: lo que se puede hacer con él además de descargarlo. */
+export function VerDocumento({ a, dueno = '', de = 'entrega', cierra, quita, ya, otra }: { a: Adj; dueno?: string; de?: De; cierra: () => void; quita?: (() => void) | undefined; ya?: Uint8Array | undefined; otra?: { b: string; haz: () => Promise<void> } | undefined }) {
+  const [b, pon] = useState<ArrayBuffer | null>(() => (ya ? (ya.slice().buffer as ArrayBuffer) : null)), [va, ponVa] = useState(false), [mal, ponMal] = useState(''), caja = useRef<HTMLDivElement>(null), [seguro, ponSeguro] = useState(false);
+  useEffect(() => { let v = true; if (!ya) trae(dueno, a, de).then((x) => v && pon(x), (e) => v && ponMal((e as Error).message)); caja.current?.focus(); return () => { v = false; }; }, [a.archivo]);
   const img = a.tipo.startsWith('image/'), hoja = /spreadsheet|csv/.test(a.tipo), [url, ponUrl] = useState('');
   useEffect(() => { if (!b || !img) return; const u = URL.createObjectURL(new Blob([b], { type: a.tipo })); ponUrl(u); return () => URL.revokeObjectURL(u); }, [b]);
   return (
     <div className="cam ver docu" role="dialog" aria-modal="true" aria-label={a.nombre} ref={caja} tabIndex={-1} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); cierra(); } }}>
       <p>{a.nombre}</p>
       <div className="visor">{mal ? <p className="nadie">{mal}</p> : !b ? <p className="nadie">Abriendo</p> : img ? url && <img src={url} alt={a.nombre} /> : a.tipo === 'application/pdf' ? <Pdf b={b} /> : hoja ? <Tabla b={b} tipo={a.tipo} /> : <p className="nadie">Este tipo de archivo se abre en su programa. Descárgalo.</p>}</div>
-      <div className="mandos"><button onClick={cierra}>Cerrar</button><button disabled={!b} onClick={() => { baja(new Blob([b!], { type: a.tipo }), a.nombre); di('Descargado'); }}>Descargar</button>{quita ? <button onClick={() => ponSeguro(true)}>Quitar</button> : <span />}</div>
+      <div className="mandos"><button onClick={cierra}>Cerrar</button><button disabled={!b} onClick={() => { baja(new Blob([b!], { type: a.tipo }), a.nombre); di('Descargado'); }}>Descargar</button>{quita ? <button onClick={() => ponSeguro(true)}>Quitar</button> : otra ? <button disabled={va} onClick={async () => { ponVa(true); await otra.haz(); ponVa(false); }}>{va ? 'Guardando' : otra.b}</button> : <span />}</div>
       {seguro && <Pregunta t="¿Quitar el documento?" texto="Dejará de verse. Queda anotado en el historial." b="Quitar" haz={() => { quita!(); cierra(); }} cierra={() => ponSeguro(false)} />}
     </div>
   );
