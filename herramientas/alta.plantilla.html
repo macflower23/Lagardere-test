@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer"><title>Alta del entorno de test</title>
+<style>
+:root{color-scheme:light dark;--f:#f3f5f4;--s:#fff;--t:#17262a;--m:#51636a;--l:#d5ddd9;--v:#2f6b00;--vs:#e9f4df;--r:#b3261e;--rs:#fdeceb;--a:#7a4b00;--as:#fff3dc;--p:#2f6b00;--pt:#fff}
+@media(prefers-color-scheme:dark){:root{--f:#10191b;--s:#18262a;--t:#eef3f0;--m:#a9b8b9;--l:#33474c;--v:#9bd46a;--vs:#20351a;--r:#ff9d94;--rs:#3b1c1a;--a:#ffcf7d;--as:#372a12;--p:#9bd46a;--pt:#10191b}}
+*{box-sizing:border-box}body{margin:0;background:var(--f);color:var(--t);font:16px/1.5 system-ui,sans-serif}main{max-width:820px;margin:0 auto;padding:24px 16px 80px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:16px;border-bottom:2px solid var(--v)}header img{height:52px;background:#fff;border-radius:8px;padding:4px}h1{font-size:26px;margin:0}header p{margin:0;color:var(--m)}
+section{background:var(--s);border:1px solid var(--l);border-radius:14px;padding:20px;margin-top:20px}h2{font-size:20px;margin:0 0 12px}h2 b{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--p);color:var(--pt);margin-right:10px;font-size:16px}
+ol{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--l);padding:12px 0}li:first-child{border-top:0}li>label:first-child{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start;cursor:pointer}li input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--p)}li:has(>label:first-child>input:checked)>label:first-child>span{color:var(--m)}
+.c{margin:10px 0 0 38px}.c label{display:block;font-weight:600;margin-bottom:4px}input[type=text],input[type=password],textarea{width:100%;font:15px/1.4 ui-monospace,monospace;color:inherit;background:var(--f);border:1px solid var(--m);border-radius:10px;padding:11px 12px;min-height:48px}textarea{height:104px;resize:vertical}
+a.b,button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 16px;border-radius:10px;border:1px solid var(--v);background:var(--vs);color:var(--v);font:600 15px system-ui,sans-serif;text-decoration:none;cursor:pointer}a.b{margin:10px 0 0 38px}
+a.b.no{opacity:.5;pointer-events:none}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid var(--v);outline-offset:2px}
+.n{border-radius:10px;padding:12px 14px;margin:12px 0 0;background:var(--as);color:var(--a)}.n.mal{background:var(--rs);color:var(--r)}.n.bien{background:var(--vs);color:var(--v)}.n ul{margin:4px 0 0;padding-left:20px}.n p{margin:0}
+.p li{border:0;padding:4px 0}#vars{margin:12px 0}.v:first-child{border-top:0}.v{display:grid;grid-template-columns:minmax(0,1fr) 92px 112px;gap:12px;align-items:center;border-top:1px solid var(--l);padding:8px 0;min-height:64px}.v code{font-size:15px;overflow-wrap:anywhere}.v span{font-size:14px;color:var(--m)}.v button{width:112px}code{font-family:ui-monospace,monospace}
+@media(max-width:560px){.c,a.b{margin-left:0}.v{grid-template-columns:minmax(0,1fr) 112px}.v span{grid-column:1;grid-row:2}.v button{grid-row:1/3;grid-column:2}}
+</style></head><body><main>
+<header><div><h1>Alta del entorno de test</h1><p>Marca cada paso al terminarlo</p></div><img src="LOGO" alt="Saidres de Trasdeza"></header>
+<p class="n bien">Esta página funciona dentro de tu ordenador y no puede enviar nada. No guarda lo que pegas: <b>si la cierras o recargas, se borra</b>. Déjala abierta hasta terminar.</p>
+
+<section><h2><b>1</b>Firebase, la base de datos</h2><ol>
+<li><label><input type="checkbox"><span>Entra con tu cuenta de Google. Usa un proyecto vacío que ya tengas o pulsa <b>Crear un proyecto</b>. Tiene que llevar «test» en el identificador. Sin Google Analytics.</span></label><a class="b" target="_blank" rel="noopener noreferrer" href="https://console.firebase.google.com/">Abrir Firebase</a>
+<div class="c"><label for="id">ID del proyecto</label><input type="text" id="id" placeholder="saidres-test" autocomplete="off" spellcheck="false"><div id="mid"></div></div></li>
+<li><label><input type="checkbox"><span><b>Authentication → Comenzar → Correo electrónico/contraseña → Habilitar → Guardar.</b> El «enlace del correo» se queda apagado.</span></label><a class="b no" data-u="https://console.firebase.google.com/project/ID/authentication/providers" target="_blank" rel="noopener noreferrer">Abrir Authentication</a></li>
+<li><label><input type="checkbox"><span><b>Firestore Database → Crear base de datos.</b> Edición Standard, identificador <code>(default)</code>, ubicación <b>europe-southwest1 (Madrid)</b> y modo de producción. La ubicación no se puede cambiar después.</span></label><a class="b no" data-u="https://console.firebase.google.com/project/ID/firestore" target="_blank" rel="noopener noreferrer">Abrir Firestore</a></li>
+<li><label><input type="checkbox"><span>En <b>Configuración del proyecto → General → Tus apps</b>, pulsa el icono web <code>&lt;/&gt;</code>. Ponle «Saidres», sin Hosting. Copia el trozo <code>firebaseConfig</code> tal como sale.</span></label><a class="b no" data-u="https://console.firebase.google.com/project/ID/settings/general" target="_blank" rel="noopener noreferrer">Abrir la configuración</a>
+<div class="c"><label for="web">Pega aquí <code>firebaseConfig</code></label><textarea id="web" autocomplete="off" spellcheck="false"></textarea></div></li>
+<li><label><input type="checkbox"><span>En <b>Cuentas de servicio</b>, pulsa <b>Generar nueva clave privada</b>. Se descarga un archivo. Elígelo aquí y bórralo de Descargas al terminar: abre toda la base.</span></label><a class="b no" data-u="https://console.firebase.google.com/project/ID/settings/serviceaccounts/adminsdk" target="_blank" rel="noopener noreferrer">Abrir cuentas de servicio</a>
+<div class="c"><label for="cred">Archivo de la clave</label><input type="file" id="cred" accept=".json,application/json"></div></li>
+<li><label><input type="checkbox"><span>Para que la app avise antes de llegar al tope gratuito: en la fila <code>firebase-adminsdk-…</code>, pulsa el lápiz, <b>Añadir otro rol → Lector de Monitoring</b> (en inglés, Monitoring Viewer). Guarda.</span></label><a class="b no" data-u="https://console.cloud.google.com/iam-admin/iam?project=ID" target="_blank" rel="noopener noreferrer">Abrir permisos</a></li>
+</ol></section>
+
+<section><h2><b>2</b>Cloudinary, las fotos</h2><ol>
+<li><label><input type="checkbox"><span>Entra en la cuenta que ya usáis. En el panel, mira el gasto: <b>si pasa de la mitad, dímelo antes de copiar las fotos</b>.</span></label><a class="b" target="_blank" rel="noopener noreferrer" href="https://console.cloudinary.com/">Abrir Cloudinary</a></li>
+<li><label><input type="checkbox"><span><b>Settings → API Keys → Generate New API Key</b>. Llámala <code>saidres-test</code>. No toques ni borres las que ya hay: las usan las apps actuales.</span></label>
+<div class="c"><label for="nube">Cloud name</label><input type="text" id="nube" autocomplete="off" spellcheck="false"></div><div class="c"><label for="fk">API Key nueva</label><input type="text" id="fk" autocomplete="off" spellcheck="false"></div><div class="c"><label for="fs">API Secret nuevo</label><input type="password" id="fs" autocomplete="off"></div></li>
+</ol></section>
+
+<section><h2><b>3</b>Dos claves al azar</h2><p>Ya están creadas. La primera hay que guardarla: <b>sin ella no se puede abrir ninguna copia de seguridad</b>.</p><ol>
+<li><label><input type="checkbox" id="guardada"><span>He guardado <code>CLAVE_SERVIDOR</code> en mi gestor de contraseñas, en dos sitios.</span></label><div class="c"><button data-copia="CLAVE_SERVIDOR">Copiar</button></div></li></ol></section>
+
+<section><h2><b>4</b>Netlify, la dirección web</h2><ol>
+<li><label><input type="checkbox"><span>Mejor en una cuenta aparte, registrada con otro correo, para no gastar los créditos de las apps actuales.</span></label><a class="b" target="_blank" rel="noopener noreferrer" href="https://app.netlify.com/">Abrir Netlify</a></li>
+<li><label><input type="checkbox"><span><b>Add new project → Import an existing project → GitHub.</b> Da acceso solo a este repositorio y elígelo. Rama: <code>claude/clever-shannon-azlrap</code>. El resto no se toca. <b>No publiques todavía.</b></span></label><div class="c"><button data-texto="claude/clever-shannon-azlrap">Copiar la rama</button></div></li>
+<li><label><input type="checkbox"><span>Añade estas diez variables, con el nombre exacto. Marca como secretas las que lo dicen (<b>Contains secret values</b>).</span></label></li></ol>
+<div id="estado" aria-live="polite"></div><div id="vars"></div><ol>
+<li><label><input type="checkbox"><span>Publica. Tarda unos minutos. Si se para, el registro dice qué variable revisar.</span></label></li>
+<li><label><input type="checkbox"><span>Al terminar: <b>Project configuration → Build &amp; deploy → Continuous deployment → Stop builds</b>. Así solo se publica cuando tú quieras.</span></label></li></ol></section>
+
+<section><h2><b>5</b>Avísame</h2><p>Escríbeme en el chat estas dos cosas, y ninguna clave:</p><ul class="p"><li>La dirección del sitio, que acaba en <code>.netlify.app</code>.</li><li>El correo con el que quieres entrar en la app.</li></ul><p>Después te saldrán dos avisos míos. En el formulario seguro tendrás que pegar <code>CLAVE_CARGA</code>: no cierres esta página hasta entonces.</p><button data-copia="CLAVE_CARGA">Copiar CLAVE_CARGA</button></section>
+</main><script>
+/*REVISION*/
+const $ = (i) => document.getElementById(i);
+const azar = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; let t = ''; while (t.length < 48) for (const n of crypto.getRandomValues(new Uint8Array(64))) if (n < 224 && t.length < 48) t += L[n % 56]; return t; };
+const fijas = { CLAVE_SERVIDOR: azar(), CLAVE_CARGA: azar() };
+let cred = '';
+const V = () => ({ ENTORNO: 'test', VITE_ENTORNO: 'test', PROYECTO: $('id').value.trim(), VITE_FIREBASE: $('web').value.trim() ? JSON.stringify(leeConfigWeb($('web').value)) : '', CREDENCIAL_FIREBASE: cred, FOTOS_NUBE: $('nube').value.trim(), FOTOS_CLAVE: $('fk').value.trim(), FOTOS_SECRETO: $('fs').value.trim(), ...fijas });
+const SECRETAS = ['CREDENCIAL_FIREBASE', 'CLAVE_SERVIDOR', 'FOTOS_CLAVE', 'FOTOS_SECRETO', 'CLAVE_CARGA'];
+async function copia(b, t) {
+  const antes = b.textContent;
+  try { await navigator.clipboard.writeText(t); } catch { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); }
+  b.textContent = 'Copiado'; setTimeout(() => { b.textContent = antes; }, 1500);
+}
+const nota = (clase, titulo, l = []) => { const d = document.createElement('div'); d.className = `n ${clase}`; const p = document.createElement('p'); p.textContent = titulo; d.append(p); if (l.length) { const u = document.createElement('ul'); for (const x of l) { const i = document.createElement('li'); i.textContent = x; i.style = 'border:0;padding:2px 0'; u.append(i); } u.style.listStyle = 'disc'; d.append(u); } return d; };
+for (const k of Object.keys(V())) {
+  const d = document.createElement('div'); d.className = 'v';
+  const c = document.createElement('code'); c.textContent = k; const s = document.createElement('span'); s.textContent = SECRETAS.includes(k) ? 'Secreta' : 'No secreta'; const b = document.createElement('button'); b.textContent = 'Copiar'; b.dataset.copia = k; b.setAttribute('aria-label', `Copiar ${k}`);
+  d.append(c, s, b); $('vars').append(d);
+}
+function pinta() {
+  const v = V(), id = v.PROYECTO, vale = /^[a-z][a-z0-9-]{4,29}$/.test(id), test = id.includes('test');
+  for (const a of document.querySelectorAll('[data-u]')) { a.classList.toggle('no', !vale); if (vale) a.href = a.dataset.u.replace('ID', id); else a.removeAttribute('href'); }
+  $('mid').replaceChildren(...(!id ? [] : !vale ? [nota('mal', 'Eso no parece un ID de proyecto. Solo lleva minúsculas, números y guiones.')] : !test ? [nota('mal', 'Este proyecto no lleva «test» en el identificador. Crea uno que lo lleve: así no se confunde con el de verdad.')] : /^(incidencias|preventivos|vegetacion)-/.test(id) ? [nota('mal', 'Ese proyecto ya lo usa una de las apps de test actuales. Crea otro nuevo.')] : []));
+  const mal = repasaPublicacion(v);
+  $('estado').replaceChildren(mal.length ? nota('', 'Todavía falta:', mal) : nota('bien', 'Todo está y casa entre sí. Ya puedes copiarlas.'));
+  for (const b of document.querySelectorAll('[data-copia]')) b.disabled = !v[b.dataset.copia];
+}
+$('cred').addEventListener('change', async (e) => { const f = e.target.files[0]; cred = ''; if (f) try { cred = JSON.stringify(JSON.parse(await f.text())); } catch { cred = 'no vale'; } pinta(); });
+document.addEventListener('input', pinta);
+document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) void copia(b, b.dataset.copia ? V()[b.dataset.copia] : b.dataset.texto); });
+addEventListener('beforeunload', (e) => { if ($('web').value || cred || $('fs').value) e.preventDefault(); });
+pinta();
+</script></body></html>

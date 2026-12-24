@@ -4,6 +4,8 @@ Al terminar tendrás una dirección privada con la app nueva y una copia de los 
 
 Las claves se escriben directamente en Netlify. No las pegues en el chat ni las guardes en el repositorio.
 
+Para hacerlo desde el ordenador, abre `docs/alta/alta-test.html` en el navegador. Lleva los mismos pasos con sus enlaces, revisa las claves y las deja listas para copiar. No envía ni guarda nada. Se crea con `node herramientas/alta.ts`.
+
 ## 1. Firebase: la base de datos y las cuentas de acceso
 
 1. En la consola de Firebase, **Crear un proyecto**. El identificador tiene que llevar «test», por ejemplo `saidres-test-2027`. Sin Analytics. La app se niega a arrancar si el nombre no lo lleva.
