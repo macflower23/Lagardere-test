@@ -15,6 +15,11 @@ export interface Medida extends Autoria { valor: number; motivo?: string }
 export interface Resultado extends Autoria { valor: 'bien' | 'mal' }
 
 export interface CampoMedida { id: string; nombre: string; unidad: string; min?: number; max?: number }
+/** Material gastado en un trabajo. Lo ve todo el mundo; el precio va aparte. */
+export interface Gasto extends Autoria { nombre: string; cantidad: number; material?: string; baja?: Autoria }
+export type Pedido = '' | 'solicitado' | 'listo';
+/** En qué punto está el presupuesto. Se calcula en el servidor a partir de los importes, que no todos ven. */
+export type Paso = 'oferta' | 'propio' | 'aprobar' | 'interno' | 'aena' | 'rechazado';
 export interface Comprobacion { id: string; texto: string }
 
 /**
@@ -44,6 +49,23 @@ export interface Trabajo {
   fotos: Record<string, Foto>;
   sinFoto: string;
   comentarios: Record<string, Comentario>;
+  /** Número de aviso de AENA */
+  aviso: string;
+  maximo: boolean;
+  /** Obra menor: se cobra por su importe, no por el material */
+  menor: boolean;
+  pedido: Pedido;
+  horaInicio: string;
+  horaFin: string;
+  /** Nota que sale en el informe para AENA */
+  informe: string;
+  materiales: Record<string, Gasto>;
+  presupuesto?: Paso;
+  /** Terminado y con algo que cobrar, sin estar todavía en una certificación */
+  porCobrar: boolean;
+  sinCobro?: boolean;
+  /** Mes de la certificación emitida que lo incluye */
+  certificado?: string;
   completado?: Autoria & { dia: Dia };
   /** Día en que dejó de estar abierto, por completado o por «no aplica» */
   cerrado?: Dia;

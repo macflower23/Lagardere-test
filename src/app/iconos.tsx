@@ -44,6 +44,11 @@ const TRAZO = {
   volver: 'M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2',
   personas: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8',
   movil: 'M7 3h10v18H7ZM11 18h2',
+  campana: 'M12 3.5a5.5 5.5 0 0 0-5.5 5.5c0 5-2 6.5-2 8h15c0-1.5-2-3-2-8A5.5 5.5 0 0 0 12 3.5ZM10 20h4',
+  grafico: 'M4 20h16M7 20v-7M12 20V5M17 20v-10',
+  bajar: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+  albaran: 'M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 8h6M9 12h6',
+  libro: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3ZM5 17a3 3 0 0 1 3-3h11',
   correo: 'M3 6h18v12H3ZM3 7l9 7 9-7',
 } as const;
 export type Icono = keyof typeof TRAZO;

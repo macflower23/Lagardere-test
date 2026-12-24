@@ -1,5 +1,7 @@
 // Llena el emulador con datos inventados. Se niega a funcionar fuera de él.
 import './entorno-local.ts';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Operacion } from '../src/comun/operaciones.ts';
 import { hoy, sumaDias } from '../src/comun/fechas.ts';
@@ -7,6 +9,7 @@ import { PERFIL, type Miembro, type Modulo, type Perfil } from '../src/comun/per
 import { base, ruta } from '../src/servidor/base.ts';
 import { cifra, guardaPin, huella } from '../src/servidor/claves.ts';
 import { opera } from '../src/servidor/trabajos.ts';
+import { economiaDePrueba } from './semilla-economia.ts';
 
 export const PIN = '274915';
 export const CLAVE = 'prueba-local-1';
@@ -77,10 +80,16 @@ export async function trabajos() {
   await haz('iago', 'VGO', 't-presion', 1, { tipo: 'sinFoto', datos: { motivo: 'Sin luz en la sala' } });
   await haz('iago', 'VGO', 't-presion', 2, { tipo: 'completar', datos: {} });
 }
+const guardaArchivo = async (id: string, b: Uint8Array) => {
+  const c = join(base().cfg.archivos, 'VGO');
+  await mkdir(c, { recursive: true });
+  await writeFile(join(c, id), b);
+};
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await borra();
   await gente();
   await trabajos();
+  await economiaDePrueba(guardaArchivo);
   console.log(`Datos inventados cargados. Oficina: jefe@ejemplo.test / ${CLAVE}. Técnicos: PIN ${PIN}.`);
   process.exit(0);
 }

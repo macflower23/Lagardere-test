@@ -14,6 +14,8 @@ export interface Miembro {
   activo: boolean;
   modulos: Modulo[];
   permisos: Permiso[];
+  /** Avisos que esta persona ha apagado */
+  sinAviso?: string[];
 }
 
 export const MODULO: Record<Modulo, { nombre: string; uno: string; letra: string }> = {

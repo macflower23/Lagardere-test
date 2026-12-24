@@ -4,14 +4,14 @@ import { MODULO, PERFIL, type Modulo } from '../../comun/permisos.ts';
 import { Ic, type Icono } from '../iconos.tsx';
 import { ficha, ponTema, puedo, trabajos, useEstado, vuelveACargar, type Tema, type Vista } from '../nucleo.ts';
 import { ENTORNO } from '../firebase.ts';
-import { Aeropuertos, Apt, Est, HuecoMovil, Kpis, Logo, Seg, situacion, useMudanza, Vacio } from '../piezas.tsx';
+import { Aeropuertos, Apt, Est, HuecoMovil, Kpis, Logo, Seg, situacion, llano, useMudanza, Vacio } from '../piezas.tsx';
 import { abre, useRuta, ve } from '../ruta.ts';
+import { Campana, PreferenciasAvisos } from './Avisos.tsx';
 import { ListaEnvios } from './Envios.tsx';
 import { FormTrabajo } from './FormTrabajo.tsx';
 import { usaSalida } from './Salida.tsx';
 
-export const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-export const coincide = (t: Vista, q: string) => llano([t.numero, t.titulo, t.lugar, t.zona, t.categoria, t.descripcion, ...Object.values(t.tecnicos)].join(' ')).includes(llano(q.trim()));
+export const coincide = (t: Vista, q: string) => llano([t.numero, t.aviso, t.titulo, t.lugar, t.zona, t.categoria, t.descripcion, ...Object.values(t.tecnicos)].join(' ')).includes(llano(q.trim()));
 const orden = (a: Vista, b: Vista) => a.previsto.localeCompare(b.previsto) || (a.hora || '99').localeCompare(b.hora || '99') || a.titulo.localeCompare(b.titulo, 'es');
 
 export function Tarjeta({ t, foto }: { t: Vista; foto?: (id: string) => void }) {
@@ -79,6 +79,7 @@ export function Ajustes() {
   return (
     <><Apt i="persona" t="Tu cuenta" c="filas"><dl className="dl"><div><dt>Nombre</dt><dd>{m?.nombre}</dd></div><div><dt>Perfil</dt><dd>{m && PERFIL[m.perfil].nombre}</dd></div><div><dt>Aeropuerto</dt><dd>{s.aeropuertos[s.ap]?.nombre}</dd></div></dl></Apt>
       <Apt i="nube" t="Envíos"><ListaEnvios /></Apt>
+      <Apt i="campana" t="Avisos" c="filas"><PreferenciasAvisos /></Apt>
       <Apt i="sol" t="Aspecto"><Seg<Tema> nombre="Tema" v={s.tema} pon={ponTema} ops={[['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro']]} /></Apt>
       <div className="fin">{boton}</div>{dialogo}</>
   );
@@ -90,7 +91,7 @@ export function Tecnico() {
   const Pie = ({ i, t, k }: { i: Icono; t: string; k: string }) => <button aria-current={v === k ? 'page' : undefined} onClick={() => ve(k)}><Ic n={i} />{t}{k === 'mas' && pend > 0 && <i className={mal ? 'mal' : ''}>{pend}</i>}</button>;
   return (
     <div className="movil">
-      <header className="cab"><Logo />{ENTORNO !== 'produccion' && <b className="test">TEST</b>}<Aeropuertos /></header>
+      <header className="cab"><Logo />{ENTORNO !== 'produccion' && <b className="test">TEST</b>}<Campana /><Aeropuertos /></header>
       <div className="rollo" key={v}>{v === 'semana' ? <Semana foto={foto} /> : v === 'buscar' ? <Buscar /> : v === 'mas' || v === 'envios' ? <><div className="tit"><h1>Más</h1><span>{enCorto(diaDe(Date.now()))}</span></div>{plan && <button className="b2" onClick={() => ve('trabajos')}><Ic n="lista" />Ir a la oficina</button>}<Ajustes /></> : <Hoy foto={foto} />}</div>
       <nav className={`pie ${avisa ? '' : 'c4'}`} aria-label="Principal"><Pie i="lista" t="Hoy" k="hoy" /><Pie i="plan" t="Semana" k="semana" />{avisa && <button onClick={() => ponCrea(true)}><Ic n="mas" />Avisar</button>}<Pie i="buscar" t="Buscar" k="buscar" /><Pie i="menu" t="Más" k="mas" /></nav>
       {crea && <FormTrabajo cierra={() => ponCrea(false)} />}

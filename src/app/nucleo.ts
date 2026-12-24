@@ -1,10 +1,11 @@
 // Estado de la app: quién ha entrado, qué ve y qué tiene pendiente de enviar.
 import { onAuthStateChanged, signInWithCustomToken, signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
-import { collection, doc, onSnapshot, query, where, type Query } from 'firebase/firestore';
+import { collection, doc, limit, onSnapshot, orderBy, query, where, type Query } from 'firebase/firestore';
 import { useSyncExternalStore } from 'react';
 import { hoy, sumaDias, type Dia } from '../comun/fechas.ts';
 import { aplica, conPendientes, ErrorOp, type Datos, type Operacion, type Quien, type TipoOp } from '../comun/operaciones.ts';
 import { puede, type Miembro, type Permiso } from '../comun/permisos.ts';
+import type { Aviso } from '../comun/avisos.ts';
 import type { Aeropuerto, Trabajo } from '../comun/tipos.ts';
 import { enviar, FalloApi, pide } from './api.ts';
 import { Cola, type Archivo, type Envio } from './cola.ts';
@@ -24,6 +25,9 @@ export interface Estado {
   equipo: Compa[];
   crudos: Record<string, Trabajo>;
   carga: 'cargando' | 'lista' | 'error';
+  /** Trabajos buscados que no existen o no se pueden ver */
+  faltan: string[];
+  avisos: (Aviso & { id: string })[];
   envios: Envio[];
   confirmados: { op: Operacion; version: number }[];
   hoy: Dia;
@@ -35,7 +39,7 @@ export interface Estado {
 const guarda = { lee: (k: string) => { try { return localStorage.getItem(`saidres-${k}`); } catch { return null; } }, pon: (k: string, v: string) => { try { localStorage.setItem(`saidres-${k}`, v); } catch { /* sin sitio: no es grave */ } } };
 
 let e: Estado = {
-  fase: 'arranque', yo: null, ap: guarda.lee('ap') ?? '', aeropuertos: {}, fichas: {}, equipo: [], crudos: {}, carga: 'cargando', envios: [], confirmados: [],
+  fase: 'arranque', yo: null, ap: guarda.lee('ap') ?? '', aeropuertos: {}, fichas: {}, equipo: [], crudos: {}, carga: 'cargando', faltan: [], avisos: [], envios: [], confirmados: [],
   hoy: hoy(), enLinea: navigator.onLine, tema: (guarda.lee('tema') as Tema) ?? 'auto', toast: null, segundo: null,
 };
 const oyen = new Set<() => void>();
@@ -115,7 +119,7 @@ export const reintenta = (idTrabajo?: string) => cola?.reintenta(idTrabajo);
 export const ponLoMio = (x: Envio) => cola?.reintenta(x.op.trabajo, (op) => {
   if (op.id !== x.op.id || !x.conflictos) return op;
   const actual = x.conflictos[0]?.actual;
-  if (op.tipo === 'editar') return { ...op, datos: { ...op.datos, antes: { ...op.datos.antes, ...Object.fromEntries(x.conflictos.map((c) => [c.campo, c.actual])) } } };
+  if (op.tipo === 'editar' || op.tipo === 'parte') return { ...op, datos: { ...op.datos, antes: { ...op.datos.antes, ...Object.fromEntries(x.conflictos.map((c) => [c.campo, c.actual])) } } } as Operacion;
   if (op.tipo === 'estado') return { ...op, datos: { ...op.datos, antes: actual as never } };
   if (op.tipo === 'medir') return { ...op, datos: { ...op.datos, antes: actual as number } };
   return op;
@@ -124,6 +128,10 @@ export const descarta = (x: Envio) => cola?.retira(x.op.id);
 export const fotoLocal = (archivo: string) => cola?.archivo(archivo) ?? Promise.resolve(undefined);
 
 /* ---------- Leer ---------- */
+const sueltos = new Set<string>();
+let uneSuelto: (id: string) => void = () => {};
+/** Trae un trabajo que no está entre los recientes: del histórico, de un aviso o de un enlace. */
+export const trae = (id: string) => uneSuelto(id);
 const HORIZONTE = 14, ATRAS = 7;
 let cortes: (() => void)[] = [], cortesAp: (() => void)[] = [], claveAp = '';
 const corta = (l: (() => void)[]) => { for (const f of l.splice(0)) f(); };
@@ -136,7 +144,7 @@ function escuchaAeropuerto() {
   corta(cortesAp);
   if (!s.yo || !m?.activo) return;
   const raiz = collection(db, `aeropuertos/${s.ap}/trabajos`), trozos: Record<string, Record<string, Trabajo>> = {}, faltan = new Set<string>();
-  if (!mismoAp) pon({ crudos: {}, equipo: [], confirmados: [] });
+  if (!mismoAp) pon({ crudos: {}, equipo: [], confirmados: [], faltan: [] });
   pon({ carga: m.modulos.length ? 'cargando' : 'lista' });
   const junta = () => pon({ crudos: Object.assign({}, ...Object.values(trozos)), ...(!faltan.size && { carga: 'lista' as const }) });
   const oye = (k: string, q: Query) => {
@@ -157,13 +165,20 @@ function escuchaAeropuerto() {
   }
   const t = setTimeout(() => faltan.size && pon({ carga: 'error' }), 10_000);
   cortesAp.push(() => clearTimeout(t));
-  if (puede(m, 'planificar')) cortesAp.push(onSnapshot(collection(db, `aeropuertos/${s.ap}/miembros`), (d) => pon({ equipo: d.docs.map((x) => ({ uid: x.id, ...(x.data() as Miembro) })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')) }), () => {}));
+  cortesAp.push(() => { sueltos.clear(); });
+  uneSuelto = (id) => {
+    if (sueltos.has(id)) return;
+    sueltos.add(id);
+    cortesAp.push(onSnapshot(doc(raiz, id), (x) => { if (x.exists()) { trozos[`uno-${id}`] = { [id]: x.data() as Trabajo }; pon({ crudos: { ...e.crudos, [id]: x.data() as Trabajo } }); } else if (!x.metadata.fromCache) pon({ faltan: [...e.faltan, id] }); }, () => pon({ faltan: [...e.faltan, id] })));
+  };
+  cortesAp.push(onSnapshot(collection(db, `aeropuertos/${s.ap}/miembros`), (d) => pon({ equipo: d.docs.map((x) => ({ uid: x.id, ...(x.data() as Miembro) })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')) }), () => {}));
 }
 export function ponAp(ap: string) { guarda.pon('ap', ap); pon({ ap }); escuchaAeropuerto(); }
 export function vuelveACargar() { claveAp = ''; escuchaAeropuerto(); void cola?.procesa(); }
 
 function escuchaPersona(uid: string) {
   const vistos = new Set<string>();
+  cortes.push(onSnapshot(query(collection(db, `personas/${uid}/avisos`), orderBy('en', 'desc'), limit(60)), (d) => pon({ avisos: d.docs.map((x) => ({ ...(x.data() as Aviso), id: x.id })) }), () => {}));
   cortes.push(onSnapshot(doc(db, `personas/${uid}`), (d) => {
     const p = d.data() as (Omit<Yo, 'uid'> & { activa: boolean }) | undefined;
     if (!p) { if (!d.metadata.fromCache) pon({ fase: 'sinacceso' }); return; }
@@ -185,7 +200,7 @@ function escuchaPersona(uid: string) {
 }
 onAuthStateChanged(auth, async (u) => {
   corta(cortes); corta(cortesAp); claveAp = '';
-  if (!u) { cola = null; return pon({ fase: 'fuera', yo: null, envios: [], crudos: {}, fichas: {} }); }
+  if (!u) { cola = null; return pon({ fase: 'fuera', yo: null, envios: [], avisos: [], crudos: {}, fichas: {} }); }
   const mia = new Cola(u.uid, enviar, async () => { const l = await mia.lista().catch(() => null); if (l && cola === mia) pon({ envios: l }); },
     (x, c) => pon({ confirmados: [...e.confirmados, { op: x.op, version: c.version }] }));
   cola = mia;

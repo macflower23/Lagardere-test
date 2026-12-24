@@ -1,20 +1,27 @@
 // Todo cambio en un trabajo es una operación. El móvil la aplica para enseñar el resultado
 // al momento y el servidor la vuelve a aplicar para guardarla: es la misma función.
-import { diaDe, enCorto, esDia, esHora, type Dia } from './fechas.ts';
+import { diaDe, enCorto, esDia, esHora, nombreMes, type Dia } from './fechas.ts';
 import { numero } from './dinero.ts';
 import { MODULOS, puede, ve, type Miembro, type Modulo, type Permiso } from './permisos.ts';
 import type { Autoria, CampoMedida, Comprobacion, Estado, Trabajo } from './tipos.ts';
 
-export type Editable = Pick<Trabajo, 'titulo' | 'descripcion' | 'lugar' | 'zona' | 'categoria' | 'previsto' | 'hora' | 'tecnicos'>;
+export type Editable = Pick<Trabajo, 'titulo' | 'descripcion' | 'lugar' | 'zona' | 'categoria' | 'previsto' | 'hora' | 'tecnicos' | 'aviso' | 'maximo' | 'menor' | 'pedido'>;
+export type Parte = Pick<Trabajo, 'horaInicio' | 'horaFin' | 'informe'>;
 export type EstadoAMano = Exclude<Estado, 'completado'>;
 
+type OpcionalAlCrear = 'aviso' | 'maximo' | 'menor' | 'pedido';
 export interface Datos {
-  crear: Editable & { modulo: Modulo; campos?: CampoMedida[]; comprobaciones?: Comprobacion[] };
+  crear: Omit<Editable, OpcionalAlCrear> & Partial<Pick<Editable, OpcionalAlCrear>> & { modulo: Modulo; campos?: CampoMedida[]; comprobaciones?: Comprobacion[] };
   editar: { cambios: Partial<Editable>; antes: Partial<Editable> };
   estado: { estado: EstadoAMano; motivo?: string; antes: Estado };
   completar: Record<string, never>;
   reabrir: { motivo: string };
-  comentar: { comentario: string; texto: string };
+  /** Corregir el día en que se resolvió: decide el mes de cobro. */
+  resuelto: { dia: Dia; antes: Dia };
+  comentar: { comentario: string; texto: string; menciones?: string[] };
+  parte: { cambios: Partial<Parte>; antes: Partial<Parte> };
+  /** Apuntar material gastado. Cantidad null lo quita. */
+  gastar: { gasto: string; nombre: string; cantidad: number | null; material?: string };
   borrarComentario: { comentario: string };
   foto: { foto: string; archivo: string; tipo: string; ancho?: number; alto?: number };
   quitarFoto: { foto: string };
@@ -50,8 +57,11 @@ export const ESTADO: Record<Estado, string> = {
 };
 export const NOMBRE_CAMPO: Record<keyof Editable, string> = {
   titulo: 'Título', descripcion: 'Qué hacer', lugar: 'Lugar', zona: 'Zona', categoria: 'Categoría', previsto: 'Previsto', hora: 'Hora', tecnicos: 'Técnico',
+  aviso: 'Nº de aviso', maximo: 'MÁXIMO', menor: 'Obra menor', pedido: 'Pedido de material',
 };
-const LARGO: Partial<Record<keyof Editable, number>> = { titulo: 160, descripcion: 4000, lugar: 160, zona: 120, categoria: 60 };
+export const NOMBRE_PARTE: Record<keyof Parte, string> = { horaInicio: 'Hora de inicio', horaFin: 'Hora de fin', informe: 'Nota para el informe' };
+export const PEDIDO: Record<Trabajo['pedido'], string> = { '': 'Sin pedir', solicitado: 'Solicitado', listo: 'Listo' };
+const LARGO: Partial<Record<keyof Editable, number>> = { titulo: 160, descripcion: 4000, lugar: 160, zona: 120, categoria: 60, aviso: 20 };
 
 /* ---------- Comprobar lo que llega ---------- */
 export const esId = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(v) && !(v in Object.prototype) && !v.startsWith('__');
@@ -69,6 +79,8 @@ function editable<K extends keyof Editable>(k: K, v: unknown): Editable[K] {
   const vale = (x: unknown) => x as Editable[K];
   if (k === 'previsto') return esDia(v) ? vale(v) : no('datos', 'Fecha no válida');
   if (k === 'hora') return v === '' || esHora(v) ? vale(v) : no('datos', 'Hora no válida');
+  if (k === 'maximo' || k === 'menor') return typeof v === 'boolean' ? vale(v) : no('datos', `${NOMBRE_CAMPO[k]} no válido`);
+  if (k === 'pedido') return v === '' || v === 'solicitado' || v === 'listo' ? vale(v) : no('datos', 'Pedido no válido');
   if (k === 'tecnicos') {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return no('datos', 'Técnico no válido');
     const e = Object.entries(v);
@@ -99,8 +111,21 @@ export const fueraDeLimite = (c: CampoMedida, v: number): 'bajo' | 'alto' | null
   c.min !== undefined && v < c.min ? 'bajo' : c.max !== undefined && v > c.max ? 'alto' : null;
 export const fotosDe = (t: Trabajo) => Object.entries(t.fotos).filter(([, f]) => !f.baja).sort(([, a], [, b]) => a.en.localeCompare(b.en));
 export const comentariosDe = (t: Trabajo) => Object.entries(t.comentarios).filter(([, c]) => !c.baja).sort(([, a], [, b]) => a.en.localeCompare(b.en));
+export const gastosDe = (t: Trabajo) => Object.entries(t.materiales).filter(([, g]) => !g.baja).sort(([, a], [, b]) => a.en.localeCompare(b.en));
 export const estaFuera = (t: Trabajo): boolean => t.campos.some((c) => { const m = t.medidas[c.id]; return !!m && !!fueraDeLimite(c, m.valor); });
 export const estaAtrasado = (t: Trabajo, hoy: Dia): boolean => t.abierto && t.previsto < hoy;
+
+/** Se cobra por un importe aprobado y no por el material gastado. */
+export const esObra = (t: Trabajo): boolean => t.menor || !!t.presupuesto;
+/** Terminado y con algo que cobrar: entra solo en el borrador de la certificación. */
+export const hayQueCobrar = (t: Trabajo): boolean =>
+  t.modulo === 'incidencias' && t.estado === 'completado' && !t.baja && !t.certificado && !t.sinCobro && (esObra(t) || gastosDe(t).length > 0);
+/** Minutos trabajados. Un fin anterior al inicio es trabajo que pasa de medianoche. */
+export function minutos(inicio: string, fin: string): number | null {
+  if (!esHora(inicio) || !esHora(fin)) return null;
+  const m = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
+  return (m(fin) - m(inicio) + 1440) % 1440;
+}
 
 /** Qué falta para poder completar, en el orden en que se hace. */
 export type Falta = { que: 'foto' } | { que: 'comprobar'; n: number } | { que: 'medir'; campo: CampoMedida };
@@ -114,9 +139,9 @@ export function falta(t: Trabajo): Falta | null {
 
 /* ---------- Permisos ---------- */
 const PERMISO_OP: Record<TipoOp, Permiso> = {
-  crear: 'planificar', editar: 'planificar', baja: 'planificar', recuperar: 'planificar', reabrir: 'planificar',
+  crear: 'planificar', editar: 'planificar', baja: 'planificar', recuperar: 'planificar', reabrir: 'planificar', resuelto: 'planificar',
   estado: 'trabajar', completar: 'trabajar', comentar: 'trabajar', borrarComentario: 'trabajar', foto: 'trabajar',
-  quitarFoto: 'trabajar', sinFoto: 'trabajar', medir: 'trabajar', comprobar: 'trabajar',
+  quitarFoto: 'trabajar', sinFoto: 'trabajar', medir: 'trabajar', comprobar: 'trabajar', parte: 'trabajar', gastar: 'trabajar',
 };
 /** Un técnico puede avisar de algo nuevo, pero no planificar preventivos ni limpiezas. */
 const AVISABLES: readonly Modulo[] = ['incidencias', 'vegetacion'];
@@ -144,6 +169,8 @@ export const enTexto = (campo: string, v: unknown): string => {
   if (v === undefined || v === null || v === '') return '';
   if (campo === 'previsto') return enCorto(String(v));
   if (campo === 'tecnicos') return Object.values(v as Record<string, string>).join(', ') || 'Sin asignar';
+  if (campo === 'pedido') return PEDIDO[v as Trabajo['pedido']] ?? String(v);
+  if (typeof v === 'boolean') return v ? 'Sí' : 'No';
   if (campo === 'estado') return ESTADO[v as Estado] ?? String(v);
   return typeof v === 'number' ? numero(v) : String(v);
 };
@@ -165,23 +192,61 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
   if (op.tipo === 'crear') {
     if (t) return no('estado', 'Este trabajo ya existe');
     const d = op.datos;
-    const base = Object.fromEntries(EDITABLES.map((k) => [k, editable(k, d[k] ?? (k === 'tecnicos' ? {} : ''))])) as unknown as Editable;
+    const base = Object.fromEntries(EDITABLES.map((k) => [k, editable(k, d[k] ?? (k === 'tecnicos' ? {} : k === 'maximo' || k === 'menor' ? false : ''))])) as unknown as Editable;
     const nuevo: Trabajo = {
       ...base, id: op.trabajo, modulo: d.modulo, estado: 'previsto', motivo: '', abierto: true,
       campos: campos(d.campos), comprobaciones: comprobaciones(d.comprobaciones),
-      medidas: {}, resultados: {}, fotos: {}, sinFoto: '', comentarios: {}, creado: firma, cambiado: firma, version: 1,
+      medidas: {}, resultados: {}, fotos: {}, sinFoto: '', comentarios: {},
+      horaInicio: '', horaFin: '', informe: '', materiales: {}, porCobrar: false, creado: firma, cambiado: firma, version: 1,
     };
     return { trabajo: nuevo, cambios: [{ campo: 'Trabajo creado', antes: '', despues: nuevo.titulo }] };
   }
 
   const v = t as Trabajo;
   const n: Trabajo = { ...v, cambiado: firma, version: v.version + 1 };
-  const fin = (...cambios: Cambio[]): Aplicado => ({ trabajo: n, cambios });
+  const fin = (...cambios: Cambio[]): Aplicado => { n.porCobrar = hayQueCobrar(n); return { trabajo: n, cambios }; };
   if (v.baja && op.tipo !== 'recuperar') return no('estado', 'Este trabajo está dado de baja');
   const cerrado = () => v.estado === 'completado' && no('estado', `Ya lo completó ${v.completado?.nombre ?? 'otra persona'}`);
 
+  // Lo ya certificado no se mueve: habría dos cuentas distintas del mismo mes.
+  const cobrado = () => v.certificado && no('estado', `Está en la certificación de ${nombreMes(v.certificado).toLowerCase()}. Hay que reabrirla antes`);
+  // Después de completarlo, el parte y el material solo los corrige la oficina.
+  const soloOficina = () => { if (!puede(quien.miembro, 'planificar')) cerrado(); };
+
   switch (op.tipo) {
+    case 'parte': {
+      soloOficina();
+      const { cambios, antes } = op.datos, cs: Cambio[] = [], choques: Conflicto[] = [];
+      for (const k of Object.keys(cambios ?? {}) as (keyof Parte)[]) {
+        if (!Object.hasOwn(NOMBRE_PARTE, k)) return no('datos', 'Campo desconocido');
+        const x = cambios[k], mio = k === 'informe' ? texto(x, 2000, NOMBRE_PARTE[k]) : x === '' || esHora(x) ? x : no('datos', 'Hora no válida');
+        if (v[k] === mio) continue;
+        if (v[k] !== (antes?.[k] ?? '')) choques.push({ campo: k, actual: v[k], mio, por: v.cambiado.nombre, en: v.cambiado.en });
+        else { Object.assign(n, { [k]: mio }); cs.push({ campo: NOMBRE_PARTE[k], antes: v[k], despues: mio }); }
+      }
+      if (choques.length) throw new ErrorOp('conflicto', `${v.cambiado.nombre} ha cambiado lo mismo mientras tanto`, choques);
+      return cs.length ? fin(...cs) : { trabajo: v, cambios: [] };
+    }
+    case 'gastar': {
+      soloOficina();
+      cobrado();
+      const { gasto, cantidad, material } = op.datos;
+      if (!esId(gasto) || (material !== undefined && !esId(material))) return no('datos', 'Material no válido');
+      const a = v.materiales[gasto], tx = (g: { nombre: string; cantidad: number }) => `${numero(g.cantidad)} × ${g.nombre}`;
+      if (cantidad === null) {
+        if (!a || a.baja) return { trabajo: v, cambios: [] };
+        n.materiales = { ...v.materiales, [gasto]: { ...a, baja: firma } };
+        return fin({ campo: 'Material', antes: tx(a), despues: '' });
+      }
+      if (typeof cantidad !== 'number' || !(cantidad > 0) || cantidad > 100_000 || Math.abs(Math.round(cantidad * 1000) - cantidad * 1000) > 1e-6) return no('datos', 'La cantidad no es válida');
+      const nuevo = { ...firma, nombre: texto(op.datos.nombre, 160, 'Material', true), cantidad, ...(material && { material }) };
+      if (a && !a.baja && a.nombre === nuevo.nombre && a.cantidad === cantidad) return { trabajo: v, cambios: [] };
+      if (!a && gastosDe(v).length >= 60) return no('datos', 'Máximo 60 materiales por trabajo');
+      n.materiales = { ...v.materiales, [gasto]: nuevo };
+      return fin({ campo: 'Material', antes: a && !a.baja ? tx(a) : '', despues: tx(nuevo) });
+    }
     case 'editar': {
+      if (op.datos.cambios && 'menor' in op.datos.cambios && op.datos.cambios.menor !== v.menor) cobrado();
       const { cambios, antes } = op.datos;
       const cs: Cambio[] = [], choques: Conflicto[] = [];
       for (const k of Object.keys(cambios ?? {}) as (keyof Editable)[]) {
@@ -219,11 +284,22 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
     }
     case 'reabrir': {
       if (v.abierto) return { trabajo: v, cambios: [] };
+      cobrado();
       const motivo = texto(op.datos.motivo, 500, 'Motivo', true);
       Object.assign(n, { estado: 'previsto', motivo: '', abierto: true });
       delete n.completado;
       delete n.cerrado;
       return fin({ campo: 'Reabierto', antes: ESTADO[v.estado], despues: motivo });
+    }
+    case 'resuelto': {
+      const c = v.completado, { dia, antes } = op.datos;
+      if (!c) return no('estado', 'Todavía no está completado');
+      cobrado();
+      if (!esDia(dia) || dia > diaDe(en) || dia < '2020-01-01') return no('datos', 'La fecha no es válida');
+      if (c.dia === dia) return { trabajo: v, cambios: [] };
+      if (c.dia !== antes) throw new ErrorOp('conflicto', `${v.cambiado.nombre} ha cambiado la fecha mientras tanto`, [{ campo: 'resuelto', actual: enCorto(c.dia), mio: enCorto(dia), por: v.cambiado.nombre, en: v.cambiado.en }]);
+      Object.assign(n, { cerrado: dia, completado: { ...c, dia } });
+      return fin({ campo: 'Fecha de resolución', antes: enCorto(c.dia), despues: enCorto(dia) });
     }
     case 'comentar': {
       const { comentario } = op.datos;
@@ -291,6 +367,7 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
       return fin({ campo: c.texto, antes: t2(a), despues: t2(valor) });
     }
     case 'baja': {
+      cobrado();
       const motivo = texto(op.datos.motivo, 500, 'Motivo', true);
       n.baja = { ...firma, motivo };
       n.abierto = false;

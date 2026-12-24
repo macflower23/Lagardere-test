@@ -52,7 +52,7 @@ export async function guarda(s: Sesion, d: { ap?: unknown; uid?: unknown; correo
   await db.runTransaction(async (tx) => {
     const p = (await tx.get(pr)).data(), antes = (await tx.get(db.doc(ruta.miembro(ap, uid)))).data();
     if (!p) throw new Fallo('noexiste', 'Esa persona no existe');
-    tx.set(db.doc(ruta.miembro(ap, uid)), m);
+    tx.set(db.doc(ruta.miembro(ap, uid)), { ...m, ...(antes?.sinAviso && { sinAviso: antes.sinAviso }) });
     tx.update(pr, { nombre: m.nombre, activa: true, aeropuertos: [...new Set([...(p.aeropuertos ?? []), ap])].sort() });
     tx.set(db.doc(ruta.registro(ap, azar(12))), { que: antes ? 'permisos' : 'alta', sobre: uid, detalle: { antes: antes ?? null, despues: m }, por: s.uid, nombre: s.nombre, en: new Date().toISOString() });
   });

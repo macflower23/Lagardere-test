@@ -1,5 +1,8 @@
 import { almacenLocal, type Almacen } from './archivos.ts';
+import * as albaranes from './albaranes.ts';
+import * as avisos from './avisos.ts';
 import { base } from './base.ts';
+import * as economia from './economia.ts';
 import * as personas from './personas.ts';
 import { Fallo, json } from './respuesta.ts';
 import * as sesion from './sesion.ts';
@@ -30,6 +33,17 @@ const CON_SESION: Record<string, (s: sesion.Sesion, d: Cuerpo) => Promise<unknow
   'persona/baja': personas.baja,
   'aeropuerto/guardar': personas.guardaAeropuerto,
   'solicitud/descartar': personas.descartaSolicitud,
+  'importe/cambiar': (s, d) => economia.cambia(s, d, almacen()),
+  'certificacion/guardar': economia.guardaCert,
+  'certificacion/emitir': economia.emite,
+  'certificacion/reabrir': economia.reabre,
+  'contrato/guardar': economia.guardaContrato,
+  'material/guardar': economia.guardaMaterial,
+  'albaran/guardar': albaranes.guarda,
+  'albaran/adjunto': (s, d) => albaranes.adjunta(s, d, almacen()),
+  'albaran/baja': albaranes.baja,
+  'avisos/limpiar': avisos.limpia,
+  'avisos/preferencias': avisos.preferencias,
 };
 async function cuerpo(r: Request): Promise<Cuerpo> {
   const t = await r.text();

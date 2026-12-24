@@ -2,6 +2,7 @@
 // fotos en modo protegido (fase 4). El móvil sube directamente a la dirección que se le da.
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { TIPO_DE } from '../comun/albaranes.ts';
 import { azar, firma, iguales } from './claves.ts';
 import { Fallo } from './respuesta.ts';
 
@@ -11,7 +12,11 @@ export interface Almacen {
   /** Dirección que caduca. `mini` pide una versión pequeña si el almacén sabe hacerla. */
   enlace(clave: string, tipo: string, mini?: boolean): string;
 }
+const zip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b, viejo = (b: Uint8Array) => b[0] === 0xd0 && b[1] === 0xcf, texto = (b: Uint8Array) => !b.includes(0);
 export const TIPOS: Record<string, { max: number; vale: (b: Uint8Array) => boolean }> = {
+  ...Object.fromEntries((['xlsx', 'ods', 'docx', 'odt', 'zip'] as const).map((k) => [TIPO_DE[k]!, { max: 20e6, vale: zip }])),
+  ...Object.fromEntries((['xls', 'doc'] as const).map((k) => [TIPO_DE[k]!, { max: 20e6, vale: viejo }])),
+  ...Object.fromEntries((['csv', 'txt'] as const).map((k) => [TIPO_DE[k]!, { max: 5e6, vale: texto }])),
   'image/jpeg': { max: 8e6, vale: (b) => b[0] === 0xff && b[1] === 0xd8 },
   'image/png': { max: 8e6, vale: (b) => b[0] === 0x89 && b[1] === 0x50 },
   'image/webp': { max: 8e6, vale: (b) => String.fromCharCode(...b.slice(8, 12)) === 'WEBP' },

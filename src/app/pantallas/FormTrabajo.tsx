@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { EDITABLES, enTexto, NOMBRE_CAMPO, type Editable } from '../../comun/operaciones.ts';
+import { EDITABLES, enTexto, NOMBRE_CAMPO, PEDIDO, type Editable } from '../../comun/operaciones.ts';
 import { MODULO, puede, type Modulo } from '../../comun/permisos.ts';
 import type { Trabajo } from '../../comun/tipos.ts';
 import { guardaFoto } from '../fotos.ts';
@@ -13,7 +13,7 @@ export const CATEGORIAS = ['Albañilería', 'Carpintería', 'Cerrajería', 'Clim
 export function FormTrabajo({ t, cierra }: { t?: Trabajo; cierra: () => void }) {
   const s = useEstado(), plan = puedo('planificar', s), mods = (ficha(s)?.modulos ?? []).filter((m) => plan || m === 'incidencias' || m === 'vegetacion');
   const [mod, ponMod] = useState<Modulo>(t?.modulo ?? mods[0] ?? 'incidencias'), [mal, ponMal] = useState(''), [cam, ponCam] = useState(false), [foto, ponFoto] = useState<{ f: FotoHecha; url: string } | null>(null);
-  const [d, ponD] = useState<Editable>(() => ({ titulo: '', descripcion: '', lugar: '', zona: '', categoria: '', previsto: s.hoy, hora: '', tecnicos: {}, ...(t && Object.fromEntries(EDITABLES.map((k) => [k, t[k]]))) }));
+  const [d, ponD] = useState<Editable>(() => ({ titulo: '', descripcion: '', lugar: '', zona: '', categoria: '', previsto: s.hoy, hora: '', tecnicos: {}, aviso: '', maximo: false, menor: false, pedido: '', ...(t && Object.fromEntries(EDITABLES.map((k) => [k, t[k]]))) }));
   const [antes, ponAntes] = useState(d), [va, ponVa] = useState(false);
   // Si alguien cambia el trabajo mientras se edita: lo que no he tocado se pone al día solo; en lo que sí, elijo yo.
   const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -52,9 +52,14 @@ export function FormTrabajo({ t, cierra }: { t?: Trabajo; cierra: () => void }) 
       <Apt i="doc" t="Qué">
         <Campo t={plan ? 'Trabajo' : 'Qué pasa'}>{(id) => <input id={id} data-titulo value={d.titulo} maxLength={160} aria-invalid={!!mal} autoComplete="off" onChange={(e) => pon({ titulo: e.target.value })} />}</Campo>
         {mal && <p className="mal" role="alert">{mal}</p>}
+        {plan && mod === 'incidencias' && <Campo t="Nº de aviso">{(id) => <input id={id} value={d.aviso} maxLength={20} inputMode="numeric" autoComplete="off" onChange={(e) => pon({ aviso: e.target.value })} />}</Campo>}
         <Campo t={plan ? 'Qué hacer' : 'Más detalle'}>{(id) => <textarea id={id} value={d.descripcion} maxLength={4000} onChange={(e) => pon({ descripcion: e.target.value })} />}</Campo>
         {plan && mod === 'incidencias' && <Campo t="Categoría">{(id) => <select id={id} value={d.categoria} onChange={(e) => pon({ categoria: e.target.value })}><option value="">Sin categoría</option>{[...new Set([...CATEGORIAS, ...(d.categoria ? [d.categoria] : [])])].map((c) => <option key={c}>{c}</option>)}</select>}</Campo>}
       </Apt>
+      {plan && mod === 'incidencias' && <Apt i="caja" t="Tipo y material">
+        <div className="elige">{([['maximo', 'MÁXIMO'], ['menor', 'Obra menor']] as const).map(([k, n]) => <button type="button" key={k} aria-pressed={d[k]} onClick={() => pon({ [k]: !d[k] })}><Ic n={d[k] ? 'ok' : k === 'menor' ? 'obra' : 'alerta'} />{n}</button>)}</div>
+        <div className="campo"><span className="rot">Pedido de material</span><Seg nombre="Pedido de material" v={d.pedido} pon={(pedido) => pon({ pedido })} ops={Object.entries(PEDIDO) as [Editable['pedido'], string][]} /></div>
+      </Apt>}
       <Apt i="lugar" t="Dónde">
         <Campo t="Lugar">{(id) => <input id={id} value={d.lugar} maxLength={160} autoComplete="off" onChange={(e) => pon({ lugar: e.target.value })} />}</Campo>
         {plan && <Campo t="Zona">{(id) => <input id={id} value={d.zona} maxLength={120} autoComplete="off" onChange={(e) => pon({ zona: e.target.value })} />}</Campo>}

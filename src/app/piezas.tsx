@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { estaAtrasado, estaFuera } from '../comun/operaciones.ts';
-import { relativo, type Dia } from '../comun/fechas.ts';
+import { mesMas } from '../comun/certificacion.ts';
+import { nombreMes, relativo, type Dia } from '../comun/fechas.ts';
 import type { Trabajo } from '../comun/tipos.ts';
 import { Ic, Tile, type Icono } from './iconos.tsx';
 import { callaToast, lee, ponAp, useEstado, type Vista } from './nucleo.ts';
@@ -81,6 +82,7 @@ export function situacion(t: Vista, hoy: Dia, oficina = false): Sit {
   if (t.rechazados) return ['alerta', 'rojo', 'No enviado'];
   if (t.porEnviar) return ['nube', 'azul', 'Por enviar'];
   if (oficina && estaFuera(t)) return ['alerta', 'rojo', 'Fuera de límite'];
+  if (oficina && t.presupuesto === 'aprobar') return ['sello', 'viola', 'Por aprobar'];
   if (t.estado === 'completado') return ['ok', 'verde', 'Completado'];
   if (t.estado === 'noaplica') return ['x', 'gris', 'No aplica'];
   if (t.estado === 'material') return ['pausa', 'gris', 'Sin material'];
@@ -186,3 +188,45 @@ export function sitRed(s = lee()): [string, string] {
   if (!s.enLinea) return ['azul', n ? `Sin red, ${n}` : 'Sin conexión'];
   return n ? ['azul', `Enviando ${n}`] : ['verde', 'Todo enviado'];
 }
+
+/* ---------- Ventana con varios campos ---------- */
+export interface CampoF { k: string; t: string; tipo?: 'texto' | 'fecha' | 'importe' | 'numero' | 'elige'; v?: string; ops?: (readonly [string, string])[]; opcional?: boolean; max?: number }
+/** `haz` devuelve un mensaje si algo va mal: la ventana sigue abierta con lo escrito. */
+export function Formulario({ t, texto, b, campos, haz, cierra, otro }: { t: string; texto?: string; b: string; campos: CampoF[]; haz: (v: Record<string, string>) => Promise<string>; cierra: () => void; otro?: { b: string; haz: () => Promise<string> } }) {
+  const [v, pon] = useState<Record<string, string>>(() => Object.fromEntries(campos.map((c) => [c.k, c.v ?? '']))), [mal, ponMal] = useState(''), [va, ponVa] = useState(false), d = useRef<HTMLDialogElement>(null), id = useId();
+  useEffect(() => { d.current?.showModal(); }, []);
+  const lanza = async (f: () => Promise<string>) => { if (va) return; ponVa(true); const m = await f(); ponVa(false); if (m) ponMal(m); else d.current?.close(); };
+  return (
+    <dialog ref={d} className="preg" onClose={cierra} onCancel={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} aria-labelledby={id}>
+      <form noValidate onSubmit={(e) => {
+        e.preventDefault();
+        const f = campos.find((c) => !c.opcional && !v[c.k]?.trim());
+        if (f) { document.getElementById(`${id}-${f.k}`)?.focus(); return ponMal(`Falta: ${f.t.toLowerCase()}`); }
+        void lanza(() => haz(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim()]))));
+      }}>
+        <h2 id={id}>{t}</h2>{texto && <p>{texto}</p>}
+        {campos.map((c, i) => <div className="campo" key={c.k}><label className="rot" htmlFor={`${id}-${c.k}`}>{c.t}</label>
+          {c.tipo === 'elige' ? <select id={`${id}-${c.k}`} value={v[c.k]} onChange={(e) => pon({ ...v, [c.k]: e.target.value })}>{c.ops!.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+            : <span className={c.tipo === 'importe' ? 'unid' : 'solo'}><input id={`${id}-${c.k}`} type={c.tipo === 'fecha' ? 'date' : 'text'} inputMode={c.tipo === 'importe' || c.tipo === 'numero' ? 'decimal' : undefined} value={v[c.k]} autoFocus={!i} autoComplete="off" maxLength={c.max ?? 300} onChange={(e) => { ponMal(''); pon({ ...v, [c.k]: e.target.value }); }} />{c.tipo === 'importe' && <b>€</b>}</span>}</div>)}
+        {mal && <p className="mal" role="alert">{mal}</p>}
+        <div className="dos"><button type="button" className="b2" onClick={() => d.current?.close()}>Cancelar</button><button className="b1" disabled={va}>{b}</button></div>
+        {otro && <button type="button" className="enlace" disabled={va} onClick={() => void lanza(otro.haz)}>{otro.b}</button>}
+      </form>
+    </dialog>
+  );
+}
+/** Campo que propone mientras se escribe. Lo que se propone son botones: valen con teclado y con guantes. */
+export function Sugiere<T>({ t, v, pon, busca, elige, texto, max = 5 }: { t: string; v: string; pon: (v: string) => void; busca: (v: string) => T[]; elige: (x: T) => void; texto: (x: T) => ReactNode; max?: number }) {
+  const [foco, ponFoco] = useState(false), l = foco && v.trim().length > 1 ? busca(v).slice(0, max) : [], caja = useRef<HTMLDivElement>(null);
+  return (
+    <div className="sugiere" ref={caja} onFocus={() => ponFoco(true)} onBlur={(e) => { if (!caja.current?.contains(e.relatedTarget as Node)) ponFoco(false); }}>
+      <Campo t={t}>{(id) => <input id={id} value={v} autoComplete="off" maxLength={160} onChange={(e) => pon(e.target.value)} />}</Campo>
+      {l.length > 0 && <ul>{l.map((x, i) => <li key={i}><button type="button" onClick={() => { elige(x); ponFoco(false); }}>{texto(x)}</button></li>)}</ul>}
+    </div>
+  );
+}
+export const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Mes anterior y siguiente, con el nombre en medio. */
+export const Meses = ({ mes, pon, max }: { mes: string; pon: (m: string) => void; max?: string }) => (
+  <div className="meses" role="group" aria-label="Mes"><button aria-label="Mes anterior" onClick={() => pon(mesMas(mes, -1))}><Ic n="izq" /></button><b aria-live="polite">{nombreMes(mes)}</b><button aria-label="Mes siguiente" disabled={!!max && mes >= max} onClick={() => pon(mesMas(mes, 1))}><Ic n="der" /></button></div>
+);

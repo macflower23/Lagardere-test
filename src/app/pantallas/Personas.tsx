@@ -4,10 +4,9 @@ import { MODULO, PERFIL, PERFILES, PERMISO, PERMISOS, type Miembro, type Perfil 
 import { FalloApi } from '../api.ts';
 import { Ic, Tile } from '../iconos.tsx';
 import { di, pideSeguro, useEstado } from '../nucleo.ts';
-import { Apt, Campo, Hoja, HuecoPc, Pil, Pregunta, Seg, Vacio } from '../piezas.tsx';
+import { Apt, Campo, Hoja, HuecoPc, llano, Pil, Pregunta, Seg, Vacio } from '../piezas.tsx';
 import { Barra, Buscador } from './Oficina.tsx';
 import { Qr } from './Qr.tsx';
-import { llano } from './Tecnico.tsx';
 
 interface P extends Miembro { uid: string; correo: string; acceso: 'pin' | 'correo'; segundo: boolean }
 interface Solicitud { id: string; nombre: string; correo: string; en: string }

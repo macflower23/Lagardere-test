@@ -9,7 +9,7 @@ const sinCobertura = (): Plugin => ({
   apply: 'build',
   closeBundle() {
     const l = (readdirSync('dist', { recursive: true, withFileTypes: true }))
-      .filter((x) => x.isFile() && x.name !== 'sw.js').map((x) => `${x.parentPath}/${x.name}`.replace(/\\/g, '/').replace(/^dist/, '')).filter((x) => !/LICENCIA|icono-(512|recorte)|^\/_/.test(x)).sort();
+      .filter((x) => x.isFile() && x.name !== 'sw.js').map((x) => `${x.parentPath}/${x.name}`.replace(/\\/g, '/').replace(/^dist/, '')).filter((x) => !/LICENCIA|icono-(512|recorte)|^\/_|\/luego-/.test(x)).sort();
     const v = createHash('sha256');
     for (const x of l) v.update(x).update(readFileSync(`dist${x}`));
     const lista = l.map((x) => (x === '/index.html' ? '/' : x));
@@ -20,5 +20,6 @@ const sinCobertura = (): Plugin => ({
 export default defineConfig({
   publicDir: 'publico',
   plugins: [react(), sinCobertura()],
-  build: { target: 'es2022', sourcemap: false },
+  // Lo de leer y crear documentos solo se baja al usarlo: el móvil del técnico no carga con ello.
+  build: { target: 'es2022', sourcemap: false, rollupOptions: { output: { chunkFileNames: 'assets/luego-[name]-[hash].js', assetFileNames: (a) => (a.names[0]?.endsWith('.mjs') ? 'assets/luego-pdf-[hash].js' : 'assets/[name]-[hash][extname]') } } },
 });

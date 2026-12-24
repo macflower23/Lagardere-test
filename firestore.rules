@@ -7,6 +7,9 @@ service cloud.firestore {
 
     match /personas/{uid} {
       allow get: if dentro() && request.auth.uid == uid;
+      match /avisos/{id} {
+        allow read: if dentro() && request.auth.uid == uid;
+      }
     }
 
     match /aeropuertos/{ap} {
@@ -27,9 +30,16 @@ service cloud.firestore {
       match /historial/{id} {
         allow read: if ve(resource.data.modulo) && (resource.data.reservado == false || puede('importes'));
       }
-      match /importes/{id} {
+      // Dinero: solo con permiso para ver importes, nunca por el módulo.
+      match /importes/{id} { allow read: if puede('importes'); }
+      match /importesAlbaran/{id} { allow read: if puede('importes'); }
+      match /reservado/{id} { allow read: if puede('importes'); }
+      match /certificaciones/{mes} {
         allow read: if puede('importes');
+        match /emisiones/{v} { allow read: if puede('importes'); }
       }
+      match /albaranes/{id} { allow read: if ve('incidencias') && (puede('planificar') || puede('importes')); }
+      match /config/{id} { allow read: if miembro(); }
     }
   }
 }
