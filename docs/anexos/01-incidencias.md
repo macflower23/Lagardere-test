@@ -63,7 +63,7 @@ Tamaño: incidencias 890 KB (79 % historial), avisos 201 KB, certificación 7 KB
 **Material**: sin estado → solicitado → listo.
 
 **Certificación**: sin facturar ↔ facturada (se puede marcar sin estar completada, aunque hoy no hay casos).
-- Cap. 1: fijo mensual, 6.100 € por defecto. Cap. 2: materiales del mes + incidencias con material. Cap. 3: obras menores.
+- Cap. 1: fijo mensual, el importe fijo del contrato por defecto. Cap. 2: materiales del mes + incidencias con material. Cap. 3: obras menores.
 - Total = fijo − penalizaciones + cap. 2 + cap. 3. **No hay** IVA, gastos generales, beneficio, límites, horas ni desplazamientos.
 
 **Valores fijos**: 10 categorías (`js/00-config.js:34`); 5 fotos por incidencia; PIN de 4 a 8 cifras; 5 intentos y 5 minutos; contraseña mínima de 6; 10 correos por minuto; 20 copias; aviso de copia a las 24 h; buscador de menciones con 6 resultados; 4 últimos cambios visibles. No hay plazos de respuesta, prioridades ni frecuencias.
@@ -78,7 +78,7 @@ Los importes reales no figuran aquí: están en un anexo aparte que no debe subi
 | Abril completo, pantalla | Sí |
 | Abril completo, PDF | **No:** falta la incidencia 150 |
 | Periodos que tocan dos o más meses | **No** |
-| Fijo puesto a 0 € | **No:** se cobra 6.100 € |
+| Fijo puesto a 0 € | **No:** se cobra el importe fijo del contrato |
 | Penalización mirando otro mes | **No:** resta en todos |
 | Completadas por mes y por técnico, informe de evidencias de julio (68) | Sí |
 | Contadores de presupuestos (19) | Sí |

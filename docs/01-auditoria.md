@@ -18,7 +18,7 @@ Se han encontrado 98 hallazgos: 17 críticos, 44 altos, 33 medios y 4 bajos.
 | 2 | **Dos personas a la vez se borran el trabajo.** Pasa en las tres apps. | Un técnico completa con foto; la oficina, con la ficha abierta de antes, cambia otra cosa y guarda: vuelve a pendiente y sin foto. | I-A1, I-A2, P-A6, V-A7 |
 | 3 | **Las tres dan por guardado lo que no se ha enviado.** | Sin cobertura parece hecho. Si se cierra el navegador, se pierde. | I-A5, P-A7, V-A9 |
 | 4 | **En Preventivos solo guarda el botón «Guardar preventivo».** Marcar completado sin pulsarlo, crear, mover, eliminar y cambiar la recurrencia no llegan a la base. Y después de crear o eliminar, guardar una ficha puede borrar otra. | La oficina no puede planificar y desaparecen trabajos con sus fotos. | P-A1, P-A2 |
-| 5 | **La certificación puede dar un total en pantalla y otro en el PDF, y no se puede cerrar.** | Cambiar hoy el fijo o una penalización altera los meses ya emitidos. Un fijo de 0 € se convierte en 6.100 €. | I-A4, I-A8 |
+| 5 | **La certificación puede dar un total en pantalla y otro en el PDF, y no se puede cerrar.** | Cambiar hoy el fijo o una penalización altera los meses ya emitidos. Un fijo de 0 € se convierte en el importe fijo del contrato. | I-A4, I-A8 |
 | 6 | **Se puede entrar sin cuenta.** La solicitud de acceso abre una sesión que en Incidencias lee todo y en Vegetación también cambia y borra. | Con las reglas del repositorio, cualquiera con la dirección de la web ve la certificación de Vigo o vacía las zonas de Ibiza. | I-A17, V-A12 |
 | 7 | **Datos privados a la vista.** Las firmas y un informe se descargan sin contraseña; el PIN está en el historial de git; las copias con datos reales, también. | Alguien puede copiar las firmas de los partes o entrar como un técnico. | C-1, C-3, I-A21 |
 | 8 | **Los avisos de agua no protegen y dos límites se contradicen.** No saltan al escribir y cortan la coma decimal. | En los datos de Preventivos hay lecturas fuera de límite cerradas como completadas: cloro 1,41 y agua caliente a 29,7 °C. | P-A8, P-A9 |
@@ -254,7 +254,7 @@ Se pierde trabajo, un documento oficial no dice la verdad o entra quien no debe.
 |---|---|
 | Precio en el Listado (catálogo) | **No**: cada mes guarda copia de nombre y precio (`1011-1012`). Comprobado |
 | Precio o cantidad en la línea de ese mes | **Sí** |
-| Importe fijo | **Sí, todos los meses**. No se puede poner 0: se convierte en 6.100 (`14`, `578`, `768`). Comprobado |
+| Importe fijo | **Sí, todos los meses**. No se puede poner 0: se convierte en el importe fijo (`14`, `578`, `768`). Comprobado |
 | Penalización | **Sí, todos los meses**. Una de 500 € pensada para julio también resta en junio. Comprobado |
 | Importe de obra menor, marca de Obra Menor, mes o casilla «Facturada» | **Sí**. Comprobado los dos primeros |
 | Borrar una incidencia facturada | **Sí**, desaparece sin aviso especial |
@@ -1712,7 +1712,7 @@ Las que ya están en la tabla anterior no se repiten, por eso falta algún núme
 - **I-G2.** **Abril: ¿se cobró la incidencia 150?** El PDF actual no los incluye. Recomiendo comprobar la certificación enviada.
 - **I-G3.** **¿Cómo se cobra el material de una incidencia?** Hoy va en la lista del mes y la incidencia sale a 0 €. Recomiendo ponerlo en cada incidencia y que sume solo.
 - **I-G4.** **¿Los importes son sin IVA?** Recomiendo mostrar base, IVA y total, o el texto «IVA no incluido» si la factura va aparte.
-- **I-G5.** **¿El fijo de 6.100 € cambia por revisión de precios o por contrato?** Recomiendo guardarlo con fecha de inicio.
+- **I-G5.** **¿El fijo cambia por revisión de precios o por contrato?** Recomiendo guardarlo con fecha de inicio.
 - **I-G6.** **Tras emitir una certificación, ¿quién podría reabrirla?** Recomiendo que solo tú, con motivo; lo normal, regularizar al mes siguiente.
 - **I-G7.** **¿Se puede certificar una obra menor sin aprobación de AENA?** Hay dos casos (120 y 236). Recomiendo bloquearlo, con excepción justificada.
 - **I-G8.** **¿Quién puede aprobar internamente?** Recomiendo un permiso propio, separado de administración.
