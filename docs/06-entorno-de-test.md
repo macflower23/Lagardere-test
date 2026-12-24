@@ -9,7 +9,7 @@ Las claves se escriben directamente en Netlify. No las pegues en el chat ni las 
 1. En la consola de Firebase, **Crear un proyecto**. El identificador tiene que llevar «test», por ejemplo `saidres-test-2027`. Sin Analytics. La app se niega a arrancar si el nombre no lo lleva.
 2. **Authentication → Comenzar → Correo electrónico y contraseña → Habilitar.** El enlace sin contraseña se deja apagado.
 3. **Firestore Database → Crear base de datos.** Ubicación `europe-southwest1 (Madrid)`, modo producción. La ubicación no se puede cambiar después.
-4. **Configuración del proyecto → Tus apps → Web.** Registra una app sin Hosting. Copia lo que hay entre llaves en `firebaseConfig`: va en `VITE_FIREBASE`.
+4. **Configuración del proyecto → Tus apps → Web.** Registra una app sin Hosting. Copia el trozo `firebaseConfig` tal como sale: va en `VITE_FIREBASE`.
 5. **Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada.** Se descarga un archivo: su contenido entero va en `CREDENCIAL_FIREBASE`. Esa clave abre toda la base: cuando esté en Netlify, borra el archivo.
 
 ## 2. Cloudinary: las fotos
@@ -29,13 +29,15 @@ Las claves se escriben directamente en Netlify. No las pegues en el chat ni las 
 | `ENTORNO` | `test` | No |
 | `PROYECTO` | El identificador del proyecto de Firebase | No |
 | `VITE_ENTORNO` | `test` | No |
-| `VITE_FIREBASE` | La configuración web, en formato JSON: con comillas también en los nombres | No |
+| `VITE_FIREBASE` | La configuración web, pegada tal como sale | No |
 | `CREDENCIAL_FIREBASE` | El archivo de la cuenta de servicio, entero | Sí |
 | `CLAVE_SERVIDOR` | 40 caracteres al azar de tu gestor de contraseñas | Sí |
 | `FOTOS_NUBE` | Nombre de la nube de Cloudinary | No |
 | `FOTOS_CLAVE` | Clave de Cloudinary | Sí |
 | `FOTOS_SECRETO` | Secreto de Cloudinary | Sí |
 | `CLAVE_CARGA` | Otros 40 caracteres al azar, distintos | Sí |
+
+Si falta algo o es de otro proyecto, la publicación se para y dice qué variable revisar.
 
 **Guarda `CLAVE_SERVIDOR` en tu gestor de contraseñas.** Sin ella no se puede abrir ninguna copia de seguridad.
 
