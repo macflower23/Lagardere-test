@@ -42,7 +42,7 @@ export function Calendario() {
   };
   const Carta = ({ t }: { t: Vista }) => { const e = situacion(t, s.hoy, true), va = plan && t.abierto, quien = t.completado ? [t.completado.nombre] : Object.values(t.tecnicos), tec = quien.join(', '), n1 = quien.map((y) => y.split(' ')[0]).join(', '); return (
     <button className={`carta b-${e[1]}`} data-k={t.id} draggable={va} title={t.titulo} aria-label={`${t.titulo}, ${e[2]}, ${tec || 'sin asignar'}`} onClick={() => abre(t.id)} onDragStart={(q) => { lleva.current = t; q.dataTransfer.effectAllowed = 'move'; q.dataTransfer.setData('text/plain', t.id); }} onDragEnd={() => { lleva.current = null; ponSobre(''); }}>
-      <strong><Marca c={t.color} />{t.titulo}</strong><span className={tec ? '' : 'mal'}>{[t.maximo && 'MÁXIMO', t.labor === 'extra' && 'Extraordinaria', t.menor && 'Obra menor', t.hora, (t.hora ? n1 : tec) || 'Sin asignar'].filter(Boolean).join(' · ')}</span><i className={e[1]} title={e[2]}><Ic n={e[0]} /></i></button>); };
+      <strong><Marca c={t.color} />{t.titulo}</strong><span className={tec || !t.abierto ? '' : 'mal'}>{[t.maximo && 'MÁXIMO', t.labor === 'extra' && 'Extraordinaria', t.menor && 'Obra menor', t.hora, (t.hora ? n1 : tec) || (t.abierto ? 'Sin asignar' : 'Sin técnico')].filter(Boolean).join(' · ')}</span><i className={e[1]} title={e[2]}><Ic n={e[0]} /></i></button>); };
   const suelta = (d: Dia) => (plan ? { onDragOver: (e: React.DragEvent) => { if (lleva.current) { e.preventDefault(); if (sobre !== d) ponSobre(d); } }, onDrop: (e: React.DragEvent) => { e.preventDefault(); const t = lleva.current; ponSobre(''); if (t) void mueve(t, d); } } : {});
   const pct = T.length ? Math.round((n('hechos') / T.length) * 100) : 0;
   return (

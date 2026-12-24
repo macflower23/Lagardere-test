@@ -30,7 +30,7 @@ export async function pdfCertificacion(e: Emision, num: string, logo?: Uint8Arra
   p.titulo('1. Importe fijo', eur(t.neto));
   p.tabla(LIN, [['', `Importe fijo de ${mes.toLowerCase()}`, '1', eur(t.fijo), eur(t.fijo)], ...c.ajustes.map((a) => ['', `${a.tipo === 'penalizacion' ? 'Penalización' : 'Regularización'}: ${a.concepto}`, '1', eur(a.importe), eur(a.importe)])]);
   p.titulo('2. Material', eur(t.material));
-  if (c.material.length) p.tabla(LIN, c.material.map((l) => [l.ref, l.nombre, numero(l.cantidad), eur(l.precio ?? 0), eur(l.importe)]));
+  if (c.material.length) p.tabla(LIN, c.material.map((l) => [l.ref, l.nombre, numero(l.cantidad), l.precio === null ? '' : eur(l.precio), l.precio === null ? 'Sin importe' : eur(l.importe)]));
   else p.parrafo('Sin material este mes.', { c: GRIS });
   p.titulo('3. Obras menores', eur(t.obras));
   if (c.obras.length) p.tabla([{ t: 'Ref.', w: 62 }, { t: 'Concepto', w: 380 }, { t: 'Importe', w: 78, der: true }], c.obras.map((o) => [o.ref, o.nombre, eur(o.importe)]));

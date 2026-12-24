@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aplica, conPendientes, ErrorOp, falta, fotosDe, type Datos, type Operacion, type Quien, type TipoOp } from '../../src/comun/operaciones.ts';
+import { aplica, conPendientes, ErrorOp, estaAtrasado, falta, fotosDe, type Datos, type Operacion, type Quien, type TipoOp } from '../../src/comun/operaciones.ts';
 import type { Bloque } from '../../src/comun/fichas.ts';
 import { PERFIL, type Perfil } from '../../src/comun/permisos.ts';
 import type { Trabajo } from '../../src/comun/tipos.ts';
@@ -130,5 +130,16 @@ describe('lo pendiente se ve encima', () => {
     const t = nuevo(), r = conPendientes(t, [foto(), op('editar', { cambios: { titulo: 'X' }, antes: { titulo: 'Grifo' } }), op('completar', {})], ANA)!;
     expect(r).toMatchObject({ titulo: 'Grifo', estado: 'completado' });
     expect(t.estado).toBe('previsto');
+  });
+});
+
+describe('un trabajo sin fecha', () => {
+  it('no cuenta como atrasado hasta que se le pone una y se pasa', () => {
+    const t = { ...nuevo({ previsto: '2026-01-02' }), sinFecha: true };
+    expect(estaAtrasado(t, '2026-12-24')).toBe(false);
+    const r = aplica(t, op('editar', { cambios: { previsto: '2026-12-20' }, antes: { previsto: '2026-01-02' } }), JEFE, EN);
+    expect(r.cambios[0]!.antes).toBe('Sin fecha');
+    expect(r.trabajo.sinFecha).toBe(false);
+    expect(estaAtrasado(r.trabajo, '2026-12-24')).toBe(true);
   });
 });

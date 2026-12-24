@@ -156,7 +156,7 @@ export const gastosDe = (t: Trabajo) => Object.entries(t.materiales).filter(([, 
 export const estaFuera = (t: Trabajo): boolean => t.bloques.some((b) => b.clase === 'numero' && !!fueraDeLimite(b, t.respuestas[b.id]?.valor));
 /** Cuándo se abrió: la fecha puesta a mano o, si no hay, el día en que se apuntó. */
 export const aperturaDe = (t: Trabajo): Dia => t.apertura || diaDe(t.creado.en);
-export const estaAtrasado = (t: Trabajo, hoy: Dia): boolean => t.abierto && (t.hasta || t.previsto) < hoy;
+export const estaAtrasado = (t: Trabajo, hoy: Dia): boolean => t.abierto && !t.sinFecha && (t.hasta || t.previsto) < hoy;
 
 /** Se cobra por un importe aprobado y no por el material gastado. */
 export const esObra = (t: Trabajo): boolean => t.menor || !!t.presupuesto;
@@ -327,8 +327,8 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
         if (igual(valorDe(v, k), mio)) continue;
         if (!igual(valorDe(v, k), valorDe(antes ?? {}, k))) choques.push({ campo: k, actual: v[k], mio, por: v.cambiado.nombre, en: v.cambiado.en });
         else {
-          Object.assign(n, { [k]: mio });
-          cs.push({ campo: NOMBRE_CAMPO[k], antes: enTexto(k, v[k]), despues: enTexto(k, mio) });
+          Object.assign(n, { [k]: mio }, k === 'previsto' && v.sinFecha && { sinFecha: false });
+          cs.push({ campo: NOMBRE_CAMPO[k], antes: k === 'previsto' && v.sinFecha ? 'Sin fecha' : enTexto(k, v[k]), despues: enTexto(k, mio) });
         }
       }
       if (choques.length) throw new ErrorOp('conflicto', `${v.cambiado.nombre} ha cambiado lo mismo mientras tanto`, choques);

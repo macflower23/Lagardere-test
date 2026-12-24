@@ -26,7 +26,7 @@ export function Tarjeta({ t, foto }: { t: Vista; foto?: (id: string) => void }) 
   const s = useEstado(), e = situacion(t, s.hoy), ok = !t.abierto;
   return (
     <article className={`tar b-${e[1]}`} data-k={t.id}>
-      <button className="abre" onClick={() => abre(t.id)}><span className="meta"><b className="num">{t.numero ?? 'Nuevo'}</b>{(t.maximo || t.labor === 'extra') && <b className="etq">{t.maximo ? 'MÁXIMO' : 'EXTRA'}</b>}<span>{t.hasta && t.hasta > t.previsto && t.abierto && t.hasta >= s.hoy && t.previsto <= s.hoy ? `Hasta el ${enCorto(t.hasta).slice(0, 5)}` : t.previsto < s.hoy || t.previsto > s.hoy || !t.hora ? relativo(t.previsto, s.hoy) : t.hora}</span></span><strong>{t.titulo}</strong><span className="lug">{t.lugar || 'Sin lugar'}</span></button>
+      <button className="abre" onClick={() => abre(t.id)}><span className="meta"><b className="num">{t.numero ?? 'Nuevo'}</b>{(t.maximo || t.labor === 'extra') && <b className="etq">{t.maximo ? 'MÁXIMO' : 'EXTRA'}</b>}<span>{t.sinFecha && t.abierto ? 'Sin fecha' : t.hasta && t.hasta > t.previsto && t.abierto && t.hasta >= s.hoy && t.previsto <= s.hoy ? `Hasta el ${enCorto(t.hasta).slice(0, 5)}` : t.previsto < s.hoy || t.previsto > s.hoy || !t.hora ? relativo(t.previsto, s.hoy) : t.hora}</span></span><strong>{t.titulo}</strong><span className="lug">{t.lugar || 'Sin lugar'}</span></button>
       <Est s={e} />{ok ? <span className="cb"><Ic n={t.estado === 'noaplica' ? 'x' : 'ok'} /></span> : foto && puedo('trabajar', s) ? <button className="cb" onClick={() => foto(t.id)} aria-label={`Hacer foto: ${t.titulo}`}><Ic n="foto" /></button> : <span className="cb"><Ic n="der" /></span>}
     </article>
   );

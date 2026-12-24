@@ -93,7 +93,7 @@ export const Est = ({ s }: { s: Sit }) => <Pil c={s[1]}>{s[2]}</Pil>;
 const OFICIO: [RegExp, Icono][] = [[/font|agua|grifo|ba[ñn]o|bomba/i, 'agua'], [/elect|lumin|alumb/i, 'luz'], [/temperatura|acs|clima|calef/i, 'calor'], [/puerta|carpint|cerraj|vallado|persiana/i, 'puerta'], [/pozo|fosa|grasas|arqueta|sanea/i, 'fosa'], [/limpi|aseo/i, 'limpio'], [/alba[ñn]il|techo|pintura|obra/i, 'obra']];
 export const oficio = (t: Trabajo): Icono => (t.modulo === 'vegetacion' ? 'verde' : (OFICIO.find(([r]) => r.test(t.categoria)) ?? OFICIO.find(([r]) => r.test(t.titulo)))?.[1] ?? (t.modulo === 'preventivos' ? 'plan' : 'lista'));
 export const tecnicosDe = (t: Trabajo) => Object.values(t.tecnicos).join(', ');
-export const cuando = (t: Trabajo, hoy: Dia) => t.hasta && t.hasta > t.previsto ? `Hasta el ${enLargo(t.hasta).toLowerCase()}` : [relativo(t.previsto, hoy), t.hora].filter(Boolean).join(', ');
+export const cuando = (t: Trabajo, hoy: Dia) => t.sinFecha ? 'Sin fecha' : t.hasta && t.hasta > t.previsto ? `Hasta el ${enLargo(t.hasta).toLowerCase()}` : [relativo(t.previsto, hoy), t.hora].filter(Boolean).join(', ');
 
 /* ---------- Movimiento de las tarjetas al cambiar de sitio ---------- */
 export function useMudanza(dep: unknown) {

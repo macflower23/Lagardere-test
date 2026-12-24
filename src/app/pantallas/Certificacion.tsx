@@ -55,7 +55,7 @@ function Mes({ mes, contrato, precios, catalogo }: { mes: string; contrato: Cont
   const deLinea = (l: Linea) => {
     const mia = !l.trabajo, x = l.trabajo ? importes[l.trabajo] : undefined;
     const guarda = (p: number | null) => (mia ? cambia({ que: 'linea', id: l.id, valor: { ...cert!.lineas[l.id]!, precio: p } }) : cambiaImporte(l.trabajo!, x?.version ?? 0, { que: 'precio', gasto: l.id, precio: p }));
-    return <Linea4 key={l.id} n={l.nombre} r={l.ref} abre={mia ? (edita ? () => ponEd({ que: 'linea', id: l.id }) : undefined) : () => ponVer(l.trabajo!)} d={l.precio === null && edita ? <label>{numero(l.cantidad)} × <CajaPrecio n={l.nombre} v={null} guarda={guarda} /></label> : l.precio === null ? numero(l.cantidad) : `${numero(l.cantidad)} × ${eur(l.precio)}`} v={l.precio === null ? <b className="mal">Falta precio</b> : eur(l.importe)} />;
+    return <Linea4 key={l.id} n={l.nombre} r={l.ref} abre={mia ? (edita ? () => ponEd({ que: 'linea', id: l.id }) : undefined) : () => ponVer(l.trabajo!)} d={l.precio === null && edita ? <label>{numero(l.cantidad)} × <CajaPrecio n={l.nombre} v={null} guarda={guarda} /></label> : l.precio === null ? numero(l.cantidad) : `${numero(l.cantidad)} × ${eur(l.precio)}`} v={l.precio === null ? edita ? <b className="mal">Falta precio</b> : 'Sin importe' : eur(l.importe)} />;
   };
   const deObra = (o: Obra) => <Linea4 key={o.trabajo} n={o.nombre} r={o.ref} abre={() => ponVer(o.trabajo)} d={o.aprobada ? <Pil c="verde">Aprobada</Pil> : o.excepcion ? <Pil c="ambar">Con motivo</Pil> : <Pil c="rojo">Sin aprobar</Pil>} v={eur(o.importe)} />;
   const n = (q: Problema['que']) => pr.filter((x) => x.que === q), sin = n('precio'), imp = n('importe'), apr = n('aprobacion'), sig = mesMas(mes, 1);

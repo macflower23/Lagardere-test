@@ -328,3 +328,6 @@ fieldset{border:0;padding:0;margin:0;min-width:0;display:contents}
 .dos.fotos button.foto{position:relative}.dos.fotos button.foto .ic{position:absolute;right:6px;top:6px;width:32px;height:32px;padding:6px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff}
 h3.rot.sep{margin:16px 0 8px}
 .acceso .tar>.test{justify-self:center;align-self:center}
+
+.it .l1:has(.etq){grid-template-columns:60px minmax(0,1fr) 76px;column-gap:0}.it .l1 .etq{justify-self:end;width:68px;padding:0;text-align:center}@media(max-width:760px){.it .l1 .etq{grid-area:1/1}}
+.det .pasos5 li:has(.b2){grid-template-columns:20px minmax(0,1fr) 108px}

@@ -59,9 +59,9 @@ export function Item({ t, sel, elige }: { t: Vista; sel: boolean; elige: () => v
   const s = useEstado(), e: ReturnType<typeof situacion> = t.baja ? ['borrar', 'gris', 'De baja'] : situacion(t, s.hoy, true), tec = tecnicosDe(t);
   return (
     <button className={`tar it b-${e[1]}`} aria-current={sel} data-k={t.id} onClick={elige} onDoubleClick={() => abre(t.id)}><Tile n={oficio(t)} c="p" />
-      <span className="l1"><b className="num">{t.numero ?? 'Nuevo'}</b><strong>{t.titulo}</strong></span><Est s={e} />
-      <span className="l2"><Chip i="persona" c={tec ? 'si' : 'no'}>{tec || 'Sin asignar'}</Chip><Chip i="lugar">{t.lugar || 'Sin lugar'}</Chip></span>
-      <span className="l3"><Cuenta i="foto" n={fotosDe(t).length} t="fotos" /><Cuenta i="nota" n={comentariosDe(t).length} t="mensajes" />{marcaDe(t) && <b className="etq">{marcaDe(t)}</b>}<time>{enCorto(t.previsto)}</time></span></button>
+      <span className="l1"><b className="num">{t.numero ?? 'Nuevo'}</b><strong>{t.titulo}</strong>{marcaDe(t) && <b className="etq">{marcaDe(t)}</b>}</span><Est s={e} />
+      <span className="l2"><Chip i="persona" c={tec ? 'si' : t.abierto ? 'no' : undefined}>{tec || (t.abierto ? 'Sin asignar' : 'Sin técnico')}</Chip><Chip i="lugar">{t.lugar || 'Sin lugar'}</Chip></span>
+      <span className="l3"><Cuenta i="foto" n={fotosDe(t).length} t="fotos" /><Cuenta i="nota" n={comentariosDe(t).length} t="mensajes" /><time>{t.sinFecha && t.abierto ? 'Sin fecha' : enCorto(t.previsto)}</time></span></button>
   );
 }
 function situaTexto(t: Vista, hoy: string): string {
@@ -97,7 +97,7 @@ function Trabajos() {
           {!V.length && (T.length ? <p className="tar nada">Ningún trabajo coincide.</p> : <Vacio i="ok" t="No hay trabajos abiertos">Aquí salen los de hoy, los atrasados y los de los próximos siete días.</Vacio>)}</section>
           <aside className="tar det">{x && <><header><b className="num">{x.numero ?? 'Sin número'}</b><Est s={situacion(x, s.hoy, true)} /></header>
             <div className="cuerpo" ref={det}><h2 className="tt">{x.titulo}</h2><Apt i="nota" t="Situación"><p className="que">{situaTexto(x, s.hoy)}</p></Apt>
-              <Apt i="lugar" t="Datos" c="filas"><Datos l={[['Lugar', x.lugar || 'Sin lugar'], ['Técnico', tecnicosDe(x) || <b className="mal">Sin asignar</b>], ['Previsto', enCorto(x.previsto)], ['Módulo', MODULO[x.modulo].uno]]} /></Apt></div>
+              <Apt i="lugar" t="Datos" c="filas"><Datos l={[['Lugar', x.lugar || 'Sin lugar'], ['Técnico', tecnicosDe(x) || (x.abierto ? <b className="mal">Sin asignar</b> : 'Sin técnico')], x.sinFecha && ['Abierta', enCorto(x.apertura || x.previsto)], ['Previsto', x.sinFecha ? 'Sin fecha' : enCorto(x.previsto)], ['Módulo', MODULO[x.modulo].uno]]} /></Apt></div>
             <footer><button className="b1" onClick={() => abre(x.id)}>Abrir trabajo</button></footer></>}</aside></div></>}</div>
       {crea && <FormTrabajo cierra={() => ponCrea(false)} />}</main>
   );

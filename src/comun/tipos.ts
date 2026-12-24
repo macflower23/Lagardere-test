@@ -36,6 +36,8 @@ export interface Trabajo {
   zona: string;
   categoria: string;
   previsto: Dia;
+  /** Nadie le ha puesto fecha: `previsto` es el día en que se apuntó. No cuenta como atrasado */
+  sinFecha?: boolean;
   hora: string;
   tecnicos: Record<string, string>;
   /** Último día, si dura varios. No está atrasado hasta que pasa */
@@ -96,6 +98,8 @@ export interface Trabajo {
   cambiado: Autoria;
   /** `serie`: la quitó un cambio de la serie, no una persona */
   baja?: Autoria & { motivo: string; serie?: boolean };
+  /** De qué app y con qué identificador viene, si se trajo de una anterior */
+  origen?: string;
   version: number;
 }
 
