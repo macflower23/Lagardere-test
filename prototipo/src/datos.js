@@ -3,10 +3,10 @@ const HOY='Jueves 24 de diciembre';
 const AP={VGO:{n:'Vigo',tec:'Iago'},IBZ:{n:'Ibiza',tec:'Neus'}};
 // o = oficio: decide el icono
 const CAMPO={VGO:[
- {id:'0241',o:'agua',t:'Grifo que no cierra',d:'Pierde agua de forma continua. Corta la llave de paso, debajo del lavabo.',lugar:'Aseo de la puerta 4',ruta:'Terminal, planta 1',tipo:'Incidencia',dias:2,hora:'08:00'},
+ {id:'0241',o:'agua',t:'Grifo que no cierra',d:'Pierde agua de forma continua. Corta la llave de paso, debajo del lavabo.',lugar:'Aseo de la puerta 4',ruta:'Terminal, planta 1',tipo:'Incidencia',dias:2,hora:'08:00',chat:[['Oficina','Ayer, 17:12','Hay recambio en el almacén, estante 3.']]},
  {id:'P-118',o:'calor',t:'Temperatura del agua caliente',d:'Deja correr el agua un minuto antes de medir.',lugar:'Vestuario del bloque técnico',ruta:'Bloque técnico, planta 0',tipo:'Preventivo diario',hora:'09:00',med:{n:'Temperatura',u:'°C',min:50}},
  {id:'0243',o:'luz',t:'Luminaria fundida',d:'Es la segunda sobre la cinta. Hace falta escalera.',lugar:'Cinta 2 de equipajes',ruta:'Terminal, planta 0',tipo:'Incidencia',hora:'10:00'},
- {id:'P-119',o:'limpio',t:'Ruta de aseos',d:'Revisa pilas, cisternas y secamanos.',lugar:'Aseos de llegadas',ruta:'Terminal, planta 0',tipo:'Preventivo semanal',hora:'11:30'},
+ {id:'P-119',o:'limpio',t:'Ruta de aseos',d:'Revisa pilas, cisternas y secamanos.',lugar:'Aseos de llegadas',ruta:'Terminal, planta 0',tipo:'Preventivo semanal',hora:'11:30',comp:['Pilas','Cisternas','Secamanos']},
  {id:'P-121',o:'fosa',t:'Separador de grasas',d:'Mide el nivel de lodo y anota si hay olor.',lugar:'Salida del aparcamiento',ruta:'Exterior',tipo:'Preventivo mensual',hora:'12:30'},
  {id:'P-117',o:'agua',t:'Presión del grupo de agua',d:'Lectura de los tres manómetros.',lugar:'Sala de bombas',ruta:'Bloque técnico, sótano',tipo:'Preventivo mensual',hora:'07:40',ok:1,foto:1}],
 IBZ:[

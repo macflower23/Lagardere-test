@@ -1,6 +1,6 @@
 # Fase 2 · Arquitectura de Saidres de Trasdeza
 
-Propuesta para aprobar antes de construir. No se ha creado ningún servicio ni se ha escrito en ninguna base remota. Los códigos como I-A1 remiten a la [auditoría](01-auditoria.md).
+Propuesta para aprobar antes de construir. **Versión 2: sin ningún plan de pago**, por decisión del jefe de proyecto. No se ha creado ningún servicio ni se ha escrito en ninguna base remota. Los códigos como I-A1 remiten a la [auditoría](01-auditoria.md).
 
 ## 1. En resumen
 
@@ -10,7 +10,8 @@ Propuesta para aprobar antes de construir. No se ha creado ningún servicio ni s
 - **Sin cobertura se sigue trabajando.** Lo pendiente de enviar se ve, y solo desaparece de la lista cuando el servidor lo confirma.
 - **Una certificación emitida no cambia.** Líneas, precios y PDF quedan fijados.
 - **Un cambio respecto a tu punto de partida:** se mantienen React, TypeScript, Vite, Firebase y Netlify, pero con otra base de datos de Firebase (Firestore en lugar de Realtime Database). El motivo está en el apartado 2.
-- **Una decisión que es tuya:** hace falta el plan de pago por uso de Firebase, con tarjeta (apartado 11).
+- **Coste cero.** Se aprovechan los servicios que ya usáis, en su tramo gratuito y sin tarjeta. A cambio hay topes que vigilar (apartado 11).
+- **Una decisión que es tuya:** qué cuenta de Cloudinary se usa para las fotos (apartado 11).
 
 ## 2. Piezas y motivo
 
@@ -19,12 +20,18 @@ Propuesta para aprobar antes de construir. No se ha creado ningún servicio ni s
 | Aplicación | React, TypeScript y Vite | Las tres apps actuales comparten datos entre archivos sin control. TypeScript detecta antes de publicar un campo mal escrito o un importe tratado como texto |
 | Base de datos | **Cloud Firestore**, en una región de la Unión Europea | Ver debajo |
 | Identidad | Firebase Authentication | Ya la conocéis; admite el PIN personal mediante una función de servidor |
-| Lógica de servidor | Cloud Functions de Firebase | Historial, numeración, recurrencias, avisos y certificación. Al ejecutarse dentro de Google no hay que guardar una clave maestra en Netlify ni en GitHub |
-| Fotos y documentos | Cloud Storage de Firebase, privado | Sustituye a la cuenta de Cloudinary compartida por las tres apps, cuyos enlaces son públicos (C-1) |
+| Lógica de servidor | Netlify Functions, como en las tres apps actuales | Permisos, historial, numeración, recurrencias, avisos y certificación. Las funciones de Firebase exigen plan de pago |
+| Fotos y documentos | Cloudinary, en modo protegido | El almacén de Firebase exige plan de pago. Ver debajo cómo se evita que las fotos queden públicas (C-1) |
 | Publicación web | Netlify, sitio de test propio | Solo se publica la carpeta compilada, nunca el repositorio entero (C-1, I-A21) |
 | Mapa de Ibiza | Leaflet | Funciona hoy y las zonas ya están dibujadas para él |
 
-**Por qué Firestore.** Las tres apps usan Realtime Database. Según la documentación de Firebase, su versión web [no conserva los datos sin conexión al cerrar la página](https://firebase.google.com/docs/database/web/offline-capabilities). Es la raíz de P-A7 y V-A9. Firestore sí ofrece [caché persistente en Chrome, Safari y Firefox](https://firebase.google.com/docs/firestore/manage-data/enable-offline), permisos por documento y consulta, y [copias programadas con hasta 14 semanas de conservación](https://firebase.google.com/docs/firestore/backups).
+**Por qué Firestore.** Las tres apps usan Realtime Database. Según la documentación de Firebase, su versión web [no conserva los datos sin conexión al cerrar la página](https://firebase.google.com/docs/database/web/offline-capabilities). Es la raíz de P-A7 y V-A9. Firestore sí ofrece [caché persistente en Chrome, Safari y Firefox](https://firebase.google.com/docs/firestore/manage-data/enable-offline), y permisos por documento y consulta. Tiene tramo gratuito sin tarjeta.
+
+**Cómo se escribe.** El móvil lee de Firestore, pero no escribe en ella. Cada cambio va a una función de Netlify que comprueba el permiso, guarda el dato y anota el historial en una sola operación. Así todo cambio queda registrado y nadie puede saltarse los permisos desde el navegador.
+
+**Fotos sin enlaces públicos.** Hoy cualquiera con el enlace ve la foto. En la app nueva se suben como [archivo autenticado](https://cloudinary.com/documentation/control_access_to_media): solo se abren con una dirección firmada, que el servidor entrega a quien tiene permiso. Queda un límite: quien reciba una dirección ya firmada y la reenvíe, la comparte.
+
+**La contrapartida.** Netlify tendrá que guardar una clave de servidor de Firebase, como ya pasa hoy. Tendrá solo los permisos necesarios, será distinta en cada entorno y nunca estará en git.
 
 **Qué se pierde.** Las tres bases actuales no se copian tal cual: hay que transformarlas. Habría que hacerlo también con Realtime Database, porque hoy un preventivo se guarda por su posición en una lista (P-A1) y las incidencias se guardan en bloque (I-A1).
 
@@ -95,7 +102,9 @@ La baja corta el acceso en la siguiente petición: los permisos se consultan en 
 
 «Aparte» es un permiso que se concede persona a persona. Los perfiles son plantillas: lo que cuenta es la lista de permisos de cada persona en cada aeropuerto.
 
-La comprobación está en las reglas de la base, en las de archivos y en las funciones. La pantalla solo evita enseñar botones inútiles. Una solicitud de acceso no abre sesión (V-A12).
+**Para empezar, solo el jefe de proyecto ve importes, aprueba y emite.** Nadie más recibe esos permisos hasta que lo decidas.
+
+La comprobación está en las reglas de la base y en las funciones. La pantalla solo evita enseñar botones inútiles. Una solicitud de acceso no abre sesión (V-A12).
 
 ## 6. Trabajar sin cobertura
 
@@ -142,11 +151,11 @@ No se registra la ubicación de los técnicos salvo que lo pidas.
 
 | Qué | Cómo |
 |---|---|
-| Base de datos | Copia diaria automática, conservada 14 semanas |
-| Copia aparte | Exportación semanal a un almacén privado con otros permisos |
-| Fotos y documentos | Versiones anteriores y borrados recuperables durante 30 días |
+| Base de datos | Copia diaria propia, cifrada y guardada en Netlify, fuera de Google. Se conservan 14 semanas. Las copias automáticas de Google son de pago |
+| Copia aparte | Archivo semanal que descargas desde la app y guardas donde quieras |
+| Fotos y documentos | Nada se borra de verdad: se da de baja y se puede recuperar |
 | Vigilancia | Si a las 26 horas no hay copia nueva y correcta, aviso y mensaje en la app |
-| Restauración | Ensayo mensual en una base vacía, con recuento |
+| Restauración | Ensayo mensual en el emulador, con recuento |
 
 Nunca van a git. La copia de Incidencias llevaba parada desde el 12 de agosto sin que nadie lo supiera: por eso se vigila que exista la copia, y no solo que no haya habido un error.
 
@@ -162,16 +171,31 @@ Cada uno con proyecto, claves y archivos propios. La aplicación muestra «TEST�
 
 Antes de cada publicación pasan solas las pruebas de permisos por perfil, cálculos, fechas, recurrencias, cola sin cobertura y recorridos a 390 y 1440 px.
 
-## 11. Coste
+## 11. Coste cero y sus topes
 
-Hace falta el plan Blaze de Firebase, de pago por uso y con tarjeta:
+Todo funciona en tramos gratuitos y sin tarjeta, así que no puede llegar una factura. Lo que sí puede pasar es que un servicio se pare al llegar a su tope.
 
-- Cloud Storage [lo exige a todos los proyectos desde el 3 de febrero de 2026](https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024).
-- Las copias programadas [no tienen tramo gratuito](https://cloud.google.com/firestore/pricing).
+| Servicio | Tramo gratuito | Si se agota |
+|---|---|---|
+| Firestore | [1 GiB guardado; 50.000 lecturas y 20.000 escrituras al día](https://cloud.google.com/firestore/pricing) | Deja de responder hasta la medianoche del Pacífico, las 09:00 en España |
+| Netlify | [300 créditos al mes](https://docs.netlify.com/manage/billing/billing-for-credit-based-plans/credit-based-pricing-plans/). Cada publicación definitiva gasta 15; las de prueba, ninguno | Se paran los sitios hasta el mes siguiente |
+| Cloudinary | [25 créditos al mes](https://cloudinary.com/documentation/billing_and_plans); uno equivale a 1 GB guardado o descargado | Aviso para reducir uso. No he encontrado qué se corta |
 
-El uso diario de la base de datos tiene un [tramo gratuito de 50.000 lecturas y 20.000 escrituras al día](https://firebase.google.com/docs/firestore/pricing). Las fotos guardadas en la Unión Europea se pagan. **No he calculado el importe mensual**: depende del volumen de fotos, que mediré en la fase 3. Propongo un aviso de gasto a 5 € y otro a 20 € al mes. El aviso no corta el gasto.
+**Cómo se evita llegar:**
 
-La fase 3 se construye con emuladores y no necesita la tarjeta.
+- Los datos son pequeños: la copia completa de Preventivos ocupa 0,5 MB, sin fotos.
+- El móvil guarda lo ya leído y solo pide lo nuevo.
+- Las fotos se reducen en el móvil y la lista usa miniaturas.
+- La app avisa al jefe de proyecto al 60 % y al 80 % de cada tope.
+- Sin conexión o con un servicio parado, el técnico sigue trabajando y lo pendiente queda en el móvil.
+- Se agrupan las publicaciones: veinte definitivas en un mes agotarían los créditos de Netlify.
+
+**Riesgo para lo que ya funciona.** Los topes son por cuenta. Si la app nueva usa las mismas cuentas de Netlify o Cloudinary que producción, puede gastarles su margen. Por eso:
+
+- **Fotos:** recomiendo una cuenta gratuita de Cloudinary solo para esta app. Usar la actual es posible, pero comparte espacio y claves con producción.
+- **Netlify:** antes de publicar nada en la fase 4 hay que mirar qué plan tiene la cuenta y cuánto gasta.
+
+La fase 3 se construye entera en local, sin tocar ninguno de estos servicios.
 
 ## 12. Migración
 
@@ -214,4 +238,7 @@ La cola sin cobertura y los permisos van primero porque son lo más arriesgado y
 - Nada de este documento está construido todavía. La cola sin cobertura es un diseño: lo primero de la fase 3 será probarla cerrando la app con envíos pendientes.
 - Falta probar en un iPhone y un Android reales: instalación, avisos y almacenamiento.
 - No sé si producción usa el mismo código y las mismas reglas que test.
-- No he visto la consola de Firebase: ni reglas publicadas, ni cuentas, ni plan contratado.
+- No he visto las consolas de Firebase, Netlify ni Cloudinary: ni reglas publicadas, ni cuentas, ni plan contratado, ni consumo.
+- Las tareas programadas de Netlify tienen un [máximo de 30 segundos](https://docs.netlify.com/build/functions/scheduled-functions/). La copia diaria irá por partes; hay que probarlo con datos del tamaño real.
+- El almacén de Netlify para las copias figura como beta y no he encontrado su tope gratuito.
+- Los topes del apartado 11 salen de resúmenes de búsqueda de las páginas oficiales, que no he podido abrir enteras. Hay que confirmarlos en vuestras cuentas antes de la fase 4.

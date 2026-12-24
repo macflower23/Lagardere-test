@@ -8,16 +8,30 @@ El prototipo se abre en cualquier navegador, sin instalar nada: `prototipo/index
 
 De la app de referencia se toman la forma de las tarjetas, las pestañas, las etiquetas de estado, las fichas que suben desde abajo, las letras (Sora e Inter) y el movimiento corto. No se copian ni su nombre, ni su marca, ni sus datos.
 
-**Colores:** los del logo de Saidres. El prototipo trae también una versión azul, más parecida a la referencia, para comparar. Recomiendo los del logo: se reconoce a la primera de quién es la app.
+**Colores:** los del logo de Saidres, ya decididos.
 
 ### Técnico
 
-![Hoy en claro y en oscuro, trabajo con medida e Ibiza sin conexión](img/dis-movil.jpg)
+![Hoy, ficha de trabajo por arriba y por abajo, y ficha en oscuro](img/dis-movil.jpg)
 
-- Todas las tarjetas miden lo mismo y llevan la cámara en el mismo sitio. Lo atrasado va primero y lo hecho, al final.
+- Todas las tarjetas miden lo mismo y llevan la cámara en el mismo sitio. La lista se divide en «Por hacer», con lo atrasado primero, y «Hechos».
 - Los cuatro contadores son filtros.
 - Completar con foto: **3 toques** (hacer foto, disparar, completar). Después se puede deshacer.
 - La ficha sube desde abajo y se cierra con el botón o bajándola con el dedo.
+- Cada apartado de la ficha lleva título con icono, línea de marca y un recuadro propio. Dentro, en blanco solo lo que se puede tocar.
+
+| Apartado de la ficha | Cuándo aparece |
+|---|---|
+| Estado: pendiente, en curso o sin material | Mientras no esté completado |
+| Datos: previsto, lugar, zona y técnico | Siempre |
+| Qué hacer | Siempre |
+| Comprobaciones, con bien o mal | Preventivos con lista |
+| Medida, límite y motivo | Trabajos con medida |
+| Fotos, o «Sin foto» | Siempre |
+| Material usado | Incidencias |
+| Conversación con la oficina | Siempre |
+
+Los apartados propios de vegetación (superficie, altura, corte de vallado) se diseñan con estas mismas piezas al construir Ibiza.
 
 ### Oficina
 
@@ -36,13 +50,14 @@ De la app de referencia se toman la forma de las tarjetas, las pestañas, las et
 
 ## 2. Qué probar
 
-La barra superior cambia de pantalla, tema, colores y situación.
+La barra superior cambia de pantalla, tema y situación.
 
 1. **Técnico:** en «Hoy», pulsa la cámara y completa el trabajo. Prueba «Deshacer».
 2. **Medida:** abre «Temperatura del agua caliente», haz la foto y escribe `46,7`. Pide el motivo antes de completar.
-3. **Oficina:** aprueba el presupuesto 0238 y cambia de Vigo a Ibiza.
-4. **Certificación:** intenta emitir. Pon `31,45` en el precio que falta, pasa la obra 0238 a diciembre y emite: total 6.137,00 €.
-5. **Situaciones:** «Sin conexión», «Error», «Textos largos» y las demás.
+3. **Comprobaciones:** abre «Ruta de aseos», haz la foto y marca las tres antes de completar.
+4. **Oficina:** aprueba el presupuesto 0238 y cambia de Vigo a Ibiza.
+5. **Certificación:** intenta emitir. Pon `31,45` en el precio que falta, pasa la obra 0238 a diciembre y emite: total 6.137,00 €.
+6. **Situaciones:** «Sin conexión», «Error», «Textos largos» y las demás.
 
 La cámara es simulada y varios botones secundarios solo indican que se harán en la fase 3.
 
@@ -62,7 +77,7 @@ La cámara es simulada y varios botones secundarios solo indican que se harán e
 | Sin material | Pausa | Gris |
 | Completado, enviado | Marca | Verde |
 
-El verde del logo se oscurece en los botones (`#347a00`) para que el texto blanco se lea. El naranja solo aparece en el logo y en el gráfico de la certificación.
+El verde del logo se oscurece en los botones (`#347a00`) para que el texto blanco se lea. El naranja aparece en el logo, en la línea de cada apartado y en el gráfico de la certificación.
 
 ### Orden
 
@@ -94,7 +109,7 @@ Todo dura menos de un segundo y explica algo: la ficha sube, la tarjeta completa
 
 | Situación | Qué hace la app |
 |---|---|
-| Cargando | Enseña el hueco de la lista |
+| Cargando | Enseña el hueco con la misma forma que la pantalla |
 | Sin trabajos | Confirma que la lista está al día |
 | Error | Dice expresamente que no significa que no haya trabajos (C-2) |
 | Sin conexión | Avisa y deja seguir; cada trabajo queda «Por enviar» |
@@ -107,18 +122,18 @@ Frases cortas, de tú, en español de España. Los botones dicen lo que hacen (�
 
 ## 4. Marca
 
-- **Logo:** se usa el JPG actual, sin redibujarlo. Sobre fondo oscuro necesita un recuadro blanco porque no tiene transparencia. **Hace falta el original vectorial** (AI, SVG o PDF) y, si existe, la versión para fondo oscuro.
+- **Logo:** se usa el JPG actual, sin redibujarlo. Sobre fondo oscuro necesita un recuadro blanco porque no tiene transparencia. No hay original vectorial, así que se queda así.
 - **Dónde aparece:** acceso, cabecera, pestaña, icono y documentos propios. En los modelos oficiales de AENA se respeta su cabecera.
-- **Nombre bajo el icono del móvil:** propongo **Saidres**, porque el completo saldría cortado.
-- **Icono:** pendiente del vectorial. No se ha inventado uno.
+- **Nombre bajo el icono del móvil:** **Saidres**, ya decidido.
+- **Icono:** saldrá del símbolo del logo actual, recortado sobre blanco, sin redibujarlo. El archivo mide 600 × 273 px, así que en tamaños grandes puede verse algo borroso. Se enseñará al empezar la fase 3.
 
 ## 5. Qué se ha comprobado
 
 Con Chromium, sobre el prototipo:
 
-- 240 combinaciones de pantalla, tema, colores, situación y aeropuerto, a 360, 390, 1024 y 1440 px: sin errores, desbordes, contraste por debajo de 4,5:1, letra menor de 12 px ni zonas táctiles menores de 48 px.
-- Regularidad en 45 vistas, de 360 a 1920 px: mismas alturas, anchos y bordes, textos centrados y ningún título normal cortado.
-- 11 recorridos: completar con foto con y sin conexión, deshacer, doble toque, medida fuera de límite, día completo, cierre arrastrando, cambio de aeropuerto, decisiones de oficina, teclado y certificación.
+- 126 combinaciones de pantalla, tema, situación y aeropuerto, a 360, 390, 1024 y 1440 px: sin errores, desbordes, contraste por debajo de 4,5:1, letra menor de 12 px ni zonas táctiles menores de 48 px.
+- Regularidad en 69 vistas, de 360 a 1920 px: mismas alturas, anchos, bordes y separación entre apartados, textos centrados y ningún título normal cortado.
+- 13 recorridos: completar con foto con y sin conexión, sin foto, estado, comprobaciones y mensajes, deshacer, doble toque, medida fuera de límite, día completo, cierre arrastrando, cambio de aeropuerto, decisiones de oficina, teclado y certificación.
 - Fluidez con el procesador frenado a la cuarta parte: el recorrido del técnico se mantiene en 60 imágenes por segundo, salvo algún salto suelto.
 
 **Sin comprobar:** móviles reales, sol directo, guantes, lectores de pantalla y personas del equipo. Lo más útil ahora sería que un técnico lo probase cinco minutos sin explicarle nada.
