@@ -23,7 +23,7 @@ Propuesta para aprobar antes de construir. **Versión 2: sin ningún plan de pag
 | Lógica de servidor | Netlify Functions, como en las tres apps actuales | Permisos, historial, numeración, recurrencias, avisos y certificación. Las funciones de Firebase exigen plan de pago |
 | Fotos y documentos | Cloudinary, en modo protegido | El almacén de Firebase exige plan de pago. Ver debajo cómo se evita que las fotos queden públicas (C-1) |
 | Publicación web | Netlify, sitio de test propio | Solo se publica la carpeta compilada, nunca el repositorio entero (C-1, I-A21) |
-| Mapa de Ibiza | Leaflet | Funciona hoy y las zonas ya están dibujadas para él |
+| Mapa de Ibiza | Propio, con fotos aéreas del Instituto Geográfico Nacional | Cambio respecto a lo aprobado (era Leaflet): hacía falta girar el plano con la pista, pintar con el dedo y que siguiera funcionando sin cobertura. Las zonas ya dibujadas valen igual |
 
 **Por qué Firestore.** Las tres apps usan Realtime Database. Según la documentación de Firebase, su versión web [no conserva los datos sin conexión al cerrar la página](https://firebase.google.com/docs/database/web/offline-capabilities). Es la raíz de P-A7 y V-A9. Firestore sí ofrece [caché persistente en Chrome, Safari y Firefox](https://firebase.google.com/docs/firestore/manage-data/enable-offline), y permisos por documento y consulta. Tiene tramo gratuito sin tarjeta.
 
@@ -56,9 +56,12 @@ aeropuertos/{ap}
   importes/{trabajo}                     coste, margen y venta, en céntimos
   presupuestos/{id}   albaranes/{id}
   certificaciones/{año-mes}/lineas/{id}
-  partes/{id}                            RGS01, RGS02, RGS03 y limpieza
+  entregas/{id}                          la copia exacta de cada documento entregado
+  informes/{año-mes}                     textos del informe mensual
+  config/vegetacion   config/partes      reglas del plano, datos del contrato
   tipos/{tipo}/versiones/{n}             plantillas de preventivos
-  tipos/{id}/versiones/{n}   series/{id}   config/festivos   zonas/{id}
+  tipos/{id}/versiones/{n}   series/{id}   config/festivos
+  zonas/{id}/formas/{n}                  cada zona con sus contornos, también los anteriores
 ```
 
 Reglas que cumple todo registro:
@@ -140,7 +143,7 @@ La caché de Firestore se usa **para leer**. Para escribir habrá una **cola pro
 ## 7. Cálculos y documentos
 
 - **Certificación.** Una por mes y aeropuerto: `borrador` → `emitida` → `cerrada`. Pantalla y PDF usan el mismo cálculo y las mismas líneas (I-A4). No se emite si falta un precio o una aprobación. Al emitir se fijan líneas, precios y PDF; corregir después es una regularización o una reapertura con motivo (I-A8).
-- **Partes de AENA.** Solo incluyen trabajo registrado. Un día sin registro sale vacío o marcado, nunca relleno (V-A1), y «Correcto» solo aparece si alguien lo anotó (V-A2). Firma quien cierra el parte.
+- **Partes de AENA.** Solo incluyen trabajo registrado. Un día sin registro sale vacío o marcado, nunca relleno (V-A1), y «Correcto» solo aparece si alguien lo anotó (V-A2). Firma quien cierra el parte. RGS01 e informes salen de los trabajos; RGS02, RGS03 y limpieza, de la tabla que rellena el técnico. No hay otra copia que pueda descuadrar.
 - **Límites.** Una tabla única por aeropuerto, con mínimo, máximo, unidad y fecha. Aceptan coma decimal. Fuera de límite se puede cerrar con motivo, y la oficina recibe aviso. **Cloro y pH quedan sin límite cargado hasta que los confirmes.**
 - **Recurrencias.** Se guarda la regla («primer lunes», «último día del mes») y el servidor mantiene siempre 12 meses por delante, con los festivos del aeropuerto. Desaparece el final de la planificación en febrero de 2027 (P-A3).
 - **Tipos y límites.** Los límites viven en la ficha del tipo, junto a la medida. Cada trabajo lleva su copia de la ficha y la versión: un cambio de hoy no altera lo medido ayer. Los festivos de cada aeropuerto van en un solo documento.

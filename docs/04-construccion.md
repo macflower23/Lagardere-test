@@ -106,3 +106,43 @@ Los importes están en fichas aparte. A quien no tiene ese permiso no le llegan,
 - No se han llevado, y se preguntará: trabajos de varios días, aviso del viernes para el agua caliente y reparto automático por carga.
 - En Estadísticas ya no cuentan los trabajos dados de baja.
 - En el móvil se cortan con «…» algunos lugares muy largos de las tarjetas de oficina. Al abrir se leen enteros.
+
+## Paso 4 · Vegetación y limpieza de Ibiza
+
+| Qué | Cómo queda |
+|---|---|
+| Plano | Zonas, vallados y señales sobre foto aérea, con la pista en horizontal. Colores por estado o por categoría, siempre con icono y nombre. Se mueve con el dedo, el ratón o el teclado |
+| Apuntar un desbroce | Desde la zona: toda, o pintando con el dedo la parte hecha. Los metros los calcula el servidor. Avisa si eso se hizo hace menos de dos días |
+| Dos personas a la vez | Lo que pinta cada una se suma |
+| Revisiones | Cada zona dice si está sobre el límite, si toca ya, si toca pronto o si está al día, y por qué |
+| Altura | Se mide desde la zona o en el RGS02. Con dos medidas estima cuándo llegará al límite |
+| Avisos, peligros y actuaciones | Con foto y punto en el plano. La actuación extraordinaria sale arriba del todo |
+| Partes en tabla | RGS02, RGS03 y limpieza. Se marca fila a fila o «lo que falta, como bien», que se puede deshacer. De una fila mala sale un aviso |
+| Planificar | La oficina elige un día y toca las zonas. También por series, con trabajos que duran la semana o el mes |
+| Dibujar | Zonas, vallados y señales nuevas, y cambiar contornos. Lo ya hecho se conserva sobre el contorno nuevo |
+| Partes | Los seis documentos por mes: RGS01, RGS02, RGS03, limpieza, resumen del día e informe mensual. Dice cuáles faltan por cerrar o entregar |
+| Entregado | Guarda la copia exacta. Si después cambia un trabajo, avisa |
+| Informe mensual | El texto de cada semana sale de los trabajos y se puede corregir. El cableado va solo a Consideraciones |
+| Estadísticas | Metros cubiertos y trabajados por categoría y zona. No son lo mismo si se repite |
+
+### Probado
+
+- 143 pruebas de cálculo y 71 contra el servidor local, con accesos denegados por perfil.
+- 5 recorridos nuevos en navegador: abrir y arrepentirse, desbroce sin cobertura, dos personas pintando a la vez, parte de limpieza hasta su documento, y permisos. También dibujar una zona, planificar, reglas, tipos y los seis documentos.
+- Los recorridos de los pasos 1 a 3, repetidos.
+- 168 vistas nuevas medidas en claro y oscuro, de 360 a 1440 px.
+
+### Sin probar
+
+- La foto aérea real. Desde aquí no hay acceso al servidor del Instituto Geográfico: se ha probado con una imagen simulada. Hay que verla en la fase 4.
+- Las zonas, los puestos y las filas reales de los partes. En las pruebas todo es inventado.
+- Los documentos junto a uno ya entregado. El RGS03 se ha hecho sin ver su modelo original.
+
+### A tener en cuenta
+
+- Los datos del contrato, los contactos y el logotipo del aeropuerto se cargan en Partes. No están en el código.
+- Las casillas de firma de la empresa y de la dirección salen vacías, para firmarlas. La de quien hizo el trabajo lleva nombre, fecha y hora.
+- Un día sin nada hecho no tiene documento.
+- Al abrir un desbroce y cerrarlo sin marcar nada, no queda pendiente.
+- En la app actual hay cuatro zonas redibujadas después de pintarlas: 63 cuadros ya no caen dentro. Se revisan al migrar.
+- «Dónde estoy» solo se usa en el propio móvil. No se envía ni se guarda.
