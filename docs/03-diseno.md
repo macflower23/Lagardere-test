@@ -1,5 +1,7 @@
 # Fase 2 · Diseño de Saidres de Trasdeza
 
+> **Sin aprobar.** Las tres propuestas de este documento se descartaron por sosas. La segunda ronda, que es la que contiene ahora `prototipo/`, se descartó por excesiva. La tercera partirá de una app de referencia. Siguen valiendo las reglas de lectura, táctiles y de estados del apartado 4.
+
 Tres propuestas para elegir una. El prototipo se abre en cualquier navegador, sin instalar nada: `prototipo/index.html`. Todos los datos son inventados y nada se guarda ni se envía.
 
 ## 1. Recomendación
