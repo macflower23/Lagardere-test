@@ -44,7 +44,12 @@ service cloud.firestore {
         match /versiones/{n} { allow read: if ve(resource.data.modulo); }
       }
       match /series/{id} { allow read: if ve(resource.data.modulo); }
-      match /config/{id} { allow read: if miembro(); }
+      match /zonas/{id} { allow read: if ve('vegetacion'); }
+      match /informes/{mes} { allow read: if ve('vegetacion'); }
+      match /entregas/{id} { allow read: if ve(resource.data.documento == 'limpieza' ? 'limpieza' : 'vegetacion'); }
+      // Los datos del contrato llevan teléfonos y correos: solo quien trabaja con los partes.
+      match /config/partes { allow read: if ve('vegetacion') || ve('limpieza'); }
+      match /config/{id} { allow read: if id != 'partes' && miembro(); }
     }
   }
 }

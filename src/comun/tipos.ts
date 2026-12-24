@@ -1,6 +1,7 @@
 import type { Dia } from './fechas.ts';
 import type { Bloque, ColorTipo, Respuesta } from './fichas.ts';
 import type { Modulo } from './permisos.ts';
+import type { Labor } from './vegetacion.ts';
 
 export interface Aeropuerto { id: string; nombre: string; modulos: Modulo[] }
 
@@ -14,6 +15,8 @@ export interface Foto extends Autoria { archivo: string; tipo: string; ancho?: n
 export interface Comentario extends Autoria { texto: string; baja?: Autoria }
 /** Material gastado en un trabajo. Lo ve todo el mundo; el precio va aparte. */
 export interface Gasto extends Autoria { nombre: string; cantidad: number; material?: string; lugar?: string; baja?: Autoria }
+/** Lo desbrozado en una pasada, medido con el contorno que tenía la zona ese día. */
+export interface Pasada { forma: number; celdas: string; m2: number; total: number }
 export type Pedido = '' | 'solicitado' | 'listo';
 /** En qué punto está el presupuesto. Se calcula en el servidor a partir de los importes, que no todos ven. */
 export type Paso = 'oferta' | 'propio' | 'aprobar' | 'interno' | 'aena' | 'rechazado';
@@ -35,6 +38,16 @@ export interface Trabajo {
   previsto: Dia;
   hora: string;
   tecnicos: Record<string, string>;
+  /** Último día, si dura varios. No está atrasado hasta que pasa */
+  hasta?: Dia | '';
+  /** Dónde está, como «latitud,longitud» */
+  punto?: string;
+  /** Actuación correctiva. Si no, es preventiva */
+  correctiva?: boolean;
+  /** Solo en vegetación: qué clase de trabajo es, en qué zona y lo que se ha pintado */
+  labor?: Labor;
+  zonaId?: string;
+  pasada?: Pasada;
   estado: Estado;
   motivo: string;
   abierto: boolean;

@@ -2,10 +2,11 @@
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 
 export type Color = [number, number, number];
-export const VERDE: Color = [0.17, 0.42, 0], GRIS: Color = [0.35, 0.4, 0.42], TINTA: Color = [0.1, 0.15, 0.16], SUAVE: Color = [0.94, 0.96, 0.93], RAYA: Color = [0.8, 0.84, 0.84];
+export const VERDE: Color = [0.17, 0.42, 0], GRIS: Color = [0.35, 0.4, 0.42], TINTA: Color = [0.1, 0.15, 0.16], SUAVE: Color = [0.94, 0.96, 0.93], GRISF: Color = [0.86, 0.86, 0.86], NEGRO: Color = [0, 0, 0], RAYA: Color = [0.8, 0.84, 0.84];
 export interface Col { t: string; w: number; der?: boolean; centro?: boolean }
 export type Celda = string | { imagenes: PDFImage[] };
-export interface Marca { logo?: Uint8Array; titulo: string; sub: string; en: string }
+/** `propia`: el documento sigue un modelo ajeno y dibuja su cabecera */
+export interface Marca { logo?: Uint8Array; titulo: string; sub: string; en: string; propia?: boolean }
 
 /** Las letras de serie no tienen todos los signos: se cambian por el más parecido. */
 export const limpia = (t: string) => t.replace(/[\u2212\u2010\u2011]/g, '-').replace(/\u202f|\u00a0|\t/g, ' ').replace(/[^\n\u0020-\u007e\u00a1-\u00ff€‚„…–—‘’“”•™]/gu, '?');
@@ -45,6 +46,7 @@ export class Pliego {
   pagina() {
     const [w, h] = this.#tam, m = this.m;
     this.p = this.#d.addPage([w, h]);
+    if (this.#marca.propia) { this.y = h - 32; return; }
     const lh = 34;
     if (this.#logo) this.p.drawImage(this.#logo, { x: m, y: h - m - lh, height: lh, width: (this.#logo.width / this.#logo.height) * lh });
     this.texto(this.#marca.titulo, { x: m, w: this.ancho, y: h - m - 12, t: 14, b: true, der: true });
@@ -118,6 +120,20 @@ export class Pliego {
       this.p.drawLine({ start: { x: this.m, y: this.y }, end: { x: this.m + this.ancho, y: this.y }, thickness: 0.5, color: rgb(...RAYA) });
     }
     this.y -= 14;
+  }
+  /** Trazo libre en puntos del papel, con la «y» hacia arriba. */
+  trazo(l: [number, number][], o: { c?: Color; w?: number; relleno?: Color; op?: number; cierra?: boolean; raya?: number[] }) {
+    if (l.length < 2) return;
+    const h = this.#tam[1], d = l.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)} ${(h - y).toFixed(2)}`).join('') + (o.cierra ? 'Z' : '');
+    this.p.drawSvgPath(d, { x: 0, y: h, ...(o.relleno && { color: rgb(...o.relleno), opacity: o.op ?? 1 }), ...(o.c && { borderColor: rgb(...o.c), borderWidth: o.w ?? 0.75 }), ...(o.raya && { borderDashArray: o.raya }) });
+  }
+  mide(t: string, tam: number, b = false) { return (b ? this.#b : this.#n).widthOfTextAtSize(limpia(t), tam); }
+  /** Cuadrícula con todos los bordes, como en los modelos en papel. Las filas miden todas lo mismo. */
+  rejilla(x: number, cols: Col[], filas: string[][], o: { alto: number; t?: number; cab?: number; b?: boolean; prim?: boolean }) {
+    const t = o.t ?? 9;
+    const fila = (l: string[], alto: number, cab: boolean) => { let px = x; l.forEach((v, i) => { const c = cols[i]!; this.caja(px, this.y - alto, c.w, alto, cab ? GRISF : undefined, NEGRO); const L = this.parte(v, c.w - 6, t, cab || (!!o.prim && !i)).slice(0, Math.max(1, Math.floor((alto - 2) / (t + 1.5)))); L.forEach((s, k) => this.texto(s, { x: px + 3, w: c.w - 6, y: this.y - alto / 2 + (L.length * (t + 1.5)) / 2 - t + 0.8 - k * (t + 1.5), t, b: cab || (!!o.prim && !i), centro: cab || !!c.centro })); px += c.w; }); this.y -= alto; };
+    if (o.cab) fila(cols.map((c) => c.t), o.cab, true);
+    for (const f of filas) fila(f, o.alto, false);
   }
   /** Fotos de tres en tres, enteras y con su pie. */
   fotos(l: { im: PDFImage; pie: string }[]) {

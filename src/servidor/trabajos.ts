@@ -11,6 +11,7 @@ import { Fallo } from './respuesta.ts';
 import { fichaDe } from './preventivos.ts';
 import { relleno } from './planificar.ts';
 import type { Sesion } from './sesion.ts';
+import { apunta, deZona, metros, mide } from './vegetacion.ts';
 
 export const claveArchivo = (ap: string, id: string) => `${ap}/${id}`;
 
@@ -44,9 +45,10 @@ export async function opera(s: Sesion, op: Operacion, almacen: Almacen) {
       if (envio.tipo === 'crear') {
         const c = envio.datos;
         delete c.ficha;
+        if (c.labor && c.zonaId !== undefined) Object.assign(c, await deZona(tx, ap, c.zonaId, c.labor));
         if (c.tipo !== undefined && puede(miembro, 'planificar')) {
           const t = await fichaDe(tx, ap, c.tipo, c.modulo, c.previsto, c.aposta === true);
-          Object.assign(c, { ficha: t, tipoVersion: t.version, descripcion: c.descripcion || t.descripcion, categoria: t.nombre, lugar: c.lugar || relleno(t, c.previsto).lugar });
+          Object.assign(c, { ficha: t, tipoVersion: t.version, descripcion: c.descripcion || t.descripcion, categoria: t.nombre, lugar: c.lugar || relleno(t, c.previsto).lugar, hasta: c.hasta || relleno(t, c.previsto).hasta || '' });
         }
       }
       if (envio.tipo === 'foto') {
@@ -54,16 +56,21 @@ export async function opera(s: Sesion, op: Operacion, almacen: Almacen) {
         if (!a || a.trabajo !== op.trabajo || a.por !== s.uid || a.tipo !== envio.datos.tipo) throw new Fallo('datos', 'Esa foto no es de este trabajo');
       }
 
+      if (envio.tipo === 'pintar') Object.assign(envio.datos, await mide(tx, ap, antes, envio.datos));
+
       const en = new Date().toISOString();
       const { trabajo, cambios } = aplica(antes, envio, { uid: s.uid, nombre: miembro.nombre, miembro }, en);
+      if (envio.tipo === 'completar' && trabajo.labor === 'corte' && trabajo !== antes) { const p = await metros(tx, ap, trabajo); if (p) trabajo.pasada = p; }
+      const zona = trabajo === antes ? null : await apunta(tx, ap, antes, trabajo);
       let suma: (() => void) | undefined;
       if (!antes) {
         const cr = db.doc(ruta.contador(ap)), n = ((await tx.get(cr)).data()?.[trabajo.modulo] ?? 0) + 1;
         trabajo.numero = MODULO[trabajo.modulo].letra + String(n).padStart(trabajo.modulo === 'incidencias' ? 4 : 3, '0');
         suma = () => { tx.set(cr, { [trabajo.modulo]: n }, { merge: true }); };
       }
-      const avisos = trabajo === antes ? [] : await paraTrabajo(tx, ap, envio, antes, trabajo, { uid: s.uid, nombre: miembro.nombre });
+      const avisos = trabajo === antes ? [] : await paraTrabajo(tx, ap, envio, antes, trabajo, { uid: s.uid, nombre: miembro.nombre }, zona?.pasa);
       suma?.();
+      zona?.escribe();
       if (trabajo !== antes) tx.set(tr, trabajo);
       avisa(tx, op.id, avisos);
       if (cambios.length) {
@@ -118,6 +125,11 @@ export async function enlaces(s: Sesion, d: { ap?: unknown; trabajo?: unknown; d
     await miembroVe(s, ap, tp.modulo);
     const l = (await base().db.collection(`aeropuertos/${ap}/archivos`).where('trabajo', '==', d.trabajo).get()).docs;
     return { enlaces: Object.fromEntries(l.map((x) => [x.id, almacen.enlace(claveArchivo(ap, x.id), x.data().tipo)])) };
+  }
+  if (d.de === 'entrega' || d.de === 'logo') {
+    const e = d.de === 'entrega' ? (esId(d.trabajo) ? (await base().db.doc(ruta.entrega(ap, d.trabajo)).get()).data() : undefined) : (await base().db.doc(ruta.cfgPartes(ap)).get()).data(), archivo = d.de === 'entrega' ? e?.archivo : e?.logo;
+    await miembroVe(s, ap, e?.documento === 'limpieza' ? 'limpieza' : 'vegetacion');
+    return { enlaces: archivo ? { [archivo]: almacen.enlace(claveArchivo(ap, archivo), d.de === 'entrega' ? 'application/pdf' : 'image/jpeg') } : {} };
   }
   if (!esId(d.trabajo)) throw new Fallo('datos', 'Trabajo no válido');
   const t = (await base().db.doc(ruta.trabajo(ap, d.trabajo)).get()).data() as Trabajo | undefined;

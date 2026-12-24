@@ -15,10 +15,10 @@ export async function gente(tx: Transaction, ap: string): Promise<(Miembro & { u
 const quiere = (m: Miembro, t: TipoAviso) => m.activo && !m.sinAviso?.includes(t);
 
 /** A quién hay que avisar de lo que acaba de pasar. Nunca a quien lo ha hecho. */
-export async function paraTrabajo(tx: Transaction, ap: string, op: Operacion, antes: Trabajo | null, t: Trabajo, yo: { uid: string; nombre: string }): Promise<Envio[]> {
+export async function paraTrabajo(tx: Transaction, ap: string, op: Operacion, antes: Trabajo | null, t: Trabajo, yo: { uid: string; nombre: string }, pasa = ''): Promise<Envio[]> {
   const nuevos = Object.keys(t.tecnicos).filter((u) => !antes?.tecnicos[u] && u !== yo.uid);
   const menciones = op.tipo === 'comentar' && Array.isArray(op.datos.menciones) ? op.datos.menciones.slice(0, 20) : [];
-  const fuera = estaFuera(t) && !(antes && estaFuera(antes)), aviso = op.tipo === 'crear';
+  const fuera = !!pasa || (estaFuera(t) && !(antes && estaFuera(antes))), aviso = op.tipo === 'crear' && (!t.labor || t.labor === 'aviso' || t.labor === 'peligro' || t.labor === 'actuacion');
   if (!nuevos.length && !menciones.length && !fuera && !aviso) return [];
   const g = (await gente(tx, ap)).filter((m) => m.uid !== yo.uid && ve(m, t.modulo)), l: Envio[] = [];
   const mete = (uid: string, tipo: TipoAviso, texto: string) => l.push([uid, { ap, trabajo: t.id, modulo: t.modulo, tipo, texto: texto.slice(0, 200), titulo: t.titulo, por: yo.nombre, en: t.cambiado.en }]);
@@ -26,7 +26,7 @@ export async function paraTrabajo(tx: Transaction, ap: string, op: Operacion, an
   for (const m of g) {
     if (menciones.includes(m.uid) && quiere(m, 'mencion') && op.tipo === 'comentar') mete(m.uid, 'mencion', op.datos.texto);
     if (nuevos.includes(m.uid) && quiere(m, 'asignado')) mete(m.uid, 'asignado', t.lugar);
-    if (puede(m, 'planificar') && fuera && quiere(m, 'limite')) mete(m.uid, 'limite', 'Medida fuera de límite');
+    if (puede(m, 'planificar') && fuera && quiere(m, 'limite')) mete(m.uid, 'limite', pasa || 'Medida fuera de límite');
     if (puede(m, 'planificar') && aviso && !puede(autor, 'planificar') && quiere(m, 'nueva')) mete(m.uid, 'nueva', t.lugar || t.descripcion);
   }
   return l;

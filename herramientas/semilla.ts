@@ -10,6 +10,7 @@ import { base, ruta } from '../src/servidor/base.ts';
 import { cifra, guardaPin, huella } from '../src/servidor/claves.ts';
 import { opera } from '../src/servidor/trabajos.ts';
 import { economiaDePrueba } from './semilla-economia.ts';
+import { ibiza } from './semilla-ibiza.ts';
 import { preventivos, tipos } from './semilla-preventivos.ts';
 
 export const PIN = '274915';
@@ -95,6 +96,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await gente();
   await trabajos();
   await preventivos();
+  await ibiza();
   await economiaDePrueba(guardaArchivo);
   console.log(`Datos inventados cargados. Oficina: jefe@ejemplo.test / ${CLAVE}. Técnicos: PIN ${PIN}.`);
   process.exit(0);

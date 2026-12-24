@@ -1,6 +1,6 @@
 // Qué trabajos hay que crear, cambiar o quitar para que una serie diga lo mismo que su regla.
 // No lee ni escribe nada: así se puede probar sola.
-import { sumaDias, type Dia } from '../comun/fechas.ts';
+import { lunesDe, mesDe, sumaDias, ultimoDia, type Dia } from '../comun/fechas.ts';
 import type { Tipo } from '../comun/fichas.ts';
 import { comentariosDe, fotosDe, gastosDe } from '../comun/operaciones.ts';
 import { ubicacion, veces, type Festivos, type Serie, type Vez } from '../comun/series.ts';
@@ -12,7 +12,10 @@ export const intacto = (t: Trabajo) => t.abierto && t.estado === 'previsto' && !
 
 /** Lo que un tipo, solo o dentro de una serie, pone en el trabajo de un día. */
 export function relleno(tipo: Tipo, base: Dia, s?: Pick<Serie, 'titulo' | 'lugar' | 'hora' | 'tecnicos'>): Partial<Trabajo> {
+  // Sin duración no se escribe nada: los trabajos de antes no llevan este campo.
+  const hasta = tipo.dura === 'mes' ? ultimoDia(mesDe(base)) : tipo.dura === 'semana' ? sumaDias(lunesDe(base), 6) : undefined;
   return {
+    ...(hasta && { hasta }),
     ...(s && { titulo: s.titulo || tipo.nombre, hora: s.hora, tecnicos: s.tecnicos }),
     descripcion: tipo.descripcion, importante: tipo.importante, herramienta: tipo.herramienta, categoria: tipo.nombre, bloques: tipo.bloques, color: tipo.color, fotoOpcional: tipo.fotoOpcional, tipoVersion: tipo.version,
     lugar: tipo.ciclo ? ubicacion(tipo.ciclo, base) : s?.lugar || tipo.lugar,
@@ -26,9 +29,9 @@ export const igual = (a: unknown, b: unknown): boolean => {
 /** Pone al día un trabajo intacto. Lo que alguien cambió a mano en ese día se respeta. */
 export function repasa(t: Trabajo, viejo: Partial<Trabajo>, nuevo: Partial<Trabajo>, f: Autoria): Trabajo | null {
   const c: Partial<Trabajo> = {};
-  for (const k of Object.keys(nuevo) as (keyof Trabajo)[]) {
+  for (const k of new Set([...Object.keys(nuevo), ...('hasta' in viejo && !('hasta' in nuevo) ? ['hasta'] : [])]) as Set<keyof Trabajo>) {
     if (igual(t[k], nuevo[k])) continue;
-    if (k === 'bloques' || k === 'tipoVersion' || igual(t[k] ?? '', viejo[k] ?? '') || igual(t[k], viejo[k])) Object.assign(c, { [k]: nuevo[k] });
+    if (k === 'bloques' || k === 'tipoVersion' || igual(t[k] ?? '', viejo[k] ?? '') || igual(t[k], viejo[k])) Object.assign(c, { [k]: k === 'hasta' ? (nuevo.hasta ?? '') : nuevo[k] });
   }
   // Solo la versión del tipo no es un cambio que nadie note.
   if (!Object.keys(c).length) return null;

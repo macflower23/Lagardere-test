@@ -8,6 +8,7 @@ import * as preventivos from './preventivos.ts';
 import { Fallo, json } from './respuesta.ts';
 import * as sesion from './sesion.ts';
 import * as trabajos from './trabajos.ts';
+import * as vegetacion from './vegetacion.ts';
 
 type Cuerpo = Record<string, never>;
 let local: ReturnType<typeof almacenLocal> | undefined;
@@ -48,6 +49,13 @@ const CON_SESION: Record<string, (s: sesion.Sesion, d: Cuerpo) => Promise<unknow
   'serie/guardar': preventivos.guardaSerie,
   'serie/quitar': preventivos.quitaSerie,
   'festivos/guardar': preventivos.guardaFestivos,
+  'zona/guardar': vegetacion.guardaZona,
+  'zona/baja': vegetacion.bajaZona,
+  'reglas/guardar': vegetacion.guardaReglas,
+  'partes/datos': (s, d) => vegetacion.guardaDatos(s, d, almacen()),
+  'partes/informe': vegetacion.guardaInforme,
+  'partes/entregar': (s, d) => vegetacion.entrega(s, d, almacen()),
+  'partes/quitar': vegetacion.quitaEntrega,
   'avisos/limpiar': avisos.limpia,
   'avisos/preferencias': avisos.preferencias,
 };
