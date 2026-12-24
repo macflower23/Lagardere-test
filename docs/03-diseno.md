@@ -37,15 +37,24 @@ Los apartados propios de vegetación (superficie, altura, corte de vallado) se d
 
 ![Panel de oficina](img/dis-oficina.jpg)
 
-- Los cinco contadores son filtros, y los cuatro últimos suman el primero.
-- La tabla y el detalle empiezan y acaban a la misma altura. Los botones para decidir están siempre en el mismo sitio.
+- Los siete contadores son filtros, cada uno con el color de su estado. Los seis últimos suman el primero.
+- Cada trabajo es una tarjeta, no una fila de tabla. Todas miden lo mismo y llevan lo mismo en el mismo sitio:
+
+| Parte de la tarjeta | Qué enseña |
+|---|---|
+| Borde izquierdo | Color del estado |
+| Primera línea | Número, trabajo y estado |
+| Segunda línea | Técnico y lugar; «Sin asignar» sale en rojo |
+| A la derecha | Fotos, adjuntos, mensajes y fecha completa |
+
+- La lista y el detalle empiezan y acaban a la misma altura, sin tarjetas cortadas por abajo. Los botones para decidir están siempre en el mismo sitio.
 - El lugar está en el detalle. En pantallas de 1600 px o más tiene además su columna.
 
 ### Certificación
 
 ![Certificación de noviembre](img/dis-cert.jpg)
 
-- Una sola tabla: fijo, material y obras comparten columnas, con los importes alineados. El total cambia al momento.
+- Tres bloques, fijo, material y obras, cada uno con su total. Comparten columnas, con los importes alineados. El total cambia al momento.
 - No deja emitir mientras falte un precio o una aprobación, y dice qué falta.
 
 ## 2. Qué probar
@@ -65,7 +74,7 @@ La cámara es simulada y varios botones secundarios solo indican que se harán e
 
 ### Color y estado
 
-**Rojo significa que alguien tiene que actuar.** Cada estado lleva siempre icono y texto, de modo que se entiende sin distinguir colores.
+**Rojo significa que alguien tiene que actuar.** Cada estado lleva siempre su nombre escrito, de modo que se entiende sin distinguir colores.
 
 | Estado | Icono | Color |
 |---|---|---|
@@ -84,7 +93,7 @@ El verde del logo se oscurece en los botones (`#347a00`) para que el texto blanc
 - Los elementos del mismo tipo miden lo mismo: tarjetas, filas, contadores, pestañas, etiquetas y botones.
 - Los márgenes son iguales a los dos lados y los bordes de un bloque coinciden con los del siguiente.
 - En las listas, un título demasiado largo se corta con puntos suspensivos para no romper la altura. En la ficha se ve entero.
-- En oficina se desplaza la tabla, no la página.
+- En oficina se desplaza la lista, no la página.
 
 ### Movimiento
 
