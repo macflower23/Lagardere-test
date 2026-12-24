@@ -169,3 +169,9 @@ export class Pliego {
     return this.#d.save();
   }
 }
+/** Varios documentos en uno solo, en el orden dado. */
+export async function junta(l: Uint8Array[]): Promise<Uint8Array> {
+  const d = await PDFDocument.create();
+  for (const b of l) { const o = await PDFDocument.load(b); for (const p of await d.copyPages(o, o.getPageIndices())) d.addPage(p); }
+  return d.save();
+}

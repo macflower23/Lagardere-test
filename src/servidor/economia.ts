@@ -40,8 +40,8 @@ export async function cambia(s: Sesion, d: { ap?: unknown; trabajo?: unknown; ve
       if ((i?.version ?? 0) !== d.version) throw cambiado(i?.cambiado.nombre ?? 'Alguien');
       const { importe, cambios } = aplicaImporte(i ?? null, t, a, { uid: s.uid, nombre: m.nombre, miembro: m }, f);
       const paso = pasoDe(importe), antes = i ? pasoDe(i) : undefined, sinCobro = importe.mes === 'no';
-      const envios = paso !== antes && (paso === 'aprobar' || paso === 'interno' || paso === 'aena' || paso === 'rechazado')
-        ? (await gente(tx, ap)).filter((x) => x.uid !== s.uid && puede(x, 'importes') && !x.sinAviso?.includes('presupuesto') && (paso !== 'aprobar' || puede(x, 'aprobar')))
+      const envios = paso !== antes && (paso === 'propio' || paso === 'aprobar' || paso === 'interno' || paso === 'aena' || paso === 'rechazado')
+        ? (await gente(tx, ap)).filter((x) => x.uid !== s.uid && puede(x, 'importes') && !x.sinAviso?.includes('presupuesto') && (paso !== 'aprobar' || puede(x, 'aprobar')) && (paso !== 'propio' || puede(x, 'planificar')))
           .map((x) => [x.uid, { ap, trabajo: id, modulo: t.modulo, tipo: 'presupuesto' as const, texto: PASO[paso].nombre, titulo: t.titulo, por: m.nombre, en: f.en }] as [string, never]) : [];
       tx.set(ir, importe);
       if (paso !== t.presupuesto || sinCobro !== !!t.sinCobro) {

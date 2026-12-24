@@ -148,3 +148,51 @@ Los importes están en fichas aparte. A quien no tiene ese permiso no le llegan,
 - Al abrir un desbroce y cerrarlo sin marcar nada, no queda pendiente.
 - En la app actual hay cuatro zonas redibujadas después de pintarlas: 63 cuadros ya no caen dentro. Se revisan al migrar.
 - «Dónde estoy» solo se usa en el propio móvil. No se envía ni se guarda.
+
+## Paso 5 · Inicio común y repaso final
+
+| Qué | Cómo queda |
+|---|---|
+| Inicio | Lo que pide atención hoy en cada aeropuerto, uno al lado del otro. Cada número abre su lista ya filtrada |
+| Certificaciones olvidadas | Avisa de cualquier mes pasado con algo por cobrar sin emitir, no solo del último |
+| En el móvil | Quien trabaja en varios aeropuertos ve en Hoy cuánto tiene en los otros |
+| Copias | En Ajustes: cuándo fue la última, hacer una ahora y descargarla. Si faltan, avisa Inicio |
+| Dados de baja | En Histórico, con quién, cuándo y por qué. Se recuperan con un botón |
+| Técnicos | Desde Más consultan Histórico, Estadísticas y Partes. No pueden cambiar nada ahí |
+| Solicitudes de acceso | Se cuentan en el menú y en Inicio, y se quitan solas al dar acceso |
+| Fotos | Varias de una vez desde la galería, hasta diez |
+| Partes | Todo el mes en un solo PDF |
+
+El resultado del repaso, función a función, está en `05-inventario.md`.
+
+### Fallos encontrados al repasar, ya arreglados
+
+- Las fotos añadidas al crear un trabajo podían no enviarse, sin avisar.
+- «Deshacer» después de dar de baja no funcionaba si la baja ya se había enviado.
+- Un «No aplica» no tenía vuelta atrás.
+- El informe de evidencias incluía incidencias resueltas en otro mes.
+- El PDF de los partes en tabla salía sin la tabla.
+- Si dos personas abrían a la vez el desbroce de una zona y una lo cerraba sin marcar nada, a la otra se le cerraba.
+- El recorrido automático de presupuestos y certificación salía bien sin comprobar nada. Ahora un recorrido sin comprobaciones cuenta como fallo.
+- Al añadir un apartado a un tipo, lo primero que se escribía después podía caer en el nombre.
+
+### Probado
+
+- 146 pruebas de cálculo y 78 contra el servidor local. Siete son de las copias: que se abran, que cuadre el recuento, que una mala no cuente y que solo las descargue quien puede.
+- Una copia restaurada en otra base vacía, con el mismo recuento.
+- Todos los recorridos de los cinco pasos, repetidos con datos nuevos: `node pruebas/navegador/todo.cjs medidas`.
+- Más de 300 vistas medidas en claro y oscuro, de 360 a 1440 px: contraste, tamaño táctil, textos cortados y desplazamiento lateral.
+
+### Sin probar
+
+- La copia de cada noche en su sitio definitivo. Aquí se guarda en una carpeta local; el almacén se conecta en la fase 4.
+- Un móvil de verdad: cámara, instalación en la pantalla de inicio, sol y guantes.
+- La app con los datos reales y todo su volumen.
+
+### A tener en cuenta
+
+- Las fotos no van en la copia de la base. No se borran, pero dependen del almacén de fotos.
+- El menú de ordenador tiene filas de 44 px solo con ratón. En pantallas táctiles son de 48 px o más.
+- Los títulos muy largos se cortan con puntos suspensivos en móviles estrechos, para que todas las filas midan igual. Enteros, en la ficha.
+- «TEST» se ve en la entrada y dentro de la app. Se quitará al pasar a la versión real.
+

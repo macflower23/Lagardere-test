@@ -8,7 +8,9 @@ import { db } from '../firebase.ts';
 import { Ic } from '../iconos.tsx';
 import { di, nuevoId, useEstado } from '../nucleo.ts';
 import { Apt, Campo, Hoja, Pregunta, Seg } from '../piezas.tsx';
+import { cierra as cierraFicha } from '../ruta.ts';
 import { pideD, useDoc } from '../vivo.ts';
+import type { Trabajo } from '../../comun/tipos.ts';
 
 export interface Cuentas { creados: number; cambiados: number; quitados: number }
 export const useFestivos = () => { const s = useEstado(); return useDoc<{ dias: Festivos; version: number }>(s.ap ? `aeropuertos/${s.ap}/config/festivos` : null).d; };
@@ -34,6 +36,24 @@ export async function creaSerie(d: { tipo: string; titulo: string; lugar: string
   const r = await pideD<Cuentas>('serie/guardar', { id, version: 0, serie: d });
   if (r.d) di(`Serie creada: ${r.d.creados} trabajos en los próximos doce meses`);
   return r.mal;
+}
+/** Repite un trabajo suelto. Él se queda como está y la serie sigue desde ahí. */
+export function HojaRepite({ t, cierra }: { t: Trabajo; cierra: () => void }) {
+  const [rep, ponRep] = useState<Rep>({ f: '', semana: false }), [mal, ponMal] = useState(''), [va, ponVa] = useState(false);
+  const guarda = async () => {
+    const regla = reglaRep(rep, t.previsto);
+    if (!regla) return ponMal('Elige cada cuánto se repite');
+    ponVa(true);
+    const m = await creaSerie({ tipo: t.tipo!, titulo: t.titulo === t.categoria ? '' : t.titulo, lugar: t.lugar, hora: t.hora, tecnicos: t.tecnicos, regla, desde: t.previsto });
+    // El servidor no pone otro igual el mismo día: el suelto se queda como el primero.
+    if (!m) return cierraFicha();
+    ponMal(m); ponVa(false);
+  };
+  return (
+    <Hoja t="Repetir este trabajo" sub={t.titulo} cierra={cierra} pie={<button className="b1" disabled={va} onClick={() => void guarda()}><Ic n="ok" />Crear la serie</button>}>
+      {mal && <p className="aviso rojo" role="alert"><Ic n="alerta" />{mal}</p>}
+      <Apt i="repite" t="Cuándo"><Repite v={rep} desde={t.previsto} una pon={(r) => { ponMal(''); ponRep(r); }} /></Apt></Hoja>
+  );
 }
 export function HojaSerie({ serie, tipo, cierra }: { serie: Serie; tipo: Tipo; cierra: () => void }) {
   const s = useEstado(), [v0] = useState(serie), [d, ponD] = useState(() => ({ titulo: serie.titulo, lugar: serie.lugar, hora: serie.hora, tecnicos: serie.tecnicos, desde: serie.desde, rep: { f: frecuenciaDe(serie.regla), semana: 'orden' in serie.regla } as Rep }));

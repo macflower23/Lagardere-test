@@ -1,7 +1,7 @@
 // Cada entorno tiene su proyecto y sus claves. Si no casan, el servidor no arranca.
 export type Entorno = 'local' | 'test' | 'produccion';
 
-export interface Config { entorno: Entorno; proyecto: string; clave: string; archivos: string }
+export interface Config { entorno: Entorno; proyecto: string; clave: string; archivos: string; copias: string }
 
 export function lee(env: Record<string, string | undefined> = process.env): Config {
   const entorno = (env.ENTORNO ?? '') as Entorno, proyecto = env.PROYECTO ?? '', clave = env.CLAVE_SERVIDOR ?? '';
@@ -12,5 +12,5 @@ export function lee(env: Record<string, string | undefined> = process.env): Conf
   if (entorno !== 'local' && (demo || !proyecto || env.FIRESTORE_EMULATOR_HOST || env.FIREBASE_AUTH_EMULATOR_HOST))
     throw new Error('El proyecto no corresponde a este entorno');
   if (entorno === 'test' && !/test/.test(proyecto)) throw new Error('En test, el proyecto tiene que llevar «test» en el nombre');
-  return { entorno, proyecto, clave, archivos: env.ARCHIVOS_LOCAL ?? '.local/archivos' };
+  return { entorno, proyecto, clave, archivos: env.ARCHIVOS_LOCAL ?? '.local/archivos', copias: env.COPIAS_LOCAL ?? '.local/copias' };
 }

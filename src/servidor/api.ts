@@ -2,6 +2,7 @@ import { almacenLocal, type Almacen } from './archivos.ts';
 import * as albaranes from './albaranes.ts';
 import * as avisos from './avisos.ts';
 import { base } from './base.ts';
+import * as copias from './copias.ts';
 import * as economia from './economia.ts';
 import * as personas from './personas.ts';
 import * as preventivos from './preventivos.ts';
@@ -34,6 +35,9 @@ const CON_SESION: Record<string, (s: sesion.Sesion, d: Cuerpo) => Promise<unknow
   'persona/invitar': personas.reinvita,
   'persona/baja': personas.baja,
   'aeropuerto/guardar': personas.guardaAeropuerto,
+  'copias/lista': copias.lista,
+  'copias/ahora': copias.ahora,
+  'copias/descargar': copias.descarga,
   'solicitud/descartar': personas.descartaSolicitud,
   'importe/cambiar': (s, d) => economia.cambia(s, d, almacen()),
   'certificacion/guardar': economia.guardaCert,

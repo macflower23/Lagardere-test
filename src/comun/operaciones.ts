@@ -8,11 +8,11 @@ import { esJunto, leeSitio } from './geo.ts';
 import { AVISOS, fichaDeLabor, LABOR, PELIGROS, type Labor } from './vegetacion.ts';
 import type { Autoria, Estado, Trabajo } from './tipos.ts';
 
-export type Editable = Pick<Trabajo, 'titulo' | 'descripcion' | 'lugar' | 'zona' | 'categoria' | 'previsto' | 'hora' | 'tecnicos' | 'aviso' | 'maximo' | 'menor' | 'pedido' | 'hasta' | 'punto' | 'correctiva'>;
+export type Editable = Pick<Trabajo, 'titulo' | 'descripcion' | 'lugar' | 'zona' | 'categoria' | 'previsto' | 'hora' | 'tecnicos' | 'aviso' | 'maximo' | 'menor' | 'pedido' | 'hasta' | 'punto' | 'correctiva' | 'apertura'>;
 export type Parte = Pick<Trabajo, 'horaInicio' | 'horaFin' | 'informe'>;
 export type EstadoAMano = Exclude<Estado, 'completado'>;
 
-type OpcionalAlCrear = 'aviso' | 'maximo' | 'menor' | 'pedido' | 'hasta' | 'punto' | 'correctiva';
+type OpcionalAlCrear = 'aviso' | 'maximo' | 'menor' | 'pedido' | 'hasta' | 'punto' | 'correctiva' | 'apertura';
 export interface Datos {
   crear: Omit<Editable, OpcionalAlCrear> & Partial<Pick<Editable, OpcionalAlCrear>> & { modulo: Modulo; tipo?: string; tipoVersion?: number; ficha?: Pick<Plantilla, 'bloques' | 'importante' | 'herramienta' | 'color' | 'fotoOpcional'>; aposta?: boolean; labor?: Labor; zonaId?: string };
   editar: { cambios: Partial<Editable>; antes: Partial<Editable> };
@@ -65,7 +65,7 @@ export const ESTADO: Record<Estado, string> = {
 };
 export const NOMBRE_CAMPO: Record<keyof Editable, string> = {
   titulo: 'Título', descripcion: 'Qué hacer', lugar: 'Lugar', zona: 'Zona', categoria: 'Categoría', previsto: 'Previsto', hora: 'Hora', tecnicos: 'Técnico',
-  aviso: 'Nº de aviso', maximo: 'MÁXIMO', menor: 'Obra menor', pedido: 'Pedido de material', hasta: 'Hasta', punto: 'Punto en el plano', correctiva: 'Correctiva',
+  aviso: 'Nº de aviso', maximo: 'MÁXIMO', menor: 'Obra menor', pedido: 'Pedido de material', hasta: 'Hasta', punto: 'Punto en el plano', correctiva: 'Correctiva', apertura: 'Fecha de apertura',
 };
 export const NOMBRE_PARTE: Record<keyof Parte, string> = { horaInicio: 'Hora de inicio', horaFin: 'Hora de fin', informe: 'Nota para el informe' };
 export const PEDIDO: Record<Trabajo['pedido'], string> = { '': 'Sin pedir', solicitado: 'Solicitado', listo: 'Listo' };
@@ -87,7 +87,7 @@ function editable<K extends keyof Editable>(k: K, v: unknown): Editable[K] {
   const vale = (x: unknown) => x as Editable[K];
   if (k === 'previsto') return esDia(v) ? vale(v) : no('datos', 'Fecha no válida');
   if (k === 'hora') return v === '' || esHora(v) ? vale(v) : no('datos', 'Hora no válida');
-  if (k === 'hasta') return v === '' || esDia(v) ? vale(v) : no('datos', 'Fecha no válida');
+  if (k === 'hasta' || k === 'apertura') return v === '' || esDia(v) ? vale(v) : no('datos', 'Fecha no válida');
   if (k === 'punto') return v === '' || leeSitio(v) ? vale(v) : no('datos', 'El punto del plano no es válido');
   if (k === 'maximo' || k === 'menor' || k === 'correctiva') return typeof v === 'boolean' ? vale(v) : no('datos', `${NOMBRE_CAMPO[k]} no válido`);
   if (k === 'pedido') return v === '' || v === 'solicitado' || v === 'listo' ? vale(v) : no('datos', 'Pedido no válido');
@@ -154,6 +154,8 @@ export const fotosDe = (t: Trabajo) => Object.entries(t.fotos).filter(([, f]) =>
 export const comentariosDe = (t: Trabajo) => Object.entries(t.comentarios).filter(([, c]) => !c.baja).sort(([, a], [, b]) => a.en.localeCompare(b.en));
 export const gastosDe = (t: Trabajo) => Object.entries(t.materiales).filter(([, g]) => !g.baja).sort(([, a], [, b]) => a.en.localeCompare(b.en));
 export const estaFuera = (t: Trabajo): boolean => t.bloques.some((b) => b.clase === 'numero' && !!fueraDeLimite(b, t.respuestas[b.id]?.valor));
+/** Cuándo se abrió: la fecha puesta a mano o, si no hay, el día en que se apuntó. */
+export const aperturaDe = (t: Trabajo): Dia => t.apertura || diaDe(t.creado.en);
 export const estaAtrasado = (t: Trabajo, hoy: Dia): boolean => t.abierto && (t.hasta || t.previsto) < hoy;
 
 /** Se cobra por un importe aprobado y no por el material gastado. */
@@ -228,7 +230,7 @@ const igual = (a: unknown, b: unknown): boolean => {
 };
 export const enTexto = (campo: string, v: unknown): string => {
   if (v === undefined || v === null || v === '') return '';
-  if (campo === 'previsto' || campo === 'hasta') return enCorto(String(v));
+  if ((campo === 'previsto' || campo === 'hasta' || campo === 'apertura') && v) return enCorto(String(v));
   if (campo === 'tecnicos') return Object.values(v as Record<string, string>).join(', ') || 'Sin asignar';
   if (campo === 'punto') return 'Marcado en el plano';
   if (campo === 'pedido') return PEDIDO[v as Trabajo['pedido']] ?? String(v);
@@ -260,6 +262,7 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
     if (d.labor && LABOR[d.labor].en ? !esId(d.zonaId) : d.zonaId !== undefined) return no('datos', 'Falta la zona');
     if ((d.labor === 'aviso' || d.labor === 'peligro') && !(d.labor === 'aviso' ? AVISOS : PELIGROS as readonly string[]).includes(base.categoria as never)) return no('datos', 'Elige qué es');
     if (base.hasta && base.hasta < base.previsto) return no('datos', 'El último día es anterior al primero');
+    if (base.apertura && base.apertura > diaDe(momento)) return no('datos', 'La fecha de apertura no puede ser futura');
     const fi = d.labor ? { importante: '', herramienta: '', color: undefined, ...fichaDeLabor(d.labor) } : d.ficha;
     const nuevo: Trabajo = {
       ...base, id: op.trabajo, modulo: d.modulo, estado: 'previsto', motivo: '', abierto: true,
@@ -330,6 +333,7 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
       }
       if (choques.length) throw new ErrorOp('conflicto', `${v.cambiado.nombre} ha cambiado lo mismo mientras tanto`, choques);
       if (n.hasta && n.hasta < n.previsto) return no('datos', 'El último día es anterior al primero');
+      if (cambios?.apertura && cambios.apertura > diaDe(momento)) return no('datos', 'La fecha de apertura no puede ser futura');
       return cs.length ? fin(...cs) : { trabajo: v, cambios: [] };
     }
     case 'estado': {

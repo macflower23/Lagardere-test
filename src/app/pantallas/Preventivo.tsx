@@ -5,16 +5,17 @@ import { fotosDe } from '../../comun/operaciones.ts';
 import { nombreRegla, turno, type Serie } from '../../comun/series.ts';
 import type { Trabajo } from '../../comun/tipos.ts';
 import { direccion, reduce } from '../fotos.ts';
+import { Ic } from '../iconos.tsx';
 import { logoBytes } from '../logo.ts';
 import { di, lee, puedo, useEstado, type Vista } from '../nucleo.ts';
 import { Apt, Datos } from '../piezas.tsx';
 import { useDoc } from '../vivo.ts';
 import { baja } from './Documento.tsx';
-import { HojaSerie } from './Series.tsx';
+import { HojaRepite, HojaSerie } from './Series.tsx';
 
 /** Lo que dice el tipo: aviso importante, herramienta, cada cuánto toca y a qué sitio le toca después. */
 export function DeTipo({ t }: { t: Vista }) {
-  const s = useEstado(), tipo = useDoc<Tipo>(t.tipo ? `aeropuertos/${s.ap}/tipos/${t.tipo}` : null).d, serie = useDoc<Serie>(t.serie ? `aeropuertos/${s.ap}/series/${t.serie}` : null).d, c = tipo?.ciclo, n = c ? turno(c, t.base ?? t.previsto) : 0, [todas, ponTodas] = useState(false), [ed, ponEd] = useState(false);
+  const s = useEstado(), tipo = useDoc<Tipo>(t.tipo ? `aeropuertos/${s.ap}/tipos/${t.tipo}` : null).d, serie = useDoc<Serie>(t.serie ? `aeropuertos/${s.ap}/series/${t.serie}` : null).d, c = tipo?.ciclo, n = c ? turno(c, t.base ?? t.previsto) : 0, [todas, ponTodas] = useState(false), [ed, ponEd] = useState(false), [repite, ponRepite] = useState(false);
   const L = [t.herramienta && ['Herramienta', t.herramienta], serie && ['Se repite', nombreRegla(serie.regla)], c && c.lugares.length > 1 && [c.cada === 'mes' ? 'El mes que viene' : 'Después toca', c.lugares[(n + 1) % c.lugares.length]!]] as Parameters<typeof Datos>[0]['l'];
   return (
     <Apt i="nota" t="Antes de empezar">
@@ -23,6 +24,8 @@ export function DeTipo({ t }: { t: Vista }) {
       {c && c.lugares.length > 1 && <button className="enlace" aria-expanded={todas} onClick={() => ponTodas(!todas)}>{todas ? 'Ocultar las ubicaciones' : `Ver las ${c.lugares.length} ubicaciones`}</button>}
       {c && todas && <ol className="ciclo">{c.lugares.map((x, i) => <li key={i} aria-current={i === n || undefined}><b>{i + 1}</b><span>{x}</span></li>)}</ol>}
       {serie?.activa && puedo('planificar', s) && <button className="b2" onClick={() => ponEd(true)}>Cambiar toda la serie</button>}
+      {!t.serie && tipo?.activo && t.abierto && t.previsto >= s.hoy && !Object.keys(t.respuestas).length && !Object.keys(t.fotos).length && puedo('planificar', s) && <button className="b2" onClick={() => ponRepite(true)}><Ic n="repite" />Repetir este trabajo</button>}
+      {repite && <HojaRepite t={t} cierra={() => ponRepite(false)} />}
       {ed && serie && tipo && <HojaSerie serie={serie} tipo={tipo} cierra={() => ponEd(false)} />}
     </Apt>
   );

@@ -13,6 +13,7 @@ import { manda, mandaYa, useDoc, useLista } from '../vivo.ts';
 import { baja } from './Documento.tsx';
 import { CajaPrecio, cambiaImporte, Economia, enCaja } from './Economia.tsx';
 import { Barra, Buscador } from './Oficina.tsx';
+import { tomaPedido } from './Inicio.tsx';
 
 const MALIMP = 'Escribe el importe así: 1234,50';
 /** El total cuenta hasta su nuevo valor, para que se vea que ha cambiado. */
@@ -136,7 +137,7 @@ function DatosContrato({ c }: { c: Contrato | null }) {
   );
 }
 export function Certificaciones() {
-  const s = useEstado(), R = `aeropuertos/${s.ap}`, act = s.hoy.slice(0, 7), [hoja, ponHoja] = useState<'mes' | 'lista' | 'contrato'>('mes'), [mes, ponMes] = useState(act);
+  const s = useEstado(), R = `aeropuertos/${s.ap}`, act = s.hoy.slice(0, 7), [hoja, ponHoja] = useState<'mes' | 'lista' | 'contrato'>('mes'), [mes, ponMes] = useState(() => tomaPedido() ?? act);
   const ct = useDoc<Contrato>(`${R}/reservado/contrato`), pr = useDoc<{ precios: Precios }>(`${R}/reservado/precios`), cat = useDoc<Catalogo>(`${R}/config/materiales`), listo = ct.d !== undefined && pr.d !== undefined && cat.d !== undefined, precios = pr.d?.precios ?? {};
   return (
     <main><Barra t="Certificación">{hoja === 'mes' && <Meses mes={mes} pon={ponMes} max={act} />}</Barra>

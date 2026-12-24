@@ -1,5 +1,6 @@
 import { where } from 'firebase/firestore';
 import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { leeNumero, numero } from '../../comun/dinero.ts';
 import { diaSemana, enCorto, enLargo } from '../../comun/fechas.ts';
 import { COLUMNAS, escribeFilas, leeFilas, MODELO, CLASE, CLASES, COLORES, responde, type Bloque, type Clase, type ColorTipo, type Tipo } from '../../comun/fichas.ts';
@@ -54,7 +55,7 @@ function EditaBloque({ b, pon, quita, tipo, modulo }: { b: Bloque; pon: (b: Bloq
 function Bloques({ l, pon, tipo, modulo }: { l: Bloque[]; pon: (l: Bloque[]) => void; tipo: string; modulo: Modulo }) {
   const [ab, ponAb] = useState(''), [cl, ponCl] = useState<Clase>('sino'), lleva = useRef(''), [sobre, ponSobre] = useState('');
   const mueve = (de: number, a: number) => { if (a < 0 || a >= l.length || de === a || de < 0) return; const x = [...l], [b] = x.splice(de, 1); x.splice(a, 0, b!); pon(x); };
-  const mas = () => { const b: Bloque = { id: nuevoB(), clase: cl, texto: '', ...(cl === 'tabla' && { filas: [], columnas: COLUMNAS.estado.columnas }) }; pon([...l, b]); ponAb(b.id); setTimeout(() => document.querySelector<HTMLElement>(`[data-b="${b.id}"] .edita-b input,[data-b="${b.id}"] .edita-b textarea`)?.focus(), 40); };
+  const mas = () => { const b: Bloque = { id: nuevoB(), clase: cl, texto: '', ...(cl === 'tabla' && { filas: [], columnas: COLUMNAS.estado.columnas }) }; flushSync(() => { pon([...l, b]); ponAb(b.id); }); document.querySelector<HTMLElement>(`[data-b="${b.id}"] .edita-b input,[data-b="${b.id}"] .edita-b textarea`)?.focus(); };
   return (
     <>{l.length > 0 && <ol className="bloques">{l.map((b, i) => (
       <li key={b.id} data-b={b.id} className={`${b.oculto ? 'oculta-b' : ''} ${sobre === b.id ? 'sobre' : ''} ${b.clase === 'titulo' ? 'cab-b' : ''}`} onDragOver={(e) => { if (lleva.current) { e.preventDefault(); if (sobre !== b.id) ponSobre(b.id); } }} onDrop={(e) => { e.preventDefault(); mueve(l.findIndex((x) => x.id === lleva.current), i); ponSobre(''); lleva.current = ''; }}>

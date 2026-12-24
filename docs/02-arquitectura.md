@@ -159,11 +159,12 @@ No se registra la ubicación de los técnicos salvo que lo pidas.
 
 | Qué | Cómo |
 |---|---|
-| Base de datos | Copia diaria propia, cifrada y guardada en Netlify, fuera de Google. Se conservan 14 semanas. Las copias automáticas de Google son de pago |
-| Copia aparte | Archivo semanal que descargas desde la app y guardas donde quieras |
+| Base de datos | Copia diaria propia a las 02:45, cifrada y guardada en Netlify, fuera de Google. Los domingos va entera; el resto de días, el historial solo lleva lo nuevo. Se conservan 14 semanales y 14 diarias. Las copias automáticas de Google son de pago |
+| Comprobación | Cada copia se vuelve a leer al terminar. Si no se abre o le falta algo, no cuenta como hecha |
+| Copia aparte | Archivo que descargas desde Ajustes y guardas donde quieras, uno a la semana. Se abre sin la app. No lleva claves ni fotos |
 | Fotos y documentos | Nada se borra de verdad: se da de baja y se puede recuperar |
-| Vigilancia | Si a las 26 horas no hay copia nueva y correcta, aviso y mensaje en la app |
-| Restauración | Ensayo mensual en el emulador, con recuento |
+| Vigilancia | Si a las 26 horas no hay copia nueva y correcta, mensaje en Inicio a quien da permisos |
+| Restauración | `node herramientas/restaura.ts` la carga en el emulador y cuenta lo que llega. Conviene hacerlo una vez al mes |
 
 Nunca van a git. La copia de Incidencias llevaba parada desde el 12 de agosto sin que nadie lo supiera: por eso se vigila que exista la copia, y no solo que no haya habido un error.
 

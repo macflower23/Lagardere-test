@@ -14,8 +14,8 @@ export interface Almacen {
 }
 const zip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b, viejo = (b: Uint8Array) => b[0] === 0xd0 && b[1] === 0xcf, texto = (b: Uint8Array) => !b.includes(0);
 export const TIPOS: Record<string, { max: number; vale: (b: Uint8Array) => boolean }> = {
-  ...Object.fromEntries((['xlsx', 'ods', 'docx', 'odt', 'zip'] as const).map((k) => [TIPO_DE[k]!, { max: 20e6, vale: zip }])),
-  ...Object.fromEntries((['xls', 'doc'] as const).map((k) => [TIPO_DE[k]!, { max: 20e6, vale: viejo }])),
+  ...Object.fromEntries((['xlsx', 'ods', 'docx', 'odt', 'pptx', 'odp', 'zip'] as const).map((k) => [TIPO_DE[k]!, { max: 20e6, vale: zip }])),
+  ...Object.fromEntries((['xls', 'doc', 'ppt'] as const).map((k) => [TIPO_DE[k]!, { max: 20e6, vale: viejo }])),
   ...Object.fromEntries((['csv', 'txt'] as const).map((k) => [TIPO_DE[k]!, { max: 5e6, vale: texto }])),
   'image/jpeg': { max: 8e6, vale: (b) => b[0] === 0xff && b[1] === 0xd8 },
   'image/png': { max: 8e6, vale: (b) => b[0] === 0x89 && b[1] === 0x50 },

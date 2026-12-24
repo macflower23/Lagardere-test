@@ -14,7 +14,8 @@
     "tipos": "tsc --noEmit",
     "compilar": "tsc --noEmit && vite build",
     "pruebas": "vitest run --project unidad",
-    "pruebas:servidor": "vitest run --project servidor"
+    "pruebas:servidor": "vitest run --project servidor",
+    "pruebas:navegador": "node pruebas/navegador/todo.cjs"
   },
   "dependencies": {
     "fflate": "^0.8.4",

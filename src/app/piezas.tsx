@@ -113,11 +113,12 @@ export function useMudanza(dep: unknown) {
 }
 
 /* ---------- Hoja que sube desde abajo (o entra por la derecha en ordenador) ---------- */
-export function Hoja({ t, sub, cierra, children, pie, nombre }: { t: string; sub?: ReactNode; cierra: () => void; children: ReactNode; pie?: ReactNode; nombre?: string }) {
-  const yo = useRef<HTMLElement>(null), velo = useRef<HTMLDivElement>(null), y0 = useRef<number | null>(null), dy = useRef(0), yendo = useRef(false);
+export function Hoja({ t, sub, cierra, children, pie, nombre, sucia = false }: { t: string; sub?: ReactNode; cierra: () => void; children: ReactNode; pie?: ReactNode; nombre?: string; /** Hay algo escrito sin guardar */ sucia?: boolean }) {
+  const yo = useRef<HTMLElement>(null), velo = useRef<HTMLDivElement>(null), y0 = useRef<number | null>(null), dy = useRef(0), yendo = useRef(false), [sal, ponSal] = useState(false);
   const fuera = () => (matchMedia('(min-width:900px)').matches && !!yo.current?.closest('.pc') ? 'translateX(100%)' : 'translateY(100%)');
-  const vete = () => {
+  const vete = (ya?: unknown) => {
     if (yendo.current) return;
+    if (sucia && !sinPreguntar && ya !== true) { mueve(yo.current, [{ transform: yo.current!.style.transform || 'none' }, { transform: 'none' }]); yo.current!.style.transform = ''; return ponSal(true); }
     yendo.current = true;
     mueve(velo.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' });
     const a = mueve(yo.current, [{ transform: yo.current!.style.transform || 'none' }, { transform: fuera() }], { duration: 240, fill: 'forwards' });
@@ -156,9 +157,14 @@ export function Hoja({ t, sub, cierra, children, pie, nombre }: { t: string; sub
         <header {...arrastra}><div><h1>{t}</h1>{sub && <p>{sub}</p>}</div><button className="red" onClick={vete} aria-label="Cerrar"><Ic n="x" /></button></header>
         <div className="cuerpo">{children}</div>
         {pie && <footer>{pie}</footer>}
-      </section></>
+      </section>
+      {sal && <Pregunta t="¿Salir sin guardar?" texto="Lo que has escrito se perderá." b="Salir" haz={() => vete(true)} cierra={() => ponSal(false)} />}</>
   );
 }
+
+let sinPreguntar = false;
+/** Cierra la hoja de delante después de guardar: ahí ya no hay nada que perder. */
+export const cierraHoja = () => { sinPreguntar = true; document.querySelector<HTMLElement>('.ficha .red')?.click(); sinPreguntar = false; };
 
 /* ---------- Pregunta breve: motivo o confirmación ---------- */
 export function Pregunta({ t, texto, b, motivo, haz, cierra }: { t: string; texto?: string; b: string; motivo?: string; haz: (motivo: string) => unknown; cierra: () => void }) {

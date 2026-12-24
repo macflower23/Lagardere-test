@@ -3,10 +3,11 @@ import type { Albaran } from './albaranes.ts';
 import { EMPRESA, type Certificacion, type Empresa } from './certificacion.ts';
 import { eur, numero } from './dinero.ts';
 import { diaDe, enCorto, enLargo, horaDe, nombreMes } from './fechas.ts';
-import { comentariosDe, enRespuesta, ESTADO, fotosDe, gastosDe, visibles } from './operaciones.ts';
-import { fueraDeLimite, responde } from './fichas.ts';
+import { aperturaDe, comentariosDe, enRespuesta, ESTADO, fotosDe, gastosDe, visibles } from './operaciones.ts';
+import { celda as casilla, claveR, fueraDeLimite, responde } from './fichas.ts';
 import { resumenMaterial } from './resumen.ts';
 import { GRIS, Pliego, SUAVE, VERDE, type Celda } from './pdf.ts';
+import { MODULO } from './permisos.ts';
 import type { Trabajo } from './tipos.ts';
 
 type Emision = NonNullable<Certificacion['emision']>;
@@ -57,7 +58,7 @@ export async function pdfEvidencias(l: Trabajo[], rango: string, aeropuerto: str
   for (let i = 0; i < l.length; i += 6) F.push(...(await Promise.all(l.slice(i, i + 6).map(foto))));
   for (const [i, t] of l.entries()) {
     const im = (await Promise.all(F[i]!.slice(0, 5).map((f) => p.imagen(f.bytes, f.tipo)))).filter((x) => x !== null);
-    filas.push([t.aviso || t.numero || '', t.titulo, t.lugar, enCorto(diaDe(t.creado.en)), t.completado ? enCorto(t.completado.dia) : '', gastosDe(t).map(([, g]) => `${numero(g.cantidad)} × ${g.nombre}`).join('\n'), t.informe, { imagenes: im }]);
+    filas.push([t.aviso || t.numero || '', t.titulo, t.lugar, enCorto(aperturaDe(t)), t.completado ? enCorto(t.completado.dia) : '', gastosDe(t).map(([, g]) => `${numero(g.cantidad)} × ${g.nombre}`).join('\n'), t.informe, { imagenes: im }]);
   }
   if (filas.length) p.tabla([{ t: 'Ref.', w: 46 }, { t: 'Incidencia', w: 108 }, { t: 'Lugar', w: 74 }, { t: 'Apertura', w: 58 }, { t: 'Resolución', w: 58 }, { t: 'Material', w: 78 }, { t: 'Observaciones', w: 84 }, { t: 'Fotos', w: 270 }], filas, { t: 8, min: 62 });
   else p.parrafo('No hay incidencias completadas entre esas fechas.', { c: GRIS });
@@ -112,6 +113,15 @@ async function fichaPreventivo(p: Pliego, t: Trabajo, F: Record<string, Imagen>,
     const r = t.respuestas[b.id], lim = [b.min !== undefined && `mín. ${numero(b.min)}`, b.max !== undefined && `máx. ${numero(b.max)}`].filter(Boolean).join(', ');
     return [b.texto, `${enRespuesta(b, r) || 'Sin contestar'}${r && !r.na && fueraDeLimite(b, r.valor) ? ' (FUERA DE LÍMITE)' : ''}`, lim];
   }));
+  for (const b of visibles(t)) if (b.clase === 'tabla' && b.filas && b.columnas) {
+    if (b.texto) p.titulo(b.texto);
+    let grupo = '';
+    p.tabla([{ t: '', w: 240 }, ...b.columnas.map((c) => ({ t: c.texto, w: 280 / b.columnas!.length }))], b.filas.flatMap((f) => {
+      const cab = f.grupo && f.grupo !== grupo ? [[f.grupo.toUpperCase(), ...b.columnas!.map(() => '')]] : [];
+      grupo = f.grupo ?? '';
+      return [...cab, [[f.a, f.sub].filter(Boolean).join(' · '), ...b.columnas!.map((c) => { const v = claveR(t.respuestas[casilla(b, f.id, c.id)]), i = c.opciones?.indexOf(String(v)) ?? -1; return v === null ? '' : typeof v === 'number' ? numero(v) : c.nombres?.[i] || v; })]];
+    }));
+  }
   if (g.length) p.tabla([{ t: 'Ubicación', w: 300 }, { t: 'Material', w: 160 }, { t: 'Unidades', w: 70, der: true }], g.map(([, x]) => [x.lugar || 'Sin ubicación', x.nombre, numero(x.cantidad)]));
   if (t.informe) p.parrafo(`Observaciones: ${t.informe}`);
   const nombres = Object.fromEntries(t.bloques.map((b) => [b.id, b.texto])), im: { im: NonNullable<Awaited<ReturnType<Pliego['imagen']>>>; pie: string }[] = [];
@@ -122,7 +132,7 @@ async function fichaPreventivo(p: Pliego, t: Trabajo, F: Record<string, Imagen>,
   if (entera) for (const [, m] of comentariosDe(t)) p.parrafo(`${m.nombre}, ${enCorto(diaDe(m.en))}: ${m.texto}`, { c: GRIS });
 }
 export async function pdfPreventivo(t: Trabajo, fotos: FotosDe, m: Marcado): Promise<Uint8Array> {
-  const p = await Pliego.crea({ logo: m.logo, titulo: `Preventivo ${t.numero ?? ''}`.trim(), sub: `Aeropuerto de ${m.aeropuerto} · ${enCorto(t.previsto)}`, en: m.en });
+  const p = await Pliego.crea({ logo: m.logo, titulo: `${MODULO[t.modulo].uno} ${t.numero ?? ''}`.trim(), sub: `Aeropuerto de ${m.aeropuerto} · ${enCorto(t.previsto)}`, en: m.en });
   await fichaPreventivo(p, t, await fotos(t), true);
   return p.guarda();
 }

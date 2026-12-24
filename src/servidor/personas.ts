@@ -23,7 +23,7 @@ export async function lista(s: Sesion, d: { ap?: unknown }) {
 }
 
 /** Alta o cambio de permisos en un aeropuerto. */
-export async function guarda(s: Sesion, d: { ap?: unknown; uid?: unknown; correo?: unknown; miembro?: Miembro }) {
+export async function guarda(s: Sesion, d: { ap?: unknown; uid?: unknown; correo?: unknown; miembro?: Miembro; solicitud?: unknown }) {
   const { db, auth } = base(), ap = apVale(d.ap);
   await exige(s, ap, 'personas');
   const x = d.miembro, m: Miembro = { nombre: String(x?.nombre ?? '').trim(), perfil: x?.perfil as Miembro['perfil'], activo: true, modulos: x?.modulos ?? [], permisos: x?.permisos ?? [] };
@@ -57,6 +57,7 @@ export async function guarda(s: Sesion, d: { ap?: unknown; uid?: unknown; correo
     tx.set(db.doc(ruta.registro(ap, azar(12))), { que: antes ? 'permisos' : 'alta', sobre: uid, detalle: { antes: antes ?? null, despues: m }, por: s.uid, nombre: s.nombre, en: new Date().toISOString() });
   });
   await auth.updateUser(uid, { disabled: false, displayName: m.nombre });
+  if (/^[a-f0-9]{32}$/.test(String(d.solicitud ?? ''))) await quitaSolicitud(String(d.solicitud));
   return { uid, ...(nueva && { invitacion: await invita(uid, s.uid) }) };
 }
 export async function reinvita(s: Sesion, d: { ap?: unknown; uid?: unknown }) {
@@ -102,11 +103,15 @@ export async function solicita(d: { nombre?: unknown; correo?: unknown }) {
   const correo = d.correo.toLowerCase(), ref = db.doc(ruta.solicitud(huella(correo).slice(0, 32)));
   if (!(await ref.get()).exists && (await db.collection('solicitudes').count().get()).data().count >= 50) throw new Fallo('servicio', 'Ahora mismo no se admiten más solicitudes. Llama a la oficina');
   await ref.set({ nombre, correo, en: new Date().toISOString() });
+  await cuentaSolicitudes();
   return { hecho: true };
 }
+/** Cuántas esperan. Sin nombres ni correos: esos solo los da la lista, con permiso y código. */
+const cuentaSolicitudes = async () => { const { db } = base(); await db.doc('sistema/solicitudes').set({ n: (await db.collection('solicitudes').count().get()).data().count }); };
+const quitaSolicitud = async (id: string) => { await base().db.doc(ruta.solicitud(id)).delete(); await cuentaSolicitudes(); };
 export async function descartaSolicitud(s: Sesion, d: { ap?: unknown; id?: unknown }) {
   await exige(s, apVale(d.ap), 'personas');
   if (!/^[a-f0-9]{32}$/.test(String(d.id))) throw new Fallo('datos', 'Solicitud no válida');
-  await base().db.doc(ruta.solicitud(String(d.id))).delete();
+  await quitaSolicitud(String(d.id));
   return { hecho: true };
 }

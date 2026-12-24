@@ -154,7 +154,8 @@ export function Mapa({ zonas, por = 'estado', sel = null, marcadas, pines = [], 
   }, [W, A, v0, o]);
   const kt = 2 ** (Math.round(v.z) - Z0), cerca = v.z >= 16.2;
   const chin = pines.map((p) => aPant(p.sitio));
-  const rotulos = !nombres || pinta || dibujo ? [] : zonas.flatMap((z) => {
+  const rotulos = pinta || dibujo ? [] : zonas.flatMap((z) => {
+    if (!nombres && z.clase !== 'senal') return [];
     const q = z.etiqueta ? leeSitio(z.etiqueta)! : nombreEn(z), [x, y] = aPant(q);
     if (x < -40 || y < -20 || x > W + 40 || y > A + 20) return [];
     const u = z.clase === 'senal' ? 99 : z.clase === 'vallado' ? z.medida * 0.62 * k * 2 : Math.sqrt(z.medida) * 2.2 * k;

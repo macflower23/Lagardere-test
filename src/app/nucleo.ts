@@ -57,7 +57,7 @@ export function di(texto: string, icono: Icono = 'ok', accion?: Toast['accion'])
   clearTimeout(reloj);
   const id = Date.now() + Math.random();
   pon({ toast: { id, texto, icono, ...(accion && { accion }) } });
-  reloj = setTimeout(() => lee().toast?.id === id && pon({ toast: null }), accion ? 7000 : Math.max(2800, texto.length * 70));
+  reloj = setTimeout(() => lee().toast?.id === id && pon({ toast: null }), accion ? 7000 : Math.max(icono === 'alerta' ? 6000 : 2800, texto.length * 70));
 }
 export const callaToast = () => pon({ toast: null });
 
@@ -78,7 +78,7 @@ export const puedo = (p: Permiso, s: Estado = e) => puede(ficha(s), p);
 export const quien = (s: Estado = e): Quien => ({ uid: s.yo?.uid ?? '', nombre: ficha(s)?.nombre ?? s.yo?.nombre ?? '', miembro: ficha(s) });
 
 export interface Vista extends Trabajo { porEnviar: number; rechazados: number }
-let memo: { claves: unknown[]; v: Vista[] } = { claves: [], v: [] };
+let memo: { claves: unknown[]; v: Vista[]; bajas: Vista[] } = { claves: [], v: [], bajas: [] };
 /** Lo guardado en el servidor con lo pendiente de enviar aplicado encima. */
 export function trabajos(s: Estado = e): Vista[] {
   const claves = [s.crudos, s.envios, s.confirmados, s.fichas, s.ap];
@@ -87,12 +87,12 @@ export function trabajos(s: Estado = e): Vista[] {
   const de = (id: string) => (por[id] ??= { ops: [], n: 0, mal: 0 });
   for (const c of s.confirmados) if (c.op.ap === s.ap && (s.crudos[c.op.trabajo]?.version ?? 0) < c.version) de(c.op.trabajo).ops.push(c.op);
   for (const x of s.envios) if (x.op.ap === s.ap) { const d = de(x.op.trabajo); d.ops.push(x.op); d.n++; if (x.estado === 'rechazado') d.mal++; }
-  const v: Vista[] = [];
+  const v: Vista[] = [], bajas: Vista[] = [];
   for (const id of new Set([...Object.keys(s.crudos), ...Object.keys(por)])) {
     const p = por[id], t = p ? conPendientes(s.crudos[id] ?? null, p.ops, q) : s.crudos[id]!;
-    if (t && !t.baja) v.push({ ...t, porEnviar: p?.n ?? 0, rechazados: p?.mal ?? 0 });
+    if (t) (t.baja ? bajas : v).push({ ...t, porEnviar: p?.n ?? 0, rechazados: p?.mal ?? 0 });
   }
-  memo = { claves, v };
+  memo = { claves, v, bajas };
   return v;
 }
 let memoZ: { claves: unknown[]; v: Zona[] | null } = { claves: [], v: null };
@@ -104,6 +104,8 @@ export function zonas(s: Estado = e): Zona[] | null {
 }
 export const zona = (id: string, s: Estado = e) => zonas(s)?.find((z) => z.id === id);
 export const trabajo = (id: string, s: Estado = e) => trabajos(s).find((t) => t.id === id);
+/** Lo dado de baja no sale en ninguna lista, pero se puede ver y recuperar. */
+export const trabajoDeBaja = (id: string, s: Estado = e) => { trabajos(s); return memo.bajas.find((t) => t.id === id); };
 
 /* ---------- Escribir: todo pasa por la cola ---------- */
 let cola: Cola | null = null;
@@ -112,7 +114,7 @@ export const nuevoId = () => crypto.randomUUID();
 export async function opera<T extends TipoOp>(tipo: T, idTrabajo: string, datos: Datos[T], archivo?: Archivo): Promise<string | null> {
   const op = { id: nuevoId(), ap: e.ap, trabajo: idTrabajo, tipo, datos, momento: new Date().toISOString() } as unknown as Operacion;
   try {
-    const t = trabajo(idTrabajo) ?? null, r = aplica(t, op, quien(), op.momento);
+    const t = trabajo(idTrabajo) ?? trabajoDeBaja(idTrabajo) ?? null, r = aplica(t, op, quien(), op.momento);
     if (t && r.trabajo === t && !r.cambios.length) return op.id;
     if (!cola) throw new Error('Vuelve a entrar');
     await cola.mete(op, archivo, r.trabajo.modulo);

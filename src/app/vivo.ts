@@ -71,6 +71,18 @@ export function usePrevistos(mods: Modulo[], desde: string | null, hasta: string
   return { d, mal: v.k === clave && v.mal };
 }
 
+/** Un número exacto de incidencia, de trabajo o de aviso se busca en todo el histórico, no solo en lo cargado. */
+export function usePorNumero(q: string, mods: Modulo[]): Vista[] {
+  const s = useEstado(), k = q.trim(), clave = /^[A-Za-z]?-?\d{2,12}$/.test(k) && mods.length ? [s.ap, mods.join(), k].join('|') : '', [v, pon] = useState<{ k: string; l: Trabajo[] }>({ k: '', l: [] });
+  useEffect(() => {
+    if (!clave) return;
+    let vive = true; const r = collection(db, `aeropuertos/${s.ap}/trabajos`), num = /^\d+$/.test(k) ? k.padStart(4, '0') : k.toUpperCase();
+    const t = setTimeout(() => void Promise.all(mods.flatMap((m) => [getDocs(query(r, where('modulo', '==', m), where('numero', '==', num))), getDocs(query(r, where('modulo', '==', m), where('aviso', '==', k)))])).then((d) => vive && pon({ k: clave, l: [...new Map(d.flatMap((y) => y.docs.map((z) => [z.id, z.data() as Trabajo] as const))).values()] }), () => {}), 350);
+    return () => { vive = false; clearTimeout(t); };
+  }, [clave]);
+  return useMemo(() => (clave && v.k === clave ? v.l.map((t) => ({ ...t, porEnviar: 0, rechazados: 0 })) : []), [v, clave]);
+}
+
 export interface Subido { archivo: string; nombre: string; tipo: string }
 /** Sube un documento. Las fotos se reducen antes, como las del móvil. */
 export async function subeArchivo(dueno: string, f: File, modulo: Modulo = 'incidencias', lado?: number): Promise<Subido> {

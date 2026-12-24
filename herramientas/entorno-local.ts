@@ -4,4 +4,5 @@ export const PUERTO = process.env.VITEST ? { datos: 8180, cuentas: 9199 } : { da
 Object.assign(process.env, {
   ENTORNO: 'local', PROYECTO: 'demo-saidres', CLAVE_SERVIDOR: 'solo-para-el-emulador-local-0123456789',
   FIRESTORE_EMULATOR_HOST: `127.0.0.1:${PUERTO.datos}`, FIREBASE_AUTH_EMULATOR_HOST: `127.0.0.1:${PUERTO.cuentas}`, GCLOUD_PROJECT: 'demo-saidres',
+  ...(process.env.VITEST && { COPIAS_LOCAL: '.local/copias-pruebas' }),
 });

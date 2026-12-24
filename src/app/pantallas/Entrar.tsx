@@ -2,11 +2,12 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Ic, type Icono } from '../iconos.tsx';
 import { aceptaInvitacion, di, entraConCorreo, entraConPin, movil, recuerdaClave } from '../nucleo.ts';
 import { pide } from '../api.ts';
+import { ENTORNO } from '../firebase.ts';
 import { Campo, Logo, Vacio } from '../piezas.tsx';
 import { useRuta, ve } from '../ruta.ts';
 
 const Marco = ({ t, sub, children }: { t: string; sub?: string; children: ReactNode }) => (
-  <main className="acceso"><div className="tar"><Logo /><h1>{t}</h1>{sub && <p className="sub">{sub}</p>}{children}</div></main>
+  <main className="acceso"><div className="tar"><Logo />{ENTORNO !== 'produccion' && <b className="test">TEST</b>}<h1>{t}</h1>{sub && <p className="sub">{sub}</p>}{children}</div></main>
 );
 /** Ejecuta un envío mostrando espera y error. */
 function useEnvio() {

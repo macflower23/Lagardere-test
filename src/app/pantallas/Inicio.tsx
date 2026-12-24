@@ -1,6 +1,6 @@
 // Qué requiere atención hoy en cada aeropuerto. Cada línea lleva a su lista, ya filtrada.
 import { enCorto, mesDe, nombreMes, type Dia } from '../../comun/fechas.ts';
-import { mesMas, type Certificacion } from '../../comun/certificacion.ts';
+import { mesDeCobro, mesMas, type Certificacion } from '../../comun/certificacion.ts';
 import { estaAtrasado, estaFuera } from '../../comun/operaciones.ts';
 import { puede } from '../../comun/permisos.ts';
 import { situa } from '../../comun/vegetacion.ts';
@@ -8,7 +8,11 @@ import { Ic, Tile, type Icono } from '../iconos.tsx';
 import { lee, ponAp, useEstado, type Vista } from '../nucleo.ts';
 import { Est, situacion } from '../piezas.tsx';
 import { abre, ve } from '../ruta.ts';
-import { useDe, useDoc } from '../vivo.ts';
+import { where } from 'firebase/firestore';
+import type { Importe } from '../../comun/importes.ts';
+import { copiaVieja, type Trabajo } from '../../comun/tipos.ts';
+import { useDe, useDoc, useLista } from '../vivo.ts';
+import { useCopias } from './Copias.tsx';
 import { Barra } from './Oficina.tsx';
 
 /** Las razones de la portada. Trabajos usa las mismas: el número y la lista siempre coinciden. */
@@ -24,14 +28,29 @@ export type Razon = keyof typeof RAZON;
 let pedido: string | null = null;
 /** Lo que se ha tocado en la portada. Se usa una vez. */
 export const tomaPedido = () => { const x = pedido; pedido = null; return x; };
-const lleva = (ap: string, pantalla: string, que: string | null = null) => { pedido = que; if (ap !== lee().ap) ponAp(ap); ve(pantalla); };
+const lleva = (ap: string, pantalla: string, que: string | null | undefined = null) => { pedido = que ?? null; if (ap !== lee().ap) ponAp(ap); ve(pantalla); };
 
 const Linea = ({ i, t, n, c, haz }: { i: Icono; t: string; n: number | string; c: string; haz: () => void }) => (
   <button className={`tar lin-i ${n ? `b-${c}` : 'cero'}`} disabled={!n} onClick={haz}><Tile n={i} c="p" /><span>{t}</span>{n ? <b>{n}</b> : <Ic n="ok" />}{n ? <Ic n="der" /> : <i />}</button>
 );
+/** Meses ya pasados sin certificar. Mira todo lo que queda por cobrar, no solo el mes anterior: lo olvidado no se cobra. */
+function useSinEmitir(ap: string, si: boolean): string[] | null {
+  const s = useEstado(), R = `aeropuertos/${ap}`, act = mesDe(s.hoy), certs = useLista<Certificacion>(si ? `certs-${ap}` : null, `${R}/certificaciones`).d, ts = useLista<Trabajo>(si ? `cobrar-${ap}` : null, `${R}/trabajos`, where('modulo', '==', 'incidencias'), where('porCobrar', '==', true)).d, im = useLista<Importe>(si ? `impv-${ap}` : null, `${R}/importes`, where('vivo', '==', true)).d;
+  if (!certs || !ts || !im) return null;
+  const em = new Set(certs.filter((c) => c.estado === 'emitida').map((c) => c.id)), por = new Map(im.map((i) => [i.id, i]));
+  return [...new Set([mesMas(act, -1), ...certs.map((c) => c.id), ...ts.map((t) => mesDeCobro(t, por.get(t.id), em) ?? act)])].filter((m) => m < act && !em.has(m)).sort();
+}
+/** Lo que hay que mirar de la propia app: una copia que no se ha hecho o alguien que pide acceso. */
+function DeLaApp() {
+  const s = useEstado(), si = s.yo!.aeropuertos.find((a) => puede(s.fichas[a] ?? null, 'personas')), c = useCopias(!!si), n = usePiden(!!si);
+  if (!si) return null;
+  const mal = c !== undefined && (copiaVieja(c, Date.now()) || c!.mal > c!.en);
+  return <>{mal && <button className="aviso rojo" onClick={() => ve('ajustes')}><Ic n="alerta" />{c?.en ? 'La copia de seguridad no se está haciendo. Ver' : 'Todavía no hay copia de seguridad. Ver'}</button>}{n > 0 && <button className="aviso ambar" onClick={() => lleva(si, 'personas')}><Ic n="correo" />{n === 1 ? 'Una persona pide acceso. Ver' : `${n} personas piden acceso. Ver`}</button>}</>;
+}
+export const usePiden = (si: boolean) => useDoc<{ n: number }>(si ? 'sistema/solicitudes' : null).d?.n ?? 0;
 function DeUno({ ap }: { ap: string }) {
   const s = useEstado(), m = s.fichas[ap] ?? null, { T, Z, cfg, carga } = useDe(ap), inc = !!m?.modulos.includes('incidencias'), veg = !!m?.modulos.includes('vegetacion'), dinero = inc && puede(m, 'importes');
-  const mes = mesMas(mesDe(s.hoy), -1), cert = useDoc<Certificacion>(dinero ? `aeropuertos/${ap}/certificaciones/${mes}` : null), nombre = s.aeropuertos[ap]?.nombre ?? ap;
+  const meses = useSinEmitir(ap, dinero), nombre = s.aeropuertos[ap]?.nombre ?? ap;
   const cab = (n: string) => <div className="sec"><Tile n="lugar" /><h2>{nombre} {ap}</h2><b>{n}</b></div>;
   if (carga === 'cargando') return <section className="apt de-uno" aria-label={nombre}>{cab('')}<div className="lineas esq" role="status" aria-label="Cargando">{Array.from({ length: 7 }, (_, i) => <div className="tar" key={i} style={{ height: 64 }} />)}</div></section>;
   const R = (['extra', 'tarde', 'fuera', 'nadie', 'material', 'aprobar'] as Razon[]).filter((k) => (k === 'extra' ? veg : k === 'fuera' ? !!m?.modulos.includes('preventivos') : k === 'aprobar' ? inc : true));
@@ -44,7 +63,7 @@ function DeUno({ ap }: { ap: string }) {
       {carga === 'error' && <p className="aviso ambar"><Ic n="sinred" />Puede no estar al día</p>}
       <div className="lineas"><div className="tar lin-i hoy-i"><Tile n="hora" c="p" /><span>Hecho hoy</span><i className="via" role="img" aria-label={`${hechos} de ${total} hechos`}><i style={{ width: `${total ? (hechos / total) * 100 : 0}%` }} /></i><b>{total ? `${Math.round((hechos / total) * 100)} %` : 'Nada'}</b></div>
         {R.map((k) => <Linea key={k} i={RAZON[k].i} t={RAZON[k].t} n={cuenta(k)} c={RAZON[k].c} haz={() => lleva(ap, 'trabajos', k)} />)}
-        {dinero && cert.d !== undefined && <Linea i="sello" t={`Certificación de ${nombreMes(mes).split(' ')[0]!.toLowerCase()}`} n={cert.d?.estado === 'emitida' ? 0 : 'Sin emitir'} c="ambar" haz={() => lleva(ap, 'certificacion')} />}
+        {meses && <Linea i="sello" t={meses.length > 1 ? 'Certificaciones sin emitir' : `Certificación de ${nombreMes(meses[0] ?? mesMas(mesDe(s.hoy), -1)).split(' ')[0]!.toLowerCase()}`} n={meses.length > 1 ? meses.length : meses.length ? 'Sin emitir' : 0} c="ambar" haz={() => lleva(ap, 'certificacion', meses[0])} />}
         {veg && <><Linea i="regla" t="Zonas sobre el límite" n={nivel('limite')} c="rojo" haz={() => lleva(ap, 'revisiones', 'limite')} /><Linea i="verde" t="Zonas que tocan ya" n={nivel('toca')} c="ambar" haz={() => lleva(ap, 'revisiones', 'toca')} /></>}</div>
       <div className="lineas pri"><h3 className="rot">Lo primero</h3>{U.map((t) => <button className={`tar lin-i tr-i b-${situacion(t, s.hoy, true)[1]}`} key={t.id} onClick={() => { if (ap !== s.ap) ponAp(ap); abre(t.id); }}><span><strong>{t.titulo}</strong><small>{[t.lugar || 'Sin lugar', Object.values(t.tecnicos).join(', ') || 'Sin asignar'].join(' · ')}</small></span><time>{enCorto(t.previsto).slice(0, 5)}</time><Est s={situacion(t, s.hoy, true)} /></button>)}
         {!U.length && <p className="tar nada"><Ic n="ok" /> Nada urgente</p>}</div>
@@ -53,7 +72,7 @@ function DeUno({ ap }: { ap: string }) {
 }
 export function Inicio() {
   const s = useEstado(), l = s.yo!.aeropuertos.filter((a) => s.fichas[a]?.activo);
-  return <main><Barra t="Inicio" /><div className="lienzo"><div className={`inicio ${l.length < 2 ? 'solo' : ''}`}>{l.map((a) => <DeUno key={a} ap={a} />)}</div></div></main>;
+  return <main><Barra t="Inicio" /><div className="lienzo"><DeLaApp /><div className={`inicio ${l.length < 2 ? 'solo' : ''}`}>{l.map((a) => <DeUno key={a} ap={a} />)}</div></div></main>;
 }
 /** En el móvil de quien trabaja en varios aeropuertos: lo que tiene hoy en los otros. */
 export function EnOtros() {

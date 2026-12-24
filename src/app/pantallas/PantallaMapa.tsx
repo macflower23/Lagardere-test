@@ -30,7 +30,7 @@ export function PantallaMapa({ oficina = false, lista = false }: { oficina?: boo
   const cerca = (k: string, q: { lat: number; lng: number }, m = 0.0014) => ponCentro({ k, puntos: [q.lat - m, q.lng - m, q.lat + m, q.lng + m] });
   useEffect(() => { if (yo.v && centro?.k !== 'yo') cerca('yo', yo.v.sitio); }, [!!yo.v]);
   // Se llega desde una ficha: con esa zona o ese punto en el centro.
-  useEffect(() => { const q = sessionStorage.getItem('plano'); if (!q || !Z) return; sessionStorage.removeItem('plano'); const z = Z.find((x) => x.id === q), p = leeSitio(q); if (z) { ponSel(z.id); if (z.puntos.length > 2) ponCentro({ k: z.id, puntos: z.puntos }); else cerca(z.id, { lat: z.puntos[0]!, lng: z.puntos[1]! }); } else if (p) cerca(q, p); }, [!!Z]);
+  useEffect(() => { const q = sessionStorage.getItem('plano'); if (!q || !Z || lista) return; sessionStorage.removeItem('plano'); const z = Z.find((x) => x.id === q), p = leeSitio(q); if (z) { ponSel(z.id); if (z.puntos.length > 2) ponCentro({ k: z.id, puntos: z.puntos }); else cerca(z.id, { lat: z.puntos[0]!, lng: z.puntos[1]! }); } else if (p) cerca(q, p); }, [!!Z, lista]);
   const T = trabajos(s), puestos = useMemo(() => new Map(T.filter((t) => t.zonaId && t.previsto === dia && (t.labor === 'desbroce' || t.labor === 'corte') && t.estado !== 'noaplica').map((t) => [t.zonaId!, t])), [T, dia]), marcadas = useMemo(() => new Set(puestos.keys()), [puestos]);
   if (!Z) return oficina ? <HuecoPc /> : <div className="rollo"><p className="nadie" role="status">Cargando el plano</p></div>;
   const modo = !oficina && <div className="cab-m"><Seg nombre="Vista" v={lista ? 'l' : 'p'} pon={(v) => ve(v === 'l' ? 'revisa' : 'plano')} ops={[['p', 'Plano'], ['l', 'Revisiones']]} /></div>;

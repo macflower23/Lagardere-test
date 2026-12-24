@@ -12,3 +12,4 @@ backup*
 *.ods
 *serviceAccount*.json
 *-credenciales.json
+pruebas/navegador/capturas/

@@ -12,6 +12,8 @@ service cloud.firestore {
       }
     }
 
+    match /sistema/{id} { allow get: if dentro(); }
+
     match /aeropuertos/{ap} {
       function ficha() { return get(/databases/$(db)/documents/aeropuertos/$(ap)/miembros/$(request.auth.uid)).data; }
       function miembro() { return dentro() && ficha().activo == true; }

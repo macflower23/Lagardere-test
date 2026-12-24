@@ -7,9 +7,9 @@ import { refDe } from '../../comun/certificacion.ts';
 import { direccion } from '../fotos.ts';
 import { Ic, Tile } from '../iconos.tsx';
 import { di, nuevoId, puedo, trabajos, useEstado } from '../nucleo.ts';
-import { Apt, Campo, Formulario, Hoja, HuecoPc, llano, Pil, Pregunta, Sugiere, Vacio } from '../piezas.tsx';
+import { Apt, Campo, cierraHoja, Formulario, Hoja, HuecoPc, llano, Pil, Pregunta, Sugiere, Vacio } from '../piezas.tsx';
 import { abre } from '../ruta.ts';
-import { manda, mandaYa, subeArchivo, useDoc, useLista } from '../vivo.ts';
+import { manda, mandaYa, subeArchivo, useDoc, useLista, usePorNumero } from '../vivo.ts';
 import { Adjuntos, baja } from './Documento.tsx';
 import { enCaja } from './Economia.tsx';
 import { Barra, Buscador, Chip, Cuenta } from './Oficina.tsx';
@@ -29,7 +29,7 @@ function EditaAlbaran({ a, cierra }: { a: Albaran | null; cierra: () => void }) 
     ponVa(false);
     if (m) { ponMal(m); return false; }
     pon({});
-    if (!sigue) document.querySelector<HTMLElement>('.ficha .red')?.click();
+    if (!sigue) cierraHoja();
     return true;
   };
   const sube = async (f: File[]) => {
@@ -37,18 +37,18 @@ function EditaAlbaran({ a, cierra }: { a: Albaran | null; cierra: () => void }) 
     if (!a && !(await guarda({}, true))) return;
     for (const x of f) try { const r = await subeArchivo(id, x); await mandaYa('albaran/adjunto', { id, adjunto: nuevoId(), ...r }); } catch (e) { di((e as Error).message, 'alerta'); }
   };
-  const T = trabajos(s).filter((t) => t.modulo === 'incidencias' && !v.trabajos[t.id]);
+  const viejas = usePorNumero(q, ['incidencias']), T = [...new Map([...viejas, ...trabajos(s)].map((t) => [t.id, t])).values()].filter((t) => t.modulo === 'incidencias' && !t.baja && !v.trabajos[t.id]), solo = !puedo('planificar', s);
   return (
-    <><Hoja t={a ? a.codigo : 'Nuevo albarán'} sub={a?.titulo} cierra={cierra} pie={<button className="b1" disabled={va} onClick={() => void guarda()}><Ic n="ok" />Guardar</button>}>
-      <Apt i="albaran" t="Albarán"><Campo t="Título">{(k) => <input id={k} value={v.titulo} maxLength={160} autoComplete="off" onChange={(e) => cambia({ titulo: e.target.value })} />}</Campo>
+    <><Hoja t={a ? a.codigo : 'Nuevo albarán'} sub={a?.titulo} cierra={cierra} sucia={Object.keys(d).length > 0} pie={solo ? undefined : <button className="b1" disabled={va} onClick={() => void guarda()}><Ic n="ok" />Guardar</button>}>
+      <fieldset disabled={solo}><Apt i="albaran" t="Albarán"><Campo t="Título">{(k) => <input id={k} value={v.titulo} maxLength={160} autoComplete="off" onChange={(e) => cambia({ titulo: e.target.value })} />}</Campo>
         <div className="dos"><Campo t="Fecha">{(k) => <input id={k} type="date" required value={v.fecha} onChange={(e) => e.target.value && cambia({ fecha: e.target.value })} />}</Campo><Campo t="Número">{(k) => <input id={k} value={v.numero} maxLength={40} autoComplete="off" onChange={(e) => cambia({ numero: e.target.value })} />}</Campo></div>
         <Campo t="Proveedor">{(k) => <input id={k} value={v.proveedor} maxLength={120} autoComplete="off" onChange={(e) => cambia({ proveedor: e.target.value })} />}</Campo>
         {ve && <Campo t="Importe sin IVA">{(k) => <span className="unid"><input id={k} inputMode="decimal" autoComplete="off" value={v.importe} onChange={(e) => cambia({ importe: e.target.value })} /><b>€</b></span>}</Campo>}
-        {mal && <p className="mal" role="alert">{mal}</p>}</Apt>
-      <Apt i="clip" t="Archivos"><Adjuntos varios que="Añadir archivos" l={a ? adjuntosDe(a).map(([k, x]) => ({ id: k, archivo: x.archivo, nombre: x.nombre, tipo: x.tipo, pie: x.nombre ? `Añadido por ${s.equipo.find((p) => p.uid === x.por)?.nombre ?? 'la oficina'}` : '' })) : []} dueno={id} de="albaran" sube={sube} quita={(k) => void mandaYa('albaran/adjunto', { id, adjunto: k, quitar: true }, 'Archivo quitado')} /></Apt>
-      <Apt i="lista" t="Incidencias">{Object.keys(v.trabajos).length > 0 && <ul className="gastos">{Object.entries(v.trabajos).map(([k, t]) => <li key={k}><button className="enl" onClick={() => abre(k)}><b>{t.numero}</b><span>{t.titulo}</span></button><button aria-label={`Quitar ${t.titulo}`} onClick={() => { const { [k]: _, ...r } = v.trabajos; cambia({ trabajos: r }); }}><Ic n="x" /></button></li>)}</ul>}
-        <Sugiere t="Añadir incidencia" v={q} pon={ponQ} busca={(x) => T.filter((t) => llano(`${t.numero} ${t.aviso} ${t.titulo} ${t.lugar}`).includes(llano(x.trim())))} texto={(t) => <><b>{t.numero}</b> {t.titulo}</>} elige={(t) => { cambia({ trabajos: { ...v.trabajos, [t.id]: { numero: refDe(t), titulo: t.titulo } } }); ponQ(''); }} /></Apt>
-      {a && <div className="gestion"><button className="b2" onClick={() => ponQuita(true)}><Ic n="borrar" />Dar de baja</button></div>}
+        {mal && <p className="mal" role="alert">{mal}</p>}</Apt></fieldset>
+      <Apt i="clip" t="Archivos"><Adjuntos varios que="Añadir archivos" l={a ? adjuntosDe(a).map(([k, x]) => ({ id: k, archivo: x.archivo, nombre: x.nombre, tipo: x.tipo, pie: x.nombre ? `Añadido por ${s.equipo.find((p) => p.uid === x.por)?.nombre ?? 'la oficina'}` : '' })) : []} dueno={id} de="albaran" {...(!solo && { sube, quita: (k: string) => void mandaYa('albaran/adjunto', { id, adjunto: k, quitar: true }, 'Archivo quitado') })} /></Apt>
+      <Apt i="lista" t="Incidencias">{Object.keys(v.trabajos).length > 0 && <ul className="gastos">{Object.entries(v.trabajos).map(([k, t]) => <li key={k}><button className="enl" onClick={() => abre(k)}><b>{t.numero}</b><span>{t.titulo}</span></button><button disabled={solo} aria-label={`Quitar ${t.titulo}`} onClick={() => { const { [k]: _, ...r } = v.trabajos; cambia({ trabajos: r }); }}><Ic n="x" /></button></li>)}</ul>}
+        {!solo && <Sugiere t="Añadir incidencia por nombre o número" v={q} pon={ponQ} busca={(x) => T.filter((t) => llano(`${t.numero} ${t.aviso} ${t.titulo} ${t.lugar}`).includes(llano(x.trim())))} texto={(t) => <><b>{t.numero}</b> {t.titulo}</>} elige={(t) => { cambia({ trabajos: { ...v.trabajos, [t.id]: { numero: refDe(t), titulo: t.titulo } } }); ponQ(''); }} />}</Apt>
+      {a && !solo && <div className="gestion"><button className="b2" onClick={() => ponQuita(true)}><Ic n="borrar" />Dar de baja</button></div>}
     </Hoja>
       {quita && <Pregunta t={`¿Dar de baja ${a!.codigo}?`} texto="Deja de verse en la lista. Se puede recuperar." b="Dar de baja" haz={async () => { if (await mandaYa('albaran/baja', { id })) { di('Albarán dado de baja', 'borrar', { nombre: 'Deshacer', haz: () => void mandaYa('albaran/baja', { id, recuperar: true }) }); cierra(); } }} cierra={() => ponQuita(false)} />}</>
   );
@@ -75,7 +75,7 @@ export function Albaranes() {
     } catch (e) { return (e as Error).message; } finally { haciendo.current = false; }
   };
   return (
-    <main><Barra t="Albaranes"><Buscador v={q} pon={ponQ} que="Buscar por título, proveedor, número o incidencia" /><button className="b2" onClick={() => ponInf(true)}><Ic n="bajar" />Informe</button><button className="b1" onClick={() => ponEd('')}><Ic n="mas" />Nuevo albarán</button></Barra>
+    <main><Barra t="Albaranes"><Buscador v={q} pon={ponQ} que="Buscar por título, proveedor, número o incidencia" /><button className="b2" onClick={() => ponInf(true)}><Ic n="bajar" />Informe</button>{puedo('planificar', s) && <button className="b1" onClick={() => ponEd('')}><Ic n="mas" />Nuevo albarán</button>}</Barra>
       <div className="lienzo">{mal ? <Vacio i="sinred" t="No se han podido cargar">Comprueba la conexión. No significa que no haya ninguno.</Vacio> : !d ? <HuecoPc /> : <div className="gente suelta">
         {V.map((a) => { const v = im?.find((x) => x.id === a.id)?.importe; return <button key={a.id} className="tar it b-verde" onClick={() => ponEd(a.id)}><Tile n="albaran" c="p" /><span className="l1"><b className="num">{a.codigo.replace('ALB-', 'A-')}</b><strong>{a.titulo || 'Sin título'}</strong></span><Pil c={adjuntosDe(a).length ? 'verde' : 'ambar'}>{adjuntosDe(a).length ? 'Con archivo' : 'Sin archivo'}</Pil>
           <span className="l2"><Chip i="plan">{enCorto(a.fecha)}</Chip><Chip i="caja">{a.proveedor || 'Sin proveedor'}</Chip></span><span className="l3"><Cuenta i="clip" n={adjuntosDe(a).length} t="archivos" /><Cuenta i="lista" n={Object.keys(a.trabajos).length} t="incidencias" /><time>{v != null ? eur(v) : ''}</time></span></button>; })}

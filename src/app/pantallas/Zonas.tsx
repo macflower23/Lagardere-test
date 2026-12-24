@@ -22,13 +22,16 @@ export const PilN = ({ z }: { z: Zona }) => { const s = useEstado(), n = situa(z
 /** Crea el trabajo de esa zona o sigue con el que ya había para hoy o antes. */
 /** Abiertos para apuntar algo ahora. Si se cierran sin marcar nada, no dejan rastro en la lista de pendientes. */
 const deprisa = new Set<string>();
+const vacio = (t: Vista) => t.estado === 'previsto' && !t.pasada && !t.informe && !t.horaInicio && !Object.keys(t.fotos).length && !comentariosDe(t).length;
+/** Otra persona lo acaba de abrir y aún no ha marcado nada: si lo cierra así, se quita. No se comparte con ella. */
+const deOtra = (t: Vista, uid: string) => t.creado.por !== uid && !t.serie && !Object.keys(t.tecnicos).length && vacio(t) && Date.now() - Date.parse(t.creado.en) < 15 * 60_000;
 export async function sueltaVacio(id: string) {
   if (!deprisa.delete(id)) return;
   const t = trabajos(lee()).find((x) => x.id === id);
-  if (t && t.abierto && t.estado === 'previsto' && !t.pasada && !t.informe && !t.horaInicio && !Object.keys(t.fotos).length && !comentariosDe(t).length) await opera('baja', id, { motivo: 'Cerrado sin marcar nada' });
+  if (t && t.abierto && vacio(t)) await opera('baja', id, { motivo: 'Cerrado sin marcar nada' });
 }
 export async function empieza(z: Zona, labor: Labor, dia?: Dia, otro = false): Promise<string | null> {
-  const s = lee(), ya = !otro && trabajos(s).filter((t) => t.zonaId === z.id && t.labor === labor && t.abierto && (dia ? t.previsto === dia : t.previsto <= s.hoy)).sort((a, b) => b.previsto.localeCompare(a.previsto))[0];
+  const s = lee(), ya = !otro && trabajos(s).filter((t) => t.zonaId === z.id && t.labor === labor && t.abierto && !deOtra(t, s.yo!.uid) && (dia ? t.previsto === dia : t.previsto <= s.hoy)).sort((a, b) => b.previsto.localeCompare(a.previsto))[0];
   if (ya) return ya.id;
   const id = nuevoId();
   if (!dia) deprisa.add(id);

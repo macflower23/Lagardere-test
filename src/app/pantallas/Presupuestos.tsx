@@ -4,13 +4,14 @@ import { eur } from '../../comun/dinero.ts';
 import { diaDe, enCorto } from '../../comun/fechas.ts';
 import { documentosDe, PASO, pasoDe, type Importe } from '../../comun/importes.ts';
 import { Ic, Tile } from '../iconos.tsx';
-import { trabajo, trae, useEstado } from '../nucleo.ts';
+import { trabajo, trae, useEstado, type Vista } from '../nucleo.ts';
 import { Hoja, HuecoPc, Kpis, llano, oficio, Pil, Vacio } from '../piezas.tsx';
 import { abre } from '../ruta.ts';
 import { useLista } from '../vivo.ts';
 import { Economia } from './Economia.tsx';
 import { Barra, Buscador, Chip, Cuenta, useEncuadre, usaTeclas } from './Oficina.tsx';
 
+const busca = (t: Vista | undefined) => (t ? [t.lugar, t.aviso, ...Object.values(t.tecnicos)].join(' ') : '');
 type F = 'todos' | 'preparar' | 'aprobar' | 'interno' | 'aena' | 'rechazado';
 const grupo = (i: Importe): F => { const p = pasoDe(i); return p === 'oferta' || p === 'propio' ? 'preparar' : (p as F); };
 const PESO: Record<F, number> = { aprobar: 0, rechazado: 1, preparar: 2, interno: 3, aena: 4, todos: 9 };
@@ -18,7 +19,7 @@ const PESO: Record<F, number> = { aprobar: 0, rechazado: 1, preparar: 2, interno
 export function Presupuestos() {
   const s = useEstado(), { d, mal } = useLista<Importe>(`imp-${s.ap}`, `aeropuertos/${s.ap}/importes`, where('vivo', '==', true), orderBy('numero')), [f, ponF] = useState<F>('todos'), [q, ponQ] = useState(''), [sel, ponSel] = useState(''), [hoja, ponHoja] = useState(false), [lista, ponLista] = useEncuadre(), det = useRef<HTMLDivElement>(null);
   const T = useMemo(() => (d ?? []).filter((i) => i.presupuesto), [d]), n = (k: F) => T.filter((i) => grupo(i) === k).length;
-  const V = T.filter((i) => (f === 'todos' || grupo(i) === f) && llano(`${i.numero} ${i.titulo} ${trabajo(i.id, s)?.lugar ?? ''}`).includes(llano(q.trim()))).sort((a, b) => PESO[grupo(a)] - PESO[grupo(b)] || b.numero.localeCompare(a.numero, 'es', { numeric: true }));
+  const V = T.filter((i) => (f === 'todos' || grupo(i) === f) && llano(`${i.numero} ${i.titulo} ${busca(trabajo(i.id, s))}`).includes(llano(q.trim()))).sort((a, b) => PESO[grupo(a)] - PESO[grupo(b)] || b.numero.localeCompare(a.numero, 'es', { numeric: true }));
   const x = V.find((i) => i.id === sel) ?? V[0], t = x && trabajo(x.id, s);
   useEffect(() => { for (const i of V.slice(0, 60)) if (!trabajo(i.id)) trae(i.id); }, [d]);
   useEffect(() => { det.current?.scrollTo(0, 0); }, [x?.id]);

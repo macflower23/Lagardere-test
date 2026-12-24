@@ -41,10 +41,10 @@ export class Cola {
   private fallos = 0;
   private uid: string;
   private enviar: Enviar;
-  private avisa: () => void;
+  private avisa: () => unknown;
   private confirma: (e: Envio, c: Confirmacion) => void;
 
-  constructor(uid: string, enviar: Enviar, avisa: () => void = () => {}, confirma: (e: Envio, c: Confirmacion) => void = () => {}, nombre = 'saidres-cola') {
+  constructor(uid: string, enviar: Enviar, avisa: () => unknown = () => {}, confirma: (e: Envio, c: Confirmacion) => void = () => {}, nombre = 'saidres-cola') {
     this.uid = uid;
     this.enviar = enviar;
     this.avisa = avisa;
@@ -72,7 +72,8 @@ export class Cola {
     if (archivo) archivos.put(archivo);
     envios.add({ uid: this.uid, op, ...(archivo && { archivo: archivo.id }), ...(modulo && { modulo }), estado: 'espera', intentos: 0, creado: Date.now() } satisfies Omit<Envio, 'orden'>);
     await listo;
-    this.avisa();
+    // Quien encadena dos cosas (crear y añadir la foto) tiene que ver ya la primera.
+    await this.avisa();
     void this.procesa();
   }
   async lista(): Promise<Envio[]> {

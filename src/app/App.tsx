@@ -7,7 +7,7 @@ import { FichaZona } from './pantallas/Zonas.tsx';
 import { Oficina } from './pantallas/Oficina.tsx';
 import { Segundo } from './pantallas/Segundo.tsx';
 import { Tecnico } from './pantallas/Tecnico.tsx';
-import { CAMPO, useRuta, ve } from './ruta.ts';
+import { CAMPO, CONSULTA, useRuta, ve } from './ruta.ts';
 
 export class Red extends Component<{ children: ReactNode }, { mal: boolean }> {
   override state = { mal: false };
@@ -29,7 +29,8 @@ export function App() {
   else {
     const camara = sessionStorage.getItem('camara') === r[1];
     if (r[1]) sessionStorage.removeItem('camara');
-    c = <><div className="esc">{oficina && !CAMPO.includes(r[0] ?? '') ? <Oficina /> : <Tecnico />}{r[1] && <div className={oficina && !CAMPO.includes(r[0] ?? '') ? 'capa pc' : 'capa movil'}>{r[1].startsWith('z:') ? <FichaZona key={r[1]} id={r[1].slice(2)} /> : <Ficha key={r[1]} id={r[1]} camara={camara} />}</div>}</div></>;
+    const enOficina = !CAMPO.includes(r[0] ?? '') && (oficina || CONSULTA.includes(r[0] ?? ''));
+    c = <><div className="esc">{enOficina ? <Oficina /> : <Tecnico />}{r[1] && <div className={enOficina ? 'capa pc' : 'capa movil'}>{r[1].startsWith('z:') ? <FichaZona key={r[1]} id={r[1].slice(2)} /> : <Ficha key={r[1]} id={r[1]} camara={camara} />}</div>}</div></>;
   }
   return <>{c}{s.segundo && <Segundo />}<Avisito /></>;
 }

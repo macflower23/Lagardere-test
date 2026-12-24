@@ -321,3 +321,10 @@ button.lin-i:hover:not(:disabled){background:var(--pri-s)}.lin-i.cero{opacity:1;
 @media(max-width:1000px){.inicio{grid-template-columns:minmax(0,1fr);gap:32px}}
 @media(max-width:520px){.tr-i{height:88px;grid-template-columns:minmax(0,1fr) 128px;grid-template-rows:24px 24px;align-content:center;gap:8px}.tr-i>span:first-child{grid-column:1/-1;display:contents}.tr-i strong{grid-column:1/-1;grid-row:1}.tr-i small{grid-row:2;align-self:center}.tr-i time{display:none}.tr-i .pil{grid-row:2;grid-column:2}}
 @media(min-width:1001px) and (max-height:960px) and (pointer:fine){.lado nav button{height:44px;min-height:44px;margin:0}.lado nav{gap:0}}
+fieldset{border:0;padding:0;margin:0;min-width:0;display:contents}
+.etq{flex:none;font-size:12px;font-weight:700;letter-spacing:.02em;line-height:20px;padding:0 6px;border-radius:6px;border:1px solid currentColor;color:var(--tx);white-space:nowrap}
+.piden{margin-left:auto;min-width:24px;height:24px;padding:0 6px;border-radius:12px;display:grid;place-items:center;font-size:13px;background:#F58A1F;color:#1B1200}
+.rejilla-c{display:grid;gap:8px}
+.dos.fotos button.foto{position:relative}.dos.fotos button.foto .ic{position:absolute;right:6px;top:6px;width:32px;height:32px;padding:6px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff}
+h3.rot.sep{margin:16px 0 8px}
+.acceso .tar>.test{justify-self:center;align-self:center}

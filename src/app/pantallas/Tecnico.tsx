@@ -8,11 +8,13 @@ import { ENTORNO } from '../firebase.ts';
 import { Aeropuertos, Apt, Est, HuecoMovil, Kpis, Logo, Seg, situacion, llano, useMudanza, Vacio } from '../piezas.tsx';
 import { abre, useRuta, ve } from '../ruta.ts';
 import { Campana, PreferenciasAvisos } from './Avisos.tsx';
+import { CopiasDeSeguridad } from './Copias.tsx';
 import { ListaEnvios } from './Envios.tsx';
 import { FormTrabajo } from './FormTrabajo.tsx';
 import { EnOtros } from './Inicio.tsx';
 import { Semanas } from './Calendario.tsx';
-import { llevaPlanos, usePrevistos } from '../vivo.ts';
+import { buscaEnHistorico } from './Historico.tsx';
+import { llevaPlanos, usePorNumero, usePrevistos } from '../vivo.ts';
 import { llevaFotos } from '../Mapa.tsx';
 import { PantallaMapa } from './PantallaMapa.tsx';
 import { usaSalida } from './Salida.tsx';
@@ -24,7 +26,7 @@ export function Tarjeta({ t, foto }: { t: Vista; foto?: (id: string) => void }) 
   const s = useEstado(), e = situacion(t, s.hoy), ok = !t.abierto;
   return (
     <article className={`tar b-${e[1]}`} data-k={t.id}>
-      <button className="abre" onClick={() => abre(t.id)}><span className="meta"><b className="num">{t.numero ?? 'Nuevo'}</b><span>{t.hasta && t.hasta > t.previsto && t.abierto && t.hasta >= s.hoy && t.previsto <= s.hoy ? `Hasta el ${enCorto(t.hasta).slice(0, 5)}` : t.previsto < s.hoy || t.previsto > s.hoy || !t.hora ? relativo(t.previsto, s.hoy) : t.hora}</span></span><strong>{t.titulo}</strong><span className="lug">{t.lugar || 'Sin lugar'}</span></button>
+      <button className="abre" onClick={() => abre(t.id)}><span className="meta"><b className="num">{t.numero ?? 'Nuevo'}</b>{(t.maximo || t.labor === 'extra') && <b className="etq">{t.maximo ? 'MÁXIMO' : 'EXTRA'}</b>}<span>{t.hasta && t.hasta > t.previsto && t.abierto && t.hasta >= s.hoy && t.previsto <= s.hoy ? `Hasta el ${enCorto(t.hasta).slice(0, 5)}` : t.previsto < s.hoy || t.previsto > s.hoy || !t.hora ? relativo(t.previsto, s.hoy) : t.hora}</span></span><strong>{t.titulo}</strong><span className="lug">{t.lugar || 'Sin lugar'}</span></button>
       <Est s={e} />{ok ? <span className="cb"><Ic n={t.estado === 'noaplica' ? 'x' : 'ok'} /></span> : foto && puedo('trabajar', s) ? <button className="cb" onClick={() => foto(t.id)} aria-label={`Hacer foto: ${t.titulo}`}><Ic n="foto" /></button> : <span className="cb"><Ic n="der" /></span>}
     </article>
   );
@@ -72,16 +74,17 @@ function Semana({ foto }: { foto: (id: string) => void }) {
   return (
     <><div className="tit"><h1>Semana</h1><span>{enCorto(lunes).slice(0, 5)} a {enCorto(fin).slice(0, 5)}</span></div>
       <Semanas lunes={lunes} hoy={s.hoy} pon={ponLunes} />
-      <div className="dias" role="group" aria-label="Día">{dias.map((x) => <button key={x} aria-pressed={x === d} aria-label={`${enLargo(x)}, ${de(x).length} trabajos`} className={x === s.hoy ? 'hoy' : ''} onClick={() => ponDia(x)}><span>{'LMXJVSD'[diaSemana(x) - 1]}</span><b>{Number(x.slice(8))}</b><i>{de(x).length || ''}</i></button>)}</div>
+      <div className="dias" role="group" aria-label="Día">{dias.map((x) => <button key={x} aria-pressed={x === d} aria-label={`${enLargo(x)}, ${de(x).filter((t) => !t.abierto).length} hechos de ${de(x).length}`} className={x === s.hoy ? 'hoy' : ''} onClick={() => ponDia(x)}><span>{'LMXJVSD'[diaSemana(x) - 1]}</span><b>{Number(x.slice(8))}</b><i>{de(x).length ? (x <= s.hoy ? `${de(x).filter((t) => !t.abierto).length}/${de(x).length}` : de(x).length) : ''}</i></button>)}</div>
       {lejos && v.mal ? <Vacio i="sinred" t="Esta semana no está en el móvil">Hace falta cobertura para verla. Esta y la siguiente sí van contigo.</Vacio> : (lejos ? !v.d : s.carga === 'cargando' && !mios.length) ? <HuecoMovil /> : !lejos && s.carga === 'error' && !mios.length ? <Fallida /> : L.length ? <Bloque i="plan" t={enLargo(d)} l={L} {...(d <= s.hoy && !lejos && { foto })} /> : <p className="nada">Nada previsto este día.</p>}</>
   );
 }
 function Buscar() {
-  const s = useEstado(), [q, pon] = useState(''), L = q.trim().length < 2 ? [] : trabajos(s).filter((t) => coincide(t, q)).sort(orden).slice(0, 40);
+  const s = useEstado(), [q, pon] = useState(''), mods = ficha(s)?.modulos ?? [], viejos = usePorNumero(q, mods), L = q.trim().length < 2 ? [] : [...new Map([...viejos.filter((t) => !t.baja), ...trabajos(s).filter((t) => coincide(t, q))].map((t) => [t.id, t])).values()].sort(orden).slice(0, 40);
   return (
     <><div className="tit"><h1>Buscar</h1><span>{s.aeropuertos[s.ap]?.nombre}</span></div>
       <label className="bus tar"><Ic n="buscar" /><input type="search" autoFocus placeholder="Número, trabajo o lugar" aria-label="Buscar trabajos" value={q} onChange={(e) => pon(e.target.value)} /></label>
-      {L.length ? <Bloque i="lista" t="Resultados" l={L} /> : <p className="nada">{q.trim().length < 2 ? 'Busca entre los abiertos y los cerrados esta semana.' : 'Ningún trabajo coincide.'}</p>}</>
+      {L.length ? <Bloque i="lista" t="Resultados" l={L} /> : <p className="nada">{q.trim().length < 2 ? 'Busca entre los abiertos y los cerrados esta semana.' : 'Ningún trabajo coincide.'}</p>}
+      {q.trim().length > 1 && mods[0] && s.enLinea && <button className="b2" onClick={() => { buscaEnHistorico(s.ap, mods[0]!, q.trim(), s.hoy); ve('historico'); }}><Ic n="libro" />Buscar en el último año</button>}</>
   );
 }
 export function Ajustes() {
@@ -91,6 +94,7 @@ export function Ajustes() {
       <Apt i="nube" t="Envíos"><ListaEnvios /></Apt>
       <Apt i="campana" t="Avisos" c="filas"><PreferenciasAvisos /></Apt>
       <Apt i="sol" t="Aspecto"><Seg<Tema> nombre="Tema" v={s.tema} pon={ponTema} ops={[['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro']]} /></Apt>
+      {puedo('personas', s) && <CopiasDeSeguridad />}
       <div className="fin">{boton}</div>{dialogo}</>
   );
 }
@@ -105,7 +109,7 @@ export function Tecnico() {
   return (
     <div className="movil">
       <header className="cab"><Logo />{ENTORNO !== 'produccion' && <b className="test">TEST</b>}<Campana /><Aeropuertos /></header>
-      {(v === 'plano' || v === 'revisa') && mapa ? <PantallaMapa key={s.ap} lista={v === 'revisa'} /> : <div className="rollo" key={v}>{v === 'semana' ? <Semana foto={foto} /> : v === 'buscar' ? <Buscar /> : v === 'mas' || v === 'envios' ? <><div className="tit"><h1>Más</h1><span>{enCorto(diaDe(Date.now()))}</span></div>{plan && <button className="b2" onClick={() => ve('trabajos')}><Ic n="lista" />Ir a la oficina</button>}{mapa && <button className="b2" onClick={() => ve('buscar')}><Ic n="buscar" />Buscar un trabajo</button>}<Ajustes /></> : <Hoy foto={foto} />}</div>}
+      {(v === 'plano' || v === 'revisa') && mapa ? <PantallaMapa key={s.ap} lista={v === 'revisa'} /> : <div className="rollo" key={v}>{v === 'semana' ? <Semana foto={foto} /> : v === 'buscar' ? <Buscar /> : v === 'mas' || v === 'envios' ? <><div className="tit"><h1>Más</h1><span>{enCorto(diaDe(Date.now()))}</span></div>{plan && <button className="b2" onClick={() => ve('trabajos')}><Ic n="lista" />Ir a la oficina</button>}{mapa && <button className="b2" onClick={() => ve('buscar')}><Ic n="buscar" />Buscar un trabajo</button>}{!plan && <div className="apt filas"><div className="sec"><span className="tile"><Ic n="libro" /></span><h2>Consultar</h2></div><div className="rejilla-c"><button className="b2" onClick={() => ve('historico')}><Ic n="libro" />Histórico</button><button className="b2" onClick={() => ve('estadisticas')}><Ic n="grafico" />Estadísticas</button>{ficha(s)?.modulos.some((m) => m === 'vegetacion' || m === 'limpieza') && <button className="b2" onClick={() => ve('partes')}><Ic n="sello" />Partes</button>}</div></div>}<Ajustes /></> : <Hoy foto={foto} />}</div>}
       <nav className={`pie ${avisa ? '' : 'c4'}`} aria-label="Principal"><Pie i="lista" t="Hoy" k="hoy" />{mapa && <Pie i="mapa" t="Plano" k="plano" />}{!(mapa && avisa) && semana}{avisa && <button onClick={() => ponCrea(true)}><Ic n="mas" />Avisar</button>}{mapa && avisa ? semana : !mapa && <Pie i="buscar" t="Buscar" k="buscar" />}<Pie i="menu" t="Más" k="mas" /></nav>
       {crea && <FormTrabajo cierra={() => ponCrea(false)} />}
     </div>

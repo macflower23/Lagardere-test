@@ -23,6 +23,7 @@ export const TIPO_DE: Record<string, string> = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ods: 'application/vnd.oasis.opendocument.spreadsheet', xls: 'application/vnd.ms-excel',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', odt: 'application/vnd.oasis.opendocument.text', doc: 'application/msword',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', odp: 'application/vnd.oasis.opendocument.presentation', ppt: 'application/vnd.ms-powerpoint',
   csv: 'text/csv', txt: 'text/plain', zip: 'application/zip',
 };
 export const tipoDe = (nombre: string): string | undefined => TIPO_DE[nombre.toLowerCase().split('.').pop() ?? ''];

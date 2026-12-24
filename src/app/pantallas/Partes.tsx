@@ -7,13 +7,13 @@ import type { Trabajo } from '../../comun/tipos.ts';
 import { db } from '../firebase.ts';
 import { direccion } from '../fotos.ts';
 import { Ic, Tile, type Icono } from '../iconos.tsx';
-import { di, ficha, nuevoId, useEstado, zonas } from '../nucleo.ts';
+import { di, ficha, nuevoId, puedo, useEstado, zonas } from '../nucleo.ts';
 import { Apt, Campo, Hoja, HuecoPc, Meses, Pil, Pregunta, Seg, Vacio } from '../piezas.tsx';
 import { abre } from '../ruta.ts';
 import { manda, mandaYa, subeArchivo, useDoc, useLista } from '../vivo.ts';
 import { VerDocumento } from './Documento.tsx';
 import { Barra } from './Oficina.tsx';
-import { fotosPdf, marcado } from './Preventivo.tsx';
+import { fotosPdf, guardaPdf, marcado } from './Preventivo.tsx';
 
 const ICONO: Record<Documento, Icono> = { rgs01: 'verde', rgs02: 'regla', rgs03: 'ojo', limpieza: 'limpio', diario: 'plan', informe: 'doc' };
 interface Fila { periodo: Dia; t: string; sub: string; n: string; trabajos: Trabajo[]; crea: (m: MarcaP, l: Trabajo[]) => Promise<Uint8Array>; /** Aún no se puede sacar: falta cerrarlo */ abierto?: Trabajo | undefined; vacio?: boolean }
@@ -39,7 +39,7 @@ const malas = (t: Trabajo, b: ReturnType<typeof tablaDe>) => b!.filas!.filter((f
 export function Partes() {
   const s = useEstado(), mods = (ficha(s)?.modulos ?? []).filter((m) => m === 'vegetacion' || m === 'limpieza'), veg = mods.includes('vegetacion'), dos = mods.length === 2, R = `aeropuertos/${s.ap}`;
   const [mes, ponMes] = useState(mesDe(s.hoy)), docs = (Object.keys(DOCUMENTO) as Documento[]).filter((d) => (d === 'limpieza' ? mods.includes('limpieza') : d === 'diario' || d === 'informe' ? dos : veg)), [doc, ponDoc] = useState<Documento>(docs[0] ?? 'rgs01');
-  const S = semanasDe(mes), { l, otra } = useMes(s.ap, mods.join(), S[0]!.lunes, sumaDias(S.at(-1)!.lunes, 6)), cfgD = useDoc<CfgPartes>(veg ? `${R}/config/partes` : null), cfg = { ...CFG_PARTES, ...cfgD.d };
+  const S = semanasDe(mes), plan = puedo('planificar', s), { l, otra } = useMes(s.ap, mods.join(), S[0]!.lunes, sumaDias(S.at(-1)!.lunes, 6)), cfgD = useDoc<CfgPartes>(veg ? `${R}/config/partes` : null), cfg = { ...CFG_PARTES, ...cfgD.d };
   // Una semana puede tocar dos meses: lo entregado se mira también en el de antes y el de después.
   const ent = useLista<Entrega>(`ent-${s.ap}-${doc}`, `${R}/entregas`, where('documento', '==', doc)), E = (ent.d ?? []).filter((e) => !e.baja).sort((a, b) => b.en.localeCompare(a.en));
   const [ver, ponVer] = useState<{ f: Fila; b: Uint8Array; nombre: string } | null>(null), [viejo, ponViejo] = useState<Entrega | null>(null), [ajusta, ponAjusta] = useState(false), [va, ponVa] = useState(''), inf = useDoc<Informe>(dos ? `${R}/informes/${mes}` : null), Z = zonas(s) ?? [];
@@ -65,6 +65,15 @@ export function Partes() {
     try { ponVer({ f, b: await f.crea(await marca(), f.trabajos), nombre: `${nombreDe(f)}.pdf` }); } catch (e) { di((e as Error).message || 'No se ha podido crear. Vuelve a intentarlo', 'alerta'); }
     ponVa('');
   };
+  /** Los que ya se pueden sacar, uno detrás de otro en el orden del mes. */
+  const juntos = async () => {
+    if (va) return;
+    const l = F.filter((f) => !f.abierto && !f.vacio).sort((a, b) => a.periodo.localeCompare(b.periodo));
+    if (!l.length) return di('No hay ninguno terminado este mes', 'alerta');
+    ponVa('todo');
+    try { const m = await marca(), { junta: une } = await import('../../comun/pdf.ts'), bs: Uint8Array[] = []; for (const f of l) bs.push(await f.crea(m, f.trabajos)); guardaPdf(await une(bs), `${DOCUMENTO[doc].nombre} ${mes}`); di(`Descargado: ${cuantos(l.length, 'documento', 'documentos')}${F.some((f) => f.abierto) ? '. Falta lo que está sin cerrar' : ''}`); } catch (e) { di((e as Error).message || 'No se ha podido crear. Vuelve a intentarlo', 'alerta'); }
+    ponVa('');
+  };
   const guarda = async () => {
     const { f, b, nombre } = ver!, id = nuevoId();
     try {
@@ -74,18 +83,18 @@ export function Partes() {
   };
   const dato = Object.values(cfg.datos).filter((x) => !x).length, listo = !!l && !!ent.d && (!veg || cfgD.d !== undefined) && (!veg || !!s.zonas);
   return (
-    <main><Barra t="Partes">{veg && <button className="b2" onClick={() => ponAjusta(true)}><Ic n="doc" />Datos del contrato</button>}<Meses mes={mes} pon={ponMes} max={mesDe(s.hoy)} /></Barra>
+    <main><Barra t="Partes"><button className="b2" disabled={!!va} onClick={() => void juntos()}><Ic n="bajar" />{va === 'todo' ? 'Preparando' : 'Todo el mes'}</button>{veg && plan && <button className="b2" onClick={() => ponAjusta(true)}><Ic n="doc" />Datos del contrato</button>}<Meses mes={mes} pon={ponMes} max={mesDe(s.hoy)} /></Barra>
       <div className="lienzo"><Seg nombre="Documento" c="docs-s" v={doc} pon={ponDoc} ops={docs.map((d) => [d, DOCUMENTO[d].nombre.replace(' de plataforma', '').replace('Resumen del día', 'Diario').replace('Informe mensual', 'Informe')] as const)} />
         {l === 'mal' || ent.mal ? <Vacio i="sinred" t="No se ha podido cargar" b="Volver a intentar" haz={otra}>Los documentos necesitan conexión: con datos a medias saldrían incompletos.</Vacio> : !listo ? <HuecoPc /> : <>
-          {veg && dato > 0 && doc !== 'limpieza' && doc !== 'diario' && <div className="aviso ambar ancho-a"><Ic n="alerta" /><span>Faltan {dato} datos del contrato. En el documento saldrán en blanco.</span><button className="b2" onClick={() => ponAjusta(true)}>Rellenar</button></div>}
+          {plan && veg && dato > 0 && doc !== 'limpieza' && doc !== 'diario' && <div className="aviso ambar ancho-a"><Ic n="alerta" /><span>Faltan {dato} datos del contrato. En el documento saldrán en blanco.</span><button className="b2" onClick={() => ponAjusta(true)}>Rellenar</button></div>}
           <section className="apt"><div className="sec"><Tile n={ICONO[doc]} /><h2>{DOCUMENTO[doc].que}</h2><b>{F.length}</b></div><div className="zonas-l">{F.map((f, i) => {
             const e = E.find((x) => x.periodo === f.periodo), tarde = !!e && (!!f.vacio || (doc === 'informe' && (inf.d?.cambiado?.en ?? '') > e.en) || f.trabajos.some((t) => (t.completado?.en ?? '') > e.en)), [c, x] = f.abierto ? ['ambar', 'Sin cerrar'] : e ? (tarde ? ['ambar', 'Cambió después'] : ['verde', 'Entregado']) : f.vacio ? ['gris', 'Sin datos'] : ['azul', doc === 'diario' ? 'Listo' : 'Por entregar'];
             return <div className={`tar parte-f b-${c}`} key={`${f.periodo}-${i}`}><Tile n={ICONO[doc]} c="p" /><strong>{f.t}</strong><span>{f.sub}</span><span>{f.n}</span><Pil c={c!}>{x}</Pil>
               {e ? <button className="b2" onClick={() => ponViejo(e)} aria-label={`Ver el entregado, ${f.t}`}>Ver copia</button> : <i />}<button className="b1" disabled={!!va || (!!f.vacio && !f.abierto)} onClick={() => void prepara(f)} aria-label={`${f.abierto ? 'Abrir' : 'Ver'} ${f.t}`}>{va === f.periodo ? 'Preparando' : f.abierto ? 'Abrir' : 'Ver'}</button></div>;
           })}{!F.length && <p className="tar nada">{doc === 'rgs03' ? 'No hay comprobación prevista este mes.' : 'No hay ninguno este mes.'}</p>}</div></section>
           {doc === 'informe' && inf.d !== undefined && <TextosInforme key={`${mes}-${inf.d?.version ?? 0}`} mes={mes} inf={inf.d} T={T} />}</>}</div>
-      {ver && <VerDocumento a={{ archivo: '', nombre: ver.nombre, tipo: 'application/pdf' }} ya={ver.b} cierra={() => ponVer(null)} otra={doc === 'diario' ? undefined : { b: 'Marcar entregado', haz: guarda }} />}
-      {viejo && <VerDocumento a={{ archivo: viejo.archivo, nombre: `${viejo.titulo}. Lo guardó ${viejo.nombre} el ${enCorto(diaDe(viejo.en))}`, tipo: 'application/pdf' }} dueno={viejo.id} cierra={() => ponViejo(null)} quita={() => void mandaYa('partes/quitar', { id: viejo.id }, 'Quitado de los entregados')} />}
+      {ver && <VerDocumento a={{ archivo: '', nombre: ver.nombre, tipo: 'application/pdf' }} ya={ver.b} cierra={() => ponVer(null)} otra={doc === 'diario' || !plan ? undefined : { b: 'Marcar entregado', haz: guarda }} />}
+      {viejo && <VerDocumento a={{ archivo: viejo.archivo, nombre: `${viejo.titulo}. Lo guardó ${viejo.nombre} el ${enCorto(diaDe(viejo.en))}`, tipo: 'application/pdf' }} dueno={viejo.id} cierra={() => ponViejo(null)} quita={!plan ? undefined : () => void mandaYa('partes/quitar', { id: viejo.id }, 'Quitado de los entregados')} />}
       {ajusta && cfgD.d !== undefined && <Contrato cfg={cfg} cierra={() => ponAjusta(false)} />}
     </main>
   );
@@ -100,7 +109,7 @@ function TextosInforme({ mes, inf, T }: { mes: string; inf: Informe | null; T: T
     <Apt i="nota" t="Textos del informe">
       {S.map((q) => <Campo key={q.lunes} t={`Semana ${q.n}, del ${enCorto(q.de)} al ${enCorto(q.a)}`} ayuda={w[q.lunes]?.trim() ? undefined : 'Vacío: sale el texto en gris'}>{(id) => <textarea id={id} rows={3} maxLength={3000} value={w[q.lunes] ?? ''} placeholder={textoSemana(M, q.de, q.a)} onFocus={() => { if (!w[q.lunes]) ponW({ ...w, [q.lunes]: textoSemana(M, q.de, q.a) }); }} onBlur={() => { if (w[q.lunes] === textoSemana(M, q.de, q.a)) ponW({ ...w, [q.lunes]: '' }); }} onChange={(e) => ponW({ ...w, [q.lunes]: e.target.value })} />}</Campo>)}
       <Campo t="Consideraciones" ayuda="El cableado del mes se añade solo, con sus fotos">{(id) => <textarea id={id} rows={4} maxLength={6000} value={c} onChange={(e) => ponC(e.target.value)} />}</Campo>
-      {mal && <p className="mal" role="alert">{mal}</p>}<button className="b1" disabled={va || igual} onClick={() => void guarda()}><Ic n="ok" />{igual ? 'Guardado' : 'Guardar textos'}</button>
+      {mal && <p className="mal" role="alert">{mal}</p>}{puedo('planificar') && <button className="b1" disabled={va || igual} onClick={() => void guarda()}><Ic n="ok" />{igual ? 'Guardado' : 'Guardar textos'}</button>}
     </Apt>
   );
 }

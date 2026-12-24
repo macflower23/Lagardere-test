@@ -40,6 +40,8 @@ export interface Trabajo {
   tecnicos: Record<string, string>;
   /** Último día, si dura varios. No está atrasado hasta que pasa */
   hasta?: Dia | '';
+  /** Solo si no es el día en que se apuntó */
+  apertura?: Dia | '';
   /** Dónde está, como «latitud,longitud» */
   punto?: string;
   /** Actuación correctiva. Si no, es preventiva */
@@ -106,3 +108,7 @@ export interface Movimiento extends Autoria {
   /** Solo lo ve quien puede ver importes */
   reservado: boolean;
 }
+/** Cómo van las copias de seguridad. `mal` es la hora del último intento fallido. */
+export interface Copias { en: string; completa: string; fichas: number; bytes: number; mal: string }
+/** Pasadas 26 horas sin una copia buena, hay que mirarlo. */
+export const copiaVieja = (c: Copias | null | undefined, ahora: number): boolean => !c?.en || ahora - Date.parse(c.en) > 26 * 3_600_000;

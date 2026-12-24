@@ -13,6 +13,16 @@ const base1 = () => { base = `b${++n}`; };
 afterEach(async () => { for (const c of abiertas.splice(0)) await c.cierra(); });
 
 describe('cola sin cobertura', () => {
+  it('al meter algo, la app ya lo tiene en su lista cuando sigue con lo siguiente', async () => {
+    base1();
+    let visto: string[] = [];
+    const c: Cola = new Cola('ana', async () => { throw new Temporal(); }, async () => { const l = await c.lista(); await new Promise((f) => setTimeout(f, 20)); visto = l.map((x) => x.op.tipo); }, undefined, base);
+    abiertas.push(c);
+    await c.mete(op('crear'));
+    expect(visto).toEqual(['crear']);
+    await c.mete(op('foto'), foto());
+    expect(visto).toEqual(['crear', 'foto']);
+  });
   it('sin red no se pierde nada, ni cerrando la app; al volver sale todo en orden', async () => {
     base1();
     const a = nueva(async () => { throw new Temporal(); }), ops = [op(), op('foto'), op('completar')];

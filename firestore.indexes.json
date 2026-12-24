@@ -263,6 +263,20 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "trabajos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "modulo",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "apertura",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []

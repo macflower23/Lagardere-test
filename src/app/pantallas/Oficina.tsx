@@ -7,7 +7,7 @@ import { ENTORNO } from '../firebase.ts';
 import { Ic, Tile, type Icono } from '../iconos.tsx';
 import { ficha, puedo, trabajos, useEstado, type Vista } from '../nucleo.ts';
 import { Aeropuertos, Apt, Datos, Est, HuecoPc, Kpis, Logo, mueve, oficio, Pil, Seg, sitRed, situacion, tecnicosDe, Vacio } from '../piezas.tsx';
-import { abre, useRuta, ve } from '../ruta.ts';
+import { abre, CONSULTA, useRuta, ve } from '../ruta.ts';
 import { Albaranes } from './Albaranes.tsx';
 import { Campana } from './Avisos.tsx';
 import { Certificaciones } from './Certificacion.tsx';
@@ -19,7 +19,7 @@ import { Presupuestos } from './Presupuestos.tsx';
 import { FormTrabajo } from './FormTrabajo.tsx';
 import { Personas } from './Personas.tsx';
 import { PantallaMapa, Revisiones } from './PantallaMapa.tsx';
-import { Inicio, RAZON, tomaPedido, type Razon } from './Inicio.tsx';
+import { Inicio, RAZON, tomaPedido, usePiden, type Razon } from './Inicio.tsx';
 import { Partes } from './Partes.tsx';
 import { usaSalida } from './Salida.tsx';
 import { Ajustes, Atrasada, coincide, Fallida } from './Tecnico.tsx';
@@ -54,13 +54,14 @@ export const usaTeclas = (ids: string[], sel: string | undefined, elige: (id: st
   const k = ids[ids.indexOf(sel ?? '') + (e.key === 'ArrowDown' ? 1 : -1)];
   if (k) { elige(k); lista.current?.querySelector<HTMLElement>(`[data-k="${k}"]`)?.focus(); }
 };
+const marcaDe = (t: Vista) => (t.maximo ? 'MÁXIMO' : t.labor === 'extra' ? 'EXTRA' : t.menor ? 'OBRA' : '');
 export function Item({ t, sel, elige }: { t: Vista; sel: boolean; elige: () => void }) {
-  const s = useEstado(), e = situacion(t, s.hoy, true), tec = tecnicosDe(t);
+  const s = useEstado(), e: ReturnType<typeof situacion> = t.baja ? ['borrar', 'gris', 'De baja'] : situacion(t, s.hoy, true), tec = tecnicosDe(t);
   return (
     <button className={`tar it b-${e[1]}`} aria-current={sel} data-k={t.id} onClick={elige} onDoubleClick={() => abre(t.id)}><Tile n={oficio(t)} c="p" />
       <span className="l1"><b className="num">{t.numero ?? 'Nuevo'}</b><strong>{t.titulo}</strong></span><Est s={e} />
       <span className="l2"><Chip i="persona" c={tec ? 'si' : 'no'}>{tec || 'Sin asignar'}</Chip><Chip i="lugar">{t.lugar || 'Sin lugar'}</Chip></span>
-      <span className="l3"><Cuenta i="foto" n={fotosDe(t).length} t="fotos" /><Cuenta i="nota" n={comentariosDe(t).length} t="mensajes" /><time>{enCorto(t.previsto)}</time></span></button>
+      <span className="l3"><Cuenta i="foto" n={fotosDe(t).length} t="fotos" /><Cuenta i="nota" n={comentariosDe(t).length} t="mensajes" />{marcaDe(t) && <b className="etq">{marcaDe(t)}</b>}<time>{enCorto(t.previsto)}</time></span></button>
   );
 }
 function situaTexto(t: Vista, hoy: string): string {
@@ -103,19 +104,20 @@ function Trabajos() {
 }
 type Pant = [clave: string, icono: Icono, nombre: string, pantalla: () => ReactNode];
 export function Oficina() {
-  const s = useEstado(), r = useRuta(), m = ficha(s), inc = !!m?.modulos.includes('incidencias'), veg = !!m?.modulos.includes('vegetacion'), dinero = inc && puedo('importes', s), { boton, dialogo } = usaSalida('b2 sale');
-  const menu: Pant[] = [['inicio', 'casa', 'Inicio', () => <Inicio />], ['trabajos', 'lista', 'Trabajos', () => <Trabajos key={s.ap} />], ['calendario', 'plan', 'Calendario', () => <Calendario key={s.ap} />], ...(veg ? [['mapa', 'mapa', 'Plano', () => <main><Barra t="Plano" /><div className="lienzo"><PantallaMapa key={s.ap} oficina /></div></main>], ['revisiones', 'regla', 'Revisiones', () => <main><Barra t="Revisiones" /><div className="lienzo"><Revisiones key={s.ap} oficina /></div></main>], ['partes', 'sello', 'Partes', () => <Partes key={s.ap} />]] as Pant[] : []), ['historico', 'libro', 'Histórico', () => <Historico key={s.ap} />],
+  const s = useEstado(), r = useRuta(), m = ficha(s), inc = !!m?.modulos.includes('incidencias'), veg = !!m?.modulos.includes('vegetacion'), dinero = inc && puedo('importes', s), { boton, dialogo } = usaSalida('b2 sale'), consulta = !puedo('planificar', s) && m?.perfil === 'tecnico', piden = usePiden(puedo('personas', s));
+  // El técnico entra aquí solo a consultar, desde «Más».
+  const menu: Pant[] = ([['inicio', 'casa', 'Inicio', () => <Inicio />], ['trabajos', 'lista', 'Trabajos', () => <Trabajos key={s.ap} />], ['calendario', 'plan', 'Calendario', () => <Calendario key={s.ap} />], ...(veg ? [['mapa', 'mapa', 'Plano', () => <main><Barra t="Plano" /><div className="lienzo"><PantallaMapa key={s.ap} oficina /></div></main>], ['revisiones', 'regla', 'Revisiones', () => <main><Barra t="Revisiones" /><div className="lienzo"><Revisiones key={s.ap} oficina /></div></main>], ['partes', 'sello', 'Partes', () => <Partes key={s.ap} />]] as Pant[] : []), ['historico', 'libro', 'Histórico', () => <Historico key={s.ap} />],
     ...(dinero ? [['presupuestos', 'euro', 'Presupuestos', () => <Presupuestos key={s.ap} />] as Pant] : []), ...(inc && (dinero || puedo('planificar', s)) ? [['albaranes', 'albaran', 'Albaranes', () => <Albaranes key={s.ap} />] as Pant] : []),
     ...(dinero ? [['certificacion', 'sello', 'Certificación', () => <Certificaciones key={s.ap} />] as Pant] : []), ['estadisticas', 'grafico', 'Estadísticas', () => <Estadisticas key={s.ap} />],
     ...(puedo('planificar', s) && m?.modulos.some((x) => x !== 'incidencias') ? [['tipos', 'doc', 'Tipos y series', () => <Tipos key={s.ap} />] as Pant] : []),
-    ...(puedo('personas', s) ? [['personas', 'personas', 'Personas', () => <Personas key={s.ap} />] as Pant] : []), ['ajustes', 'menu', 'Ajustes', () => <main><Barra t="Ajustes" /><div className="lienzo"><div className="estrecho"><Ajustes /></div></div></main>]];
+    ...(puedo('personas', s) ? [['personas', 'personas', 'Personas', () => <Personas key={s.ap} />] as Pant] : []), ['ajustes', 'menu', 'Ajustes', () => <main><Barra t="Ajustes" /><div className="lienzo"><div className="estrecho"><Ajustes /></div></div></main>]] as Pant[]).filter(([k]) => !consulta || CONSULTA.includes(k));
   const v = menu.find(([k]) => k === (r[0] === 'envios' ? 'ajustes' : r[0])) ?? menu[0]!;
   const menuCaja = useRef<HTMLElement>(null);
   // En el móvil el menú se desliza: la sección abierta tiene que quedar a la vista.
   useEffect(() => { const c = menuCaja.current, x = c?.querySelector<HTMLElement>('[aria-current=page]'); if (c && x && c.scrollWidth > c.clientWidth) c.scrollTo({ left: x.offsetLeft - c.offsetLeft - (c.clientWidth - x.offsetWidth) / 2 }); }, [v[0], s.ap]);
   return (
     <div className="pc"><aside className="lado"><div className="marca"><Logo /></div><Aeropuertos largo />
-      <nav aria-label="Principal" ref={menuCaja}><p className="rot">Operación</p>{menu.map(([k, i, t]) => <button key={k} aria-current={k === v[0] ? 'page' : undefined} onClick={() => ve(k)}><Tile n={i} c="p" />{t}</button>)}<button onClick={() => ve('hoy')}><Tile n="movil" c="p" />Campo</button></nav>
+      <nav aria-label="Principal" ref={menuCaja}><p className="rot">Operación</p>{menu.map(([k, i, t]) => <button key={k} aria-current={k === v[0] ? 'page' : undefined} onClick={() => ve(k)}><Tile n={i} c="p" />{t}{k === 'personas' && piden > 0 && <b className="piden" aria-label={`${piden} piden acceso`}>{piden}</b>}</button>)}<button onClick={() => ve('hoy')}><Tile n={consulta ? 'izq' : 'movil'} c="p" />{consulta ? 'Volver' : 'Campo'}</button></nav>
       <div className="yo"><span className="av">{(m?.nombre ?? '').split(' ').map((x) => x[0]).filter((x) => /\p{Lu}/u.test(x ?? '')).slice(0, 2).join('')}</span><p><b>{m?.nombre}</b><span>{m && PERFIL[m.perfil].nombre}</span></p></div>{boton}</aside>
       {v[3]()}{dialogo}</div>
   );

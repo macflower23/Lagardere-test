@@ -27,7 +27,7 @@ export async function paraTrabajo(tx: Transaction, ap: string, op: Operacion, an
     if (menciones.includes(m.uid) && quiere(m, 'mencion') && op.tipo === 'comentar') mete(m.uid, 'mencion', op.datos.texto);
     if (nuevos.includes(m.uid) && quiere(m, 'asignado')) mete(m.uid, 'asignado', t.lugar);
     if (puede(m, 'planificar') && fuera && quiere(m, 'limite')) mete(m.uid, 'limite', pasa || 'Medida fuera de límite');
-    if (puede(m, 'planificar') && aviso && !puede(autor, 'planificar') && quiere(m, 'nueva')) mete(m.uid, 'nueva', t.lugar || t.descripcion);
+    if (puede(m, 'planificar') && aviso && (t.modulo === 'incidencias' || !puede(autor, 'planificar')) && quiere(m, 'nueva')) mete(m.uid, 'nueva', t.lugar || t.descripcion);
   }
   return l;
 }
