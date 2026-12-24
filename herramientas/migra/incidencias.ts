@@ -102,7 +102,7 @@ export function incidencias(o: Origen, D: Destino, op: OpcionesInc): void {
   for (const [n, im] of IM) { const t = T.get(n)!; D.pon(ruta.importe(AP, t.id), { ...im, vivo: !im.certificada && !t.baja } satisfies Importe); }
   D.pon(ruta.precios(AP), precios);
   const resto = (tipo: string, l: string[], motivo: string) => l.forEach((k) => { L.lee(tipo, k); L.descarta(tipo, k, motivo); });
-  resto('Avisos internos de incidencias', [...Object.entries(o.incidencias.notifications ?? {}), ...Object.entries(o.incidencias.techNotifs ?? {})].flatMap(([q, v], i) => Object.keys(v as object).map((k) => `${i}-${idCorto(q)}/${k}`)), 'Mensajes ya leídos de la app anterior. La nueva crea los suyos');
+  resto('Avisos internos de incidencias', [...Object.entries(o.incidencias.notifications ?? {}), ...Object.entries(o.incidencias.techNotifs ?? {})].flatMap(([q, v], i) => Object.keys(v as object).map((k) => `${i}-${idCorto(q)}/${k}`)), 'Avisos de la campanilla de la app anterior, no trabajo. La nueva crea los suyos');
   resto('Cuentas de incidencias', Object.keys(o.incidencias.users ?? {}).map(idCorto), 'No se migran cuentas ni contraseñas: cada persona recibe una invitación');
 }
 

@@ -1,5 +1,5 @@
-// Dónde se guardan fotos y documentos. En local es una carpeta; en test será una cuenta de
-// fotos en modo protegido (fase 4). El móvil sube directamente a la dirección que se le da.
+// Dónde se guardan fotos y documentos. En local es una carpeta; en test, una cuenta de
+// fotos en modo protegido (nube.ts). El móvil sube directamente a la dirección que se le da.
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { TIPO_DE } from '../comun/albaranes.ts';
@@ -8,8 +8,8 @@ import { Fallo } from './respuesta.ts';
 
 export interface Almacen {
   permiso(clave: string, tipo: string): Promise<{ url: string; campos: Record<string, string> }>;
-  existe(clave: string): Promise<boolean>;
-  /** Dirección que caduca. `mini` pide una versión pequeña si el almacén sabe hacerla. */
+  existe(clave: string, tipo: string): Promise<boolean>;
+  /** Dirección firmada. En local caduca. `mini` pide una versión pequeña si el almacén sabe hacerla. */
   enlace(clave: string, tipo: string, mini?: boolean): string;
 }
 const zip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b, viejo = (b: Uint8Array) => b[0] === 0xd0 && b[1] === 0xcf, texto = (b: Uint8Array) => !b.includes(0);

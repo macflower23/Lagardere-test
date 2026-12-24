@@ -71,38 +71,38 @@ async function archivos(D: Destino, foto: FotoFija) {
     await w.commit();
   }
 }
-async function carga(D: Destino, foto: FotoFija, series: SerieNueva[]) {
+/** Lo que se le pide al servidor para dar de alta cada serie. Se empieza hoy, pero en el paso que llevaba: un trimestral no puede cambiar de mes. */
+export const altas = (series: SerieNueva[], H = hoy()) => series.flatMap((s) => { const desde = veces(s.regla, s.ancla, horizonte(H)).find((v) => v.base >= H)?.base; return desde ? [{ ap: s.ap, id: s.id, version: 0, serie: { tipo: s.tipo, titulo: '', lugar: '', hora: '', tecnicos: {}, regla: s.regla, desde } }] : []; });
+async function cargaLocal(D: Destino, foto: FotoFija, series: SerieNueva[]) {
   const { db } = base(), l = [...D.fichas];
   await borra();
   for (let i = 0; i < l.length; i += 400) { const w = db.batch(); for (const [r, v] of l.slice(i, i + 400)) w.set(db.doc(r), v); await w.commit(); }
   await personas(D);
   await archivos(D, foto);
-  const yo = { uid: 'jefe', nombre: 'Jefe de proyecto', id: 'migracion' }, H = hoy();
-  for (const s of series) {
-    // Se empieza hoy, pero en el paso que llevaba: un trimestral no puede cambiar de mes.
-    const desde = veces(s.regla, s.ancla, horizonte(H)).find((v) => v.base >= H)?.base;
-    if (desde) await guardaSerie(yo, { ap: s.ap, id: s.id, version: 0, serie: { tipo: s.tipo, titulo: '', lugar: '', hora: '', tecnicos: {}, regla: s.regla, desde } });
-  }
+  const yo = { uid: 'jefe', nombre: 'Jefe de proyecto', id: 'migracion' };
+  for (const d of altas(series)) await guardaSerie(yo, d);
 }
-async function cuenta(o: Origen, D: Destino, fijo: number, corte: string, cargado: boolean) {
-  const lee = async <T,>(c: string): Promise<T[]> => (cargado ? (await base().db.collection(c).get()).docs.map((d) => d.data() as T) : [...D.fichas].filter(([r]) => r.startsWith(`${c}/`) && r.slice(c.length + 1).split('/').length === 1).map(([, v]) => v as T));
-  const [VGO, IBZ, zonas, certs, av, ai] = await Promise.all([lee<Trabajo>('aeropuertos/VGO/trabajos'), lee<Trabajo>('aeropuertos/IBZ/trabajos'), lee<Zona>('aeropuertos/IBZ/zonas'), lee<Certificacion>('aeropuertos/VGO/certificaciones'), lee('aeropuertos/VGO/archivos'), lee('aeropuertos/IBZ/archivos')]);
+export type Lector = <T>(coleccion: string) => Promise<T[]>;
+export async function cuenta(o: Origen, D: Destino, fijo: number, corte: string, deBase: Lector | null) {
+  const lee: Lector = deBase ?? (async <T,>(c: string) => [...D.fichas].filter(([r]) => r.startsWith(`${c}/`) && r.slice(c.length + 1).split('/').length === 1).map(([, v]) => v as T));
+  const [VGO, IBZ, zonas, certs] = await Promise.all([lee<Trabajo>('aeropuertos/VGO/trabajos'), lee<Trabajo>('aeropuertos/IBZ/trabajos'), lee<Zona>('aeropuertos/IBZ/zonas'), lee<Certificacion>('aeropuertos/VGO/certificaciones')]);
   const cs = cuadres(o, { VGO, IBZ, zonas, certs }, fijo, corte), usados = new Set([...VGO, ...IBZ].flatMap((t) => Object.values(t.fotos).map((f) => f.archivo))), l = [...D.archivos.values()];
   // Ninguna foto puede quedarse sin su trabajo, su presupuesto, su albarán o su ficha.
   const texto = JSON.stringify([...D.fichas.values()]), sinDueno = l.filter((a) => !usados.has(a.id) && !texto.includes(a.id)).length;
   cs.at(-1)!.filas[0]!.despues = new Set(l.filter((a) => a.origen.startsWith('https://')).map((a) => a.origen)).size;
-  if (cargado) cs.push({ titulo: 'Archivos apuntados en la base', unidad: 'n', filas: [{ que: 'Total', antes: l.length, despues: av.length + ai.length }] });
   return { cs, sinDueno };
 }
 
-if (process.argv[1]?.endsWith('migra.ts')) {
-  const i = process.argv.indexOf('--foto'), cargar = !process.argv.includes('--sin-cargar');
+/** Una carga en marcha: la hace, deja leer lo que ha quedado y dice dónde. */
+export interface Donde { nombre: string; lee: Lector | null; carga(D: Destino, foto: FotoFija, series: SerieNueva[]): Promise<void> }
+export async function ensayo({ nombre, lee, carga }: Donde) {
+  const i = process.argv.indexOf('--foto');
   const foto: FotoFija = i > 0 ? { ...JSON.parse(await readFile(join(process.argv[i + 1]!, 'foto.json'), 'utf8')), carpeta: resolve(process.argv[i + 1]!) } : await fotografia(resolve(import.meta.dirname, '../..'), RAIZ);
   const o = await leeFoto(foto.carpeta), { D, series, fijo, corte } = transforma(o), h = huellaDe(D);
-  if (cargar) await carga(D, foto, series);
-  const { cs, sinDueno } = await cuenta(o, D, fijo, corte, cargar), nombres = new Map([...D.fichas].filter(([r]) => /\/tipos\/[^/]+$/.test(r)).map(([, v]) => [v.id as string, v.nombre as string]));
+  await carga(D, foto, series);
+  const { cs, sinDueno } = await cuenta(o, D, fijo, corte, lee), nombres = new Map([...D.fichas].filter(([r]) => /\/tipos\/[^/]+$/.test(r)).map(([, v]) => [v.id as string, v.nombre as string]));
   const DS: DeSerie[] = series.map((s) => { const fin = s.viejas.at(-1), v = new Set(fin ? veces(s.regla, s.ancla, fin).map((x) => x.dia).filter((d) => d > corte) : []), iguales = s.viejas.filter((d) => v.has(d)); return { nombre: nombres.get(s.tipo) ?? s.tipo, regla: nombreRegla(s.regla), ap: s.ap, viejas: s.viejas.length, iguales: iguales.length, distintas: s.viejas.filter((d) => !v.has(d)) }; });
-  const d: Datos = { foto, libro: D.libro, cuadres: cs, archivos: [...D.archivos.values()], sinDueno, series: DS, huella: h, en: new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Madrid' }).format(new Date()), destino: cargar ? 'emulador de este ordenador' : 'ninguno, solo se ha transformado' };
+  const d: Datos = { foto, libro: D.libro, cuadres: cs, archivos: [...D.archivos.values()], sinDueno, series: DS, huella: h, en: new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Madrid' }).format(new Date()), destino: nombre };
   await writeFile(join(foto.carpeta, 'informe.html'), informe(d));
   await writeFile(join(foto.carpeta, 'descartados.csv'), enCsv(['Tipo', 'Cuál', 'Motivo'], D.libro.de('descartado').map((x) => [x.tipo, x.id, x.nota])));
   await writeFile(join(foto.carpeta, 'para-mirar.csv'), enCsv(['Qué', 'Cuál', 'Detalle'], D.libro.mirar.map((x) => [x.que, x.id, x.nota])));
@@ -115,3 +115,6 @@ if (process.argv[1]?.endsWith('migra.ts')) {
   for (const x of DS) console.log(`  serie ${x.nombre}: ${x.regla}, ${x.iguales}/${x.viejas} ${x.distintas.slice(0, 5).join(',')}`);
   process.exit(bien(d) ? 0 : 1);
 }
+if (process.argv[1]?.endsWith('migra.ts'))
+  await ensayo(process.argv.includes('--sin-cargar') ? { nombre: 'ninguno, solo se ha transformado', lee: null, carga: async () => {} }
+    : { nombre: 'emulador de este ordenador', lee: async <T,>(c: string) => (await base().db.collection(c).get()).docs.map((d) => d.data() as T), carga: cargaLocal });

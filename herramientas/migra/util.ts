@@ -1,6 +1,6 @@
 // Lo que comparten las tres migraciones: la cuenta de cada registro, las personas, los textos y los archivos.
-import { esDia, type Dia } from '../../src/comun/fechas.ts';
-import type { Autoria, Foto, Movimiento } from '../../src/comun/tipos.ts';
+import { esDia, SIN_HORA, type Dia } from '../../src/comun/fechas.ts';
+import { ANTERIOR, type Autoria, type Foto, type Movimiento } from '../../src/comun/tipos.ts';
 import type { Modulo } from '../../src/comun/permisos.ts';
 import { huella } from '../../src/servidor/claves.ts';
 
@@ -52,7 +52,7 @@ export const enNombre = (t: string): string => t.toLowerCase().split(/\s+/).filt
 export const enFrase = (t: string): string => { const x = t.trim(); return x && x === x.toUpperCase() ? x[0]! + x.slice(1).toLowerCase() : x; };
 /** Una fecha escrita como «9/7/2026». */
 export function dMA(v: unknown): Dia | '' { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(limpio(v)), d = m ? `${m[3]}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}` : ''; return esDia(d) ? d : ''; }
-export const mediodia = (d: Dia) => `${d}T10:00:00.000Z`;
+export const mediodia = (d: Dia) => `${d}${SIN_HORA}`;
 export const iso = (v: unknown): string => { const n = typeof v === 'number' ? v : Date.parse(String(v ?? '')); return Number.isFinite(n) ? new Date(n).toISOString() : ''; };
 /** «7,01», «26,» o «01,36» son números; «0,2-0,4» o «Correcto» no. */
 export function leeMedida(v: unknown): number | null { const t = limpio(v).replace(',', '.'); return /^-?\d+(\.\d*)?$/.test(t) ? Number(t) : null; }
@@ -61,7 +61,7 @@ export const idCorto = (t: string) => hash(t, 12);
 
 /* ---------- Personas ---------- */
 /** Autor de lo que no lo decía. */
-export const NADIE = 'App anterior';
+export const NADIE = ANTERIOR;
 export class Personas {
   lista = new Map<string, { nombre: string; ap: Set<string> }>();
   /** Nombres incompletos que solo pueden ser otra persona de la lista: no se crea nadie más. */

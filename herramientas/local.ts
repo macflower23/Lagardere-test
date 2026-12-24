@@ -7,6 +7,10 @@ import { Readable } from 'node:stream';
 import api from '../src/servidor/api.ts';
 
 const TIPO: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+/** Las mismas cabeceras de seguridad que en el sitio. En local se deja hablar, además, con el emulador. */
+const CABECERAS = Object.fromEntries((await readFile('publico/_headers', 'utf8')).split(/^\/\*$/m)[1]!.split(/^\S/m)[0]!.trim().split('\n').map((l) => { const i = l.indexOf(':'); return [l.slice(0, i).trim().toLowerCase(), l.slice(i + 1).trim()]; }));
+CABECERAS['content-security-policy'] = CABECERAS['content-security-policy']!.replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:8080 http://127.0.0.1:9099 ws://127.0.0.1:*");
+delete CABECERAS['strict-transport-security'];
 const puerto = Number(process.env.PUERTO ?? 5173);
 
 async function aLaApi(q: IncomingMessage, s: ServerResponse) {
@@ -23,7 +27,7 @@ createServer(async (q, s) => {
     const p = normalize(decodeURIComponent(new URL(q.url!, 'http://x').pathname)), f = join('dist', p === '/' ? 'index.html' : p);
     const b = await readFile(f).catch(() => null);
     if (!b) { s.writeHead(404); return void s.end('No está'); }
-    s.writeHead(200, { 'content-type': TIPO[extname(f)] ?? 'application/octet-stream', 'cache-control': p.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
+    s.writeHead(200, { ...CABECERAS, 'content-type': TIPO[extname(f)] ?? 'application/octet-stream', 'cache-control': p.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
     s.end(b);
   } catch (e) { console.error(e); s.writeHead(500); s.end(); }
 }).listen(puerto, '127.0.0.1', () => console.log(`Listo en http://127.0.0.1:${puerto}`));

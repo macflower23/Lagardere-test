@@ -5,6 +5,8 @@ import type { Labor } from './vegetacion.ts';
 
 export interface Aeropuerto { id: string; nombre: string; modulos: Modulo[] }
 
+/** Autor de lo que viene de las apps anteriores sin decir quién lo hizo */
+export const ANTERIOR = 'App anterior';
 export const ESTADOS = ['previsto', 'curso', 'material', 'noaplica', 'completado'] as const;
 export type Estado = (typeof ESTADOS)[number];
 

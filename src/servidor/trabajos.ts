@@ -19,7 +19,7 @@ export const claveArchivo = (ap: string, id: string) => `${ap}/${id}`;
 export async function opera(s: Sesion, op: Operacion, almacen: Almacen) {
   const { db } = base(), ap = apVale(op?.ap);
   if (!esId(op.id) || !esId(op.trabajo) || !op.datos || typeof op.datos !== 'object') throw new Fallo('datos', 'Operación no válida');
-  if (op.tipo === 'foto' && (!esId(op.datos.archivo) || !(await almacen.existe(claveArchivo(ap, op.datos.archivo))))) throw new Fallo('noexiste', 'La foto no ha llegado todavía');
+  if (op.tipo === 'foto' && (!esId(op.datos.archivo) || !(await almacen.existe(claveArchivo(ap, op.datos.archivo), op.datos.tipo)))) throw new Fallo('noexiste', 'La foto no ha llegado todavía');
   try {
     return await db.runTransaction(async (tx) => {
       const hr = db.doc(ruta.historial(ap, op.id)), tr = db.doc(ruta.trabajo(ap, op.trabajo));
@@ -92,7 +92,7 @@ async function miembroVe(s: Sesion, ap: string, modulo: unknown) {
 }
 /** Un archivo ya subido por esta misma persona para ese trabajo o albarán. */
 export async function archivoPropio(s: Sesion, ap: string, id: unknown, dueno: string, tipo: unknown, almacen: Almacen) {
-  if (!esId(id) || !(await almacen.existe(claveArchivo(ap, id)))) throw new Fallo('noexiste', 'El archivo no ha llegado todavía');
+  if (!esId(id) || !(await almacen.existe(claveArchivo(ap, id), String(tipo)))) throw new Fallo('noexiste', 'El archivo no ha llegado todavía');
   const a = (await base().db.doc(ruta.archivo(ap, id)).get()).data();
   if (!a || a.trabajo !== dueno || a.por !== s.uid || a.tipo !== tipo) throw new Fallo('datos', 'Ese archivo no es de aquí');
 }

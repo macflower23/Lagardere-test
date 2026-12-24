@@ -2,19 +2,19 @@
 import type { PDFImage } from 'pdf-lib';
 import { numero } from './dinero.ts';
 import type { FotosDe, Marcado } from './documentos.ts';
-import { diaDe, enCorto, enLargo, horaDe, nombreMes, type Dia } from './fechas.ts';
+import { diaDe, enCorto, enLargo, conHora, nombreMes, type Dia } from './fechas.ts';
 import { claveR, type Bloque, type Fila, type Modelo } from './fichas.ts';
 import { aMetros, centro, pares, sitioNombre, type Puntos } from './geo.ts';
 import { fotosDe, minutos } from './operaciones.ts';
 import { DATO, semanasDe, semanaIso, TEXTO, type CfgPartes, type Informe } from './partes.ts';
 import { GRIS, GRISF, NEGRO, Pliego, VERDE, type Color } from './pdf.ts';
-import type { Trabajo } from './tipos.ts';
+import { ANTERIOR, type Trabajo } from './tipos.ts';
 import { AVISOS, CABLEADO, cifraZ, type Zona } from './vegetacion.ts';
 
 export interface MarcaP extends Marcado { cfg: CfgPartes; ajeno?: Uint8Array | undefined; giro: number }
 const hecho = (t: Trabajo) => !!t.completado && !t.baja;
 const porDia = (a: Trabajo, b: Trabajo) => a.completado!.dia.localeCompare(b.completado!.dia) || (a.numero ?? '').localeCompare(b.numero ?? '', 'es', { numeric: true });
-const firma = (t: Trabajo) => { const c = t.completado!, m = c.movil ?? c.en; return `Cerrado en la aplicación el ${enCorto(diaDe(m))} a las ${horaDe(m)}`; };
+const firma = (t: Trabajo) => { const c = t.completado!, m = c.movil ?? c.en; return `Cerrado en la aplicación${t.origen ? ' anterior' : ''} el ${enCorto(diaDe(m))}${conHora(m, ' a las ')}`; };
 export const tablaDe = (t: Trabajo, m: Modelo): Bloque | undefined => t.bloques.find((b) => b.clase === 'tabla' && b.modelo === m);
 const celda = (t: Trabajo, b: Bloque, f: Fila, c: string) => { const v = claveR(t.respuestas[`${b.id}.${f.id}.${c}`]); return v === null ? '' : typeof v === 'number' ? numero(v) : v; };
 const nada = (que: string): never => { throw new Error(que); };
@@ -88,7 +88,7 @@ export async function pdfRgs01(T: Trabajo[], Z: Zona[], semanas: { de: Dia; a: D
       esquema(p, Z, new Set(l.flatMap((f) => f.ids)), { x, y: p.y - 6 - alto, w, h: alto }, m.giro);
       p.y -= alto + 12;
       const quien = [...new Set(l.flatMap((f) => f.quien.split(', ')))].join(', ');
-      firmas(p, x, [{ t: 'REALIZADO POR:', n: quien, f: `Registrado en la aplicación por ${quien}` }, { t: 'RESPONSABLE EMPRESA ADJUDICATARIA:', n: m.cfg.datos.responsable, f: '' }, { t: 'DIRECTOR DEL EXPEDIENTE:', n: m.cfg.datos.director, f: '' }], w, 30);
+      firmas(p, x, [{ t: 'REALIZADO POR:', n: quien, f: quien === ANTERIOR ? 'Registrado en la aplicación anterior' : `Registrado en la aplicación por ${quien}` }, { t: 'RESPONSABLE EMPRESA ADJUDICATARIA:', n: m.cfg.datos.responsable, f: '' }, { t: 'DIRECTOR DEL EXPEDIENTE:', n: m.cfg.datos.director, f: '' }], w, 30);
       p.texto('(1) INDICAR SI ES UNA ACTUACIÓN PREVENTIVA (P) O CORRECTIVA (C)', { x, y: p.y - 11, t: 8 });
     }
   }

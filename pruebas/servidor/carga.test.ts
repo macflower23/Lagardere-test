@@ -1,0 +1,39 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { borra, gente } from '../../herramientas/semilla.ts';
+import api from '../../src/servidor/api.ts';
+import { base } from '../../src/servidor/base.ts';
+import { permitida } from '../../src/servidor/carga.ts';
+
+const CLAVE = 'clave-de-carga-inventada-0123456789';
+const pide = async (d: object, clave = CLAVE) => { const r = await api(new Request('http://x/api/carga', { method: 'POST', body: JSON.stringify(d), headers: { authorization: `Bearer ${clave}` } })); return { estado: r.status, d: await r.json() }; };
+beforeAll(async () => { await borra(); await gente(); process.env.CLAVE_CARGA = CLAVE; });
+afterAll(() => { delete process.env.CLAVE_CARGA; });
+
+describe('la puerta de carga', () => {
+  it('sin la clave, con otra o sin ponerla en el sitio, no existe', async () => {
+    const r = (c: string) => new Request('http://x', { headers: { authorization: `Bearer ${c}` } });
+    expect((await pide({ que: 'cuenta', c: 'aeropuertos/VGO/trabajos' }, 'otra')).estado).not.toBe(200);
+    expect(permitida(r(CLAVE), {})).toBe(false);
+    expect(permitida(r(''), { CLAVE_CARGA: '' })).toBe(false);
+    expect(permitida(r('corta'), { CLAVE_CARGA: 'corta' })).toBe(false);
+  });
+  it('en producción no existe ni con la clave', () => {
+    const c = base().cfg, antes = c.entorno;
+    try { c.entorno = 'produccion'; expect(permitida(new Request('http://x', { headers: { authorization: `Bearer ${CLAVE}` } }), { CLAVE_CARGA: CLAVE })).toBe(false); } finally { c.entorno = antes; }
+  });
+  it('no deja tocar permisos ni cuentas, ni leer lo reservado', async () => {
+    for (const r of ['aeropuertos/VGO/miembros/iago', 'personas/iago', 'secretos/iago', 'aeropuertos/VGO/miembros', '../x']) expect((await pide({ que: 'fichas', l: [[r, { perfil: 'jefe' }]] })).estado).toBe(400);
+    for (const c of ['secretos', 'personas', 'aeropuertos/VGO/importes', 'aeropuertos/VGO/reservado']) expect((await pide({ que: 'lee', c })).estado).toBe(400);
+  });
+  it('vacía los datos de un aeropuerto y deja a las personas', async () => {
+    expect((await pide({ que: 'fichas', l: [['aeropuertos/VGO/tipos/tp-uno', { a: 1 }], ['aeropuertos/VGO/tipos/tp-uno/versiones/1', { a: 1 }], ['aeropuertos/IBZ/zonas/z-001', { a: 1 }]] })).d).toEqual({ puestas: 3 });
+    while ((await pide({ que: 'vacia', ap: 'VGO' })).d.quedan);
+    const { db } = base(), hay = async (r: string) => (await db.doc(r).get()).exists;
+    expect([await hay('aeropuertos/VGO/tipos/tp-uno'), await hay('aeropuertos/VGO/tipos/tp-uno/versiones/1'), await hay('aeropuertos/IBZ/zonas/z-001'), await hay('aeropuertos/VGO/miembros/iago')]).toEqual([false, false, true, true]);
+  });
+  it('no cambia los permisos de quien ya está', async () => {
+    const antes = (await base().db.doc('aeropuertos/VGO/miembros/iago').get()).data();
+    await pide({ que: 'persona', p: { uid: 'iago', nombre: 'Iago', correo: 'iago@ejemplo.test', aps: ['VGO'], perfil: 'jefe' } });
+    expect((await base().db.doc('aeropuertos/VGO/miembros/iago').get()).data()).toEqual(antes);
+  });
+});

@@ -1,7 +1,7 @@
 import { collection, getDocs, orderBy, query, where } from 'firebase/firestore';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { leeNumero, numero } from '../../comun/dinero.ts';
-import { diaDe, enCorto, horaDe, momentoCorto, nombreMes } from '../../comun/fechas.ts';
+import { conHora, diaDe, enCorto, momentoCorto, nombreMes } from '../../comun/fechas.ts';
 import { aperturaDe, CAMPO, comentariosDe, esSuyo, estaAtrasado, falta, fotosDe, gastosDe, minutos, PEDIDO, type EstadoAMano, type Parte as ParteT } from '../../comun/operaciones.ts';
 import { MODULO, ve } from '../../comun/permisos.ts';
 import type { Catalogo } from '../../comun/certificacion.ts';
@@ -60,7 +60,7 @@ function Historial({ t }: { t: Vista }) {
   if (l === 'error') return <Vacio i="sinred" t="No se ha podido cargar">El historial necesita conexión.</Vacio>;
   return (
     <Apt i="hora" t="Movimientos">{!l ? <p className="nadie">Cargando</p> : l.map((m) => (
-      <div className="mov" key={m.id}><p><b>{m.nombre}</b><span>{enCorto(diaDe(m.movil ?? m.en))}, {horaDe(m.movil ?? m.en)}</span></p>
+      <div className="mov" key={m.id}><p><b>{m.nombre}</b><span>{enCorto(diaDe(m.movil ?? m.en))}{conHora(m.movil ?? m.en, ', ')}</span></p>
         {m.cambios.map((c, i) => <p key={i}>{c.campo}{c.antes && c.despues ? <>: <s>{c.antes}</s> {c.despues}</> : c.despues || c.antes ? `: ${c.despues || c.antes}` : ''}</p>)}</div>))}</Apt>
   );
 }

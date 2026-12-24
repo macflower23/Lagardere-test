@@ -185,9 +185,9 @@ El resultado del repaso, función a función, está en `05-inventario.md`.
 
 ### Sin probar
 
-- La copia de cada noche en su sitio definitivo. Aquí se guarda en una carpeta local; el almacén se conecta en la fase 4.
+- La copia de cada noche en su sitio definitivo. Aquí se guarda en una carpeta local.
 - Un móvil de verdad: cámara, instalación en la pantalla de inicio, sol y guantes.
-- La app con los datos reales y todo su volumen.
+- La app con los datos reales y todo su volumen: hecho después, en la fase 4.
 
 ### A tener en cuenta
 
@@ -196,3 +196,33 @@ El resultado del repaso, función a función, está en `05-inventario.md`.
 - Los títulos muy largos se cortan con puntos suspensivos en móviles estrechos, para que todas las filas midan igual. Enteros, en la ficha.
 - «TEST» se ve en la entrada y dentro de la app. Se quitará al pasar a la versión real.
 
+
+## Fase 4: migración y prueba
+
+| Qué | Dónde |
+|---|---|
+| Ensayo de migración, qué se descarta y cómo se repite | `08-ensayo-de-migracion.md` |
+| Entorno de test en la nube, paso a paso | `06-entorno-de-test.md` |
+| Lista para pasar a producción, sin hacer | `07-paso-a-produccion.md` |
+| Guías de una página | `guias/tecnicos.pdf` y `guias/oficina.pdf` |
+
+### Hecho
+
+- Migración de las tres apps a la base local, con todos los totales iguales a los del origen.
+- La app usada con los datos migrados, en oficina y en móvil, y sus documentos descargados: las cuatro certificaciones y los partes de un mes de Ibiza.
+- Conexión con el almacén de fotos y de copias de la nube, y una puerta de carga que solo existe en test.
+- Cabeceras de seguridad del sitio, probadas en local con todos los recorridos.
+
+### Arreglado al ver los datos reales
+
+- Lo antiguo que solo tenía día salía con la hora «12:00», también en partes firmados. Ahora no se enseña ninguna hora.
+- Los partes antiguos decían «Cerrado en la aplicación». Dicen «en la aplicación anterior».
+- Las incidencias abiertas sin fecha salían atrasadas. Ahora dicen «Sin fecha».
+- Lo certificado sin importe salía a 0 €. Ahora dice «Sin importe».
+- «Todo el mes», en Partes, no hacía nada si se pulsaba antes de cargar. Ahora espera.
+
+### Sin probar
+
+- Nada se ha publicado ni cargado en la nube: faltan las cuentas de test.
+- Las fotos antiguas no se han copiado. En el ensayo hay una imagen de relleno en su lugar.
+- Un móvil de verdad.

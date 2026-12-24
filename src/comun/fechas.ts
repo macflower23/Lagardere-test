@@ -10,6 +10,10 @@ const mesLargo = new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', month: 'lon
 
 export const diaDe = (momento: string | number | Date): Dia => partes.format(new Date(momento));
 export const horaDe = (momento: string | number | Date): string => hora.format(new Date(momento));
+/** Lo que viene de las apps anteriores a veces solo tiene día: se guarda con esta marca y nunca se enseña una hora que nadie apuntó. */
+export const SIN_HORA = 'T10:00:00.000Z';
+/** La hora con lo que va delante, o nada si no se sabe. */
+export const conHora = (momento: string, antes: string): string => (momento.endsWith(SIN_HORA) ? '' : `${antes}${horaDe(momento)}`);
 export const hoy = (ahora: Date = new Date()): Dia => diaDe(ahora);
 
 export function esDia(v: unknown): v is Dia {
@@ -48,5 +52,5 @@ export function relativo(d: Dia, ref: Dia): string {
 }
 export const momentoCorto = (m: string, ahora: Date = new Date()): string => {
   const r = relativo(diaDe(m), hoy(ahora));
-  return `${r}, ${horaDe(m)}`;
+  return `${r}${conHora(m, ', ')}`;
 };

@@ -1,0 +1,13 @@
+# Cada publicación definitiva gasta 15 de los 300 créditos gratuitos del mes: se agrupan.
+[build]
+  command = "npm run compilar"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Van dentro de la app y no son secretos. Sin esto, la comprobación de claves podría parar la publicación.
+  SECRETS_SCAN_OMIT_KEYS = "VITE_FIREBASE,VITE_ENTORNO,ENTORNO,PROYECTO"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"

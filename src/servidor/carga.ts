@@ -1,0 +1,102 @@
+// Prepara el entorno de test y le mete la copia migrada. Solo existe en test y con su propia clave:
+// en producción no responde, y sin la clave puesta tampoco. Las cuentas de personas nunca se borran.
+import { getSecurityRules } from 'firebase-admin/security-rules';
+import { MODULOS, PERFIL, revisaMiembro, type Miembro, type Modulo } from '../comun/permisos.ts';
+import { TIPOS } from './archivos.ts';
+import { base, ruta } from './base.ts';
+import { huella, iguales } from './claves.ts';
+import { almacenNube, cuentaFotos } from './nube.ts';
+import { guardaSerie } from './preventivos.ts';
+import { Fallo } from './respuesta.ts';
+import { invita } from './sesion.ts';
+
+export function permitida(r: Request, env: Record<string, string | undefined> = process.env) {
+  const clave = env.CLAVE_CARGA ?? '', trae = (r.headers.get('authorization') ?? '').replace(/^Bearer /, '');
+  return base().cfg.entorno !== 'produccion' && clave.length >= 32 && iguales(huella(trae), huella(clave));
+}
+/** Solo datos de aeropuertos, y nunca los permisos de nadie. */
+const RUTA = /^aeropuertos\/[A-Z]{3}(\/(?!miembros\/)[A-Za-z]+\/[\w-]{1,64}(\/[A-Za-z]+\/[\w-]{1,64})?)?$/;
+type Persona = { uid: string; nombre: string; correo?: string; aps: string[]; perfil: Miembro['perfil'] };
+type Paso =
+  | { que: 'prepara'; reglas: string; indices: { collectionGroup: string }[] }
+  | { que: 'vacia'; ap: string }
+  | { que: 'fichas'; l: [string, Record<string, unknown>][] }
+  | { que: 'persona'; p: Persona }
+  | { que: 'serie'; d: Parameters<typeof guardaSerie>[1] }
+  | { que: 'archivo'; ap: string; id: string; tipo: string; origen: string }
+  | { que: 'lee'; c: string; tras?: string }
+  | { que: 'cuenta'; c: string };
+
+export async function carga(d: Paso): Promise<unknown> {
+  const { db, auth, cfg } = base();
+  switch (d.que) {
+    case 'prepara': {
+      if (cfg.entorno === 'local') throw new Fallo('datos', 'En local las reglas las pone el emulador');
+      await getSecurityRules().releaseFirestoreRulesetFromSource(d.reglas);
+      const t = await tokenDe(), mal: string[] = [];
+      for (const { collectionGroup, ...i } of d.indices) {
+        const r = await fetch(`https://firestore.googleapis.com/v1/projects/${cfg.proyecto}/databases/(default)/collectionGroups/${collectionGroup}/indexes`, { method: 'POST', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: JSON.stringify(i) });
+        if (!r.ok && r.status !== 409) mal.push(`${collectionGroup}: ${r.status}`);
+      }
+      return { mal };
+    }
+    case 'vacia': {
+      if (!/^[A-Z]{3}$/.test(d.ap)) throw new Fallo('datos', 'Aeropuerto no válido');
+      for (const c of await db.doc(ruta.aeropuerto(d.ap)).listCollections()) {
+        if (c.id === 'miembros') continue;
+        const l = (await c.limit(c.id === 'tipos' || c.id === 'zonas' || c.id === 'certificaciones' ? 40 : 400).get()).docs;
+        if (!l.length) continue;
+        const dentro = ['tipos', 'zonas', 'certificaciones'].includes(c.id) ? (await Promise.all(l.map(async (x) => (await Promise.all((await x.ref.listCollections()).map((s) => s.get()))).flatMap((s) => s.docs)))).flat() : [];
+        for (let i = 0, t = [...dentro, ...l]; i < t.length; i += 400) { const w = db.batch(); for (const x of t.slice(i, i + 400)) w.delete(x.ref); await w.commit(); }
+        return { quedan: true };
+      }
+      return { quedan: false };
+    }
+    case 'fichas': {
+      if (!Array.isArray(d.l) || d.l.length > 400 || !d.l.every(([r]) => RUTA.test(r))) throw new Fallo('datos', 'Fichas no válidas');
+      const w = db.batch();
+      for (const [r, v] of d.l) w.set(db.doc(r), v);
+      await w.commit();
+      return { puestas: d.l.length };
+    }
+    case 'persona': {
+      const { uid, nombre, correo = '', aps, perfil } = d.p, ya = (await db.doc(ruta.persona(uid)).get()).data();
+      if (!/^[\w-]{3,40}$/.test(uid) || !PERFIL[perfil] || (perfil !== 'tecnico' && !correo)) throw new Fallo('datos', 'Persona no válida');
+      if (!ya) {
+        await auth.createUser({ uid, displayName: nombre, ...(correo && { email: correo }) }).catch((e) => { if (e.code !== 'auth/uid-already-exists') throw e; });
+        await db.doc(ruta.persona(uid)).set({ nombre, correo, acceso: correo ? 'correo' : 'pin', activa: true, aeropuertos: [...aps].sort(), ...(perfil === 'jefe' && { direccion: true }) });
+      }
+      for (const ap of aps) {
+        const modulos = ((await db.doc(ruta.aeropuerto(ap)).get()).data()?.modulos ?? []) as Modulo[], m: Miembro = { nombre, perfil, activo: true, modulos: MODULOS.filter((x) => modulos.includes(x)), permisos: PERFIL[perfil].permisos }, mal = revisaMiembro(m), r = db.doc(ruta.miembro(ap, uid));
+        if (mal) throw new Fallo('datos', mal);
+        if (!(await r.get()).exists) await r.set(m);
+      }
+      // Los técnicos reciben la suya desde la pantalla de Personas, cuando toque.
+      return { invitacion: perfil === 'jefe' && !ya?.segundo ? await invita(uid, 'carga') : null };
+    }
+    case 'serie': {
+      const j = (await db.collection('personas').where('direccion', '==', true).limit(1).get()).docs[0];
+      if (!j) throw new Fallo('estado', 'Antes de las series hay que dar de alta al jefe de proyecto');
+      return guardaSerie({ uid: j.id, nombre: 'Migración', id: 'migracion' } as Parameters<typeof guardaSerie>[0], d.d);
+    }
+    case 'archivo': {
+      if (!TIPOS[d.tipo] || !/^(https:\/\/res\.cloudinary\.com\/|data:)/.test(d.origen)) throw new Fallo('datos', 'Origen no válido');
+      // Si ya estaba, se queda la que hay: se puede repetir sin gastar de más.
+      await almacenNube(cuentaFotos()).trae(`${d.ap}/${d.id}`, d.tipo, d.origen);
+      return { hecho: true };
+    }
+    case 'lee': {
+      if (!/^aeropuertos\/[A-Z]{3}\/(trabajos|zonas|certificaciones)$/.test(d.c)) throw new Fallo('datos', 'Eso no se lee');
+      const q = db.collection(d.c).orderBy('__name__'), l = (await (d.tras ? q.startAfter(d.tras) : q).limit(300).get()).docs;
+      return { l: l.map((x) => x.data()), tras: l.length === 300 ? l.at(-1)!.id : null };
+    }
+    case 'cuenta':
+      if (!/^aeropuertos\/[A-Z]{3}\/[A-Za-z]+$/.test(d.c)) throw new Fallo('datos', 'Eso no se cuenta');
+      return { n: (await db.collection(d.c).count().get()).data().count };
+    default: throw new Fallo('datos', 'No se entiende la petición');
+  }
+}
+async function tokenDe(): Promise<string> {
+  const { getApps } = await import('firebase-admin/app');
+  return (await getApps()[0]!.options.credential!.getAccessToken()).access_token;
+}

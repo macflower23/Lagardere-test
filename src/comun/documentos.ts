@@ -2,7 +2,7 @@
 import type { Albaran } from './albaranes.ts';
 import { EMPRESA, type Certificacion, type Empresa } from './certificacion.ts';
 import { eur, numero } from './dinero.ts';
-import { diaDe, enCorto, enLargo, horaDe, nombreMes } from './fechas.ts';
+import { diaDe, enCorto, enLargo, conHora, nombreMes } from './fechas.ts';
 import { aperturaDe, comentariosDe, enRespuesta, ESTADO, fotosDe, gastosDe, visibles } from './operaciones.ts';
 import { celda as casilla, claveR, fueraDeLimite, responde } from './fichas.ts';
 import { resumenMaterial } from './resumen.ts';
@@ -98,7 +98,7 @@ export type FotosDe = (t: Trabajo) => Promise<Record<string, Imagen>>;
 export interface Marcado { aeropuerto: string; en: string; logo?: Uint8Array | undefined }
 /** Toda la ficha: es la misma en el documento de uno solo y en los informes. */
 async function fichaPreventivo(p: Pliego, t: Trabajo, F: Record<string, Imagen>, entera: boolean) {
-  const c = t.completado, estado = t.estado === 'noaplica' ? `No aplica: ${t.motivo}` : c ? `Completado el ${enCorto(c.dia)} a las ${horaDe(c.movil ?? c.en)}` : ESTADO[t.estado];
+  const c = t.completado, estado = t.estado === 'noaplica' ? `No aplica: ${t.motivo}` : c ? `Completado el ${enCorto(c.dia)}${conHora(c.movil ?? c.en, ' a las ')}` : ESTADO[t.estado];
   const V = visibles(t).filter((b) => responde(b) || b.clase === 'titulo' || b.clase === 'subtitulo'), g = gastosDe(t);
   // Un trabajo no se parte entre dos páginas si cabe entero en una.
   if (!entera) p.cabe(Math.min(560, 70 + (V.some(responde) ? 28 + V.length * 20 : 0) + (g.length ? 28 + g.length * 20 : 0) + (fotosDe(t).length ? 160 : 20)));
@@ -126,7 +126,7 @@ async function fichaPreventivo(p: Pliego, t: Trabajo, F: Record<string, Imagen>,
   if (t.informe) p.parrafo(`Observaciones: ${t.informe}`);
   const nombres = Object.fromEntries(t.bloques.map((b) => [b.id, b.texto])), im: { im: NonNullable<Awaited<ReturnType<Pliego['imagen']>>>; pie: string }[] = [];
   let perdidas = 0;
-  for (const [k, f] of fotosDe(t)) { const x = F[k], i = x ? await p.imagen(x.bytes, x.tipo) : null; if (i) im.push({ im: i, pie: [f.bloque && nombres[f.bloque], `${enCorto(diaDe(f.movil ?? f.en))} ${horaDe(f.movil ?? f.en)}`].filter(Boolean).join(' · ') }); else perdidas++; }
+  for (const [k, f] of fotosDe(t)) { const x = F[k], i = x ? await p.imagen(x.bytes, x.tipo) : null; if (i) im.push({ im: i, pie: [f.bloque && nombres[f.bloque], `${enCorto(diaDe(f.movil ?? f.en))}${conHora(f.movil ?? f.en, ' ')}`].filter(Boolean).join(' · ') }); else perdidas++; }
   if (im.length) p.fotos(im); else if (t.sinFoto) p.parrafo(`Sin foto: ${t.sinFoto}`, { c: GRIS });
   if (perdidas) p.parrafo(`${perdidas} ${perdidas === 1 ? 'foto no se ha podido leer' : 'fotos no se han podido leer'} al crear este documento.`, { c: GRIS });
   if (entera) for (const [, m] of comentariosDe(t)) p.parrafo(`${m.nombre}, ${enCorto(diaDe(m.en))}: ${m.texto}`, { c: GRIS });

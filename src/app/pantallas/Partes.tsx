@@ -83,7 +83,7 @@ export function Partes() {
   };
   const dato = Object.values(cfg.datos).filter((x) => !x).length, listo = !!l && !!ent.d && (!veg || cfgD.d !== undefined) && (!veg || !!s.zonas);
   return (
-    <main><Barra t="Partes"><button className="b2" disabled={!!va} onClick={() => void juntos()}><Ic n="bajar" />{va === 'todo' ? 'Preparando' : 'Todo el mes'}</button>{veg && plan && <button className="b2" onClick={() => ponAjusta(true)}><Ic n="doc" />Datos del contrato</button>}<Meses mes={mes} pon={ponMes} max={mesDe(s.hoy)} /></Barra>
+    <main><Barra t="Partes"><button className="b2" disabled={!!va || !listo || l === 'mal'} onClick={() => void juntos()}><Ic n="bajar" />{va === 'todo' ? 'Preparando' : 'Todo el mes'}</button>{veg && plan && <button className="b2" onClick={() => ponAjusta(true)}><Ic n="doc" />Datos del contrato</button>}<Meses mes={mes} pon={ponMes} max={mesDe(s.hoy)} /></Barra>
       <div className="lienzo"><Seg nombre="Documento" c="docs-s" v={doc} pon={ponDoc} ops={docs.map((d) => [d, DOCUMENTO[d].nombre.replace(' de plataforma', '').replace('Resumen del día', 'Diario').replace('Informe mensual', 'Informe')] as const)} />
         {l === 'mal' || ent.mal ? <Vacio i="sinred" t="No se ha podido cargar" b="Volver a intentar" haz={otra}>Los documentos necesitan conexión: con datos a medias saldrían incompletos.</Vacio> : !listo ? <HuecoPc /> : <>
           {plan && veg && dato > 0 && doc !== 'limpieza' && doc !== 'diario' && <div className="aviso ambar ancho-a"><Ic n="alerta" /><span>Faltan {dato} datos del contrato. En el documento saldrán en blanco.</span><button className="b2" onClick={() => ponAjusta(true)}>Rellenar</button></div>}

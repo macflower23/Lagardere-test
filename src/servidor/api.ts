@@ -3,7 +3,9 @@ import * as albaranes from './albaranes.ts';
 import * as avisos from './avisos.ts';
 import { base } from './base.ts';
 import * as copias from './copias.ts';
+import { carga, permitida } from './carga.ts';
 import * as economia from './economia.ts';
+import { almacenNube, cuentaFotos } from './nube.ts';
 import * as personas from './personas.ts';
 import * as preventivos from './preventivos.ts';
 import { Fallo, json } from './respuesta.ts';
@@ -15,7 +17,7 @@ type Cuerpo = Record<string, never>;
 let local: ReturnType<typeof almacenLocal> | undefined;
 function almacen(): Almacen {
   const { cfg } = base();
-  if (cfg.entorno !== 'local') throw new Fallo('servicio', 'El almacén de fotos de este entorno se conecta en la fase 4');
+  if (cfg.entorno !== 'local') return almacenNube(cuentaFotos());
   return (local ??= almacenLocal(cfg.archivos, cfg.clave));
 }
 const ABIERTAS: Record<string, (d: Cuerpo) => Promise<unknown>> = {
@@ -63,9 +65,9 @@ const CON_SESION: Record<string, (s: sesion.Sesion, d: Cuerpo) => Promise<unknow
   'avisos/limpiar': avisos.limpia,
   'avisos/preferencias': avisos.preferencias,
 };
-async function cuerpo(r: Request): Promise<Cuerpo> {
+async function cuerpo(r: Request, tope = 200_000): Promise<Cuerpo> {
   const t = await r.text();
-  if (t.length > 200_000) throw new Fallo('datos', 'Demasiados datos');
+  if (t.length > tope) throw new Fallo('datos', 'Demasiados datos');
   try {
     const d = JSON.parse(t || '{}');
     if (d && typeof d === 'object' && !Array.isArray(d)) return d;
@@ -82,6 +84,7 @@ export default async function api(r: Request): Promise<Response> {
       if (r.method === 'POST') { await local!.recibe(r); return json({ hecho: true }); }
     }
     if (r.method !== 'POST') return json({ error: 'datos', mensaje: 'Método no admitido' }, 405);
+    if (que === 'carga' && permitida(r)) return json(await carga((await cuerpo(r, 5_000_000)) as never));
     if (Object.hasOwn(ABIERTAS, que)) return json(await ABIERTAS[que]!(await cuerpo(r)));
     if (!Object.hasOwn(CON_SESION, que)) throw new Fallo('noexiste', 'Esa función no existe');
     const s = await sesion.identifica(r);

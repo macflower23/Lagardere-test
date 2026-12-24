@@ -1,8 +1,9 @@
 // La migración con datos inventados: nada se pierde, nada se cuenta dos veces y repetir da lo mismo.
 import { describe, expect, it } from 'vitest';
+import { conHora } from '../../src/comun/fechas.ts';
 import { cuadra, cuadres } from '../../herramientas/migra/cuadres.ts';
 import { constantes, type Origen } from '../../herramientas/migra/origen.ts';
-import { dMA, enNombre, leeMedida, Libro, lista, Personas, repara, trabajoVacio } from '../../herramientas/migra/util.ts';
+import { dMA, enNombre, leeMedida, Libro, lista, mediodia, Personas, repara, trabajoVacio } from '../../herramientas/migra/util.ts';
 import { enTitulo } from '../../herramientas/migra/vegetacion.ts';
 import { fijoDe } from '../../herramientas/migra.ts';
 import type { Trabajo } from '../../src/comun/tipos.ts';
@@ -39,4 +40,11 @@ describe('los cuadres se dan cuenta', () => {
   it('si está todo, cuadra', () => expect(mal(sale([uno, dos], 100))).toEqual([]));
   it('si falta una incidencia, lo dice', () => expect(mal(sale([uno], 100))).toEqual(['Incidencias por estado']));
   it('si cambian los metros, lo dice', () => expect(mal(sale([uno, dos], 150))).toEqual(['Metros cuadrados desbrozados por zona', 'Metros cuadrados desbrozados por mes']));
+});
+
+describe('horas que nadie apuntó', () => {
+  it('no se enseñan, y las de verdad sí', () => {
+    expect(conHora(mediodia('2026-07-01'), ' a las ')).toBe('');
+    expect(conHora('2026-07-01T06:30:12.345Z', ' a las ')).toBe(' a las 08:30');
+  });
 });

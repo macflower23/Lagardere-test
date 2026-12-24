@@ -8,30 +8,31 @@ import { gunzipSync, gzipSync, strToU8, zipSync } from 'fflate';
 import { diaDe, diaSemana, sumaDias } from '../comun/fechas.ts';
 import type { Copias } from '../comun/tipos.ts';
 import { base } from './base.ts';
+import { cajonNetlify, copiasNube } from './nube.ts';
 import { apVale } from './personas.ts';
 import { Fallo } from './respuesta.ts';
 import { exige, type Sesion } from './sesion.ts';
 
 export interface AlmacenCopias { pon(n: string, b: Uint8Array): Promise<void>; lee(n: string): Promise<Uint8Array>; lista(): Promise<{ nombre: string; bytes: number }[]>; quita(n: string): Promise<void> }
 export type Fila = [ruta: string, datos: Record<string, unknown>];
-const ESTADO = 'sistema/copias', NOMBRE = /^(completa|diaria)-\d{4}-\d{2}-\d{2}T\d{6}\.copia$/;
+const ESTADO = 'sistema/copias';
+export const NOMBRE_COPIA = /^(completa|diaria)-\d{4}-\d{2}-\d{2}T\d{6}\.copia$/;
 /** Claves y accesos: van en la copia cifrada y nunca en el archivo que se descarga. */
 const PRIVADAS = ['secretos', 'sesiones', 'intentos', 'dispositivos', 'invitaciones'];
 const SEMANAS = 14, DIARIAS = 14;
 
 export function copiasLocales(carpeta: string): AlmacenCopias {
-  const de = (n: string) => { if (!NOMBRE.test(n)) throw new Fallo('datos', 'Copia no válida'); return join(carpeta, n); };
+  const de = (n: string) => { if (!NOMBRE_COPIA.test(n)) throw new Fallo('datos', 'Copia no válida'); return join(carpeta, n); };
   return {
     async pon(n, b) { const p = de(n); await mkdir(carpeta, { recursive: true }); await writeFile(`${p}.parte`, b); await rename(`${p}.parte`, p); },
     lee: async (n) => new Uint8Array(await readFile(de(n)).catch(() => { throw new Fallo('noexiste', 'Esa copia no está'); })),
-    async lista() { const l = (await readdir(carpeta).catch(() => [] as string[])).filter((n) => NOMBRE.test(n)); return Promise.all(l.map(async (nombre) => ({ nombre, bytes: (await stat(join(carpeta, nombre))).size }))); },
+    async lista() { const l = (await readdir(carpeta).catch(() => [] as string[])).filter((n) => NOMBRE_COPIA.test(n)); return Promise.all(l.map(async (nombre) => ({ nombre, bytes: (await stat(join(carpeta, nombre))).size }))); },
     quita: (n) => rm(de(n)),
   };
 }
 function almacen(): AlmacenCopias {
   const { cfg } = base();
-  if (cfg.entorno !== 'local') throw new Fallo('servicio', 'El almacén de copias de este entorno se conecta en la fase 4');
-  return copiasLocales(cfg.copias);
+  return cfg.entorno === 'local' ? copiasLocales(cfg.copias) : copiasNube(cajonNetlify);
 }
 
 /* ---------- Leer y guardar ---------- */
