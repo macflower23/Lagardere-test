@@ -1,9 +1,9 @@
 // La lista de actuaciones que comparten Incidencias, Preventivos, Desbroce y Avisos: total que filtra, flujo, buscar, vistas y tarjetas.
 // Cada pestaña solo dice qué entra, cómo se cuenta y en qué grupos se reparte.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Dia } from '../../../comun/fechas.ts';
 import type { Modulo } from '../../../comun/permisos.ts';
-import { quienDe } from '../../../comun/plan.ts';
+import { agrupa, quienDe, type Grupo } from '../../../comun/plan.ts';
 import type { Estado as EstadoT } from '../../../comun/tipos.ts';
 import type { Icono } from '../../iconos.tsx';
 import { useEstado, type Vista } from '../../nucleo.ts';
@@ -22,13 +22,14 @@ export interface PropsL {
   tipos: CeldaL[]; estados: CeldaL[]; /** Columnas del total en móvil */ m: number; grupos: GrupoL[]; /** Menor sale antes */ peso: (t: Vista) => number;
   flujo: { s: string; l: readonly PasoF[] }; vacio: { i: Icono; t: string; s: string; b?: string; haz?: () => void };
   /** Con vista Calendario, y con qué filtro se abre */ calendario?: Modulo; /** Los que llevan «Solo máximo» */ maximo?: boolean; /** Un aviso no se atrasa */ sinTarde?: boolean;
+  /** Lo que lleva la tarjeta en lugar del sitio y la zona */ chips?: (t: Vista) => ReactNode; /** En «Lo urgente», lo que se repite va en una sola tarjeta */ junta?: { si: (t: Vista) => boolean; pinta: (g: Grupo<Vista>) => ReactNode };
 }
 type VistaL = 'lista' | 'kanban' | 'calendario';
 const ORDENES: readonly (readonly [string, string])[] = [['', 'Lo urgente'], ['fecha', 'Fecha prevista'], ['numero', 'Número'], ['lugar', 'Lugar']];
 const compara: Record<string, (a: Vista, b: Vista) => number> = { fecha: (a, b) => a.previsto.localeCompare(b.previsto), numero: (a, b) => (a.numero ?? '').localeCompare(b.numero ?? '', 'es', { numeric: true }), lugar: (a, b) => a.lugar.localeCompare(b.lugar, 'es') };
 const opciones = (l: string[], todas: string) => [['', todas], ...[...new Set(l.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true })).map((x) => [x, x] as const)] as const;
 
-export function Listado({ clave, nombre, uno, ninguna, l, tipos, estados, m, grupos, peso, flujo, vacio, calendario, maximo, sinTarde }: PropsL) {
+export function Listado({ clave, nombre, uno, ninguna, l, tipos, estados, m, grupos, peso, flujo, vacio, calendario, maximo, sinTarde, chips, junta }: PropsL) {
   const s = useEstado(), espera = sinCarga(s), [e, ponE] = useRecuerdo<EnLista>(`lista-${clave}`, LISTA), [vista, ponVista] = useRecuerdo<VistaL>(`vista-${clave}`, 'lista'), [pleg, ponPleg] = useRecuerdo<string[]>(`pleg-${clave}`, []), [filtra, ponFiltra] = useState(false), { cambia, menu, capa } = useCambio(), movida = useRef<{ id: string; de: string; en: number; a: 'sube' | 'baja' | ''; tecla: boolean } | null>(null), caja = useRef<HTMLDivElement>(null);
   const cumple = (t: Vista, f: Filtros) => (!f.categoria || t.categoria === f.categoria) && (!f.sitio || t.lugar === f.sitio || t.zona === f.sitio) && (!f.tecnico || (f.tecnico === '-' ? !Object.keys(t.tecnicos).length : quienDe(t).split(', ').includes(f.tecnico) || Object.values(t.tecnicos).includes(f.tecnico))) && (!f.maximo || t.maximo) && (!f.tarde || vaTarde(t, s.hoy));
   const una = (de: CeldaL[]) => { const c = de.find((x) => e.celdas.includes(x.k)); return c ? c.si : () => true; }, enCelda = [una(tipos), una(estados)], pasa = (t: Vista, f = e.f) => enCelda.every((si) => si(t)) && cumple(t, f) && (!e.q.trim() || coincide(t, e.q));
@@ -44,6 +45,8 @@ export function Listado({ clave, nombre, uno, ninguna, l, tipos, estados, m, gru
     (F.find((b, i) => !b.disabled && i === (m.a === 'baja' ? 1 : 0)) ?? F.find((b) => !b.disabled) ?? x.querySelector<HTMLElement>('.num'))?.focus({ preventScroll: true });
     x.scrollIntoView({ block: 'center', behavior: QUIETO.matches ? 'auto' : 'smooth' });
   });
+  // Cada grupo de más de uno sale donde iba el primero de los suyos.
+  const G = junta && !por && vista === 'lista' ? agrupa(V.filter(junta.si)).filter((g) => g.l.length > 1) : [], de = new Map(G.flatMap((g) => g.l.map((t) => [t.id, g] as const))), F = V.filter((t) => !de.has(t.id) || de.get(t.id)!.l[0] === t);
   const campos: FiltroF[] = [{ k: 'categoria', t: 'Categoría', ops: opciones(l.map((t) => t.categoria), 'Todas') }, { k: 'sitio', t: 'Zona o lugar', ops: opciones(l.flatMap((t) => [t.zona, t.lugar]), 'Todos') }, { k: 'tecnico', t: 'Técnico', ops: [['', 'Todos'], ['-', 'Sin técnico'], ...opciones(l.flatMap((t) => [...Object.values(t.tecnicos), ...quienDe(t).split(', ')]), '').slice(1)] },
     ...(maximo ? [{ k: 'maximo', t: 'Solo máximo' }] : []), ...(sinTarde ? [] : [{ k: 'tarde', t: ninguna === 'Ninguna' ? 'Solo atrasadas' : 'Solo atrasados' }]), { k: 'orden', t: 'Ordenar por', ops: ORDENES, par: true, orden: true }, { k: 'sentido', t: 'Sentido', ops: [['', 'Normal'], ['1', 'Al revés']], par: true, orden: true }];
   const vistas = [['lista', 'Lista', 'lista'], ['kanban', 'Kanban', 'kanban'], ...(calendario ? [['calendario', 'Calendario', 'plan'] as const] : [])] as const, limpia = () => ponE({ ...LISTA, f: { orden: e.f.orden ?? '', sentido: e.f.sentido ?? '' } }), pulsa = (k: string) => { const de = [tipos, estados].find((x) => x.some((y) => y.k === k))!; ponE({ ...e, celdas: e.celdas.includes(k) ? e.celdas.filter((x) => x !== k) : [...e.celdas.filter((x) => !de.some((y) => y.k === x)), k] }); };
@@ -60,8 +63,8 @@ export function Listado({ clave, nombre, uno, ninguna, l, tipos, estados, m, gru
       <Busca v={e.q} pon={(q) => ponE({ ...e, q })} que={`Buscar ${uno}…`} n={filtros} filtros={() => ponFiltra(true)} /><Puestos l={enPuestos(campos, e.f, (f) => ponE({ ...e, f }))} todo={() => ponE({ ...e, f: { orden: e.f.orden ?? '', sentido: e.f.sentido ?? '' } })} />
       <Vis v={vista} pon={ponVista} ops={vistas} />
       <p className="sr" role="status">{V.length} {V.length === 1 ? uno : nombre.toLowerCase()}</p>
-      <div ref={caja}>{nada || (vista === 'lista' ? <ListaLarga l={V} clave={clavos} nombre={nombre}>{(t) => <Actuacion key={t.id} t={t} menu={menu} />}</ListaLarga>
-        : K.map(({ g, l: suyas }, i) => { const ab = !pleg.includes(g.k); return <section key={g.k} aria-label={g.t}><Fase i={i + 1} t={g.t} n={suyas.length} k={g.c} abierta={ab} toca={() => ponPleg(ab ? [...pleg, g.k] : pleg.filter((x) => x !== g.k))} />{ab && (suyas.length ? <ListaLarga l={suyas} clave={`${clavos}${g.k}`} paso={3} mas={60} nombre={g.t}>{(t) => <Actuacion key={t.id} t={t} k={g.c} kan={kan(t, g)} />}</ListaLarga> : <Nadie>{ninguna} en este estado</Nadie>)}</section>; }))}</div>
+      <div ref={caja}>{nada || (vista === 'lista' ? <ListaLarga l={F} clave={clavos} nombre={nombre}>{(t) => { const g = de.get(t.id); return g ? junta!.pinta(g) : <Actuacion key={t.id} t={t} menu={menu} {...(chips && { chips: chips(t) })} />; }}</ListaLarga>
+        : K.map(({ g, l: suyas }, i) => { const ab = !pleg.includes(g.k); return <section key={g.k} aria-label={g.t}><Fase i={i + 1} t={g.t} n={suyas.length} k={g.c} abierta={ab} toca={() => ponPleg(ab ? [...pleg, g.k] : pleg.filter((x) => x !== g.k))} />{ab && (suyas.length ? <ListaLarga l={suyas} clave={`${clavos}${g.k}`} paso={3} mas={60} nombre={g.t}>{(t) => <Actuacion key={t.id} t={t} k={g.c} kan={kan(t, g)} {...(chips && { chips: chips(t) })} />}</ListaLarga> : <Nadie>{ninguna} en este estado</Nadie>)}</section>; }))}</div>
       {filtra && <VentanaFiltros campos={campos} v={e.f} pon={(f) => ponE({ ...e, f })} cuenta={(f) => l.filter((t) => pasa(t, f)).length} cierra={() => ponFiltra(false)} />}{capa}</>
   );
 }

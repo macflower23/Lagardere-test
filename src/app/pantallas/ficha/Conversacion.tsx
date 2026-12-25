@@ -1,5 +1,5 @@
 // Los mensajes de una actuación. Con @ se avisa a alguien.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { momentoCorto } from '../../../comun/fechas.ts';
 import { comentariosDe } from '../../../comun/operaciones.ts';
 import { ve } from '../../../comun/permisos.ts';
@@ -11,6 +11,7 @@ import { useBorrador } from './borrador.ts';
 export function Conversacion({ t }: { t: Vista }) {
   const s = useEstado(), l = comentariosDe(t), [v, pon] = useBorrador(`${t.id}|mensaje`, ''), campo = useRef<HTMLInputElement>(null), [borra, ponBorra] = useState(''), trab = puedo('trabajar', s);
   const gente = s.equipo.filter((p) => p.activo && p.uid !== s.yo?.uid && ve(p, t.modulo)), arroba = /@([^\s@]*)$/.exec(v), props = arroba ? gente.filter((p) => llano(p.nombre).includes(llano(arroba[1]!))).slice(0, 4) : [];
+  useEffect(() => { if (props.length) campo.current?.scrollIntoView({ block: 'nearest' }); }, [props.length]);
   const envia = async () => {
     const menciones = gente.filter((p) => v.includes(`@${p.nombre}`)).map((p) => p.uid);
     if (v.trim() && (await opera('comentar', t.id, { comentario: nuevoId(), texto: v, ...(menciones.length && { menciones }) }))) pon('');

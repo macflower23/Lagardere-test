@@ -1,25 +1,38 @@
-// Configuración › Contrato: el importe fijo, el expediente y las empresas.
+// Configuración › Contrato: el importe fijo, el expediente y las dos empresas que salen en la certificación.
 import { useState } from 'react';
-import { EMPRESA, mesMas, type Contrato as ElContrato, type Empresa } from '../../../comun/certificacion.ts';
+import { EMPRESA, mesMas, vigente, type Contrato as ElContrato, type Empresa } from '../../../comun/certificacion.ts';
 import { eur, leeImporte } from '../../../comun/dinero.ts';
-import { nombreMes } from '../../../comun/fechas.ts';
+import { mesDe, nombreMes } from '../../../comun/fechas.ts';
 import { Ic } from '../../iconos.tsx';
 import { puedo, useEstado } from '../../nucleo.ts';
-import { Apt, Campo, Datos, Fallida, Formulario, HuecoPc } from '../../piezas.tsx';
-import { manda, mandaYa, useDoc } from '../../vivo.ts';
+import { Ajuste, Fallida, Formulario, Hueco, Nota } from '../../piezas.tsx';
+import { manda, useDoc } from '../../vivo.ts';
 
-const MALIMP = 'Escribe el importe así: 1234,50';
+const MALIMP = 'Escribe el importe así: 1234,50', CAMPOS = Object.entries(EMPRESA) as [keyof Empresa, string][];
 export const VACIA = Object.fromEntries(Object.keys(EMPRESA).map((k) => [k, ''])) as unknown as Empresa;
-export function Contrato() { const s = useEstado(), c = useDoc<ElContrato>(`aeropuertos/${s.ap}/reservado/contrato`); return c.mal ? <Fallida /> : c.d === undefined ? <HuecoPc /> : <DatosContrato key={c.d?.version ?? 0} c={c.d} />; }
+export function Contrato() {
+  const s = useEstado(), c = useDoc<ElContrato>(`aeropuertos/${s.ap}/reservado/contrato`);
+  return c.mal ? <Fallida t="No se ha podido cargar">Comprueba la conexión.</Fallida> : c.d === undefined ? <Hueco altos={[200, 150, 540]} /> : <DatosContrato key={s.ap} c={c.d} />;
+}
+interface Escrito { expediente: string; empresa: Empresa; cliente: Empresa }
 function DatosContrato({ c }: { c: ElContrato | null }) {
-  const s = useEstado(), puedeE = puedo('emitir', s), [d, pon] = useState({ expediente: c?.expediente ?? '', empresa: c?.empresa ?? VACIA, cliente: c?.cliente ?? VACIA }), [fijo, ponFijo] = useState(false), v = c?.version ?? 0;
-  const parte = (t: string, k: 'empresa' | 'cliente') => <Apt i={k === 'empresa' ? 'obra' : 'personas'} t={t}>{(Object.entries(EMPRESA) as [keyof Empresa, string][]).map(([q, n]) => <Campo key={q} t={n}>{(id) => <input id={id} value={d[k][q]} maxLength={120} disabled={!puedeE} autoComplete="off" onChange={(e) => pon({ ...d, [k]: { ...d[k], [q]: e.target.value } })} />}</Campo>)}</Apt>;
+  const s = useEstado(), puede = puedo('emitir', s), era: Escrito = { expediente: c?.expediente ?? '', empresa: c?.empresa ?? VACIA, cliente: c?.cliente ?? VACIA }, version = c?.version ?? 0;
+  // Solo se guarda aparte lo que se ha tocado: lo que cambie otra persona se sigue viendo.
+  const [t, pon] = useState<{ expediente?: string; empresa?: Partial<Empresa>; cliente?: Partial<Empresa> }>({}), [fijo, ponFijo] = useState(false), [va, ponVa] = useState(false), [mal, ponMal] = useState('');
+  const d: Escrito = { expediente: t.expediente ?? era.expediente, empresa: { ...era.empresa, ...t.empresa }, cliente: { ...era.cliente, ...t.cliente } }, sucio = JSON.stringify([d.expediente, ...CAMPOS.map(([k]) => d.empresa[k] + '|' + d.cliente[k])]) !== JSON.stringify([era.expediente, ...CAMPOS.map(([k]) => era.empresa[k] + '|' + era.cliente[k])]);
+  const guarda = async () => { if (va) return; ponVa(true); const m = await manda('contrato/guardar', { version, ...d }, 'Datos guardados'); ponVa(false); ponMal(m); if (!m) pon({}); };
+  const hoy = mesDe(s.hoy), fijos = c?.fijos ?? [], ahora = fijos.filter((f) => f.desde <= hoy).at(-1);
+  const dato = (n: string, v: string, cambia: (x: string) => void, tipo = 'text') => <Ajuste key={n} t={n}>{puede ? <input className="ent-c" type={tipo} aria-label={n} value={v} maxLength={120} autoComplete="off" onChange={(e) => { ponMal(''); cambia(e.target.value); }} /> : <span className={v ? 'dato' : 'dato t-mut'}>{v || 'Sin poner'}</span>}</Ajuste>;
+  const parte = (n: string, frase: string, k: 'empresa' | 'cliente') => <section className="caja sec contr" aria-label={n}><h2>{n}</h2><p>{frase}</p>{CAMPOS.map(([q, x]) => dato(x, d[k][q], (v) => pon({ ...t, [k]: { ...t[k], [q]: v } }), q === 'correo' ? 'email' : q === 'telefono' ? 'tel' : 'text'))}</section>;
   return (
-    <div className="contrato"><Apt i="euro" t="Importe fijo mensual" c="filas"><Datos l={(c?.fijos ?? []).slice(-6).reverse().map((f) => [`Desde ${nombreMes(f.desde).toLowerCase()}`, eur(f.importe)])} />{!c?.fijos.length && <p className="nada">Sin importe fijo.</p>}{puedeE && <button className="enl" onClick={() => ponFijo(true)}>Cambiar el importe</button>}</Apt>
-      <Apt i="doc" t="Contrato"><Campo t="Expediente">{(id) => <input id={id} value={d.expediente} maxLength={120} disabled={!puedeE} autoComplete="off" onChange={(e) => pon({ ...d, expediente: e.target.value })} />}</Campo></Apt>
-      {parte('Contratista', 'empresa')}{parte('Cliente', 'cliente')}
-      {puedeE && <button className="b1" onClick={() => void mandaYa('contrato/guardar', { version: v, ...d }, 'Datos guardados')}><Ic n="ok" />Guardar datos</button>}
-      {fijo && <Formulario t="Importe fijo mensual" texto="Los meses ya emitidos no cambian." b="Guardar" cierra={() => ponFijo(false)} campos={[{ k: 'i', t: 'Importe sin IVA', tipo: 'importe' }, { k: 'desde', t: 'Vale desde', tipo: 'elige', v: s.hoy.slice(0, 7), ops: Array.from({ length: 16 }, (_, k) => mesMas(s.hoy.slice(0, 7), 3 - k)).map((m) => [m, nombreMes(m)] as const) }]}
-        haz={async (x) => { const i = leeImporte(x.i ?? ''); return i === null || i < 0 ? MALIMP : manda('contrato/guardar', { version: v, ...d, fijo: { desde: x.desde, importe: i } }, 'Importe guardado'); }} />}</div>
+    <>{!puede && <Nota i="info">Lo cambia quien puede emitir la certificación.</Nota>}
+      <section className="caja sec contr" aria-label="Importe fijo mensual"><h2>Importe fijo mensual</h2><p>Lo que se cobra cada mes, sin IVA. Los meses ya emitidos no cambian.</p>
+        {!fijos.length && <Ajuste t="Sin importe" s="Hace falta para emitir la certificación">{puede && <button type="button" className="b2" onClick={() => ponFijo(true)}>Poner</button>}</Ajuste>}
+        {fijos.slice(-6).reverse().map((f) => <Ajuste key={f.desde} t={eur(f.importe)} s={`${f === ahora ? 'Ahora, desde' : 'Desde'} ${nombreMes(f.desde).toLowerCase()}`}>{puede && f === fijos.at(-1) && <button type="button" className="b2" onClick={() => ponFijo(true)}>Cambiar</button>}</Ajuste>)}</section>
+      <section className="caja sec contr" aria-label="Contrato"><h2>Contrato</h2><p>El número sale en la cabecera de cada certificación.</p>{dato('Expediente', d.expediente, (expediente) => pon({ ...t, expediente }))}</section>
+      <div className="junto contr-2">{parte('Contratista', 'Quien hace el trabajo y lo cobra.', 'empresa')}{parte('Cliente', 'A quien se le certifica.', 'cliente')}</div>
+      {puede && sucio && <div className="caja guarda-c" role="group" aria-label="Cambios sin guardar">{mal ? <p className="t-rojo" role="alert"><Ic n="alerta" /><span>{mal}</span></p> : <p><Ic n="lapiz" /><span>Hay cambios sin guardar</span></p>}<button type="button" className="b2" disabled={va} onClick={() => { ponMal(''); pon({}); }}>Descartar</button><button type="button" className="b1" aria-busy={va} onClick={() => void guarda()}>{va ? 'Guardando…' : 'Guardar'}</button></div>}
+      {fijo && <Formulario t="Importe fijo mensual" i="euro" texto="Los meses ya emitidos no cambian." b="Guardar" cierra={() => ponFijo(false)} campos={[{ k: 'i', t: 'Importe sin IVA', tipo: 'importe' }, { k: 'desde', t: 'Vale desde', tipo: 'elige', v: vigente(fijos, hoy) === null ? hoy : mesMas(hoy, 1), ops: Array.from({ length: 16 }, (_, k) => mesMas(hoy, 3 - k)).map((m) => [m, nombreMes(m)] as const) }]}
+        haz={async (x) => { const i = leeImporte(x.i ?? ''); return i === null || i < 0 ? MALIMP : manda('contrato/guardar', { version, ...era, fijo: { desde: x.desde, importe: i } }, 'Importe guardado'); }} />}</>
   );
 }

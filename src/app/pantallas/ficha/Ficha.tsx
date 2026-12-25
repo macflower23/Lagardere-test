@@ -78,7 +78,7 @@ export function Ficha({ id, camara = false, oficina = false }: { id: string; cam
     cierraHoja();
   };
   /** Abre Ejecución y lleva el foco a lo que falta. */
-  const va = (sel: string) => { flushSync(() => ponHoja('ejecucion')); const x = document.getElementById(`${pid}-ejecucion`)?.querySelector<HTMLElement>(sel); x?.scrollIntoView({ block: 'center' }); x?.focus({ preventScroll: true }); };
+  const va = (sel: string) => { flushSync(() => ponHoja('ejecucion')); const e = document.getElementById(`${pid}-ejecucion`), x = e?.querySelector<HTMLElement>(sel) ?? e?.querySelector<HTMLElement>('.tabla-p button'); x?.scrollIntoView({ block: 'center' }); x?.focus({ preventScroll: true }); };
   // Lo que falta para completarla. Es el botón del pie y también lo que pasa al tocar «Completado».
   const mot = f && 'bloque' in f && f.bloque && borr[f.bloque.id]?.pideMotivo;
   const [texto, sigue] = !f ? ['Completar', () => void comp()] : f.que === 'foto' ? [f.bloque?.texto && f.bloque.texto.length < 26 ? f.bloque.texto : 'Hacer foto', () => ponCam(f.bloque ?? true)] : f.que === 'pintar' ? ['Falta marcar lo hecho', () => va('.mini')]
@@ -92,7 +92,7 @@ export function Ficha({ id, camara = false, oficina = false }: { id: string; cam
     <><Hoja t={t.titulo} nombre={`${queEs(t)}: ${t.titulo}`} sub={oficina ? `${queEs(t)}${i >= 0 && orden.length > 1 ? ` · ${i + 1} de ${orden.length}` : ''}` : [t.numero ?? 'Sin número hasta enviar', t.lugar].filter(Boolean).join(' · ')} cierra={cierra} conRuta
       fijo={<><Pes id={pid} nombre="Apartados de la ficha" v={v} pon={ponHoja} ops={pestanas} />{t.rechazados > 0 && <button type="button" className="franja-r" onClick={() => ve(oficina ? 'envios' : 'mas')}><Ic n="alerta" />No se ha podido enviar. Ver motivo</button>}</>}
       pie={<>{i >= 0 && orden.length > 1 && <>{paso(-1, 'Anterior', 'izq')}{paso(1, 'Siguiente', 'der')}</>}{v === 'economica' ? <PieEconomica t={t} si={boton} /> : boton}</>}>
-      <Panel key={`d${id}`} id={pid} k="datos" v={v}><FichaDatos t={t} cambia={plan || mio} /></Panel>
+      <Panel key={`d${id}`} id={pid} k="datos" v={v}><FichaDatos t={t} cambia={plan || mio} alPresupuesto={eco ? () => ponHoja('economica') : undefined} /></Panel>
       {eco && <Panel key={`e${id}`} id={pid} k="economica" v={v}><Economica t={t} /></Panel>}
       <Panel key={`j${id}`} id={pid} k="ejecucion" v={v}><Ejecucion t={t} oficina={oficina} trab={trab} fijo={fijo} corrige={corrige} reabre={reabre} dia={dia} ponDia={ponDia} cambia={pasa} borr={borr} escribe={escribe} camara={ponCam} ver={ponVer} sinFoto={() => ponSinFoto(true)} /></Panel>
     </Hoja>{capa}

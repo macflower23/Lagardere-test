@@ -12,16 +12,16 @@ import { Fichas } from '../mantenimientos/Fichas.tsx';
 import { Limites } from '../mantenimientos/Limites.tsx';
 import { Series } from '../mantenimientos/Series.tsx';
 import { Aspecto } from './Aspecto.tsx';
-import { CopiasDeSeguridad } from './Copias.tsx';
+import { Copiar } from './Copias.tsx';
 import { Cuenta } from './Cuenta.tsx';
 import { Envios } from './Envios.tsx';
-import { PreferenciasAvisos } from './MisAvisos.tsx';
+import { MisAvisos } from './MisAvisos.tsx';
 import { Personas } from './Personas.tsx';
-import { UsoGratuito } from './Uso.tsx';
+import { Medir } from './Uso.tsx';
 
 const SECCION: Record<string, () => ReactNode> = {
-  cuenta: () => <Cuenta />, envios: () => <Envios />, 'mis-avisos': () => <PreferenciasAvisos />, aspecto: () => <Aspecto />, fichas: () => <Fichas />, series: () => <Series />, limites: () => <Limites />, festivos: () => <Festivos />,
-  contrato: () => <Contrato />, personas: () => <Personas />, copias: () => <CopiasDeSeguridad />, uso: () => <UsoGratuito />,
+  cuenta: () => <Cuenta />, envios: () => <Envios />, 'mis-avisos': () => <MisAvisos />, aspecto: () => <Aspecto />, fichas: () => <Fichas />, series: () => <Series />, limites: () => <Limites />, festivos: () => <Festivos />,
+  contrato: () => <Contrato />, personas: () => <Personas />, copias: () => <Copiar />, uso: () => <Medir />,
 };
 /** `lista`: se ha entrado en Configuración sin elegir sección. En el ordenador, eso es Cuenta. */
 export function Configuracion({ k, lista }: { k: string; lista: boolean }) {

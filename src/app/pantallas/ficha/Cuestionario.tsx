@@ -8,7 +8,7 @@ import { Ic } from '../../iconos.tsx';
 import { di, ficha, nuevoId, opera, puedo, useEstado, type Vista } from '../../nucleo.ts';
 import { Apt, Campo, Datos, llano, Pil, Pregunta, Seg, Sugiere } from '../../piezas.tsx';
 import { FormTrabajo } from './FormTrabajo.tsx';
-import { useBorrador } from './borrador.ts';
+import { conLista, useBorrador } from './borrador.ts';
 import { Mete } from './Fotos.tsx';
 import { Plano } from './VerPlano.tsx';
 
@@ -45,8 +45,8 @@ function Escrito({ t, b, fijo, previo, escribe }: P) {
     <div className="preg">
       {b.riesgo && <p className="riesgo"><Ic n="alerta" />NO ENTRAR · Revisar a distancia</p>}
       <label htmlFor={id}>{b.texto}{(lim || (b.ayuda && b.clase !== 'largo')) && <small>{[lim, b.clase !== 'largo' && b.ayuda].filter(Boolean).join(' · ')}</small>}</label>
-      {b.clase === 'largo' ? <textarea id={id} className="ent alta" data-pto={b.id} placeholder={b.ayuda || 'Escríbelo aquí'} value={v} maxLength={2000} disabled={fijo} onChange={(e) => pon(e.target.value)} onBlur={guarda} />
-        : <div className={conNa(b) ? 'con-na' : ''}><span className={`ent med${raro || f ? ' mal' : ''}${esN ? '' : ' txt'}`}><input id={id} data-pto={b.id} size={1} inputMode={esN ? 'decimal' : undefined} autoComplete="off" placeholder={na ? 'No aplica' : esN ? 'Anota la lectura' : 'Escríbelo aquí'} value={v} maxLength={200} disabled={fijo} aria-invalid={raro || !!f} style={esN && v ? { width: `${v.length + 1}ch` } : undefined} onChange={(e) => pon(esN ? e.target.value.replace(/[^\d.,-]/g, '') : e.target.value)} onBlur={guarda} />
+      {b.clase === 'largo' ? <textarea id={id} className="ent alta" data-pto={b.id} placeholder={fijo ? 'Sin respuesta' : b.ayuda || 'Escríbelo aquí'} value={v} maxLength={2000} disabled={fijo} onChange={(e) => pon(e.target.value)} onBlur={guarda} />
+        : <div className={conNa(b) ? 'con-na' : ''}><span className={`ent med${raro || f ? ' mal' : ''}${esN ? '' : ' txt'}`}><input id={id} data-pto={b.id} size={1} inputMode={esN ? 'decimal' : undefined} autoComplete="off" placeholder={na ? 'No aplica' : fijo ? 'Sin respuesta' : esN ? 'Anota la lectura' : 'Escríbelo aquí'} value={v} maxLength={200} disabled={fijo} aria-invalid={raro || !!f} style={esN && v ? { width: `${v.length + 1}ch` } : undefined} onChange={(e) => pon(esN ? e.target.value.replace(/[^\d.,-]/g, '') : e.target.value)} onBlur={guarda} />
           {b.unidad && <em>{b.unidad}</em>}<span aria-live="polite">{raro ? <Pil c="rojo" i="alerta">No es un número</Pil> : f ? <Pil c="rojo" i="alerta">{f === 'bajo' ? 'Bajo el mínimo' : 'Sobre el máximo'}</Pil> : dentro ? <Pil c="verde" i="ok">Dentro de límite</Pil> : null}</span></span>
           {conNa(b) && <NoAplica {...{ t, b, fijo, escribe }} />}</div>}
       {f && <Campo t="Motivo">{(k) => <input id={k} data-mot={b.id} value={mot} placeholder="Qué ha pasado" maxLength={300} disabled={fijo} onChange={(e) => { toca.current = true; ponMot(e.target.value); }} onBlur={guarda} />}</Campo>}
@@ -60,30 +60,30 @@ function Toca({ t, b, fijo, escribe }: P) {
   return (
     <div className="preg"><p>{b.texto}</p><div className={`sn${conNa(b) ? ' tres' : ''}`} role="group" aria-label={b.texto}>
       {ops.map(([k, n, c]) => <button type="button" key={k} data-pto={b.id} className={v === k ? `on p-${c}` : ''} disabled={fijo} aria-pressed={v === k} aria-label={`${b.texto}: ${n}`} onClick={() => void guardaR(t, b, v === k ? null : k)}>{v === k && <Ic n={c === 'rojo' ? 'alerta' : 'ok'} />}{n}</button>)}{conNa(b) && <NoAplica {...{ t, b, fijo, escribe }} />}</div>
-      {b.donde && v && <Campo t="¿Dónde?">{(id) => <input id={id} value={donde} maxLength={200} disabled={fijo} placeholder="Si hace falta" autoComplete="off" onChange={(e) => ponDonde(e.target.value)} onBlur={() => { if (donde.trim() !== (r?.donde ?? '')) void guardaR(t, b, v, { donde }); }} />}</Campo>}</div>
+      {b.donde && v && (!fijo || donde) && <Campo t="¿Dónde?">{(id) => <input id={id} value={donde} maxLength={200} disabled={fijo} placeholder="Si hace falta" autoComplete="off" onChange={(e) => ponDonde(e.target.value)} onBlur={() => { if (donde.trim() !== (r?.donde ?? '')) void guardaR(t, b, v, { donde }); }} />}</Campo>}</div>
   );
 }
-const Elige = ({ t, b, fijo }: P) => { const v = t.respuestas[b.id]?.valor; return <div className="preg"><p>{b.texto}</p><div className="elige" role="group" aria-label={b.texto}>{b.opciones?.map((o) => <button type="button" key={o} data-pto={b.id} disabled={fijo} aria-pressed={v === o} onClick={() => void guardaR(t, b, v === o ? null : o)}>{v === o && <Ic n="ok" />}{o}</button>)}</div></div>; };
+const Elige = ({ t, b, fijo }: P) => { const v = t.respuestas[b.id]?.valor, o = b.opciones ?? []; return <div className="preg"><p>{b.texto}</p><div className={`elige e${o.some((x) => x.length > 20) ? 1 : o.length === 3 ? 3 : 2}`} role="group" aria-label={b.texto}>{o.map((x) => <button type="button" key={x} data-pto={b.id} disabled={fijo} aria-pressed={v === x} onClick={() => void guardaR(t, b, v === x ? null : x)}>{v === x && <Ic n="ok" />}{x}</button>)}</div></div>; };
 
 const SITIO = { lugar: '', nombre: '', cantidad: '1' };
 /** Dónde, qué y cuánto se ha puesto: la ruta de aseos. */
 export function PorSitios({ t, b, fijo }: { t: Vista; b: Bloque; fijo: boolean }) {
-  const l = gastosDe(t), [d, pon] = useBorrador(`${t.id}|${b.id}`, SITIO), [abre, ponAbre] = useState(!!d.nombre), [mal, ponMal] = useState(''), [quita, ponQuita] = useState('');
+  const l = gastosDe(t), [d, pon] = useBorrador(`${t.id}|${b.id}`, SITIO), [abre, ponAbre] = useState(!!d.nombre), [mal, ponMal] = useState<['n' | 'c', string] | null>(null), [quita, ponQuita] = useState('');
   const mete = async () => {
     const c = leeNumero(d.cantidad);
-    if (!d.nombre.trim()) return ponMal('Escribe qué material has puesto');
-    if (c === null || c <= 0) return ponMal('La cantidad no es válida');
-    if (await opera('gastar', t.id, { gasto: nuevoId(), nombre: d.nombre, cantidad: c, lugar: d.lugar })) { pon({ ...d, nombre: '', cantidad: '1' }); ponMal(''); ponAbre(false); }
+    if (!d.nombre.trim()) return ponMal(['n', 'Escribe qué material has puesto']);
+    if (c === null || c <= 0) return ponMal(['c', 'La cantidad no es válida']);
+    if (await opera('gastar', t.id, { gasto: nuevoId(), nombre: d.nombre, cantidad: c, lugar: d.lugar })) { pon({ ...d, nombre: '', cantidad: '1' }); ponMal(null); ponAbre(false); }
   };
   const busca = (o: string[] | undefined, v: string) => (o ?? []).filter((x) => llano(x).includes(llano(v)) && x !== v), g = l.find(([k]) => k === quita)?.[1];
   return (
-    <div className="preg">
+    <div className="preg" {...conLista}>
       {b.texto && <p>{b.texto}</p>}
       {l.length > 0 && <Datos c="p plano" l={l.map(([k, x]) => [<>{x.nombre}<small>{x.lugar || 'Sin ubicación'}</small></>, <>{numero(x.cantidad)} ud{!fijo && <button type="button" className="quita-d" aria-label={`Quitar ${x.nombre}, ${x.lugar ?? ''}`} onClick={() => ponQuita(k)}><Ic n="x" /></button>}</>])} />}
       {!l.length && fijo && <p className="t-mut">Sin material.</p>}
-      {!fijo && (abre ? <><Sugiere t="Ubicación" v={d.lugar} pon={(lugar) => pon({ ...d, lugar })} busca={(v) => busca(b.lugares, v)} elige={(lugar) => pon({ ...d, lugar })} texto={(x) => x} max={6} todas={b.lugares} />
-        <Sugiere t="Material" v={d.nombre} pon={(nombre) => { ponMal(''); pon({ ...d, nombre }); }} busca={(v) => busca(b.opciones, v)} elige={(nombre) => { ponMal(''); pon({ ...d, nombre }); }} texto={(x) => x} todas={b.opciones} />
-        <Campo t="Unidades" mal={mal}>{(id) => <input id={id} inputMode="decimal" autoComplete="off" value={d.cantidad} onChange={(e) => pon({ ...d, cantidad: e.target.value })} />}</Campo><div className="dos"><button type="button" className="b2" onClick={() => { ponAbre(false); ponMal(''); pon({ ...SITIO, lugar: d.lugar }); }}>Cancelar</button><button type="button" className="b1" onClick={() => void mete()}>Apuntar</button></div></>
+      {!fijo && (abre ? <><Sugiere t="Ubicación" lista otros={{ placeholder: 'Elige una o escríbela' }} v={d.lugar} pon={(lugar) => pon({ ...d, lugar })} busca={(v) => busca(b.lugares, v)} elige={(lugar) => pon({ ...d, lugar })} texto={(x) => x} max={6} todas={b.lugares} />
+        <Sugiere t="Material" lista otros={{ placeholder: 'Elige uno o escríbelo' }} mal={mal?.[0] === 'n' ? mal[1] : ''} v={d.nombre} pon={(nombre) => { ponMal(null); pon({ ...d, nombre }); }} busca={(v) => busca(b.opciones, v)} elige={(nombre) => { ponMal(null); pon({ ...d, nombre }); }} texto={(x) => x} todas={b.opciones} />
+        <Campo t="Unidades" mal={mal?.[0] === 'c' ? mal[1] : ''}>{(id) => <input id={id} inputMode="decimal" autoComplete="off" value={d.cantidad} onChange={(e) => { ponMal(null); pon({ ...d, cantidad: e.target.value }); }} />}</Campo><div className="dos"><button type="button" className="b2" onClick={() => { ponAbre(false); ponMal(null); pon({ ...SITIO, lugar: d.lugar }); }}>Cancelar</button><button type="button" className="b1" onClick={() => void mete()}>Apuntar</button></div></>
         : <button type="button" className="b2" onClick={() => ponAbre(true)}><Ic n="mas" />Añadir material</button>)}
       {g && <Pregunta t="¿Quitar el material?" texto={`${numero(g.cantidad)} × ${g.nombre}${g.lugar ? `, ${g.lugar}` : ''}`} b="Quitar" haz={() => opera('gastar', t.id, { gasto: quita, nombre: g.nombre, cantidad: null })} cierra={() => ponQuita('')} />}
     </div>
@@ -117,15 +117,21 @@ export function Tabla({ t, b, fijo }: { t: Vista; b: Bloque; fijo: boolean }) {
   };
   const G: { g: string; l: Fila[] }[] = [];
   for (const f of F.filter((x) => ver === 'todas' || x.id === ab || (ver === 'faltan' ? sin : mal).has(x.id))) { const g = f.grupo ?? ''; if (G.at(-1)?.g !== g) G.push({ g, l: [] }); G.at(-1)!.l.push(f); }
-  const resumen = (f: Fila) => { const l = cols.filter((c) => lleva(f, c)).map((c) => { const v = r(f, c); return v === null ? null : `${c.texto}: ${(c.nombres?.[c.opciones?.indexOf(String(v)) ?? -1] ?? (typeof v === 'number' ? numero(v) : v)).toString().toLowerCase()}`; }); return l.every((x) => !x) ? 'Sin mirar' : l.some((x) => !x) ? 'A medias' : l.join(' · '); };
+  const pendiente = (f: Fila) => (cols.every((c) => !lleva(f, c) || r(f, c) === null) ? 'Sin mirar' : `Falta: ${VA.filter((x) => x.f.id === f.id).map((x) => x.c.texto.toLowerCase()).join(', ')}`);
+  /** Solo lo que no está como debe: con todo escrito, las filas no se distinguen. */
+  const resumen = (f: Fila) => {
+    const l = cols.filter((c) => lleva(f, c)), raras = l.filter((c) => c.clase === 'elige' && r(f, c) !== null && r(f, c) !== c.opciones![0]);
+    if (l.every((c) => r(f, c) === null)) return 'Sin mirar';
+    return raras.map((c) => `${c.texto}: ${(c.nombres?.[c.opciones!.indexOf(String(r(f, c)))] ?? String(r(f, c))).toLowerCase()}`).join(' · ') || (sin.has(f.id) ? 'A medias' : 'Todo bien');
+  };
   return (
     <div className="tabla-p" data-tabla={b.id}>
       <Seg nombre="Qué filas se ven" v={ver} pon={ponVer} ops={[['todas', `Todas ${F.length}`], ['faltan', `Faltan ${sin.size}`], ['mal', `Mal ${mal.size}`]]} />
       {!fijo && V.length > 1 && <button type="button" className="b2" onClick={() => void todas()}><Ic n="ok" />Marcar lo que falta como bien</button>}
       {G.map(({ g, l }) => <div className="grupo-t" key={g}>{g && <h3 className="subt">{g}</h3>}{l.map((f) => {
-        const m = mal.has(f.id), falta = sin.has(f.id), nota = notas.map((c) => r(f, c)).filter(Boolean).join('. '), abierta = ab === f.id;
-        return <div key={f.id} className={`fila-t ${m ? 'mala' : falta ? 'falta' : 'hecha'}`}>
-          <div className="lin-t"><button type="button" className="nom-t" data-pto={falta ? b.id : undefined} aria-expanded={abierta} onClick={() => ponAb(abierta ? '' : f.id)}><strong>{f.a}</strong><span>{nota || (junto ? f.sub || (falta ? 'Sin mirar' : m ? 'Mal' : 'Bien') : resumen(f))}</span></button>
+        const m = mal.has(f.id), falta = sin.has(f.id), nota = notas.map((c) => r(f, c)).filter(Boolean).join('. '), dentro = !junto || de(f).some((c) => c.clase === 'corto') || (!notas.length && !!f.sub) || (m && puedeAvisar), abierta = dentro && ab === f.id;
+        return <div key={f.id} className={`fila-t${m ? ' f-mal' : ''}`}>
+          <div className="lin-t"><button type="button" className="nom-t" data-pto={falta ? b.id : undefined} aria-expanded={dentro ? abierta : undefined} onClick={() => ponAb(abierta ? '' : f.id)}><strong>{f.a}</strong><span>{nota || (junto ? f.sub || (falta ? pendiente(f) : m ? 'Mal' : 'Bien') : resumen(f))}</span></button>
             {junto ? cols.filter((c) => lleva(f, c)).map((c) => (c.clase === 'numero' ? <span className="num-t" key={c.id}><CeldaN {...{ c, f, fijo }} v={r(f, c)} pon={(v) => pon(f, c, v)} /></span> : <Opciones key={c.id} {...{ c, f, fijo }} v={r(f, c)} pon={(v) => pon(f, c, v)} />)) : <span className={`marca-f ${m ? 'rojo' : falta ? 'gris' : 'verde'}`}><Ic n={m ? 'alerta' : falta ? (abierta ? 'arriba' : 'abajo') : 'ok'} /></span>}</div>
           {abierta && <div className="mas-t">{!junto && cols.filter((c) => lleva(f, c)).map((c) => <div className="col-t" key={c.id}><span>{c.texto}</span>{c.clase === 'numero' ? <span className="num-t"><CeldaN {...{ c, f, fijo }} v={r(f, c)} pon={(v) => pon(f, c, v)} /></span> : <Opciones {...{ c, f, fijo }} v={r(f, c)} pon={(v) => pon(f, c, v)} />}</div>)}
             {de(f).filter((c) => c.clase === 'corto').map((c) => <CeldaN key={c.id} {...{ c, f, fijo }} v={r(f, c)} pon={(v) => pon(f, c, v)} />)}
@@ -151,6 +157,6 @@ export function Cuestionario({ t, fijo, corrige = false, borr, escribe, camara, 
     if (b.clase === 'foto') { const l = fotos.map(([, f], i) => [f, i] as const).filter(([f]) => f.bloque === b.id); return <div className="preg" key={b.id}><p>{b.texto || 'Foto'}</p>{l.length || !fijo ? <div className="fotos">{!fijo && <Mete pto={b.id} aria={`Añadir foto: ${b.texto || 'foto'}`} haz={() => camara(b)} />}{l.map(([f, i]) => foto(f, i))}</div> : <span className="t-mut">Sin foto</span>}</div>; }
     return b.clase === 'subtitulo' ? <h3 className="subt" key={b.id}>{b.texto}</h3> : <p className="saltos" key={b.id}>{b.texto}</p>;
   };
-  const hechas = (l: Bloque[]) => { const x = l.filter((b) => !['subtitulo', 'texto', 'imagen', 'tabla', 'material', 'titulo'].includes(b.clase)); return x.length > 1 ? `${x.filter((b) => (b.clase === 'foto' ? fotos.some(([, f]) => f.bloque === b.id) : t.respuestas[b.id])).length} de ${x.length}` : ''; };
+  const hechas = (l: Bloque[]) => { const tb = l.find((b) => b.clase === 'tabla'), F = tb?.filas ?? []; if (tb) return `${F.length - new Set(vacias(tb, t.respuestas).map((v) => v.f.id)).size} de ${F.length}`; const x = l.filter((b) => !['subtitulo', 'texto', 'imagen', 'tabla', 'material', 'titulo'].includes(b.clase)); return x.length > 1 ? `${x.filter((b) => (b.clase === 'foto' ? fotos.some(([, f]) => f.bloque === b.id) : t.respuestas[b.id])).length} de ${x.length}` : ''; };
   return <>{G.map((g, i) => <Apt key={i} i={g.l.some((b) => b.clase === 'numero') ? 'calor' : 'ok'} t={g.t} c="preguntas" n={hechas(g.l)}>{g.l.map(uno)}{!g.l.length && <p className="t-mut">Sin nada que rellenar.</p>}</Apt>)}</>;
 }

@@ -1,7 +1,7 @@
 // Pestaña Datos: qué es, dónde, cuándo y de quién. Desde aquí se edita y se da de baja.
 import { useState, type ReactNode } from 'react';
 import type { Tipo } from '../../../comun/fichas.ts';
-import { diaDe, enCorto, momentoCorto, nombreMes } from '../../../comun/fechas.ts';
+import { conHora, diaDe, enCorto, nombreMes } from '../../../comun/fechas.ts';
 import { PASO } from '../../../comun/importes.ts';
 import { aperturaDe, PEDIDO } from '../../../comun/operaciones.ts';
 import { nombreRegla, turno, type Serie } from '../../../comun/series.ts';
@@ -27,7 +27,7 @@ export function Antes({ t }: { t: Vista }) {
   if (!l.some(Boolean)) return null;
   return (
     <Apt i="alerta" t="Antes de empezar" c="suelto"><Datos l={l} />
-      {varios && <button type="button" className="enl" aria-expanded={todas} onClick={() => ponTodas(!todas)}>{todas ? 'Ocultar las ubicaciones' : `Ver las ${c.lugares.length} ubicaciones`}</button>}
+      {varios && <button type="button" className="b2 ancho-t bajo" aria-expanded={todas} onClick={() => ponTodas(!todas)}><Ic n="lista" />{todas ? 'Ocultar las ubicaciones' : `Ver las ${c.lugares.length} ubicaciones`}</button>}
       {varios && todas && <ol className="panel ciclo">{c.lugares.map((x, i) => <li key={i} aria-current={i === n || undefined}><b>{i + 1}</b><span>{x}</span></li>)}</ol>}</Apt>
   );
 }
@@ -43,18 +43,18 @@ function DeSerie({ t }: { t: Vista }) {
   );
 }
 export const previstoDe = (t: Vista) => (t.sinFecha ? 'Sin fecha' : t.hasta && t.hasta > t.previsto ? `${enCorto(t.previsto)} a ${enCorto(t.hasta)}` : [enCorto(t.previsto), t.hora].filter(Boolean).join(', '));
-export function FichaDatos({ t, cambia }: { t: Vista; /** Puede editarla y darla de baja */ cambia: boolean }) {
+export function FichaDatos({ t, cambia, alPresupuesto }: { t: Vista; /** Puede editarla y darla de baja */ cambia: boolean; /** Con importes: abre Económica */ alPresupuesto?: (() => void) | undefined }) {
   const s = useEstado(), plan = puedo('planificar', s), inc = t.modulo === 'incidencias', [edita, ponEdita] = useState(false), [baja, ponBaja] = useState(false), sit = situaDe(t), z = t.zonaId ? zona(t.zonaId, s) : undefined, c = t.completado;
   const l: [ReactNode, ReactNode][] = ([
     ['Estado', <><Est s={situacion(t, t.abierto ? '' : s.hoy, true)} />{vaTarde(t, s.hoy) && <Pil c="rojo" i="alerta">Atrasado</Pil>}</>],
     ['Técnico', tecnicosDe(t) || 'Sin técnico'],
-    c && ['Completado', `${c.nombre}, ${diaDe(c.movil ?? c.en) === c.dia ? momentoCorto(c.movil ?? c.en) : enCorto(c.dia)}`], ['Previsto', previstoDe(t)],
+    c && ['Completado', `${enCorto(c.dia)}${diaDe(c.movil ?? c.en) === c.dia ? conHora(c.movil ?? c.en, ', ') : ''}`], c && ['Lo hizo', c.nombre], ['Previsto', previstoDe(t)],
     z ? ['Zona', <button type="button" className="enl" onClick={() => abreZona(z.id)}>{z.codigo} {z.nombre}</button>] : ['Lugar', t.lugar || 'Sin lugar'], !t.zonaId && t.zona && ['Zona', t.zona],
     t.punto && ['En el plano', <button type="button" className="enl" onClick={() => alPlano(t.punto!)}>Ver en el plano</button>],
     t.categoria && !t.zonaId && t.categoria !== t.titulo && [t.tipo ? 'Tipo' : 'Categoría', t.categoria],
     (t.maximo || t.menor || t.labor === 'extra') && ['Tipo', <>{t.maximo && <Et c="max">MÁXIMO</Et>}{t.menor && <Et c="obra">OBRA MENOR</Et>}{t.labor === 'extra' && <Et c="max">EXTRA</Et>}</>],
     t.correctiva !== undefined && t.labor && ['Actuación', t.correctiva ? 'Correctiva' : 'Preventiva'],
-    t.aviso && ['Nº de aviso', t.aviso], inc && ['Abierta', enCorto(aperturaDe(t))], t.pedido && ['Pedido', PEDIDO[t.pedido]], plan && t.presupuesto && ['Presupuesto', PASO[t.presupuesto].nombre], t.certificado && ['Certificado en', nombreMes(t.certificado)],
+    t.aviso && ['Nº de aviso', t.aviso], inc && ['Abierta', enCorto(aperturaDe(t))], t.pedido && ['Pedido', PEDIDO[t.pedido]], plan && t.presupuesto && ['Presupuesto', alPresupuesto ? <button type="button" className="enl" onClick={alPresupuesto}>{PASO[t.presupuesto].nombre}</button> : PASO[t.presupuesto].nombre], t.certificado && ['Certificado en', nombreMes(t.certificado)],
     t.estado === 'noaplica' && ['Motivo', t.motivo], t.creado.por !== s.yo?.uid && !c && ['Lo pidió', t.creado.nombre],
   ] as ([ReactNode, ReactNode] | false | undefined | null | '')[]).filter((x) => !!x);
   return (
