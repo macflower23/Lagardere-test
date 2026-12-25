@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<meta name="referrer" content="no-referrer"><title>Alta del entorno de test</title>
+<meta name="referrer" content="no-referrer"><title>Alta de la app</title>
 <style>
 :root{color-scheme:light dark;--f:#f3f5f4;--s:#fff;--t:#17262a;--m:#51636a;--l:#d5ddd9;--v:#2f6b00;--vs:#e9f4df;--r:#b3261e;--rs:#fdeceb;--a:#7a4b00;--as:#fff3dc;--p:#2f6b00;--pt:#fff}
 @media(prefers-color-scheme:dark){:root{--f:#10191b;--s:#18262a;--t:#eef3f0;--m:#a9b8b9;--l:#33474c;--v:#9bd46a;--vs:#20351a;--r:#ff9d94;--rs:#3b1c1a;--a:#ffcf7d;--as:#372a12;--p:#9bd46a;--pt:#10191b}}
@@ -16,13 +16,13 @@ a.b.no{opacity:.5;pointer-events:none}button:disabled{opacity:.5;cursor:default}
 .p li{border:0;padding:4px 0}#vars{margin:12px 0}.v:first-child{border-top:0}.v{display:grid;grid-template-columns:minmax(0,1fr) 92px 112px;gap:12px;align-items:center;border-top:1px solid var(--l);padding:8px 0;min-height:64px}.v code{font-size:15px;overflow-wrap:anywhere}.v span{font-size:14px;color:var(--m)}.v button{width:112px}code{font-family:ui-monospace,monospace}
 @media(max-width:560px){.c,a.b{margin-left:0}.v{grid-template-columns:minmax(0,1fr) 112px}.v span{grid-column:1;grid-row:2}.v button{grid-row:1/3;grid-column:2}}
 </style></head><body><main>
-<header><div><h1>Alta del entorno de test</h1><p>Marca cada paso al terminarlo</p></div><img src="LOGO" alt="Saidres de Trasdeza"></header>
+<header><div><h1>Alta de la app</h1><p>Marca cada paso al terminarlo</p></div><img src="LOGO" alt="Saidres de Trasdeza"></header>
 <p class="n bien">Esta página funciona dentro de tu ordenador y no puede enviar nada. No guarda lo que pegas: <b>si la cierras o recargas, se borra</b>. Déjala abierta hasta terminar.</p>
 
 <section><h2><b>1</b>Firebase, la base de datos</h2><ol>
-<li><label><input type="checkbox"><span>Entra con tu cuenta de Google. Usa un proyecto vacío que ya tengas o pulsa <b>Crear un proyecto</b>. Tiene que llevar «test» en el identificador. Sin Google Analytics.</span></label><a class="b" target="_blank" rel="noopener noreferrer" href="https://console.firebase.google.com/">Abrir Firebase</a>
-<div class="c"><label for="id">ID del proyecto</label><input type="text" id="id" placeholder="saidres-test" autocomplete="off" spellcheck="false"><div id="mid"></div></div></li>
-<li><label><input type="checkbox"><span><b>Authentication → Comenzar → Correo electrónico/contraseña → Habilitar → Guardar.</b> El «enlace del correo» se queda apagado.</span></label><a class="b no" data-u="https://console.firebase.google.com/project/ID/authentication/providers" target="_blank" rel="noopener noreferrer">Abrir Authentication</a></li>
+<li><label><input type="checkbox"><span>Entra con tu cuenta de Google. Abre el proyecto de la app, que tiene que estar vacío, y copia su <b>ID del proyecto</b> de <b>⚙ Configuración del proyecto</b>.</span></label><a class="b" target="_blank" rel="noopener noreferrer" href="https://console.firebase.google.com/">Abrir Firebase</a>
+<div class="c"><label for="id">ID del proyecto</label><input type="text" id="id" placeholder="saidres-00000" autocomplete="off" spellcheck="false"><div id="mid"></div></div></li>
+<li><label><input type="checkbox"><span>En <b>Authentication</b>, dentro del menú ☰: <b>Comenzar → Correo electrónico/contraseña → Habilitar → Guardar.</b> El «enlace del correo» se queda apagado.</span></label><a class="b no" data-u="https://console.firebase.google.com/project/ID/authentication/providers" target="_blank" rel="noopener noreferrer">Abrir Authentication</a></li>
 <li><label><input type="checkbox"><span><b>Firestore Database → Crear base de datos.</b> Edición Standard, identificador <code>(default)</code>, ubicación <b>europe-southwest1 (Madrid)</b> y modo de producción. La ubicación no se puede cambiar después.</span></label><a class="b no" data-u="https://console.firebase.google.com/project/ID/firestore" target="_blank" rel="noopener noreferrer">Abrir Firestore</a></li>
 <li><label><input type="checkbox"><span>En <b>Configuración del proyecto → General → Tus apps</b>, pulsa el icono web <code>&lt;/&gt;</code>. Ponle «Saidres», sin Hosting. Copia el trozo <code>firebaseConfig</code> tal como sale.</span></label><a class="b no" data-u="https://console.firebase.google.com/project/ID/settings/general" target="_blank" rel="noopener noreferrer">Abrir la configuración</a>
 <div class="c"><label for="web">Pega aquí <code>firebaseConfig</code></label><textarea id="web" autocomplete="off" spellcheck="false"></textarea></div></li>
@@ -33,7 +33,7 @@ a.b.no{opacity:.5;pointer-events:none}button:disabled{opacity:.5;cursor:default}
 
 <section><h2><b>2</b>Cloudinary, las fotos</h2><ol>
 <li><label><input type="checkbox"><span>Entra en la cuenta que ya usáis. En el panel, mira el gasto: <b>si pasa de la mitad, dímelo antes de copiar las fotos</b>.</span></label><a class="b" target="_blank" rel="noopener noreferrer" href="https://console.cloudinary.com/">Abrir Cloudinary</a></li>
-<li><label><input type="checkbox"><span><b>Settings → API Keys → Generate New API Key</b>. Llámala <code>saidres-test</code>. No toques ni borres las que ya hay: las usan las apps actuales.</span></label>
+<li><label><input type="checkbox"><span><b>Settings → API Keys → Generate New API Key</b>. Llámala <code>saidres</code>. No toques ni borres las que ya hay: las usan las apps actuales.</span></label>
 <div class="c"><label for="nube">Cloud name</label><input type="text" id="nube" autocomplete="off" spellcheck="false"></div><div class="c"><label for="fk">API Key nueva</label><input type="text" id="fk" autocomplete="off" spellcheck="false"></div><div class="c"><label for="fs">API Secret nuevo</label><input type="password" id="fs" autocomplete="off"></div></li>
 </ol></section>
 
@@ -55,7 +55,7 @@ const $ = (i) => document.getElementById(i);
 const azar = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; let t = ''; while (t.length < 48) for (const n of crypto.getRandomValues(new Uint8Array(64))) if (n < 224 && t.length < 48) t += L[n % 56]; return t; };
 const fijas = { CLAVE_SERVIDOR: azar(), CLAVE_CARGA: azar() };
 let cred = '';
-const V = () => ({ ENTORNO: 'test', VITE_ENTORNO: 'test', PROYECTO: $('id').value.trim(), VITE_FIREBASE: $('web').value.trim() ? JSON.stringify(leeConfigWeb($('web').value)) : '', CREDENCIAL_FIREBASE: cred, FOTOS_NUBE: $('nube').value.trim(), FOTOS_CLAVE: $('fk').value.trim(), FOTOS_SECRETO: $('fs').value.trim(), ...fijas });
+const V = () => ({ ENTORNO: 'produccion', VITE_ENTORNO: 'produccion', PROYECTO: $('id').value.trim(), VITE_FIREBASE: $('web').value.trim() ? JSON.stringify(leeConfigWeb($('web').value)) : '', CREDENCIAL_FIREBASE: cred, FOTOS_NUBE: $('nube').value.trim(), FOTOS_CLAVE: $('fk').value.trim(), FOTOS_SECRETO: $('fs').value.trim(), ...fijas });
 const SECRETAS = ['CREDENCIAL_FIREBASE', 'CLAVE_SERVIDOR', 'FOTOS_CLAVE', 'FOTOS_SECRETO', 'CLAVE_CARGA'];
 async function copia(b, t) {
   const antes = b.textContent;
@@ -69,9 +69,9 @@ for (const k of Object.keys(V())) {
   d.append(c, s, b); $('vars').append(d);
 }
 function pinta() {
-  const v = V(), id = v.PROYECTO, vale = /^[a-z][a-z0-9-]{4,29}$/.test(id), test = id.includes('test');
+  const v = V(), id = v.PROYECTO, vale = /^[a-z][a-z0-9-]{4,29}$/.test(id);
   for (const a of document.querySelectorAll('[data-u]')) { a.classList.toggle('no', !vale); if (vale) a.href = a.dataset.u.replace('ID', id); else a.removeAttribute('href'); }
-  $('mid').replaceChildren(...(!id ? [] : !vale ? [nota('mal', 'Eso no parece un ID de proyecto. Solo lleva minúsculas, números y guiones.')] : !test ? [nota('mal', 'Este proyecto no lleva «test» en el identificador. Crea uno que lo lleve: así no se confunde con el de verdad.')] : /^(incidencias|preventivos|vegetacion)-/.test(id) ? [nota('mal', 'Ese proyecto ya lo usa una de las apps de test actuales. Crea otro nuevo.')] : []));
+  $('mid').replaceChildren(...(!id ? [] : !vale ? [nota('mal', 'Eso no parece un ID de proyecto. Solo lleva minúsculas, números y guiones.')] : /^(incidencias|preventivos|vegetacion)-/.test(id) ? [nota('mal', 'Ese proyecto es de una de las apps actuales. Esta necesita el suyo.')] : []));
   const mal = repasaPublicacion(v);
   $('estado').replaceChildren(mal.length ? nota('', 'Todavía falta:', mal) : nota('bien', 'Todo está y casa entre sí. Ya puedes copiarlas.'));
   for (const b of document.querySelectorAll('[data-copia]')) b.disabled = !v[b.dataset.copia];

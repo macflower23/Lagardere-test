@@ -1,4 +1,4 @@
-// Los almacenes del entorno de test y, el día de mañana, de producción: fotos y documentos en una cuenta
+// Los almacenes en la nube: fotos y documentos en una cuenta
 // de Cloudinary, cada módulo en su carpeta, y copias de seguridad en el sitio de Netlify. El navegador nunca ve las claves.
 import { createHash } from 'node:crypto';
 import { TIPO_DE } from '../comun/albaranes.ts';

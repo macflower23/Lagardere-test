@@ -202,7 +202,7 @@ El resultado del repaso, función a función, está en `05-inventario.md`.
 | Qué | Dónde |
 |---|---|
 | Ensayo de migración, qué se descarta y cómo se repite | `08-ensayo-de-migracion.md` |
-| Entorno de test en la nube, paso a paso | `06-entorno-de-test.md` |
+| Alta de la app y carga, paso a paso | `06-alta-y-carga.md` |
 | Lista para pasar a producción, sin hacer | `07-paso-a-produccion.md` |
 | Guías de una página | `guias/tecnicos.pdf` y `guias/oficina.pdf` |
 
@@ -210,7 +210,7 @@ El resultado del repaso, función a función, está en `05-inventario.md`.
 
 - Migración de las tres apps a la base local, con todos los totales iguales a los del origen.
 - La app usada con los datos migrados, en oficina y en móvil, y sus documentos descargados: las cuatro certificaciones y los partes de un mes de Ibiza.
-- Conexión con el almacén de fotos y de copias de la nube, y una puerta de carga que solo existe en test.
+- Conexión con el almacén de fotos y de copias de la nube, y una puerta de carga que se cierra al estrenar la app.
 - Cabeceras de seguridad del sitio, probadas en local con todos los recorridos.
 
 - Aviso al 60 y al 80 % de los tramos gratuitos, en Inicio y en Ajustes.
@@ -227,6 +227,6 @@ El resultado del repaso, función a función, está en `05-inventario.md`.
 
 ### Sin probar
 
-- Nada se ha publicado ni cargado en la nube: faltan las cuentas de test.
+- Nada se ha publicado ni cargado en la nube: faltan las cuentas.
 - Las fotos antiguas no se han copiado. En el ensayo hay una imagen de relleno en su lugar.
 - Un móvil de verdad.

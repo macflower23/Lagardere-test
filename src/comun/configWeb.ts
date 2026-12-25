@@ -10,7 +10,7 @@ export function repasaPublicacion(e: Variables): string[] {
   const mal: string[] = [], entorno = e.ENTORNO, web = leeConfigWeb(e.VITE_FIREBASE), pide = (k: string, bien: boolean, que: string) => { if (!bien) mal.push(`${k}: ${que}`); };
   pide('ENTORNO', entorno === 'test' || entorno === 'produccion', 'tiene que ser test o produccion');
   pide('VITE_ENTORNO', !!entorno && e.VITE_ENTORNO === entorno, 'tiene que ser igual que ENTORNO');
-  pide('PROYECTO', !!e.PROYECTO && (entorno !== 'test' || e.PROYECTO.includes('test')), 'el identificador del proyecto de Firebase, que en test lleva «test»');
+  pide('PROYECTO', !!e.PROYECTO && (entorno !== 'test' || e.PROYECTO.includes('test')), `el identificador del proyecto de Firebase${entorno === 'test' ? ', que en test lleva «test»' : ''}`);
   for (const k of ['apiKey', 'authDomain', 'projectId', 'appId']) pide('VITE_FIREBASE', !!web[k], `falta ${k}`);
   pide('VITE_FIREBASE', !web.projectId || web.projectId === e.PROYECTO, 'es de otro proyecto, distinto de PROYECTO');
   let c: { project_id?: string; client_email?: string; private_key?: string } = {};

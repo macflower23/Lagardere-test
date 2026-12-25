@@ -1,14 +1,16 @@
-# Entorno de test: cómo se da de alta
+# Alta de la app y carga de los datos
 
-Al terminar tendrás una dirección privada con la app nueva y una copia de los datos. No toca las apps actuales ni sus datos. La cuenta de fotos sí es la misma, en una carpeta aparte. Todo es gratuito y sin tarjeta. Calcula unos 40 minutos.
+El jefe de proyecto decidió el 25 de diciembre de 2026 montar directamente la app definitiva, sin un entorno de test aparte. Al terminar tendrás una dirección con la app nueva y una copia de los datos. Hasta el estreno, el trabajo de verdad se sigue apuntando en las apps actuales.
+
+No toca las apps actuales ni sus datos. La cuenta de fotos sí es la misma, en una carpeta aparte. Todo es gratuito y sin tarjeta. Calcula unos 40 minutos.
 
 Las claves se escriben directamente en Netlify. No las pegues en el chat ni las guardes en el repositorio.
 
-Para hacerlo desde el ordenador, abre `docs/alta/alta-test.html` en el navegador. Lleva los mismos pasos con sus enlaces, revisa las claves y las deja listas para copiar. No envía ni guarda nada. Se crea con `node herramientas/alta.ts`.
+Para hacerlo desde el ordenador, abre `docs/alta/alta.html` en el navegador. Lleva los mismos pasos con sus enlaces, revisa las claves y las deja listas para copiar. No envía ni guarda nada. Se crea con `node herramientas/alta.ts`.
 
 ## 1. Firebase: la base de datos y las cuentas de acceso
 
-1. En la consola de Firebase, **Crear un proyecto**. El identificador tiene que llevar «test», por ejemplo `saidres-test-2027`. Sin Analytics. La app se niega a arrancar si el nombre no lo lleva.
+1. En la consola de Firebase, abre el proyecto de la app. Tiene que estar vacío y no ser el de ninguna app actual.
 2. **Authentication → Comenzar → Correo electrónico y contraseña → Habilitar.** El enlace sin contraseña se deja apagado.
 3. **Firestore Database → Crear base de datos.** Ubicación `europe-southwest1 (Madrid)`, modo producción. La ubicación no se puede cambiar después.
 4. **Configuración del proyecto → Tus apps → Web.** Registra una app sin Hosting. Copia el trozo `firebaseConfig` tal como sale: va en `VITE_FIREBASE`.
@@ -20,14 +22,14 @@ Para hacerlo desde el ordenador, abre `docs/alta/alta-test.html` en el navegador
 Se usa la cuenta que ya tenéis, por decisión del jefe de proyecto. La app nueva escribe solo dentro de su propia carpeta, con una por módulo:
 
 ```
-saidres-test/incidencias/VGO
-saidres-test/preventivos/VGO
-saidres-test/vegetacion/IBZ
+saidres/incidencias/VGO
+saidres/preventivos/VGO
+saidres/vegetacion/IBZ
 ```
 
-Limpieza va con vegetación. No borra ni sustituye nada, ni dentro ni fuera de su carpeta. En la versión definitiva la carpeta será `saidres`.
+Limpieza va con vegetación. No borra ni sustituye nada, ni dentro ni fuera de su carpeta.
 
-1. En **Settings → API Keys**, pulsa **Generate New API Key** y llámala `saidres-test`. No uses la clave que ya tienen las apps actuales: así se puede anular esta sin tocarlas.
+1. En **Settings → API Keys**, pulsa **Generate New API Key** y llámala `saidres`. No uses la clave que ya tienen las apps actuales: así se puede anular esta sin tocarlas.
 2. Apunta el nombre de la nube, la clave nueva y su secreto.
 3. Mira en el panel cuánto lleváis gastado del tramo gratuito. Es compartido con las apps que usáis a diario: si pasa de la mitad, avísame antes de copiar las fotos.
 4. En **Settings → Security**, comprueba que **Allow delivery of PDF and ZIP files** está activado. Si los presupuestos en PDF ya se abren en la app actual, lo está. No cambies nada más.
@@ -40,9 +42,9 @@ Limpieza va con vegetación. No borra ni sustituye nada, ni dentro ni fuera de s
 
 | Variable | Qué se pone | Secreta |
 |---|---|---|
-| `ENTORNO` | `test` | No |
+| `ENTORNO` | `produccion` | No |
 | `PROYECTO` | El identificador del proyecto de Firebase | No |
-| `VITE_ENTORNO` | `test` | No |
+| `VITE_ENTORNO` | `produccion` | No |
 | `VITE_FIREBASE` | La configuración web, pegada tal como sale | No |
 | `CREDENCIAL_FIREBASE` | El archivo de la cuenta de servicio, entero | Sí |
 | `CLAVE_SERVIDOR` | 40 caracteres al azar de tu gestor de contraseñas | Sí |
@@ -64,14 +66,18 @@ Si la cuenta de Netlify es la misma que la de las apps actuales, los créditos s
 Con la dirección del sitio, se lanza `node herramientas/sube.ts https://SITIO --jefe CORREO NOMBRE`. Hace esto:
 
 1. Pone las reglas de acceso y los índices de la base.
-2. Vacía los datos del ensayo anterior, si lo hay. Las cuentas de las personas no se borran.
+2. Vacía lo que hubiera de una carga anterior. Las cuentas de las personas no se borran.
 3. Carga la copia migrada, da de alta a las personas y crea la planificación.
 4. Vuelve a leer lo que ha quedado y compara los totales con el origen.
 5. Da una invitación de un solo uso para el jefe de proyecto. Los técnicos se invitan desde Personas.
 
 Con `--fotos` copia además las fotos a su carpeta nueva. Las originales no se cambian ni se borran, así que ese espacio se ocupa dos veces.
 
-Cuando la carga esté bien, **borra `CLAVE_CARGA` de Netlify y vuelve a publicar**. Sin esa clave, la puerta de carga deja de existir. En producción no existe nunca.
+La carga se hace al menos dos veces: ahora, con las copias que hay, y el día del estreno, con copias recientes. Cada una sustituye a la anterior.
+
+**Desde que entra alguien más que el jefe de proyecto, la carga se niega a borrar.** Para repetirla hay que escribir a propósito `--borra-lo-apuntado` y el identificador del proyecto.
+
+El día del estreno se cierra con `--cierra`, y ya no se puede abrir desde la app. Después, **borra `CLAVE_CARGA` de Netlify y vuelve a publicar**.
 
 ## Lo que no está comprobado
 

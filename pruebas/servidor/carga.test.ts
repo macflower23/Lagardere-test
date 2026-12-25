@@ -17,10 +17,6 @@ describe('la puerta de carga', () => {
     expect(permitida(r(''), { CLAVE_CARGA: '' })).toBe(false);
     expect(permitida(r('corta'), { CLAVE_CARGA: 'corta' })).toBe(false);
   });
-  it('en producción no existe ni con la clave', () => {
-    const c = base().cfg, antes = c.entorno;
-    try { c.entorno = 'produccion'; expect(permitida(new Request('http://x', { headers: { authorization: `Bearer ${CLAVE}` } }), { CLAVE_CARGA: CLAVE })).toBe(false); } finally { c.entorno = antes; }
-  });
   it('no deja tocar permisos ni cuentas, ni leer lo reservado', async () => {
     for (const r of ['aeropuertos/VGO/miembros/iago', 'personas/iago', 'secretos/iago', 'aeropuertos/VGO/miembros', '../x']) expect((await pide({ que: 'fichas', l: [[r, { perfil: 'jefe' }]] })).estado).toBe(400);
     for (const c of ['secretos', 'personas', 'aeropuertos/VGO/importes', 'aeropuertos/VGO/reservado']) expect((await pide({ que: 'lee', c })).estado).toBe(400);
@@ -35,5 +31,23 @@ describe('la puerta de carga', () => {
     const antes = (await base().db.doc('aeropuertos/VGO/miembros/iago').get()).data();
     await pide({ que: 'persona', p: { uid: 'iago', nombre: 'Iago', correo: 'iago@ejemplo.test', aps: ['VGO'], perfil: 'jefe' } });
     expect((await base().db.doc('aeropuertos/VGO/miembros/iago').get()).data()).toEqual(antes);
+  });
+  it('en la definitiva no borra ni pisa nada cuando ya ha entrado alguien del equipo', async () => {
+    const { db, cfg } = base(), antes = cfg.entorno, r = 'aeropuertos/IBZ/zonas/z-001', i = db.doc('invitaciones/prueba');
+    await pide({ que: 'fichas', l: [[r, { a: 1 }]] });
+    try {
+      cfg.entorno = 'produccion';
+      await i.set({ uid: 'jefe', usada: true });
+      expect((await pide({ que: 'fichas', l: [[r, { a: 2 }]] })).estado).toBe(200);
+      await i.set({ uid: 'iago', usada: true });
+      for (const d of [{ que: 'vacia', ap: 'IBZ' }, { que: 'fichas', l: [[r, { a: 3 }]] }, { que: 'vacia', ap: 'IBZ', confirma: 'otro' }]) expect((await pide(d)).estado).not.toBe(200);
+      expect((await db.doc(r).get()).data()).toEqual({ a: 2 });
+      expect((await pide({ que: 'fichas', l: [[r, { a: 4 }]], confirma: cfg.proyecto })).estado).toBe(200);
+    } finally { cfg.entorno = antes; await i.delete(); }
+  });
+  it('una vez cerrada, no se abre ni con la clave', async () => {
+    expect((await pide({ que: 'cierra' })).estado).toBe(200);
+    for (const d of [{ que: 'vacia', ap: 'IBZ' }, { que: 'fichas', l: [], confirma: base().cfg.proyecto }, { que: 'cuenta', c: 'aeropuertos/VGO/trabajos' }]) expect((await pide(d)).estado).not.toBe(200);
+    await base().db.doc('sistema/carga').delete();
   });
 });

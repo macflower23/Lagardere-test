@@ -1,5 +1,6 @@
-// Prepara el entorno de test y le mete la copia migrada. Solo existe en test y con su propia clave:
-// en producción no responde, y sin la clave puesta tampoco. Las cuentas de personas nunca se borran.
+// Prepara la base y le mete la copia migrada. Sin su propia clave puesta en el sitio no responde, y una vez
+// estrenada la app se cierra para siempre. Si alguien del equipo ya ha entrado, no borra nada sin confirmarlo.
+// Las cuentas de personas nunca se borran.
 import { getSecurityRules } from 'firebase-admin/security-rules';
 import { MODULOS, PERFIL, revisaMiembro, type Miembro, type Modulo } from '../comun/permisos.ts';
 import { claveArchivo, TIPOS } from './archivos.ts';
@@ -13,23 +14,34 @@ import { tokenDe } from './uso.ts';
 
 export function permitida(r: Request, env: Record<string, string | undefined> = process.env) {
   const clave = env.CLAVE_CARGA ?? '', trae = (r.headers.get('authorization') ?? '').replace(/^Bearer /, '');
-  return base().cfg.entorno !== 'produccion' && clave.length >= 32 && iguales(huella(trae), huella(clave));
+  return clave.length >= 32 && iguales(huella(trae), huella(clave));
 }
 /** Solo datos de aeropuertos, y nunca los permisos de nadie. */
 const RUTA = /^aeropuertos\/[A-Z]{3}(\/(?!miembros\/)[A-Za-z]+\/[\w-]{1,64}(\/[A-Za-z]+\/[\w-]{1,64})?)?$/;
 type Persona = { uid: string; nombre: string; correo?: string; aps: string[]; perfil: Miembro['perfil'] };
 type Paso =
   | { que: 'prepara'; reglas: string; indices: { collectionGroup: string }[] }
-  | { que: 'vacia'; ap: string }
-  | { que: 'fichas'; l: [string, Record<string, unknown>][] }
+  | { que: 'vacia'; ap: string; confirma?: string }
+  | { que: 'fichas'; l: [string, Record<string, unknown>][]; confirma?: string }
+  | { que: 'cierra' }
   | { que: 'persona'; p: Persona }
   | { que: 'serie'; d: Parameters<typeof guardaSerie>[1] }
   | { que: 'archivo'; ap: string; id: string; modulo: string; tipo: string; origen: string }
   | { que: 'lee'; c: string; tras?: string }
   | { que: 'cuenta'; c: string };
 
+const CIERRE = 'sistema/carga';
+/** Desde que entra alguien más que el jefe de proyecto puede haber trabajo apuntado: hay que escribir el proyecto para borrarlo. */
+async function sinNadie(confirma: unknown) {
+  const { db, cfg } = base();
+  if (cfg.entorno !== 'produccion' || confirma === cfg.proyecto) return;
+  const de = [...new Set((await db.collection('invitaciones').where('usada', '==', true).get()).docs.map((x) => String(x.data().uid)))];
+  for (const uid of de) if (!(await db.doc(ruta.persona(uid)).get()).data()?.direccion) throw new Fallo('estado', 'Ya hay gente usando la app: volver a cargar borraría lo que han apuntado');
+}
+
 export async function carga(d: Paso): Promise<unknown> {
   const { db, auth, cfg } = base();
+  if ((await db.doc(CIERRE).get()).data()?.cerrada) throw new Fallo('estado', 'La carga está cerrada: la app ya se ha estrenado');
   switch (d.que) {
     case 'prepara': {
       if (cfg.entorno === 'local') throw new Fallo('datos', 'En local las reglas las pone el emulador');
@@ -43,6 +55,7 @@ export async function carga(d: Paso): Promise<unknown> {
     }
     case 'vacia': {
       if (!/^[A-Z]{3}$/.test(d.ap)) throw new Fallo('datos', 'Aeropuerto no válido');
+      await sinNadie(d.confirma);
       for (const c of await db.doc(ruta.aeropuerto(d.ap)).listCollections()) {
         if (c.id === 'miembros') continue;
         const l = (await c.limit(c.id === 'tipos' || c.id === 'zonas' || c.id === 'certificaciones' ? 40 : 400).get()).docs;
@@ -55,6 +68,7 @@ export async function carga(d: Paso): Promise<unknown> {
     }
     case 'fichas': {
       if (!Array.isArray(d.l) || d.l.length > 400 || !d.l.every(([r]) => RUTA.test(r))) throw new Fallo('datos', 'Fichas no válidas');
+      await sinNadie(d.confirma);
       const w = db.batch();
       for (const [r, v] of d.l) w.set(db.doc(r), v);
       await w.commit();
@@ -86,6 +100,7 @@ export async function carga(d: Paso): Promise<unknown> {
       await almacenNube(cuentaFotos()).trae(claveArchivo(d.ap, d.id, d.modulo), d.tipo, d.origen);
       return { hecho: true };
     }
+    case 'cierra': await db.doc(CIERRE).set({ cerrada: new Date().toISOString() }); return { hecho: true };
     case 'lee': {
       if (!/^aeropuertos\/[A-Z]{3}\/(trabajos|zonas|certificaciones)$/.test(d.c)) throw new Fallo('datos', 'Eso no se lee');
       const q = db.collection(d.c).orderBy('__name__'), l = (await (d.tras ? q.startAfter(d.tras) : q).limit(300).get()).docs;
