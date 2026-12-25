@@ -93,7 +93,7 @@ La entrada es una sola para todos: correo y contraseña, «¿Olvidaste la contra
 3. La sesión se mantiene. En un móvil compartido se toca el nombre y se escribe el PIN.
 4. **Móvil nuevo o PIN olvidado:** se pide otra vez y la oficina elige a la persona que ya estaba. Sus permisos no cambian.
 
-Pedir acceso no da nada: ni permisos, ni datos. Si alguien pide con el correo de otra persona, la oficina ve «Correo sin confirmar» y tiene que decir expresamente que sabe quién es. Si ese correo ya tenía cuenta, su contraseña no se toca. Solo queda una invitación, la del primer jefe de proyecto al montar la app, porque todavía no hay nadie que le apruebe.
+Pedir acceso no da nada: ni permisos, ni datos. Si alguien pide con el correo de otra persona, la oficina ve «Correo sin confirmar» y tiene que decir expresamente que sabe quién es. Si no se sabe quién abrió la cuenta de ese correo, al aprobar se tira y la contraseña se pone desde el buzón: así nadie entra adelantándose con el correo de otro. Aprobar tampoco cambia los permisos de quien ya estaba. Hay un límite de solicitudes por conexión y hora, y lo que sigue sin aprobar no va en las copias. Solo queda una invitación, la del primer jefe de proyecto al montar la app, porque todavía no hay nadie que le apruebe.
 
 El PIN solo sirve en un móvil autorizado, se guarda en el servidor de forma que nadie puede leerlo y los intentos se cuentan por persona y móvil. Así nadie puede bloquear a los demás (I-A19, V-A18). Oficina entra con correo y contraseña. Aprobar, emitir, reabrir y cambiar permisos piden además un segundo paso: el código de 6 cifras de una app de claves del móvil, que vale para 12 horas. No cuesta nada ni depende de mensajes SMS.
 
