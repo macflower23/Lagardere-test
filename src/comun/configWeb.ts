@@ -19,9 +19,6 @@ export function repasaPublicacion(e: Variables): string[] {
   pide('CREDENCIAL_FIREBASE', !c.project_id || c.project_id === e.PROYECTO, 'es de otro proyecto, distinto de PROYECTO');
   pide('CLAVE_SERVIDOR', (e.CLAVE_SERVIDOR ?? '').length >= 32, 'al menos 32 caracteres');
   for (const k of ['FOTOS_NUBE', 'FOTOS_CLAVE', 'FOTOS_SECRETO']) pide(k, !!e[k], 'falta');
-  if (e.CLAVE_CARGA) {
-    pide('CLAVE_CARGA', e.CLAVE_CARGA.length >= 32, 'al menos 32 caracteres');
-    pide('CLAVE_CARGA', e.CLAVE_CARGA !== e.CLAVE_SERVIDOR, 'tiene que ser distinta de CLAVE_SERVIDOR');
-  }
+  if (e.CLAVE_CARGA) pide('CLAVE_CARGA', /^[0-9a-f]{64}$/i.test(e.CLAVE_CARGA.trim()), 'tiene que ser la huella de la clave: 64 letras y números. Si no se va a cargar nada, bórrala');
   return mal;
 }

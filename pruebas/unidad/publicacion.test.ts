@@ -11,7 +11,7 @@ const firebaseConfig = {
   messagingSenderId: "123",
   appId: "1:123:web:abc"
 };`;
-const BIEN = { ENTORNO: 'test', VITE_ENTORNO: 'test', PROYECTO: 'saidres-test-0', VITE_FIREBASE: DE_LA_CONSOLA, CREDENCIAL_FIREBASE: JSON.stringify({ project_id: 'saidres-test-0', client_email: 'a@b.test', private_key: 'x' }), CLAVE_SERVIDOR: 'a'.repeat(40), FOTOS_NUBE: 'n', FOTOS_CLAVE: '1', FOTOS_SECRETO: 's', CLAVE_CARGA: 'b'.repeat(40) };
+const BIEN = { ENTORNO: 'test', VITE_ENTORNO: 'test', PROYECTO: 'saidres-test-0', VITE_FIREBASE: DE_LA_CONSOLA, CREDENCIAL_FIREBASE: JSON.stringify({ project_id: 'saidres-test-0', client_email: 'a@b.test', private_key: 'x' }), CLAVE_SERVIDOR: 'a'.repeat(40), FOTOS_NUBE: 'n', FOTOS_CLAVE: '1', FOTOS_SECRETO: 's', CLAVE_CARGA: 'ab'.repeat(32) };
 
 describe('antes de publicar', () => {
   it('lee la configuración tal como la enseña Firebase, en una línea o en JSON', () => {
@@ -29,7 +29,7 @@ describe('antes de publicar', () => {
     expect(repasaPublicacion({ ...BIEN, PROYECTO: 'otro-test' })).toHaveLength(2);
     expect(repasaPublicacion({ ...BIEN, PROYECTO: 'saidres' }).join()).toMatch(/lleva «test»/);
     expect(repasaPublicacion({ ...BIEN, CREDENCIAL_FIREBASE: '{"a":' })[0]).toMatch(/entero/);
-    expect(repasaPublicacion({ ...BIEN, CLAVE_CARGA: BIEN.CLAVE_SERVIDOR })[0]).toMatch(/distinta/);
+    expect(repasaPublicacion({ ...BIEN, CLAVE_CARGA: BIEN.CLAVE_SERVIDOR })[0]).toMatch(/huella/);
   });
   it('nunca repite el valor de una clave', () => {
     expect(repasaPublicacion({ ...BIEN, CLAVE_SERVIDOR: 'corta-secreta', CREDENCIAL_FIREBASE: 'algo-secreto' }).join()).not.toMatch(/secret[ao]/);

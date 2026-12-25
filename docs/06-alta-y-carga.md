@@ -51,7 +51,7 @@ Limpieza va con vegetación. No borra ni sustituye nada, ni dentro ni fuera de s
 | `FOTOS_NUBE` | Nombre de la nube de Cloudinary | No |
 | `FOTOS_CLAVE` | Clave de Cloudinary | Sí |
 | `FOTOS_SECRETO` | Secreto de Cloudinary | Sí |
-| `CLAVE_CARGA` | Otros 40 caracteres al azar, distintos | Sí |
+| `CLAVE_CARGA` | Solo para cargar datos: la huella (SHA-256) de la clave, que da quien hace la carga | No |
 
 Si falta algo o es de otro proyecto, la publicación se para y dice qué variable revisar.
 

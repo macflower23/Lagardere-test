@@ -37,18 +37,18 @@ a.b.no{opacity:.5;pointer-events:none}button:disabled{opacity:.5;cursor:default}
 <div class="c"><label for="nube">Cloud name</label><input type="text" id="nube" autocomplete="off" spellcheck="false"></div><div class="c"><label for="fk">API Key nueva</label><input type="text" id="fk" autocomplete="off" spellcheck="false"></div><div class="c"><label for="fs">API Secret nuevo</label><input type="password" id="fs" autocomplete="off"></div></li>
 </ol></section>
 
-<section><h2><b>3</b>Dos claves al azar</h2><p>Ya están creadas. La primera hay que guardarla: <b>sin ella no se puede abrir ninguna copia de seguridad</b>.</p><ol>
+<section><h2><b>3</b>Una clave al azar</h2><p>Ya está creada. Hay que guardarla: <b>sin ella no se puede abrir ninguna copia de seguridad</b>.</p><ol>
 <li><label><input type="checkbox" id="guardada"><span>He guardado <code>CLAVE_SERVIDOR</code> en mi gestor de contraseñas, en dos sitios.</span></label><div class="c"><button data-copia="CLAVE_SERVIDOR">Copiar</button></div></li></ol></section>
 
 <section><h2><b>4</b>Netlify, la dirección web</h2><ol>
 <li><label><input type="checkbox"><span>Mejor en una cuenta aparte, registrada con otro correo, para no gastar los créditos de las apps actuales.</span></label><a class="b" target="_blank" rel="noopener noreferrer" href="https://app.netlify.com/">Abrir Netlify</a></li>
 <li><label><input type="checkbox"><span><b>Add new project → Import an existing project → GitHub.</b> Da acceso solo a este repositorio y elígelo. Rama: <code>claude/clever-shannon-azlrap</code>. El resto no se toca. <b>No publiques todavía.</b></span></label><div class="c"><button data-texto="claude/clever-shannon-azlrap">Copiar la rama</button></div></li>
-<li><label><input type="checkbox"><span>Añade estas diez variables, con el nombre exacto. Marca como secretas las que lo dicen (<b>Contains secret values</b>).</span></label></li></ol>
+<li><label><input type="checkbox"><span>Añade estas nueve variables, con el nombre exacto. Marca como secretas las que lo dicen (<b>Contains secret values</b>).</span></label></li></ol>
 <div id="estado" aria-live="polite"></div><div id="vars"></div><ol>
 <li><label><input type="checkbox"><span>Publica. Tarda unos minutos. Si se para, el registro dice qué variable revisar.</span></label></li>
 <li><label><input type="checkbox"><span>Al terminar: <b>Project configuration → Build &amp; deploy → Continuous deployment → Stop builds</b>. Así solo se publica cuando tú quieras.</span></label></li></ol></section>
 
-<section><h2><b>5</b>Avísame</h2><p>Escríbeme en el chat estas dos cosas, y ninguna clave:</p><ul class="p"><li>La dirección del sitio, que acaba en <code>.netlify.app</code>.</li><li>El correo con el que quieres entrar en la app.</li></ul><p>Después te saldrán dos avisos míos. En el formulario seguro tendrás que pegar <code>CLAVE_CARGA</code>: no cierres esta página hasta entonces.</p><button data-copia="CLAVE_CARGA">Copiar CLAVE_CARGA</button></section>
+<section><h2><b>5</b>Avísame</h2><p>Escríbeme en el chat estas dos cosas, y ninguna clave:</p><ul class="p"><li>La dirección del sitio, que acaba en <code>.netlify.app</code>.</li><li>El correo con el que quieres entrar en la app.</li></ul><p>Para cargar los datos te daré un código para la variable <code>CLAVE_CARGA</code>. Se puede ver sin peligro: con él no se entra.</p></section>
 </main><script>
 /** La configuración web de Firebase, pegada como la enseña su consola (con o sin comillas, con o sin `const firebaseConfig =`). */
 function leeConfigWeb(texto                    )                         {
@@ -71,19 +71,16 @@ function repasaPublicacion(e           )           {
   pide('CREDENCIAL_FIREBASE', !c.project_id || c.project_id === e.PROYECTO, 'es de otro proyecto, distinto de PROYECTO');
   pide('CLAVE_SERVIDOR', (e.CLAVE_SERVIDOR ?? '').length >= 32, 'al menos 32 caracteres');
   for (const k of ['FOTOS_NUBE', 'FOTOS_CLAVE', 'FOTOS_SECRETO']) pide(k, !!e[k], 'falta');
-  if (e.CLAVE_CARGA) {
-    pide('CLAVE_CARGA', e.CLAVE_CARGA.length >= 32, 'al menos 32 caracteres');
-    pide('CLAVE_CARGA', e.CLAVE_CARGA !== e.CLAVE_SERVIDOR, 'tiene que ser distinta de CLAVE_SERVIDOR');
-  }
+  if (e.CLAVE_CARGA) pide('CLAVE_CARGA', /^[0-9a-f]{64}$/i.test(e.CLAVE_CARGA.trim()), 'tiene que ser la huella de la clave: 64 letras y números. Si no se va a cargar nada, bórrala');
   return mal;
 }
 
 const $ = (i) => document.getElementById(i);
 const azar = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; let t = ''; while (t.length < 48) for (const n of crypto.getRandomValues(new Uint8Array(64))) if (n < 224 && t.length < 48) t += L[n % 56]; return t; };
-const fijas = { CLAVE_SERVIDOR: azar(), CLAVE_CARGA: azar() };
+const fijas = { CLAVE_SERVIDOR: azar() };
 let cred = '';
 const V = () => ({ ENTORNO: 'produccion', VITE_ENTORNO: 'produccion', PROYECTO: $('id').value.trim(), VITE_FIREBASE: $('web').value.trim() ? JSON.stringify(leeConfigWeb($('web').value)) : '', CREDENCIAL_FIREBASE: cred, FOTOS_NUBE: $('nube').value.trim(), FOTOS_CLAVE: $('fk').value.trim(), FOTOS_SECRETO: $('fs').value.trim(), ...fijas });
-const SECRETAS = ['CREDENCIAL_FIREBASE', 'CLAVE_SERVIDOR', 'FOTOS_CLAVE', 'FOTOS_SECRETO', 'CLAVE_CARGA'];
+const SECRETAS = ['CREDENCIAL_FIREBASE', 'CLAVE_SERVIDOR', 'FOTOS_CLAVE', 'FOTOS_SECRETO'];
 async function copia(b, t) {
   const antes = b.textContent;
   try { await navigator.clipboard.writeText(t); } catch { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); }

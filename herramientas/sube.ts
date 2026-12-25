@@ -4,15 +4,15 @@
 //   node herramientas/sube.ts https://SITIO --fotos               además copia las fotos a la carpeta de esta app
 //   node herramientas/sube.ts https://SITIO --cierra              cierra la carga para siempre: el día del estreno
 //   … --borra-lo-apuntado PROYECTO                                solo si ya ha entrado gente y se quiere volver a cargar
-// La clave de carga va en CLAVE_CARGA o la añade la red del entorno; aquí no se escribe.
+// La clave está en el archivo que diga ARCHIVO_CLAVE, fuera del repositorio. En el sitio, CLAVE_CARGA es solo su huella.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ruta } from '../src/servidor/base.ts';
 import { altas, ensayo, MODULOS } from './migra.ts';
 
-const sitio = new URL(process.argv[2] ?? '').origin, clave = process.env.CLAVE_CARGA;
+const sitio = new URL(process.argv[2] ?? '').origin, clave = (await readFile(process.env.ARCHIVO_CLAVE ?? '', 'utf8')).trim();
 async function pide<T>(d: object, intento = 0): Promise<T> {
-  const r = await fetch(`${sitio}/api/carga`, { method: 'POST', body: JSON.stringify(d), headers: { 'content-type': 'application/json', ...(clave && { authorization: `Bearer ${clave}` }) }, signal: AbortSignal.timeout(60_000) }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }) as Response);
+  const r = await fetch(`${sitio}/api/carga`, { method: 'POST', body: JSON.stringify(d), headers: { 'content-type': 'application/json', 'x-clave-carga': clave }, signal: AbortSignal.timeout(60_000) }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }) as Response);
   if (r.ok) return (await r.json()) as T;
   if ((r.status === 0 || r.status >= 500) && intento < 3) { await new Promise((x) => setTimeout(x, 1000 * 3 ** intento)); return pide(d, intento + 1); }
   throw new Error(`${(d as { que: string }).que}: ${r.status} ${(await r.text()).slice(0, 300)}`);

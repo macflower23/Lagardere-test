@@ -3,21 +3,23 @@ import { borra, gente } from '../../herramientas/semilla.ts';
 import api from '../../src/servidor/api.ts';
 import { base } from '../../src/servidor/base.ts';
 import { permitida } from '../../src/servidor/carga.ts';
+import { huella } from '../../src/servidor/claves.ts';
 
 const CLAVE = 'clave-de-carga-inventada-0123456789';
-const pide = async (d: object, clave = CLAVE) => { const r = await api(new Request('http://x/api/carga', { method: 'POST', body: JSON.stringify(d), headers: { authorization: `Bearer ${clave}` } })); return { estado: r.status, d: await r.json() }; };
-beforeAll(async () => { await borra(); await gente(); process.env.CLAVE_CARGA = CLAVE; });
+const pide = async (d: object, clave = CLAVE) => { const r = await api(new Request('http://x/api/carga', { method: 'POST', body: JSON.stringify(d), headers: { 'x-clave-carga': clave } })); return { estado: r.status, d: await r.json() }; };
+beforeAll(async () => { await borra(); await gente(); process.env.CLAVE_CARGA = huella(CLAVE); });
 afterAll(() => { delete process.env.CLAVE_CARGA; });
 
 describe('la puerta de carga', () => {
   it('sin la clave, con otra o sin ponerla en el sitio, no existe', async () => {
-    const r = (c: string) => new Request('http://x', { headers: { authorization: `Bearer ${c}` } });
+    const r = (c: string) => new Request('http://x', { headers: { 'x-clave-carga': c } }), H = huella(CLAVE);
     expect((await pide({ que: 'cuenta', c: 'aeropuertos/VGO/trabajos' }, 'otra')).estado).not.toBe(200);
     expect(permitida(r(CLAVE), {})).toBe(false);
-    expect(permitida(r(`Bearer ${CLAVE}`), { CLAVE_CARGA: `${CLAVE}\n` })).toBe(true);
-    expect(() => permitida(r('otra'), { CLAVE_CARGA: CLAVE })).toThrow('no coincide');
+    expect(permitida(r(CLAVE), { CLAVE_CARGA: `${H.toUpperCase()}\n` })).toBe(true);
+    // Con la huella, que es lo que hay en el sitio, no se entra.
+    for (const c of ['otra', H, '']) expect(() => permitida(r(c), { CLAVE_CARGA: H })).toThrow('no coincide');
     expect(permitida(r(''), { CLAVE_CARGA: '' })).toBe(false);
-    expect(permitida(r('corta'), { CLAVE_CARGA: 'corta' })).toBe(false);
+    expect(permitida(r(CLAVE), { CLAVE_CARGA: CLAVE })).toBe(false);
   });
   it('no deja tocar permisos ni cuentas, ni leer lo reservado', async () => {
     for (const r of ['aeropuertos/VGO/miembros/iago', 'personas/iago', 'secretos/iago', 'aeropuertos/VGO/miembros', '../x']) expect((await pide({ que: 'fichas', l: [[r, { perfil: 'jefe' }]] })).estado).toBe(400);

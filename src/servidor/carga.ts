@@ -13,10 +13,11 @@ import { invita } from './sesion.ts';
 import { tokenDe } from './uso.ts';
 
 export function permitida(r: Request, env: Record<string, string | undefined> = process.env) {
+  // CLAVE_CARGA es la huella (SHA-256) de la clave: quien la vea no puede cargar nada. La clave solo la tiene quien carga.
   // Al pegar es fácil que se cuele un salto de línea o un espacio, que no se ven.
-  const clave = (env.CLAVE_CARGA ?? '').trim(), trae = (r.headers.get('authorization') ?? '').replace(/^(Bearer\s+)+/i, '').trim();
-  if (clave.length < 32) return false;
-  if (!iguales(huella(trae), huella(clave))) throw new Fallo('permiso', `La clave de carga no coincide con la del sitio. Han llegado ${trae.length} caracteres`);
+  const clave = (env.CLAVE_CARGA ?? '').trim().toLowerCase(), trae = (r.headers.get('x-clave-carga') ?? '').trim();
+  if (!/^[0-9a-f]{64}$/.test(clave)) return false;
+  if (trae.length < 32 || !iguales(huella(trae), clave)) throw new Fallo('permiso', `La clave de carga no coincide con la del sitio. Han llegado ${trae.length} caracteres`);
   return true;
 }
 /** Solo datos de aeropuertos, y nunca los permisos de nadie. */
