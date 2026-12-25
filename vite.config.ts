@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { repasaPublicacion } from './src/comun/configWeb.ts';
 
@@ -9,6 +9,8 @@ const sinCobertura = (): Plugin => ({
   name: 'sin-cobertura',
   apply: 'build',
   closeBundle() {
+    // Si la construcción se ha parado antes, que se lea su motivo y no un error de aquí.
+    if (!existsSync('dist/index.html')) return;
     const l = (readdirSync('dist', { recursive: true, withFileTypes: true }))
       .filter((x) => x.isFile() && x.name !== 'sw.js').map((x) => `${x.parentPath}/${x.name}`.replace(/\\/g, '/').replace(/^dist/, '')).filter((x) => !/LICENCIA|icono-(512|recorte)|^\/_|\/luego-/.test(x)).sort();
     const v = createHash('sha256');
