@@ -1,7 +1,7 @@
 // La hoja de cada día: qué hay que cubrir y en qué apartado va. Oficina y móvil usan la misma.
 import { diaDe, diasEntre, sumaDias, type Dia } from './fechas.ts';
 import { vacias } from './fichas.ts';
-import { falta, fotosDe, visibles } from './operaciones.ts';
+import { estaAtrasado, falta, fotosDe, visibles } from './operaciones.ts';
 import type { Modulo } from './permisos.ts';
 import type { Trabajo } from './tipos.ts';
 
@@ -31,29 +31,35 @@ export const seccionesDe = (mods: readonly Modulo[]): Seccion[] => SECCIONES.fil
 
 /** El día al que pertenece algo cerrado. Un preventivo, al que tocaba: se mira si se cumplió. */
 export const diaCerrado = (t: Trabajo): Dia => (t.modulo === 'preventivos' ? t.previsto : t.completado?.dia ?? t.cerrado ?? t.previsto);
+/** Atrasado de verdad. Un aviso no se atrasa, y en la oficina lo que espera el visto bueno del presupuesto está parado, no atrasado. */
+export const vaTarde = (t: Trabajo, hoy: Dia, oficina = true): boolean => estaAtrasado(t, hoy) && seccionDe(t) !== 'avisos' && !(oficina && t.presupuesto === 'aprobar');
 /** «toca» ese día, viene «tarde» de antes, o nada. Los avisos no se atrasan: siguen saliendo hasta que se resuelven. */
-export function enDia(t: Trabajo, d: Dia, hoy: Dia): 'toca' | 'tarde' | null {
+export function enDia(t: Trabajo, d: Dia, hoy: Dia, oficina = true): 'toca' | 'tarde' | null {
   if (!t.abierto) return diaCerrado(t) === d || (d === hoy && t.cerrado === hoy) ? 'toca' : null;
   if (t.sinFecha) return d === hoy && t.estado === 'curso' ? 'toca' : null;
   const fin = t.hasta || t.previsto;
   if (t.previsto <= d && d <= fin) return 'toca';
   if (d >= hoy && fin < d && seccionDe(t) === 'avisos') return 'toca';
   if (d !== hoy || fin > hoy) return null;
-  return seccionDe(t) === 'extra' ? 'toca' : 'tarde';
+  return seccionDe(t) === 'extra' ? 'toca' : oficina && t.presupuesto === 'aprobar' ? null : 'tarde';
 }
 /** El único día en que un trabajo suma en el avance: hecho, el suyo; sin hacer, el último que tiene. Así la semana es la suma de sus días. */
 export const cuentaEn = (t: Trabajo): Dia | null => (!t.abierto ? diaCerrado(t) : t.sinFecha ? null : t.hasta || t.previsto);
-/** «2 de 5». Si nada suma ese día, cuántos hay: en marcha las incidencias, abiertos los demás. */
-export const cuentaDe = (k: Seccion, x: { l: readonly unknown[]; hechos: number; total: number }): string => (k === 'incidencias' && !x.hechos ? `${x.l.length} en marcha` : x.total ? `${x.hechos} de ${x.total}` : `${x.l.length} ${x.l.length === 1 ? 'abierto' : 'abiertos'}`);
-export interface Hoja<T extends Trabajo> { secciones: { k: Seccion; l: T[]; hechos: number; total: number }[]; tarde: T[]; hechos: number; total: number; faltan: number; /** Lo que cuenta hoy y no tiene a nadie */ sinTecnico: T[]; /** Avisos de otros días que siguen sin resolver */ siguen: number }
+/** «2 de 5», solo con lo que suma ese día. Lo demás va aparte, en `otros`, con su propia cuenta. Si nada suma, cuántos hay: en marcha las incidencias, abiertos los demás. */
+export const cuentaDe = (k: Seccion, x: { hechos: number; total: number; otros: readonly unknown[] }): string => (x.total || !x.otros.length ? `${x.hechos} de ${x.total}` : `${x.otros.length} ${k === 'incidencias' ? 'en marcha' : x.otros.length === 1 ? 'abierto' : 'abiertos'}`);
+/** Un apartado del día: `l`, todo lo que enseña; `suyo`, lo que suma ese día (de ahí `hechos` y `total`); `otros`, lo que se enseña sin sumar: avisos de antes, incidencias en marcha sin día, lo que dura hasta otro día. */
+export interface Apartado<T extends Trabajo> { k: Seccion; l: T[]; suyo: T[]; otros: T[]; hechos: number; total: number }
+export interface Hoja<T extends Trabajo> { secciones: Apartado<T>[]; /** Todo lo que se enseña ese día sin sumar */ otros: T[]; tarde: T[]; hechos: number; total: number; faltan: number; /** Lo que cuenta hoy y no tiene a nadie */ sinTecnico: T[]; /** Avisos de otros días que siguen sin resolver */ siguen: number }
 const orden = (a: Trabajo, b: Trabajo) => Number(!a.abierto) - Number(!b.abierto) || (a.hora || '99').localeCompare(b.hora || '99') || a.titulo.localeCompare(b.titulo, 'es', { numeric: true }) || a.id.localeCompare(b.id);
-export function hojaDe<T extends Trabajo>(l: readonly T[], d: Dia, hoy: Dia, mods: readonly Modulo[]): Hoja<T> {
-  const toca = l.filter((t) => enDia(t, d, hoy) === 'toca').sort(orden), fijas = seccionesDe(mods), con = new Set(toca.map(seccionDe));
-  const secciones = SECCIONES.filter((k) => fijas.includes(k) || con.has(k)).map((k) => { const s = toca.filter((t) => seccionDe(t) === k), c = s.filter((t) => cuentaEn(t) === d); return { k, l: s, hechos: c.filter((t) => !t.abierto).length, total: c.length }; });
+export function hojaDe<T extends Trabajo>(l: readonly T[], d: Dia, hoy: Dia, mods: readonly Modulo[], oficina = true): Hoja<T> {
+  const toca = l.filter((t) => enDia(t, d, hoy, oficina) === 'toca').sort(orden), fijas = seccionesDe(mods), con = new Set(toca.map(seccionDe));
+  const secciones = SECCIONES.filter((k) => fijas.includes(k) || con.has(k)).map((k) => { const s = toca.filter((t) => seccionDe(t) === k), c = s.filter((t) => cuentaEn(t) === d); return { k, l: s, suyo: c, otros: s.filter((t) => cuentaEn(t) !== d), hechos: c.filter((t) => !t.abierto).length, total: c.length }; });
   // Se enseña, pero no suma, lo que cuenta en otro día: una incidencia en marcha sin fecha, un aviso de la semana pasada, un control que dura todo el mes.
   const cuenta = toca.filter((t) => cuentaEn(t) === d), hechos = cuenta.filter((t) => !t.abierto).length;
-  return { secciones, tarde: l.filter((t) => enDia(t, d, hoy) === 'tarde').sort((a, b) => a.previsto.localeCompare(b.previsto)), hechos, total: cuenta.length, faltan: cuenta.length - hechos, sinTecnico: cuenta.filter((t) => t.abierto && !Object.keys(t.tecnicos).length), siguen: toca.filter((t) => t.abierto && seccionDe(t) === 'avisos' && cuentaEn(t) !== d).length };
+  return { secciones, otros: toca.filter((t) => cuentaEn(t) !== d), tarde: l.filter((t) => enDia(t, d, hoy, oficina) === 'tarde').sort((a, b) => a.previsto.localeCompare(b.previsto)), hechos, total: cuenta.length, faltan: cuenta.length - hechos, sinTecnico: cuenta.filter((t) => t.abierto && !Object.keys(t.tecnicos).length), siguen: toca.filter((t) => t.abierto && seccionDe(t) === 'avisos' && cuentaEn(t) !== d).length };
 }
+/** Si un día ya pasado dejó algo atrasado. Es lo único que lo pinta de rojo, en todas las pantallas: un aviso abierto no se atrasa. */
+export const quedoMal = (l: readonly Trabajo[], d: Dia, hoy: Dia): boolean => d < hoy && l.some((t) => cuentaEn(t) === d && vaTarde(t, hoy));
 /** Quién lleva qué. Lo que hacen dos cuenta en los dos: no se puede sumar. Lo que no es de nadie, al final con `uid` vacío. */
 export interface Reparto { uid: string; nombre: string; hechos: number; total: number }
 export function repartoDe(l: readonly Trabajo[]): Reparto[] {
@@ -84,8 +90,8 @@ export function agrupa<T extends Trabajo>(l: readonly T[]): Grupo<T>[] {
   for (const t of l) { const k = t.tipo ? `${t.modulo}|${t.tipo}` : t.id, y = m.get(k); if (y) y.push(t); else m.set(k, [t]); }
   return [...m].map(([k, v]) => ({ k, t: v[0]!.tipo ? v[0]!.categoria || v[0]!.titulo : v[0]!.titulo, l: v })).sort((a, b) => b.l.length - a.l.length || a.l[0]!.previsto.localeCompare(b.l[0]!.previsto) || a.t.localeCompare(b.t, 'es'));
 }
-/** «Desbroce Z-47 EXPROPIADAS» dentro de Desbroces es «Z-47 EXPROPIADAS». */
-export const corto = (t: Pick<Trabajo, 'titulo' | 'zonaId'>): string => (t.zonaId ? t.titulo.replace(/^(Desbroce|Corte|Altura) /, '') : t.titulo);
+/** «Desbroce Z-47 EXPROPIADAS» dentro de Desbroces es «Z-47 EXPROPIADAS». Una medida conserva «Altura»: medir no es segar. */
+export const corto = (t: Pick<Trabajo, 'titulo' | 'zonaId'>): string => (t.zonaId ? t.titulo.replace(/^(Desbroce|Corte) /, '') : t.titulo);
 /** El nombre y el primer apellido, sin partir un «de la». */
 const breve = (n: string) => /^\S+(?: (?:de|del|la|las|los|y))* \S+/i.exec(n)?.[0] ?? n;
 /** Quién lo hizo o lo tiene, con nombre y primer apellido. Lo que venía sin firmar no se atribuye a nadie. */

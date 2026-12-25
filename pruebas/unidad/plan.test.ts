@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agrupa, cambiosDeDia, corto, cuentaEn, enDia, hojaDe, llevaTabla, queHace, quienDe, repartoDe, seccionDe, seccionesDe } from '../../src/comun/plan.ts';
+import { agrupa, cambiosDeDia, corto, cuentaEn, enDia, hojaDe, llevaTabla, quedoMal, queHace, quienDe, repartoDe, seccionDe, seccionesDe } from '../../src/comun/plan.ts';
 import { sumaDias } from '../../src/comun/fechas.ts';
 import type { Trabajo } from '../../src/comun/tipos.ts';
 
@@ -61,7 +61,22 @@ describe('la hoja', () => {
   it('reparto: con dos técnicos cuenta en los dos, lo hecho es de quien lo hizo y lo de nadie va al final', () => expect(repartoDe([t({ tecnicos: { b: 'Bea', a: 'Ana' } }), t({}), hecho(H, { tecnicos: { b: 'Bea' } })]).map((r) => [r.nombre, r.hechos, r.total])).toEqual([['Ana', 1, 2], ['Bea', 0, 1], ['Sin técnico', 0, 1]]));
   it('junta lo repetido y pone antes lo que más falta', () => expect(agrupa([t({ tipo: 'a', categoria: 'Papeleras' }), t({ tipo: 'b', categoria: 'Aseos' }), t({ tipo: 'b', categoria: 'Aseos' }), t({ titulo: 'Suelto' })]).map((g) => [g.t, g.l.length])).toEqual([['Aseos', 2], ['Papeleras', 1], ['Suelto', 1]]));
 });
+it('lo que se enseña sin sumar va aparte: la cuenta es la de las filas que lista', () => {
+  const L = [t({ labor: 'aviso', previsto: '2026-12-01' }), t({ labor: 'aviso', previsto: H }), hecho(H, { labor: 'aviso' }), t({ modulo: 'incidencias', sinFecha: true, estado: 'curso' })], x = hojaDe(L, H, H, ['vegetacion', 'incidencias']);
+  for (const a of x.secciones) { expect(a.suyo.length).toBe(a.total); expect(a.suyo.length + a.otros.length).toBe(a.l.length); }
+  expect([x.total, x.otros.length, x.siguen]).toEqual([2, 2, 1]);
+});
+it('lo que espera el visto bueno del presupuesto está parado, no atrasado; el técnico sí lo ve', () => {
+  const x = t({ modulo: 'incidencias', previsto: '2026-12-01', presupuesto: 'aprobar' });
+  expect([enDia(x, H, H), enDia(x, H, H, false)]).toEqual([null, 'tarde']);
+});
+it('un día pasado va en rojo solo si dejó algo atrasado', () => {
+  expect(quedoMal([t({ previsto: '2026-12-01' })], '2026-12-01', H)).toBe(true);
+  expect(quedoMal([t({ labor: 'aviso', previsto: '2026-12-01' }), hecho('2026-12-01')], '2026-12-01', H)).toBe(false);
+  expect(quedoMal([t({ previsto: H })], H, H)).toBe(false);
+});
 it('nombres', () => {
+  expect(corto({ titulo: 'Altura Z-04 PRUEBA', zonaId: 'z' })).toBe('Altura Z-04 PRUEBA');
   expect(corto({ titulo: 'Desbroce Z-47 CAMPO', zonaId: 'z' })).toBe('Z-47 CAMPO');
   expect(corto({ titulo: 'Desbroce a mano' })).toBe('Desbroce a mano');
   expect(quienDe({ completado: { ...firma, dia: H }, tecnicos: {} })).toBe('Ana Prueba');

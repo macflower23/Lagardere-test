@@ -77,7 +77,7 @@ export function HojaDia({ dia, l, h, mensual, pasa, quitaFiltros, mando, reabre,
         if (!V.length) return !pasa && k !== 'extra' && <section className="renglon" key={k} aria-label={nom}><Tile n={ICONO_S[k]} /><div><h2>{nom}</h2><p>{NADA[k]}</p></div>{!elige && plan && bot('mas', MAS[k][0], `Añadir en ${nom}: ${MAS[k][0]}`, () => mas(k))}</section>;
         // Lo que lleva días abierto va después de lo de hoy, y con muchos no tapa lo demás.
         const O = k === 'avisos' ? [...V.filter((t) => cuentaEn(t) === dia), ...V.filter((t) => cuentaEn(t) !== dia)] : V, corta = k === 'avisos' && !todos && O.length > AVISOS_V + 1, W = corta ? O.slice(0, AVISOS_V) : O;
-        return <Apt key={k} i={ICONO_S[k]} t={nom} c="suelto" n={k === 'mensual' ? '' : cuentaDe(k, { l: L, hechos, total })} b={botS(k, V, nom)}>
+        return <Apt key={k} i={ICONO_S[k]} t={nom} c="suelto" n={k === 'mensual' ? '' : cuentaDe(k, { otros: L.filter((t) => cuentaEn(t) !== dia), hechos, total })} b={botS(k, V, nom)}>
           <Filas ids={W.map((t) => t.id)}>{W.map((t) => (k === 'extra' ? <Extra key={t.id} t={t} {...p} /> : <Tra key={t.id} t={t} {...p} />))}</Filas>
           {corta && <VerMas n={O.length - AVISOS_V} de="avisos" haz={() => ponTodos(true)} />}
           {k === 'parte' && W.map((t) => { const F = fotosDe(t); return F.length > 0 && <div className="minis" key={t.id}>{puedo('trabajar', s) && !elige && <Mete haz={() => mando.foto(t)} aria={`Añadir foto a ${t.titulo}`} />}{F.map(([id, f], i) => <Foto key={id} t={t.id} f={f} n={i + 1} abre={() => abre(t.id, 'ejecucion')} />)}</div>; })}</Apt>;

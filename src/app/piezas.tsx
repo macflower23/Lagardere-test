@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { estaAtrasado, estaFuera } from '../comun/operaciones.ts';
 import { enCorto, enLargo, relativo, type Dia } from '../comun/fechas.ts';
 import { MODULO } from '../comun/permisos.ts';
-import { SECCION, seccionDe } from '../comun/plan.ts';
+import { SECCION, seccionDe, vaTarde } from '../comun/plan.ts';
 import type { Trabajo } from '../comun/tipos.ts';
 import { LABOR } from '../comun/vegetacion.ts';
 import type { Icono } from './iconos.tsx';
@@ -48,7 +48,7 @@ export function recuerda(clave: string, v: unknown, ap = lee().ap) { recuerdos.s
 /* ---------- Estado de un trabajo ---------- */
 export type Sit = [Icono, string, string];
 /** ¿Se le ha pasado el día? Celdas, filtros, fechas y pastillas preguntan aquí. Un aviso no se atrasa: sigue saliendo hasta que se resuelve. Y en la oficina, lo que espera una aprobación ya tiene su sitio. */
-export const vaTarde = (t: Trabajo, hoy: Dia, oficina = true) => estaAtrasado(t, hoy) && seccionDe(t) !== 'avisos' && !(oficina && t.presupuesto === 'aprobar');
+export { vaTarde };
 /** Un aviso de otro día que sigue sin resolver: «Desde el 21/12». En lo demás, vacío. */
 export const desdeEl = (t: Trabajo, hoy: Dia) => (seccionDe(t) === 'avisos' && estaAtrasado(t, hoy) ? `Desde el ${enCorto(t.previsto).slice(0, 5)}` : '');
 /** Qué es, en una palabra o dos: su categoría y, si no la tiene, la clase de trabajo. */
