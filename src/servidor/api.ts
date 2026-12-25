@@ -79,7 +79,8 @@ async function cuerpo(r: Request, tope = 200_000): Promise<Cuerpo> {
   throw new Fallo('datos', 'No se entiende la petición');
 }
 
-export default async function api(r: Request): Promise<Response> {
+/** `c.ip`: la conexión según el servicio que aloja la app. Lo que diga una cabecera lo puede escribir quien llama. */
+export default async function api(r: Request, c?: { ip?: string }): Promise<Response> {
   try {
     const u = new URL(r.url), que = u.pathname.replace(/^\/api\//, '');
     if (que === 'archivo/local' && base().cfg.entorno === 'local') {
@@ -89,7 +90,7 @@ export default async function api(r: Request): Promise<Response> {
     }
     if (r.method !== 'POST') return json({ error: 'datos', mensaje: 'Método no admitido' }, 405);
     if (que === 'carga' && permitida(r)) return json(await carga((await cuerpo(r, 5_000_000)) as never));
-    if (Object.hasOwn(ABIERTAS, que)) return json(await ABIERTAS[que]!(await cuerpo(r), r.headers.get('x-nf-client-connection-ip') ?? ''));
+    if (Object.hasOwn(ABIERTAS, que)) return json(await ABIERTAS[que]!(await cuerpo(r), c?.ip ?? r.headers.get('x-nf-client-connection-ip') ?? ''));
     if (!Object.hasOwn(CON_SESION, que)) throw new Fallo('noexiste', 'Esa función no existe');
     const s = await sesion.identifica(r);
     return json(await CON_SESION[que]!(s, await cuerpo(r)));

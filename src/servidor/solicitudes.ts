@@ -9,7 +9,7 @@ import type { Dispositivo } from './sesion.ts';
 /** Sin PIN ni llaves: eso va aparte, en `secretos`, que no lee nadie ni sale en la copia que se descarga.
  *  `cuenta`: la que se abrió con esta solicitud, y solo si nadie más ha pedido con ese correo. `uid` y `tomada`: mientras se atiende. */
 export interface Solicitud { nombre: string; en: string; correo?: string; cuenta?: string; dispositivo?: string; codigo?: string; uid?: string; tomada?: number }
-const TOPE = 50, DIAS = 14, HORA = 3_600_000, POR_HORA = 30, OCUPADA = 60_000, texto = (v: unknown, max = 200) => (typeof v === 'string' && v.length <= max ? v : '');
+const TOPE = 50, POR_MOVIL = 5, DIAS = 14, HORA = 3_600_000, POR_HORA = 30, OCUPADA = 60_000, texto = (v: unknown, max = 200) => (typeof v === 'string' && v.length <= max ? v : '');
 export const correoVale = (v: unknown): v is string => typeof v === 'string' && v.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 export const idVale = (v: unknown): v is string => /^[a-f0-9]{32}$/.test(String(v));
 /** La del correo sale del propio correo: así se sabe si una solicitud es de verdad la suya. */
@@ -22,8 +22,10 @@ export const yaEntra = (uid: string) => [base().db.doc(ruta.invitacion(`acceso-$
 const cuenta = async () => { const { db } = base(); await db.doc('sistema/solicitudes').set({ n: (await db.collection('solicitudes').count().get()).data().count }); };
 /** Por conexión y hora. Un equipo entero en la misma red cabe de sobra; un programa que pide sin parar, no. */
 async function limita(ip: string) {
-  if (!ip) return;
-  const { db } = base(), ref = db.doc(ruta.intento(huella(`solicita|${ip}`)));
+  const { db, cfg } = base();
+  if (!ip && cfg.entorno === 'local') return;
+  // En IPv6 cada casa tiene millones de direcciones: cuenta la red, que son los cuatro primeros grupos.
+  const ref = db.doc(ruta.intento(huella(`solicita|${ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip}`)));
   const pasa = await db.runTransaction(async (tx) => {
     const d = (await tx.get(ref)).data(), ya = Date.now(), seguida = !!d && d.en > ya - HORA;
     if (seguida && d.n >= POR_HORA) return false;
@@ -31,6 +33,11 @@ async function limita(ip: string) {
     return true;
   });
   if (!pasa) throw new Fallo('espera', 'Demasiadas solicitudes seguidas. Prueba dentro de una hora o llama a la oficina');
+}
+/** Un móvil que ya usa el equipo puede pedir aunque alguien llene la lista, así siempre se puede cambiar el PIN. Pero no llenarla él. */
+async function cabeDeMovil(id: string, movil: string) {
+  const l = (await base().db.collection('solicitudes').where('dispositivo', '==', movil).limit(POR_MOVIL + 1).get()).docs;
+  if (l.length >= POR_MOVIL && !l.some((x) => x.id === id)) throw new Fallo('servicio', 'Desde este móvil ya hay varias solicitudes. Llama a la oficina para que las atienda');
 }
 /** Hay sitio para una más. Si está lleno, primero se van las que nadie ha atendido en dos semanas. */
 async function cabe(id: string) {
@@ -59,8 +66,7 @@ export async function solicita(d: { nombre?: unknown; correo?: unknown; clave?: 
     // Un móvil que ya tiene llave la conserva; uno nuevo recibe la suya, que no abre nada hasta que se aprueba.
     const ya = await llave(d.dispositivo), dis: Dispositivo = ya ? { id: ya.id, secreto: ya.secreto } : { id: azar(12), secreto: azar(32) };
     const id = huella(`${dis.id}|${nombre.toLowerCase()}`).slice(0, 32), codigo = String(randomInt(1000, 10_000)), ref = db.doc(ruta.solicitud(id)), guardado = await guardaPin(pin, cfg.clave);
-    // Un móvil que ya usa el equipo siempre puede pedir: aunque alguien llene la lista, el PIN se puede cambiar.
-    if (!ya?.personas.length) await cabe(id);
+    await (ya?.personas.length ? cabeDeMovil(id, ya.id) : cabe(id));
     await db.runTransaction(async (tx) => {
       const antes = (await tx.get(ref)).data() as Solicitud | undefined;
       if (ocupada(antes)) throw new Fallo('estado', 'La oficina la está mirando ahora mismo. Espera un minuto');

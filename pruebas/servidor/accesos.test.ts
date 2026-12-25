@@ -2,6 +2,7 @@ import { EmailAuthProvider, getAuth, linkWithCredential, signInWithEmailAndPassw
 import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { borra, CLAVE, DISPOSITIVO, gente, PIN, trabajos } from '../../herramientas/semilla.ts';
+import { huella } from '../../src/servidor/claves.ts';
 import { base } from '../../src/servidor/base.ts';
 import { codigoAhora, entra, pide, type Cliente } from './ayuda.ts';
 
@@ -267,6 +268,22 @@ describe('colarse pidiendo acceso', () => {
     for (let i = 1; i < 30; i++) expect((await va('192.0.2.1')).e).toBe(200);
     expect((await va('192.0.2.1')).e).toBe(429);
     expect((await va('192.0.2.2')).e).toBe(200);
+    // La que cuenta es la que ve el servidor, no la que diga quien llama. En IPv6, toda su red es una.
+    const otra = async (ip: string, dice: string) => (await api(new Request('http://x/api/solicitud', { method: 'POST', headers: { 'x-nf-client-connection-ip': dice }, body: JSON.stringify({ nombre: 'Pesado', pin: '805317', dispositivo }) }), { ip })).status;
+    expect(await otra('192.0.2.1', '192.0.2.77')).toBe(429);
+    for (let i = 0; i < 30; i++) expect(await otra(`2001:db8:1:2::${i + 1}`, '')).toBe(200);
+    expect(await otra('2001:db8:1:2::ff', '')).toBe(429);
     await jefe.pide('solicitud/descartar', { ap: 'VGO', id: uno.d.id });
+  });
+  it('desde un móvil del equipo no se llena la lista', async () => {
+    const MOVIL = (await base().db.collection('dispositivos').get()).docs.find((x) => x.data().personas.includes('iago'))!, secreto = 'llave-de-prueba';
+    const antes = MOVIL.data(), dispositivo = { id: MOVIL.id, secreto }, ids: string[] = [];
+    await MOVIL.ref.update({ secreto: huella(secreto) });
+    const va = (n: number) => pide('solicitud', { nombre: `Relleno ${n}`, pin: '805317', dispositivo });
+    for (let i = 0; i < 5; i++) { const r = await va(i); expect(r.estado).toBe(200); ids.push(r.d.id); }
+    expect((await va(5)).estado).toBe(503);
+    expect((await va(0)).estado).toBe(200); // repetir la suya, sí
+    for (const id of ids) await jefe.pide('solicitud/descartar', { ap: 'VGO', id });
+    await MOVIL.ref.update({ secreto: antes.secreto });
   });
 });
