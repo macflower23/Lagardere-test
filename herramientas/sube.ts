@@ -28,7 +28,7 @@ await ensayo({
   async carga(D, foto, series) {
     if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(sitio)) {
       const { mal } = await pide<{ mal: string[] }>({ que: 'prepara', reglas: await readFile(join(raiz, 'firestore.rules'), 'utf8'), indices: JSON.parse(await readFile(join(raiz, 'firestore.indexes.json'), 'utf8')).indexes });
-      if (mal.length) console.log(`Índices que no se han podido crear: ${mal.join(', ')}`);
+      if (mal.length) throw new Error(`No se ha cargado nada. Faltan índices, revisa el permiso «Administrador de índices de Cloud Datastore»: ${mal.join(', ')}`);
     }
     for (const ap of Object.keys(MODULOS)) while ((await pide<{ quedan: boolean }>({ que: 'vacia', ap, confirma })).quedan);
     const archivos = [...D.archivos.values()], l: [string, object][] = [...D.fichas, ...archivos.map((a): [string, object] => [ruta.archivo(a.ap, a.id), { trabajo: a.trabajo, modulo: a.modulo, tipo: a.tipo, bytes: 0, por: 'origen', en: foto.en }])];
