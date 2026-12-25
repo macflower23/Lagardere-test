@@ -19,10 +19,10 @@ import { crea } from '../marco/Crear.tsx';
 
 const codigo = (a: Albaran) => a.codigo.replace('ALB-', 'A-');
 /** Sube archivos y los deja en el albarán. Un fallo en uno no descarta los demás. */
-async function sube(id: string, f: File[]) {
-  const mal: string[] = [];
-  for (const x of f) try { const m = await manda('albaran/adjunto', { id, adjunto: nuevoId(), ...(await subeArchivo(id, x)) }); if (m) mal.push(m); } catch (e) { mal.push((e as Error).message); }
-  if (mal.length) di(mal.length === 1 ? mal[0]! : `${mal.length} archivos sin guardar. ${mal[0]}`, 'alerta'); else di(f.length === 1 ? 'Archivo guardado' : `${f.length} archivos guardados`);
+async function sube(ap: string, id: string, f: File[]) {
+  const mal: [string, string][] = [];
+  for (const x of f) try { const m = await manda('albaran/adjunto', { ap, id, adjunto: nuevoId(), ...(await subeArchivo(ap, id, x)) }); if (m) mal.push([x.name, m]); } catch (e) { mal.push([x.name, (e as Error).message]); }
+  if (mal.length) di(`No se ${mal.length > 1 ? 'han' : 'ha'} guardado ${mal.map(([x]) => x).join(', ')}. ${mal[0]![1]}`, 'alerta'); else di(f.length === 1 ? 'Archivo guardado' : `${f.length} archivos guardados`);
 }
 
 type D = Pick<Albaran, 'titulo' | 'fecha' | 'proveedor' | 'numero' | 'trabajos'> & { importe: string };
@@ -51,16 +51,16 @@ export function EditaAlbaran({ a: dado, cierra }: { a: Albaran | null; cierra: (
   const archivos = a ? adjuntosDe(a) : [];
   return (
     <><Hoja t={a ? a.titulo || 'Sin título' : 'Nuevo albarán'} {...(a && { sub: `Albarán ${codigo(a)}` })} cierra={cierra} sucia={sucia && !solo} {...(mal[1] && !mal[0] && { fijo: <p className="franja-r" role="alert"><Ic n="alerta" />{mal[1]}</p> })}
-      {...(!solo && { pie: <>{a ? <button type="button" className="b2" disabled={va} onClick={() => ponQuita(true)}><Ic n="borrar" />Dar de baja</button> : <button type="button" className="b2" onClick={cierraHoja}>Cancelar</button>}<button type="button" className="b1" aria-busy={va} onClick={() => void guarda()}>{va ? 'Guardando' : 'Guardar'}</button></> })}>
+      {...(!solo && { pie: <>{a ? <button type="button" className="b2" onClick={() => va || ponQuita(true)}><Ic n="borrar" />Dar de baja</button> : <button type="button" className="b2" onClick={cierraHoja}>Cancelar</button>}<button type="button" className="b1" aria-busy={va} onClick={() => void guarda()}>{va ? 'Guardando' : 'Guardar'}</button></> })}>
       <Apt i="albaran" t="Albarán" c="suelto">{solo ? <Datos l={[['Fecha', enCorto(v.fecha)], ['Número', v.numero || 'Sin número'], ['Proveedor', v.proveedor || 'Sin proveedor'], ve && ['Importe sin IVA', im?.importe == null ? 'Sin importe' : eur(im.importe)]]} />
         : <div className="form">{entra('titulo', 'Título', 160)}<div className="par"><Campo t="Fecha">{(k) => <input id={k} type="date" required value={v.fecha} onChange={(e) => e.target.value && cambia({ fecha: e.target.value })} />}</Campo>{entra('numero', 'Número', 40)}</div>{entra('proveedor', 'Proveedor', 120)}
           {ve && <Campo t="Importe sin IVA" mal={mal[0] === 'importe' ? mal[1] : ''}>{(k) => <span className="unid"><input id={k} inputMode="decimal" autoComplete="off" aria-invalid={mal[0] === 'importe'} value={v.importe} onChange={(e) => cambia({ importe: e.target.value })} /><b>€</b></span>}</Campo>}</div>}</Apt>
       <Apt i="clip" t="Archivos" n={archivos.length || ''} c="suelto"><div className="filas">{!archivos.length && <p className="nada-c">{solo ? 'Sin archivos.' : 'La foto del papel o el PDF que manda el proveedor.'}</p>}
-        <Adjuntos varios que="Añadir archivos" l={archivos.map(([k, x]) => ({ id: k, archivo: x.archivo, nombre: x.nombre, tipo: x.tipo, pie: `Añadido por ${s.equipo.find((p) => p.uid === x.por)?.nombre ?? 'la oficina'}` }))} dueno={id} de="albaran" {...(!solo && { sube: async (f: File[]) => { if (!a && !(await guarda(true))) return; ponVa(true); await sube(id, f); ponVa(false); }, quita: (k: string) => void mandaYa('albaran/adjunto', { id, adjunto: k, quitar: true }, 'Archivo quitado') })} /></div></Apt>
+        <Adjuntos varios que="Añadir archivos" l={archivos.map(([k, x]) => ({ id: k, archivo: x.archivo, nombre: x.nombre, tipo: x.tipo, pie: `Añadido por ${s.equipo.find((p) => p.uid === x.por)?.nombre ?? 'la oficina'}` }))} dueno={id} de="albaran" {...(!solo && { sube: async (f: File[]) => { if (!a && !(await guarda(true))) return; ponVa(true); await sube(s.ap, id, f); ponVa(false); }, quita: (k: string) => void mandaYa('albaran/adjunto', { id, adjunto: k, quitar: true }, 'Archivo quitado') })} /></div></Apt>
       <Apt i="lista" t="Incidencias" n={suyas.length || ''} c="suelto"><div className="filas arriba-l" onFocus={(e) => e.target.scrollIntoView({ block: 'nearest' })}>{suyas.map(([k, t]) => <div className="con-x" key={k}><Opt i="alerta" t={t.titulo} s={t.numero || 'Sin número'} haz={() => abre(k)} />{!solo && <button type="button" aria-label={`Quitar ${t.titulo}`} onClick={() => { const { [k]: _, ...r } = v.trabajos; cambia({ trabajos: r }); }}><Ic n="x" /></button>}</div>)}
         {solo ? !suyas.length && <p className="nada-c">Sin incidencias.</p> : <Sugiere t="Añadir incidencia" ayuda="Por su nombre, su número o el del aviso." v={q} pon={ponQ} busca={(x) => T.filter((t) => llano(`${t.numero} ${t.aviso} ${t.titulo} ${t.lugar}`).includes(llano(x.trim())))} texto={(t) => <span className="una"><b>{refDe(t) || 'Sin número'}</b> {t.titulo}</span>} elige={(t) => { cambia({ trabajos: { ...v.trabajos, [t.id]: { numero: refDe(t), titulo: t.titulo } } }); ponQ(''); }} />}</div></Apt>
     </Hoja>
-      {quita && a && <Pregunta t={`¿Dar de baja el ${codigo(a)}?`} texto="Dejará de verse en la lista, con sus archivos." b="Dar de baja" haz={async () => { if (await mandaYa('albaran/baja', { id })) { cierraHoja(); di('Albarán dado de baja', 'borrar', { nombre: 'Deshacer', haz: () => void mandaYa('albaran/baja', { id, recuperar: true }) }); } }} cierra={() => ponQuita(false)} />}</>
+      {quita && a && <Pregunta t={`¿Dar de baja el ${codigo(a)}?`} texto="Dejará de verse en la lista, con sus archivos." b="Dar de baja" haz={async () => { if (await mandaYa('albaran/baja', { id })) { cierraHoja(); di('Albarán dado de baja', 'borrar', { nombre: 'Deshacer', haz: () => void mandaYa('albaran/baja', { ap: s.ap, id, recuperar: true }) }); } }} cierra={() => ponQuita(false)} />}</>
   );
 }
 
@@ -77,7 +77,7 @@ export function InformeAlbaranes({ cierra }: { cierra: () => void }) {
     try {
       const m = await import('../../../comun/documentos.ts');
       baja(new Blob([await m.pdfAlbaranes(l, `${enCorto(x.desde!)} a ${enCorto(x.hasta!)}`, (a) => Promise.all(adjuntosDe(a).map(async ([, f]) => {
-        const u = await direccion(a.id, f.archivo, 'albaran'), r = u ? await fetch(u) : null;
+        const u = await direccion(a.id, f.archivo, 'albaran', s.ap), r = u ? await fetch(u) : null;
         if (!r?.ok) throw new Error(`No se ha podido leer ${f.nombre}. Vuelve a intentarlo`);
         return { nombre: f.nombre, tipo: f.tipo, bytes: new Uint8Array(await r.arrayBuffer()) };
       })), new Date().toISOString(), await logoBytes()) as BlobPart], { type: 'application/pdf' }), `Albaranes ${x.desde} a ${x.hasta}.pdf`);
@@ -108,7 +108,7 @@ export function Albaranes() {
       {!d.length ? <Vacio i="albaran" t="No hay albaranes" {...(plan && { b: 'Crear uno', haz: () => crea('albaran') })}>{plan ? 'Crea el primero y añádele la foto o el PDF.' : 'Cuando la oficina cree uno, saldrá aquí.'}</Vacio> : !V.length ? <NoCoincide uno="Ninguno" quita={limpia} />
         : <ListaLarga l={V} paso={30} clave={JSON.stringify(['alb', e, s.ap])} nombre="Albaranes" c="lista por-mes">{(a, i) => <div key={a.id}>{(!i || mesDe(V[i - 1]!.fecha) !== mesDe(a.fecha)) && <h2 className="tit">{nombreMes(mesDe(a.fecha))}</h2>}{Carta(a)}</div>}</ListaLarga>}
       {d.length > 0 && <div className="al-final"><Acceso i="bajar" t="Informe de albaranes" s="En PDF, entre dos fechas" haz={() => ponInf(true)} /></div>}
-      <input ref={en} type="file" className="oculto" tabIndex={-1} aria-hidden="true" multiple onChange={async (x) => { const f = [...(x.target.files ?? [])], id = para.current; x.target.value = ''; if (!f.length || va) return; ponVa(id); await sube(id, f); ponVa(''); }} />
+      <input ref={en} type="file" className="oculto" tabIndex={-1} aria-hidden="true" multiple onChange={async (x) => { const f = [...(x.target.files ?? [])], id = para.current; x.target.value = ''; if (!f.length || va) return; ponVa(id); await sube(s.ap, id, f); ponVa(''); }} />
       {abierto && <EditaAlbaran key={abierto.id} a={abierto} cierra={() => ponEd(null)} />}{inf && <InformeAlbaranes cierra={() => ponInf(false)} />}
       {filtra && <VentanaFiltros campos={CAMPOS} v={e.f} pon={(f) => ponE({ ...e, f })} cuenta={(f) => d.filter((a) => pasa(a, f)).length} cierra={() => ponFiltra(false)} />}</>
   );

@@ -5,13 +5,16 @@ import { FalloApi, sube } from './api.ts';
 import { tipoDe } from '../comun/albaranes.ts';
 import { db } from './firebase.ts';
 import { direccionTipo, reduce } from './fotos.ts';
+import { sumaDias, type Dia } from '../comun/fechas.ts';
 import type { Tipo } from '../comun/fichas.ts';
 import type { Modulo } from '../comun/permisos.ts';
 import type { Trabajo } from '../comun/tipos.ts';
-import { di, ESPERA, lee, nuevoId, pideSeguro, trabajoDeBaja, trabajos, useEstado, type Vista } from './nucleo.ts';
+import { apunta, di, ESPERA, guarda, lee, nuevoId, pideSeguro, trabajoDeBaja, trabajos, useEstado, type Vista } from './nucleo.ts';
 
 /** `mal`: no ha llegado. `viejo`: lo que se ve es lo guardado en el aparato y el servidor no contesta. */
 export interface Vivo<T> { d: T | null; mal: boolean; viejo: boolean }
+/** `parte`: lo que se ve es solo lo que haya guardado de esas fechas, que nunca se han leído enteras aquí. Se puede enseñar la lista, pero ni totales, ni «libre», ni nada en rojo por lo que falte. */
+export interface Previstos extends Vivo<Vista[]> { parte: boolean }
 const viejas = new Set<object>(), oyenV = new Set<() => void>(), avisaV = () => { for (const f of oyenV) f(); };
 /** ¿Hay algo a la vista que no está al día? El marco lo dice arriba, una sola vez. Si de este aeropuerto no se ha leído nada, no hay nada a la vista: ya lo dice la pantalla. */
 export const useAlgoViejo = () => { const v = useSyncExternalStore((f) => { oyenV.add(f); return () => oyenV.delete(f); }, () => viejas.size > 0), s = useEstado(); return v || (s.leidos.length > 0 && (s.memoria || !s.enLinea || s.carga === 'error')); };
@@ -33,6 +36,7 @@ export function useLista<T>(clave: string | null, ruta: string, ...f: QueryConst
     const corta = onSnapshot(query(collection(db, ruta), ...f), { includeMetadataChanges: true }, (s) => {
       if (s.metadata.fromCache && s.empty) return;
       clearTimeout(t);
+      if (ruta.endsWith('/trabajos')) apunta(ruta.split('/')[1]!, s.docs.map((x) => x.id));
       pon({ d: s.docs.map((x) => ({ ...x.data(), id: x.id }) as T), mal: false, guardado: s.metadata.fromCache, k: clave });
     }, () => { clearTimeout(t); pon({ d: null, mal: true, guardado: false, k: clave }); });
     return () => { clearTimeout(t); corta(); };
@@ -56,7 +60,7 @@ export function useDoc<T>(ruta: string | null): { d: T | null | undefined; mal: 
   return { d: mio ? v.d : undefined, mal: mio && v.mal, viejo: useViejo(mio && v.guardado) };
 }
 
-/** Pide un cambio al servidor. Devuelve el mensaje si algo va mal y «» si se ha hecho. */
+/** Pide un cambio al servidor. El aeropuerto es el de ahora mismo: quien llame después de esperar a algo lo lleva cogido de antes y lo pone en `d.ap`. Devuelve el mensaje si algo va mal y «» si se ha hecho. */
 export async function manda(que: string, d: Record<string, unknown>, hecho?: string): Promise<string> {
   try { await pideSeguro(que, { ap: lee().ap, ...d }); if (hecho) di(hecho); return ''; } catch (e) { return (e as FalloApi).motivo === 'cancelado' ? 'No se ha confirmado' : (e as Error).message; }
 }
@@ -67,19 +71,33 @@ export const mandaYa = async (que: string, d: Record<string, unknown>, hecho?: s
 export async function pideD<T>(que: string, d: Record<string, unknown>): Promise<{ d: T | null; mal: string }> {
   try { return { d: await pideSeguro<T>(que, { ap: lee().ap, ...d }), mal: '' }; } catch (e) { return { d: null, mal: (e as Error).message }; }
 }
+/** Qué fechas ha dado el servidor enteras alguna vez en este aparato, por persona, aeropuerto, módulo y campo. Sin conexión, de lo demás solo hay trozos sueltos. */
+type Enteros = Record<string, [Dia, Dia][]>;
+const enteros = (): Enteros => { try { return JSON.parse(guarda.lee('enteros') || '{}') as Enteros; } catch { return {}; } };
+const leidoEntero = (k: string, de: Dia, a: Dia) => (enteros()[k] ?? []).some(([x, y]) => x <= de && y >= a);
+function ponEntero(k: string, de: Dia, a: Dia) {
+  if (leidoEntero(k, de, a)) return;
+  const T = enteros(), l = [...(T[k] ?? []), [de, a] as [Dia, Dia]].sort((x, y) => x[0].localeCompare(y[0])).reduce<[Dia, Dia][]>((r, [x, y]) => { const u = r.at(-1); if (u && x <= sumaDias(u[1], 1)) u[1] = u[1] > y ? u[1] : y; else r.push([x, y]); return r; }, []);
+  guarda.pon('enteros', JSON.stringify({ ...T, [k]: l }));
+}
 /** Trabajos entre dos fechas, más allá de lo que lleva encima el móvil. Con lo pendiente de enviar aplicado. */
-export function usePrevistos(mods: Modulo[], desde: string | null, hasta: string, cerrados = false): Vivo<Vista[]> {
+export function usePrevistos(mods: Modulo[], desde: string | null, hasta: string, cerrados = false): Previstos {
   const s = useEstado(), clave = desde && mods.length ? [s.ap, mods.join(), desde, hasta, cerrados].join('|') : null, campos = cerrados ? ['previsto', 'cerrado'] : ['previsto'], n = mods.length * campos.length;
   /** Cada consulta por su lado: solo hay datos cuando han llegado todas. */
-  type Trozos = Record<string, { t: Trabajo[]; guardado: boolean }>;
-  const [v, pon] = useState<{ k: string | null; l: Trozos; mal: boolean }>({ k: null, l: {}, mal: false }), mio = v.k === clave, listo = mio && Object.keys(v.l).length === n;
+  type Trozos = Record<string, { t: Trabajo[]; guardado: boolean; /** Tal cual lo dio el servidor alguna vez */ entero: boolean }>;
+  const [v, pon] = useState<{ k: string | null; l: Trozos; mal: boolean }>({ k: null, l: {}, mal: false }), mio = v.k === clave, trozos = Object.values(v.l), falta = trozos.some((x) => !x.entero),
+    // Si de esas fechas no hay nada de nada, es que no se han leído: no es un mes vacío.
+    llegado = mio && trozos.length === n && (!falta || trozos.some((x) => x.t.length)), viejo = useViejo(llegado && trozos.some((x) => x.guardado)),
+    // Con conexión se espera al servidor: enseñar la mitad y corregirla al momento serían cifras falsas.
+    listo = llegado && (!falta || viejo);
   useEffect(() => {
     if (!clave) return;
-    const de = (a: typeof v) => (a.k === clave ? a : { k: clave, l: {} as Trozos, mal: false }), entero = (l: Trozos) => Object.keys(l).length === n;
+    const de = (a: typeof v) => (a.k === clave ? a : { k: clave, l: {} as Trozos, mal: false }), entero = (l: Trozos) => Object.keys(l).length === n && Object.values(l).some((x) => x.entero || x.t.length), marca = (m: Modulo, c: string) => [s.yo?.uid, s.ap, m, c].join('|');
     pon((a) => (a.mal ? { ...a, mal: false } : a));
     const r = collection(db, `aeropuertos/${s.ap}/trabajos`), cortes = mods.flatMap((m) => campos.map((c) => onSnapshot(query(r, where('modulo', '==', m), where(c, '>=', desde), where(c, '<=', hasta)), { includeMetadataChanges: true }, (x) => {
-      if (x.metadata.fromCache && x.empty) return;
-      pon((a) => { const l = { ...de(a).l, [m + c]: { t: x.docs.map((y) => y.data() as Trabajo), guardado: x.metadata.fromCache } }; return { k: clave, l, mal: de(a).mal && !entero(l) }; });
+      if (!x.metadata.fromCache) ponEntero(marca(m, c), desde!, hasta);
+      apunta(s.ap, x.docs.map((y) => y.id));
+      pon((a) => { const l = { ...de(a).l, [m + c]: { t: x.docs.map((y) => y.data() as Trabajo), guardado: x.metadata.fromCache, entero: leidoEntero(marca(m, c), desde!, hasta) } }; return { k: clave, l, mal: de(a).mal && !entero(l) }; });
     }, () => pon((a) => { const { [m + c]: _, ...l } = de(a).l; return { k: clave, l, mal: true }; }))));
     const t = setTimeout(() => pon((a) => (entero(de(a).l) ? a : { ...de(a), mal: true })), ESPERA);
     return () => { clearTimeout(t); for (const f of cortes) f(); };
@@ -91,7 +109,7 @@ export function usePrevistos(mods: Modulo[], desde: string | null, hasta: string
     for (const t of mios.values()) if (t.porEnviar && mods.includes(t.modulo) && t.previsto >= desde! && t.previsto <= hasta) l.set(t.id, t);
     return [...l.values()].filter((t) => !t.baja && !trabajoDeBaja(t.id, s) && (t.previsto >= desde! && t.previsto <= hasta || (cerrados && !!t.cerrado && t.cerrado >= desde! && t.cerrado <= hasta)));
   }, [listo, v.l, s.crudos, s.envios, s.confirmados, clave]);
-  return { d, mal: mio && v.mal, viejo: useViejo(listo && Object.values(v.l).some((x) => x.guardado)) };
+  return { d, mal: mio && v.mal, viejo, parte: listo && falta };
 }
 
 /** Un número exacto de incidencia, de trabajo o de aviso se busca en todo el histórico, no solo en lo cargado. */
@@ -100,20 +118,20 @@ export function usePorNumero(q: string, mods: Modulo[]): Vista[] {
   useEffect(() => {
     if (!clave) return;
     let vive = true; const r = collection(db, `aeropuertos/${s.ap}/trabajos`), num = /^\d+$/.test(k) ? k.padStart(4, '0') : k.toUpperCase();
-    const t = setTimeout(() => void Promise.all(mods.flatMap((m) => [getDocs(query(r, where('modulo', '==', m), where('numero', '==', num))), getDocs(query(r, where('modulo', '==', m), where('aviso', '==', k)))])).then((d) => vive && pon({ k: clave, l: [...new Map(d.flatMap((y) => y.docs.map((z) => [z.id, z.data() as Trabajo] as const))).values()] }), () => {}), 350);
+    const t = setTimeout(() => void Promise.all(mods.flatMap((m) => [getDocs(query(r, where('modulo', '==', m), where('numero', '==', num))), getDocs(query(r, where('modulo', '==', m), where('aviso', '==', k)))])).then((d) => { for (const x of d) apunta(s.ap, x.docs.map((y) => y.id)); if (vive) pon({ k: clave, l: [...new Map(d.flatMap((y) => y.docs.map((z) => [z.id, z.data() as Trabajo] as const))).values()] }); }, () => {}), 350);
     return () => { vive = false; clearTimeout(t); };
   }, [clave]);
   return useMemo(() => (clave && v.k === clave ? v.l.map((t) => ({ ...t, porEnviar: 0, rechazados: 0 })) : []), [v, clave]);
 }
 
 export interface Subido { archivo: string; nombre: string; tipo: string }
-/** Sube un documento. Las fotos se reducen antes, como las del móvil. */
-export async function subeArchivo(dueno: string, f: File, modulo: Modulo = 'incidencias', lado?: number): Promise<Subido> {
+/** Sube un documento. Las fotos se reducen antes, como las del móvil. Quien lo apunte después usa este mismo `ap`. */
+export async function subeArchivo(ap: string, dueno: string, f: File, modulo: Modulo = 'incidencias', lado?: number): Promise<Subido> {
   const tipo = tipoDe(f.name) ?? (/^image\/|^application\/pdf$/.test(f.type) ? f.type : undefined), id = nuevoId();
   if (!tipo) throw new FalloApi('datos', `${f.name}: ese tipo de archivo no se admite`);
   const foto = tipo.startsWith('image/'), bytes = foto ? (await reduce(f, lado).catch(() => { throw new FalloApi('datos', `${f.name}: la imagen no se puede leer`); })).bytes : await f.arrayBuffer();
   const t = foto ? 'image/jpeg' : tipo;
-  await sube(lee().ap, dueno, modulo, { id, tipo: t, bytes });
+  await sube(ap, dueno, modulo, { id, tipo: t, bytes });
   return { archivo: id, nombre: f.name.slice(0, 160), tipo: t };
 }
 
@@ -125,7 +143,7 @@ export async function llevaPlanos(ap: string, mods: Modulo[]) {
     llevados.add(ap + m);
     try {
       const l = (await getDocs(query(collection(db, `aeropuertos/${ap}/tipos`), where('modulo', '==', m)))).docs.map((x) => x.data() as Tipo).filter((t) => t.activo);
-      for (const t of l) for (const b of t.bloques) if (b.archivo && !b.oculto) await direccionTipo(t.id, b.archivo);
+      for (const t of l) for (const b of t.bloques) if (b.archivo && !b.oculto) await direccionTipo(t.id, b.archivo, ap);
     } catch { llevados.delete(ap + m); }
   }
 }

@@ -7,7 +7,7 @@ export const tocables = (x: HTMLElement) => [...x.querySelectorAll<HTMLElement>(
 /** Quién tenía el foco, de qué tarjeta era y dónde estaba, por si ya no está al volver. */
 export interface Origen { el: HTMLElement; k: string | undefined; /** Las tarjetas de al lado, por si la suya sale de la lista */ cerca: string[]; padres: HTMLElement[] }
 // Un botón que se apaga mientras prepara algo suelta el foco antes de que se abra la ventana: se recuerda lo último pulsado.
-let ultimo: { o: Origen | null; en: number } = { o: null, en: 0 };
+let ultimo: { o: Origen | null; en: number; /** Con el ratón o con el dedo, no con el teclado */ dedo: boolean } = { o: null, en: 0, dedo: false };
 export function origen(el: Element | null = document.activeElement): Origen | null {
   if (!(el instanceof HTMLElement) || el === document.body) return Date.now() - ultimo.en < 15_000 ? ultimo.o : null;
   const padres: HTMLElement[] = [];
@@ -20,11 +20,11 @@ export function origen(el: Element | null = document.activeElement): Origen | nu
 }
 const saliendo = (x: Element) => !!x.closest('[data-sale]');
 const sirve = (x: HTMLElement | null | undefined): x is HTMLElement => !!x?.isConnected && x.offsetParent !== null && !x.matches(':disabled') && !saliendo(x);
-/** Se ve de verdad: ni debajo de la cabecera ni tapado por la barra de abajo. Dentro de una ventana, en su trozo que se desplaza. */
+/** Se ve de verdad: ni debajo de la cabecera (ni de otra fija que haya debajo: lo dice su `scroll-margin-top`) ni tapado por la barra de abajo. Dentro de una ventana, en su trozo que se desplaza. */
 const enVista = (x: HTMLElement) => {
   const r = x.getBoundingClientRect(), c = x.closest('.cuerpo')?.getBoundingClientRect(), suelto = !c && !x.closest('.cab,.barra,.pie-m,.pegada,.elegidos,.velo');
   const barra = suelto ? [...document.querySelectorAll('.pie-m,.pegada,.elegidos')].map((y) => y.getBoundingClientRect()).filter((y) => y.height && y.width > innerWidth / 2).map((y) => y.top) : [];
-  const arriba = c?.top ?? (suelto ? (document.querySelector('.cab')?.getBoundingClientRect().bottom ?? 0) : 0), abajo = Math.min(innerHeight, c?.bottom ?? innerHeight, ...barra);
+  const arriba = c?.top ?? (suelto ? (document.querySelector('.cab')?.getBoundingClientRect().bottom ?? 0) + (parseFloat(getComputedStyle(x).scrollMarginTop) || 0) : 0), abajo = Math.min(innerHeight, c?.bottom ?? innerHeight, ...barra);
   return r.top >= Math.max(0, arriba) - 1 && Math.min(r.bottom, r.top + 48) <= abajo + 1;
 };
 const deTarjeta = (k: string) => document.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"] .num,button[data-k="${CSS.escape(k)}"],.tra[data-k="${CSS.escape(k)}"]>button:nth-child(2)`);
@@ -45,6 +45,15 @@ export function vuelve(o: Origen | null, ya = true) {
   if (ya) va();
   for (const ms of [60, 250, 700, 1500]) setTimeout(va, ms);
 }
+/** Al guardar o descartar desaparece la barra de cambios: se vuelve al último campo que se tocó. Con el dedo no, que saldría el teclado del móvil. */
+export function aCampo(x: HTMLElement | null | undefined) {
+  setTimeout(() => {
+    const a = document.activeElement;
+    if (!sirve(x) || (a && a !== document.body) || (ultimo.dedo && matchMedia('(pointer:coarse)').matches)) return;
+    x.focus({ preventScroll: true });
+    if (!enVista(x)) x.scrollIntoView({ block: 'nearest' });
+  }, 30);
+}
 /** Después de deshacer algo con el teclado: a la tarjeta de ese trabajo, cuando la lista ya se ha recolocado. Si el foco se ha ido a otro sitio, se respeta. */
 export function aTarjeta(k: string) {
   let puesto: Element | null = null;
@@ -60,6 +69,6 @@ export function aTarjeta(k: string) {
 addEventListener('click', (e) => {
   const b = e.isTrusted && (e.target as Element).closest('button,a,[role=button]');
   if (!b) return;
-  ultimo = { o: origen(b), en: Date.now() };
+  ultimo = { o: origen(b), en: Date.now(), dedo: !!e.detail };
   if (!e.detail) vuelve(ultimo.o, false);
 }, true);

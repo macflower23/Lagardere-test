@@ -1,4 +1,4 @@
-import { fotoLocal, lee, nuevoId, opera } from './nucleo.ts';
+import { apDe, fotoLocal, nuevoId, opera } from './nucleo.ts';
 import { pide } from './api.ts';
 
 const LADO = 1600;
@@ -24,8 +24,8 @@ export async function guardaFoto(trabajo: string, f: Awaited<ReturnType<typeof r
 /* ---------- Ver ---------- */
 const VIDA = 50 * 60_000;
 const enlaces = new Map<string, { url: string; hasta: number }>(), pidiendo = new Map<string, Promise<void>>();
-/** Primero la copia del móvil, si aún no se ha enviado; si no, un enlace que caduca. */
-export async function direccion(trabajo: string, archivo: string, de?: 'presupuesto' | 'albaran' | 'tipo' | 'entrega' | 'logo'): Promise<string | null> {
+/** Primero la copia del móvil, si aún no se ha enviado; si no, un enlace que caduca. Sin `ap`, el del trabajo. */
+export async function direccion(trabajo: string, archivo: string, de?: 'presupuesto' | 'albaran' | 'tipo' | 'entrega' | 'logo', ap = apDe(trabajo)): Promise<string | null> {
   const ya = enlaces.get(archivo);
   if (ya && ya.hasta > Date.now()) return ya.url;
   const l = await fotoLocal(archivo).catch(() => undefined);
@@ -34,8 +34,8 @@ export async function direccion(trabajo: string, archivo: string, de?: 'presupue
     enlaces.set(archivo, { url, hasta: Infinity });
     return url;
   }
-  const k0 = `${de ?? ''}${trabajo}`;
-  if (!pidiendo.has(k0)) pidiendo.set(k0, pide<{ enlaces: Record<string, string> }>('archivo/enlaces', { ap: lee().ap, trabajo, de })
+  const k0 = `${ap}|${de ?? ''}${trabajo}`;
+  if (!pidiendo.has(k0)) pidiendo.set(k0, pide<{ enlaces: Record<string, string> }>('archivo/enlaces', { ap, trabajo, de })
     .then((r) => { for (const [k, url] of Object.entries(r.enlaces)) enlaces.set(k, { url, hasta: Date.now() + VIDA }); }, () => {}).finally(() => pidiendo.delete(k0)));
   await pidiendo.get(k0);
   return enlaces.get(archivo)?.url ?? null;
@@ -43,13 +43,13 @@ export async function direccion(trabajo: string, archivo: string, de?: 'presupue
 
 /** Imágenes y planos de un tipo. Se quedan en el móvil: hacen falta justo donde no hay cobertura. */
 const PLANOS = 'planos-saidres';
-export async function direccionTipo(tipo: string, archivo: string): Promise<string | null> {
+export async function direccionTipo(tipo: string, archivo: string, ap = apDe(tipo)): Promise<string | null> {
   const ya = enlaces.get(`p-${archivo}`);
   if (ya) return ya.url;
   const c = await globalThis.caches?.open(PLANOS).catch(() => null) ?? null, k = `/planos/${encodeURIComponent(archivo)}`;
   let r = await c?.match(k).catch(() => undefined);
   if (!r) {
-    const u = await direccion(tipo, archivo, 'tipo');
+    const u = await direccion(tipo, archivo, 'tipo', ap);
     if (!u) return null;
     r = await fetch(u).catch(() => undefined);
     if (!r?.ok) { enlaces.delete(archivo); return null; }

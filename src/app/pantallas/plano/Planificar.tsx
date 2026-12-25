@@ -3,18 +3,23 @@ import { useMemo, useState } from 'react';
 import { enLargo, relativo, sumaDias, type Dia } from '../../../comun/fechas.ts';
 import { cifraZ, NIVEL, situa, type Zona } from '../../../comun/vegetacion.ts';
 import { Ic } from '../../iconos.tsx';
-import { conoce, di, opera, trabajos, useEstado, type Vista } from '../../nucleo.ts';
+import { conoce, di, ficha, opera, trabajos, useEstado, type Vista } from '../../nucleo.ts';
 import { Ava, Campo, capaCierra, cierraHoja, Elegidos, Hoja, ListaLarga, Marcada } from '../../piezas.tsx';
 import { abre } from '../../ruta.ts';
 import { puede } from '../../../comun/permisos.ts';
+import { cuentaEn, sigueEn } from '../../../comun/plan.ts';
+import { usePrevistos } from '../../vivo.ts';
 import { diHecho } from '../estados.tsx';
 import { useDia } from '../planificacion/Dia.tsx';
+import { cuantos, cuantosSiguen } from '../planificacion/Mando.tsx';
 import { conHecho, empieza, laborDe } from './labor.ts';
 
 type Gente = Record<string, string>;
 const diaCorto = (d: Dia) => { const [w, n] = enLargo(d).split(' '); return `${w!.slice(0, 3)} ${n}`; };
 const con = (a: ReadonlySet<string>, k: string, si: boolean) => { const x = new Set(a); if (si) x.add(k); else x.delete(k); return x; };
 const NADA: ReadonlySet<string> = new Set();
+/** «3 zonas y 1 tramo»: un vallado no es una zona. */
+const deClases = (l: Pick<Zona, 'clase'>[]) => { const v = l.filter((z) => z.clase === 'vallado').length, a = l.length - v; return [a > 0 && cuantos(a, 'zona'), v > 0 && cuantos(v, 'tramo')].filter(Boolean).join(' y '); };
 
 /** Lo elegido y lo que ya estaba puesto ese día. Nada se guarda hasta «Asignar». */
 export function usaReparto(Z: Zona[], on: boolean, ini: Dia) {
@@ -38,13 +43,13 @@ export function usaReparto(Z: Zona[], on: boolean, ini: Dia) {
   const asigna = async (): Promise<boolean> => {
     ponVa(true);
     const vuelve: (() => unknown)[] = [], total = nuevas.length + fuera.length + otros.length;
-    for (const z of nuevas) { const id = await empieza(z, laborDe(z), dia, true, tec ?? {}); if (id) vuelve.push(() => opera('baja', id, { motivo: 'Deshacer' })); }
+    for (const z of nuevas) { const id = await empieza(z, laborDe(z), dia, true, tec ?? {}, s.ap); if (id) vuelve.push(() => opera('baja', id, { motivo: 'Deshacer' })); }
     for (const t of fuera) { conoce(t); if (await opera('baja', t.id, { motivo: 'Quitado de la planificación' })) vuelve.push(() => opera('recuperar', t.id, {})); }
     for (const t of otros) { conoce(t); if (await opera('editar', t.id, { cambios: { tecnicos: tec! }, antes: { tecnicos: t.tecnicos } })) vuelve.push(() => opera('editar', t.id, { cambios: { tecnicos: t.tecnicos }, antes: { tecnicos: tec! } })); }
     ponVa(false);
     if (vuelve.length < total) return false;
-    const n = nuevas.length + otros.length, quien = tec && Object.values(tec).join(' y '), cuando = relativo(dia, s.hoy).toLowerCase(), zs = (x: number) => `${x} ${x === 1 ? 'zona' : 'zonas'}`;
-    diHecho(n ? `${zs(n)} para ${cuando.replace(/^(?=\d)/, 'el ')}${quien ? `, ${quien}` : ''}${fuera.length ? `. Quitadas, ${fuera.length}` : ''}` : `${zs(fuera.length)} ${fuera.length === 1 ? 'quitada' : 'quitadas'}`, 'ok', { nombre: 'Deshacer', haz: () => void (async () => { for (const f of vuelve) await f(); })() });
+    const n = nuevas.length + otros.length, quien = tec && Object.values(tec).join(' y '), cuando = relativo(dia, s.hoy).toLowerCase(), de = (l: Vista[]) => l.flatMap((t) => Z.find((z) => z.id === t.zonaId) ?? []), F = de(fuera);
+    diHecho(n ? `${deClases([...nuevas, ...de(otros)])} para ${cuando.replace(/^(?=\d)/, 'el ')}${quien ? `, ${quien}` : ''}${F.length ? `. Fuera, ${deClases(F)}` : ''}` : `${deClases(F)} ${F.some((z) => z.clase === 'vallado') ? 'quitado' : 'quitada'}${F.length === 1 ? '' : 's'}`, 'ok', { nombre: 'Deshacer', haz: () => void (async () => { for (const f of vuelve) await f(); })() });
     limpia();
     return true;
   };
@@ -52,40 +57,41 @@ export function usaReparto(Z: Zona[], on: boolean, ini: Dia) {
 }
 export type Reparto = ReturnType<typeof usaReparto>;
 
-/** Lo mismo que tocar en el plano, por orden de urgencia. */
-export function LoQueToca({ Z, r }: { Z: Zona[]; r: Reparto }) {
+/** Lo mismo que tocar en el plano, por orden de urgencia. `busca`: al marcar una, el plano va a ella. */
+export function LoQueToca({ Z, r, busca }: { Z: Zona[]; r: Reparto; busca: (id: string) => void }) {
   const s = useEstado(), l = useMemo(() => Z.filter((z) => z.clase !== 'senal').sort((a, b) => situa(b, s.hoy, s.cfgVeg).peso - situa(a, s.hoy, s.cfgVeg).peso || a.codigo.localeCompare(b.codigo, 'es', { numeric: true })), [Z, s.hoy, s.cfgVeg]);
-  return <aside className="caja toca" aria-label="Lo que toca antes"><h2>Lo que toca antes</h2><div className="rueda"><ListaLarga l={l} paso={12} mas={60} c="filas">{(z) => { const n = NIVEL[situa(z, s.hoy, s.cfgVeg).nivel], on = r.marcadas.has(z.id); return <button type="button" key={z.id} className="opt" role="checkbox" aria-checked={on} onClick={() => r.toca(z)}><Marcada on={on} /><span><b className="dosl">{z.codigo} {z.nombre}</b><small className={`una t-${n.c}`}>{n.nombre} · {cifraZ(z, z.medida)}</small></span></button>; }}</ListaLarga></div></aside>;
+  return <aside className="caja toca" aria-label="Lo que toca antes"><h2>Lo que toca antes</h2><div className="rueda"><ListaLarga l={l} paso={12} mas={60} c="filas">{(z) => { const n = NIVEL[situa(z, s.hoy, s.cfgVeg).nivel], on = r.marcadas.has(z.id); return <button type="button" key={z.id} className="opt" role="checkbox" aria-checked={on} onClick={() => { r.toca(z); if (!on) busca(z.id); }}><Marcada on={on} /><span><b className="dosl">{z.codigo} {z.nombre}</b><small className={`una t-${n.c}`}>{n.nombre} · {cifraZ(z, z.medida)}</small></span></button>; }}</ListaLarga></div></aside>;
 }
 /** Cuánto se lleva elegido, para qué día y con quién. */
 export function BarraReparto({ Z, r, cierra }: { Z: Zona[]; r: Reparto; cierra: () => void }) {
   const [ver, ponVer] = useState<'dia' | 'tec' | null>(null), P = Z.filter((z) => r.marcadas.has(z.id)), A = P.filter((z) => z.clase === 'area'), V = P.filter((z) => z.clase === 'vallado'), suma = (l: Zona[]) => (l[0] ? cifraZ(l[0], l.reduce((a, z) => a + z.medida, 0)).replace(' ', '\u00A0') : '');
-  const cuantas = [A.length > 0 && `${A.length} ${A.length === 1 ? 'zona' : 'zonas'}`, V.length > 0 && `${V.length} ${V.length === 1 ? 'tramo' : 'tramos'}`].filter(Boolean).join(' y '), quien = r.tec && (Object.values(r.tec).map((n) => n.split(' ')[0]).join(', ') || 'Sin técnico');
+  const cuantas = deClases(P), quien = r.tec && (Object.values(r.tec).map((n) => n.split(' ')[0]).join(', ') || 'Sin técnico');
   return (
     <><p className="sr" role="status">{P.length ? `${cuantas}, ${[suma(A), suma(V)].filter(Boolean).join(' y ')}` : 'Ninguna zona elegida'}</p><Elegidos t={P.length ? `${cuantas} · ${[suma(A), suma(V)].filter(Boolean).join(' y ')}` : 'Toca las zonas'} fuera={() => { r.limpia(); cierra(); }} n={3}>
       <button type="button" className="b2" aria-label={`Día: ${enLargo(r.dia)}`} onClick={() => ponVer('dia')}><Ic n="plan" />{diaCorto(r.dia)}</button>
       <button type="button" className="b2" aria-label={`Técnico: ${quien || 'sin elegir'}`} onClick={() => ponVer('tec')}><Ic n="persona" /><span className="una">{quien || 'Técnico'}</span></button>
       <button type="button" className="b1" disabled={!r.n || r.va} onClick={() => void r.asigna().then((ok) => ok && cierra())}><Ic n="ok" />Asignar</button></Elegidos>
       {ver === 'dia' && <QueDia v={r.dia} pon={r.ponDia} cierra={() => ponVer(null)} />}
-      {ver === 'tec' && <Quien v={r.tec} n={P.length} dia={r.dia} pon={r.ponTec} cierra={() => ponVer(null)} />}</>
+      {ver === 'tec' && <Quien v={r.tec} n={cuantas} dia={r.dia} pon={r.ponTec} cierra={() => ponVer(null)} />}</>
   );
 }
-const puestasEn = (T: Vista[], d: Dia) => T.filter((t) => t.zonaId && t.previsto === d && (t.labor === 'desbroce' || t.labor === 'corte') && t.estado !== 'noaplica').length;
+/** Qué tiene ya cada día, de todos los módulos. Hasta que se ha leído, y sin conexión, no se dice nada: «Libre» sería mentira. */
 function QueDia({ v, pon, cierra }: { v: Dia; pon: (d: Dia) => void; cierra: () => void }) {
-  const s = useEstado(), T = trabajos(s), L = Array.from({ length: 7 }, (_, i) => sumaDias(s.hoy, i)), [d, ponD] = useState(v), [otro, ponOtro] = useState(!L.includes(v));
+  const s = useEstado(), L = Array.from({ length: 7 }, (_, i) => sumaDias(s.hoy, i)), p = usePrevistos(ficha(s)?.modulos ?? [], s.hoy, L[6]!, true), T = p.d && [...new Map([...trabajos(s), ...p.d].map((t) => [t.id, t])).values()], [d, ponD] = useState(v), [otro, ponOtro] = useState(!L.includes(v));
   return (
     <Hoja t="¿Para qué día?" c="auto" cierra={cierra} pie={<><button type="button" className="b2" onClick={() => capaCierra()}>Cancelar</button><button type="button" className="b1" disabled={!d} onClick={() => { pon(d); cierraHoja(); }}>{d ? `El ${enLargo(d).toLowerCase().split(' ').slice(0, 2).join(' ')}` : 'Elige un día'}</button></>}>
-      <div className="filas dias-z" role="radiogroup" aria-label="Día">{L.map((x, i) => { const on = !otro && x === d, n = puestasEn(T, x), t = enLargo(x).split(' de ')[0]!; return <button type="button" key={x} className="opt" role="radio" aria-checked={on} onClick={() => { ponOtro(false); ponD(x); }}><b>{i < 2 ? `${relativo(x, s.hoy)}, ${t.toLowerCase()}` : t}</b><em>{n ? `${n} ${n === 1 ? 'zona' : 'zonas'}` : 'Libre'}</em><Marcada on={on} r /></button>; })}
+      <div className="filas dias-z" role="radiogroup" aria-label="Día">{L.map((x, i) => { const on = !otro && x === d, n = T?.filter((y) => cuentaEn(y) === x).length, k = T?.filter((y) => sigueEn(y, x)).length, t = enLargo(x).split(' de ')[0]!; return <button type="button" key={x} className="opt" role="radio" aria-checked={on} onClick={() => { ponOtro(false); ponD(x); }}><b>{i < 2 ? `${relativo(x, s.hoy)}, ${t.toLowerCase()}` : t}</b><em>{n === undefined ? '' : n ? cuantos(n) : k ? cuantosSiguen(k) : 'Libre'}</em><Marcada on={on} r /></button>; })}
         <button type="button" className="opt" role="radio" aria-checked={otro} onClick={() => ponOtro(true)}><b>Otro día</b><em /><Marcada on={otro} r /></button></div>
       {otro && <Campo t="Fecha">{(id) => <input id={id} type="date" autoFocus value={d} onChange={(e) => ponD(e.target.value)} />}</Campo>}
     </Hoja>
   );
 }
-function Quien({ v, n, dia, pon, cierra }: { v: Gente | null; n: number; dia: Dia; pon: (v: Gente) => void; cierra: () => void }) {
-  const s = useEstado(), T = trabajos(s), [e, ponE] = useState(v ? Object.keys(v)[0] ?? '' : ''), cuantos = (uid: string) => T.filter((t) => t.previsto === dia && t.abierto && uid in t.tecnicos).length;
-  const G = s.equipo.filter((p) => p.activo && p.modulos.includes('vegetacion') && puede(p, 'trabajar') && p.perfil === 'tecnico'), L = [...G.map((p) => ({ uid: p.uid, nombre: p.nombre, s: cuantos(p.uid) ? `${cuantos(p.uid)} ${cuantos(p.uid) === 1 ? 'trabajo' : 'trabajos'} ese día` : 'Libre ese día' })), { uid: '', nombre: 'Sin técnico', s: 'Queda por repartir' }];
+function Quien({ v, n, dia, pon, cierra }: { v: Gente | null; n: string; dia: Dia; pon: (v: Gente) => void; cierra: () => void }) {
+  const s = useEstado(), { l } = useDia(dia), [e, ponE] = useState(v ? Object.keys(v)[0] ?? '' : ''), cuando = dia === s.hoy ? 'hoy' : 'ese día';
+  const lleva = (uid: string) => { if (!l) return '\u00A0'; const n = l.filter((t) => cuentaEn(t) === dia && (t.completado ? t.completado.por === uid : uid in t.tecnicos)).length, k = l.filter((t) => sigueEn(t, dia) && uid in t.tecnicos).length; return [n > 0 && `${cuantos(n)} ${cuando}`, k > 0 && `${n ? 'sigue' : 'Sigue'} con ${k === 1 ? 'uno' : k} de varios días`].filter(Boolean).join(' · ') || `Libre ${cuando}`; };
+  const G = s.equipo.filter((p) => p.activo && p.modulos.includes('vegetacion') && puede(p, 'trabajar') && p.perfil === 'tecnico'), L = [...G.map((p) => ({ uid: p.uid, nombre: p.nombre, s: lleva(p.uid) })), { uid: '', nombre: 'Sin técnico', s: 'Queda por repartir' }];
   return (
-    <Hoja t="¿Quién lo hace?" c="auto" sub={`${n ? `${n} ${n === 1 ? 'zona' : 'zonas'} · ` : ''}${enLargo(dia)}`} cierra={cierra} pie={<><button type="button" className="b2" onClick={() => capaCierra()}>Cancelar</button><button type="button" className="b1" onClick={() => { const p = G.find((x) => x.uid === e); pon(p ? { [p.uid]: p.nombre } : {}); cierraHoja(); }}>Poner</button></>}>
+    <Hoja t="¿Quién lo hace?" c="auto" sub={`${n && `${n} · `}${enLargo(dia)}`} cierra={cierra} pie={<><button type="button" className="b2" onClick={() => capaCierra()}>Cancelar</button><button type="button" className="b1" onClick={() => { const p = G.find((x) => x.uid === e); pon(p ? { [p.uid]: p.nombre } : {}); cierraHoja(); }}>Poner</button></>}>
       <div className="filas" role="radiogroup" aria-label="Técnico">{L.map((p) => <button type="button" key={p.uid} className="opt" role="radio" aria-checked={p.uid === e} onClick={() => ponE(p.uid)}><Ava n={p.uid ? p.nombre : '?'} c={p.uid ? 'p' : 'p sin'} /><span className="una"><b className="una">{p.nombre}</b><small className="una">{p.s}</small></span><Marcada on={p.uid === e} r /></button>)}</div>
     </Hoja>
   );

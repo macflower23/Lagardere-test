@@ -29,7 +29,7 @@ const INI: { por: Por; f: string; capas: Capas } = { por: 'estado', f: '', capas
 export function PantallaMapa() {
   const s = useEstado(), r = useRuta(), Z = zonas(s), plan = puedo('planificar', s), avisa = plan || (!CAMPO.includes(r[0] || 'hoy') && puedo('trabajar', s)), [v, ponV] = useRecuerdo('plano', INI), { por, capas } = v;
   const [pedido] = useState(() => { const d = plan ? sessionStorage.getItem('plano-dia') : null; sessionStorage.removeItem('plano-dia'); return d; }), [asigna, ponAsigna] = useState(!!pedido), rep = usaReparto(Z ?? [], asigna, pedido ?? s.hoy);
-  const [sel, ponSel] = useState<string | null>(null), [centro, ponCentro] = useState<{ k: string; puntos: number[] } | null>(null), [mira, ponMira] = useState(false), yo = useSitio(mira), pines = usaPines();
+  const [sel, ponSel] = useState<string | null>(null), [centro, ponCentro] = useState<{ k: string; puntos: number[] } | null>(null), [busca, ponBusca] = useState<{ k: number; id: string } | null>(null), [mira, ponMira] = useState(false), yo = useSitio(mira), pines = usaPines();
   const [hoja, ponHoja] = useState<'capas' | 'reglas' | 'salir' | null>(null), [dibuja, ponDibuja] = useState<ClaseZ | null>(null), nuevo = useRef<HTMLButtonElement>(null), [menu, ponMenu] = useState(false);
   useEffect(() => { if (yo.mal) { di(yo.mal, 'alerta'); ponMira(false); } }, [yo.mal]);
   const cerca = (k: string, q: { lat: number; lng: number }, m = 0.0014) => ponCentro({ k, puntos: [q.lat - m, q.lng - m, q.lat + m, q.lng + m] });
@@ -54,8 +54,8 @@ export function PantallaMapa() {
           {plan && (asigna ? <button type="button" className="b2" onClick={() => (rep.n ? ponHoja('salir') : termina())}><Ic n="ok" />Terminar</button> : <button type="button" className="b1" onClick={() => { ponSel(null); ponAsigna(true); }}><Ic n="plan" /><span>Planificar<span className="largo"> un día</span></span></button>)}
         </div>
         <div className={asigna ? 'conlista' : 'solo-p'}>
-          <Mapa recuerda zonas={V} por={por} sel={sel} nombres={capas.nombres} pines={capas.pines ? pines : []} yo={yo.v} encuadra={centro} toca={toca} tenues={tenues} mira={{ on: mira, toca: () => { ponMira(!mira); if (mira) ponCentro(null); } }} {...(asigna && { marcadas: rep.marcadas })} nombre={`Plano de ${s.aeropuertos[s.ap]?.nombre ?? s.ap}`} />
-          {asigna && <LoQueToca Z={Z} r={rep} />}
+          <Mapa recuerda zonas={V} por={por} sel={sel} nombres={capas.nombres} pines={capas.pines ? pines : []} yo={yo.v} encuadra={centro} busca={busca} toca={toca} tenues={tenues} mira={{ on: mira, toca: () => { ponMira(!mira); if (mira) ponCentro(null); } }} {...(asigna && { marcadas: rep.marcadas })} nombre={`Plano de ${s.aeropuertos[s.ap]?.nombre ?? s.ap}`} />
+          {asigna && <LoQueToca Z={Z} r={rep} busca={(id) => ponBusca({ k: Date.now(), id })} />}
         </div>
         {!asigna && <div className={`leyp${ley.length > 4 ? ' muchas' : ''}`} role="group" aria-label={por === 'estado' ? 'Filtrar por estado' : 'Filtrar por categoría'} style={{ '--cols': ley.length < 6 ? ley.length : Math.ceil(ley.length / 2) } as React.CSSProperties}>{ley.map((x) => <button type="button" key={x.k} aria-pressed={x.k === f} disabled={!x.n} onClick={() => ponV({ ...v, f: x.k === f ? '' : x.k })}>{x.i}<span className="una">{x.t}</span><b>{x.n}</b></button>)}</div>}
       </div>

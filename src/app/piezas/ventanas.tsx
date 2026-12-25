@@ -197,8 +197,8 @@ export function Formulario({ t, texto, b, campos, haz, cierra, otro, i = 'lapiz'
         return c.tipo === 'elige' ? <select {...at} onChange={(e) => cambia(e.target.value)}>{c.ops!.map(([o, x]) => <option key={o} value={o}>{x}</option>)}</select>
           : <span className={c.tipo === 'importe' ? 'unid' : 'solo'}><input {...at} type={c.tipo === 'fecha' ? 'date' : 'text'} inputMode={c.tipo === 'importe' || c.tipo === 'numero' ? 'decimal' : undefined} autoFocus={!n} autoComplete="off" maxLength={c.max ?? 300} onChange={(e) => cambia(e.target.value)} />{c.tipo === 'importe' && <b>€</b>}</span>; }}</Campo>)}
         {!mal[0] && mal[1] && <p className="falla" role="alert"><Ic n="alerta" />{mal[1]}</p>}</>,
-      pie: otro ? <><button className="b1" disabled={va}>{b}</button><button type="button" className="b2" disabled={va} onClick={() => void lanza(otro.haz, fuera)}>{otro.b}</button><button type="button" className="enl" onClick={fuera}>Cancelar</button></>
-        : <><button type="button" className="b2" onClick={fuera}>Cancelar</button><button className="b1" disabled={va}>{b}</button></>,
+      pie: otro ? <><button className="b1" aria-busy={va}>{b}</button><button type="button" className="b2" aria-busy={va} onClick={() => void lanza(otro.haz, fuera)}>{otro.b}</button><button type="button" className="enl" onClick={fuera}>Cancelar</button></>
+        : <><button type="button" className="b2" onClick={fuera}>Cancelar</button><button className="b1" aria-busy={va}>{b}</button></>,
     })}</Dialogo>
   );
 }

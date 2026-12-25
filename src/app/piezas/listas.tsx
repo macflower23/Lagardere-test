@@ -114,7 +114,7 @@ export function VentanaFiltros({ campos, v, pon, cuenta, cierra, vacio = {} }: {
 
 /* ---------- Grupos, listas y «Ver más» ---------- */
 /** Cabecera de un grupo del Kanban. Se pliega. */
-export const Fase = ({ i, t, n, k, abierta, toca }: { i: number; t: string; n: number; k: string; abierta: boolean; toca: () => void }) => <button type="button" className={`fase k-${k}`} aria-expanded={abierta} onClick={toca}><i>{i}</i><b>{t}</b><em>{n}</em><Ic n={abierta ? 'arriba' : 'abajo'} /></button>;
+export const Fase = ({ i, t, n, k, abierta, toca }: { i: number; t: string; /** Sin ella no se sabe cuántos son */ n?: number; k: string; abierta: boolean; toca: () => void }) => <button type="button" className={`fase k-${k}`} aria-expanded={abierta} onClick={toca}><i>{i}</i><b>{t}</b>{n !== undefined && <em>{n}</em>}<Ic n={abierta ? 'arriba' : 'abajo'} /></button>;
 export const VerMas = ({ n, haz, de = '' }: { n: number; haz: () => void; /** «avisos»: «Ver 4 avisos más» */ de?: string }) => n > 0 && <button type="button" className="b2 mas-l" onClick={haz}>Ver {n}{de && ` ${de}`} más</button>;
 const vistos = new Map<string, number>();
 /** Lista larga: enseña `paso` y, con «Ver N más», otros `mas` cada vez. `clave` vuelve a empezar (al cambiar un filtro); con ella, lo desplegado se recuerda al volver. */

@@ -2,6 +2,7 @@
 //   node pruebas/navegador/medidas.cjs <grupo> [ancho]
 //   m entrada y técnico de Vigo · t sus fichas · i técnico de Ibiza · o marco de la oficina · e dinero e informes
 //   q planificación y mantenimientos de Vigo · v Ibiza · c Configuración · p Personas, copias y uso (piden el código)
+//   b el menú de abajo en los tres móviles, con cada sitio elegido
 const L = require('./base.cjs'),
   VG = require('./mapa.cjs'),
   fs = require('fs'),
@@ -80,6 +81,24 @@ const ofi = async (b, w, h, ap, { mapa = false, correo } = {}) => {
   return p;
 };
 const G = {
+  /** El menú de abajo: el rótulo elegido va en negrita y es el que más ocupa */
+  b: {
+    anchos: [
+      [360, 740],
+      [375, 812],
+      [390, 844],
+    ],
+    async haz(b, w, h, m) {
+      const p = await ofi(b, w, h, 'IBZ');
+      for (const [ap, rutas] of [['IBZ', ['planificacion', 'desbroce', 'mapa', 'cuenta']], ['VGO', ['inicio', 'incidencias', 'facturas']]]) {
+        await L.aer(p, ap);
+        for (const x of rutas) {
+          await L.va(p, x);
+          await m(p, x);
+        }
+      }
+    },
+  },
   /** Entrada y técnico de Vigo */
   m: {
     anchos: MOVIL,

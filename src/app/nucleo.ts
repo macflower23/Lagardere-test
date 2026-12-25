@@ -48,7 +48,7 @@ export interface Estado {
   /** Sube al pulsar «Reintentar»: lo que lee cada pantalla por su cuenta también se vuelve a pedir */
   vuelta: number;
 }
-const guarda = { lee: (k: string) => { try { return localStorage.getItem(`saidres-${k}`); } catch { return null; } }, pon: (k: string, v: string) => { try { localStorage.setItem(`saidres-${k}`, v); } catch { /* sin sitio: no es grave */ } } };
+export const guarda = { lee: (k: string) => { try { return localStorage.getItem(`saidres-${k}`); } catch { return null; } }, pon: (k: string, v: string) => { try { localStorage.setItem(`saidres-${k}`, v); } catch { /* sin sitio: no es grave */ } } };
 
 let e: Estado = {
   fase: 'arranque', yo: null, ap: guarda.lee('ap') ?? '', aeropuertos: {}, fichas: {}, equipo: [], crudos: {}, carga: 'cargando', leidos: [], zonas: null, cfgVeg: CFG_VEG, faltan: [], avisos: [], envios: [], confirmados: [],
@@ -124,16 +124,36 @@ export const trabajo = (id: string, s: Estado = e) => trabajos(s).find((t) => t.
 /** Lo dado de baja no sale en ninguna lista, pero se puede ver y recuperar. */
 export const trabajoDeBaja = (id: string, s: Estado = e) => { trabajos(s); return memo.bajas.find((t) => t.id === id); };
 
+/* ---------- De qué aeropuerto es cada trabajo ---------- */
+// Se puede cambiar de aeropuerto con algo a medio guardar: cada cosa va al suyo, no al que se esté viendo.
+const deAp = new Map<string, string>(), dejados = new Map<string, { crudos: Record<string, Trabajo>; conf: Estado['confirmados'] }>();
+/** Lo llama quien lee trabajos: de qué aeropuerto son. */
+export function apunta(ap: string, ids: Iterable<string>) { for (const id of ids) deAp.set(id, ap); }
+/** El aeropuerto de un trabajo. De lo que no se sabe, el que se está viendo ahora: hay que preguntarlo al empezar, antes de esperar a nada. */
+export const apDe = (id: string) => deAp.get(id) ?? e.ap;
+const dejado = (ap: string) => dejados.get(ap) ?? dejados.set(ap, { crudos: {}, conf: [] }).get(ap)!;
+/** Al irse de un aeropuerto se guarda cómo estaba, para acabar lo que estuviera a medias. */
+function deja(ap: string) { Object.assign(dejado(ap).crudos, e.crudos); for (const c of e.confirmados) { const l = dejado(c.op.ap).conf; if (!l.includes(c)) l.push(c); } }
+/** Un trabajo de cualquier aeropuerto, con lo pendiente encima. */
+export function trabajoEn(id: string, ap = apDe(id)): Vista | null {
+  const aqui = ap === e.ap ? (trabajo(id) ?? trabajoDeBaja(id)) : undefined;
+  if (aqui) return aqui;
+  const d = dejados.get(ap), era = d?.crudos[id] ?? null, E = e.envios.filter((x) => x.op.ap === ap && x.op.trabajo === id);
+  const t = conPendientes(era, [...[...(d?.conf ?? []), ...e.confirmados].filter((c) => c.op.ap === ap && c.op.trabajo === id && c.version > (era?.version ?? 0)).map((c) => c.op), ...E.map((x) => x.op)], quien({ ...e, ap }));
+  return t && { ...t, porEnviar: E.length, rechazados: E.filter((x) => x.estado === 'rechazado').length };
+}
+
 /* ---------- Escribir: todo pasa por la cola ---------- */
 let cola: Cola | null = null;
 export const nuevoId = () => crypto.randomUUID();
-/** Devuelve el identificador del envío, o null si no se puede hacer (y lo dice). */
-export async function opera<T extends TipoOp>(tipo: T, idTrabajo: string, datos: Datos[T], archivo?: Archivo): Promise<string | null> {
-  const op = { id: nuevoId(), ap: e.ap, trabajo: idTrabajo, tipo, datos, momento: new Date().toISOString() } as unknown as Operacion;
+/** Devuelve el identificador del envío, o null si no se puede hacer (y lo dice). Va al aeropuerto del trabajo; al crear uno después de esperar a algo, hay que decir cuál (`ap`). */
+export async function opera<T extends TipoOp>(tipo: T, idTrabajo: string, datos: Datos[T], archivo?: Archivo, ap = apDe(idTrabajo)): Promise<string | null> {
+  const op = { id: nuevoId(), ap, trabajo: idTrabajo, tipo, datos, momento: new Date().toISOString() } as unknown as Operacion;
   try {
-    const t = trabajo(idTrabajo) ?? trabajoDeBaja(idTrabajo) ?? null, r = aplica(t, op, quien(), op.momento);
+    const t = trabajoEn(idTrabajo, ap), r = aplica(t, op, quien({ ...e, ap }), op.momento);
     if (t && r.trabajo === t && !r.cambios.length) return op.id;
     if (!cola) throw new Error('Vuelve a entrar');
+    deAp.set(idTrabajo, ap);
     await cola.mete(op, archivo, r.trabajo.modulo, { titulo: r.trabajo.titulo, ...(r.trabajo.numero && { numero: r.trabajo.numero }) });
     return op.id;
   } catch (x) {
@@ -167,7 +187,7 @@ export const fotoLocal = (archivo: string) => cola?.archivo(archivo) ?? Promise.
 const sueltos = new Set<string>();
 let uneSuelto: (id: string) => void = () => {};
 /** Deja a mano un trabajo que ya se ha leído en otra lista, para poder cambiarlo. */
-export function conoce(t: Trabajo) { if (!e.crudos[t.id]) pon({ crudos: { ...e.crudos, [t.id]: t } }); trae(t.id); }
+export function conoce(t: Trabajo) { const ap = apDe(t.id); if (ap !== e.ap) { dejado(ap).crudos[t.id] ??= t; return; } if (!e.crudos[t.id]) pon({ crudos: { ...e.crudos, [t.id]: t } }); trae(t.id); }
 /** Trae un trabajo que no está entre los recientes: del histórico, de un aviso o de un enlace. */
 export const trae = (id: string) => uneSuelto(id);
 const HORIZONTE = 14, ATRAS = 7;
@@ -179,12 +199,14 @@ const corta = (l: (() => void)[]) => { for (const f of l.splice(0)) f(); };
 function escuchaAeropuerto() {
   const s = e, m = ficha(s), clave = [s.yo?.uid, s.ap, s.hoy, m?.activo, m?.modulos.join(), puede(m, 'planificar')].join('|');
   if (clave === claveAp) return;
-  const mismoAp = claveAp.split('|')[1] === s.ap;
+  const deAntes = claveAp.split('|')[1], mismoAp = deAntes === s.ap;
+  if (deAntes && !mismoAp) deja(deAntes);
   claveAp = clave;
   corta(cortesAp);
+  // Lo del otro se quita siempre, también si aquí aún no se sabe qué puede ver.
+  if (!mismoAp) pon({ crudos: {}, leidos: [], equipo: [], confirmados: [], faltan: [], zonas: null, cfgVeg: CFG_VEG, visto: /^20/.exec(guarda.lee(`visto-${s.yo?.uid}-${s.ap}`) ?? '')?.input ?? '' });
   if (!s.yo || !m?.activo) return;
   const raiz = collection(db, `aeropuertos/${s.ap}/trabajos`), trozos: Record<string, Record<string, Trabajo>> = {}, faltan = new Set<string>();
-  if (!mismoAp) pon({ crudos: {}, leidos: [], equipo: [], confirmados: [], faltan: [], zonas: null, cfgVeg: CFG_VEG, visto: /^20/.exec(guarda.lee(`visto-${s.yo.uid}-${s.ap}`) ?? '')?.input ?? '' });
   pon({ carga: m.modulos.length ? 'cargando' : 'lista', memoria: false });
   // Lo guardado sale primero y casi siempre dura un momento. Si pasa la espera y sigue ahí, se dice; en cuanto contesta el servidor, se quita.
   const guardados = new Set<string>();
@@ -203,6 +225,7 @@ function escuchaAeropuerto() {
     cortesAp.push(onSnapshot(q, { includeMetadataChanges: true }, (d) => {
       mira(k, d.metadata.fromCache);
       trozos[k] = Object.fromEntries(d.docs.map((x) => [x.id, x.data() as Trabajo]));
+      apunta(s.ap, Object.keys(trozos[k]!));
       // Una lista vacía que sale de la memoria del móvil no significa «no hay trabajos».
       if (!d.metadata.fromCache || d.size || guarda.lee(`visto-${s.yo!.uid}-${s.ap}`)) faltan.delete(k);
       if (!d.metadata.fromCache && !faltan.size) { e = { ...e, visto: new Date().toISOString() }; guarda.pon(`visto-${s.yo!.uid}-${s.ap}`, e.visto); }
@@ -225,14 +248,14 @@ function escuchaAeropuerto() {
   uneSuelto = (id) => {
     if (sueltos.has(id)) return;
     sueltos.add(id);
-    cortesAp.push(onSnapshot(doc(raiz, id), (x) => { if (x.exists()) { trozos[`uno-${id}`] = { [id]: x.data() as Trabajo }; pon({ crudos: { ...e.crudos, [id]: x.data() as Trabajo } }); } else if (!x.metadata.fromCache) pon({ faltan: [...e.faltan, id] }); }, () => pon({ faltan: [...e.faltan, id] })));
+    cortesAp.push(onSnapshot(doc(raiz, id), (x) => { if (x.exists()) { apunta(s.ap, [id]); trozos[`uno-${id}`] = { [id]: x.data() as Trabajo }; pon({ crudos: { ...e.crudos, [id]: x.data() as Trabajo } }); } else if (!x.metadata.fromCache) pon({ faltan: [...e.faltan, id] }); }, () => pon({ faltan: [...e.faltan, id] })));
   };
   cortesAp.push(onSnapshot(collection(db, `aeropuertos/${s.ap}/miembros`), (d) => pon({ equipo: d.docs.map((x) => ({ uid: x.id, ...(x.data() as Miembro) })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')) }), () => {}));
 }
 /** Cambia de aeropuerto. El «Deshacer» que estuviera a la vista es del otro: se quita con él. */
 export function ponAp(ap: string) { guarda.pon('ap', ap); if (ap !== e.ap && !e.toast?.fijo) callaToast(); pon({ ap }); escuchaAeropuerto(); }
 /** «Reintentar» y «Actualizar». Apagar y encender la red llama al servidor ya; por su cuenta, la base de datos puede esperar un minuto. */
-export function vuelveACargar() { void disableNetwork(db).then(() => enableNetwork(db)); claveAp = ''; escuchaAeropuerto(); pon({ vuelta: e.vuelta + 1 }); void cola?.procesa(); }
+export function vuelveACargar() { deja(e.ap); void disableNetwork(db).then(() => enableNetwork(db)); claveAp = ''; escuchaAeropuerto(); pon({ vuelta: e.vuelta + 1 }); void cola?.procesa(); }
 
 function escuchaPersona(uid: string) {
   const vistos = new Set<string>();
@@ -257,7 +280,7 @@ function escuchaPersona(uid: string) {
   }, () => pon({ fase: 'sinacceso' })));
 }
 onAuthStateChanged(auth, async (u) => {
-  corta(cortes); corta(cortesAp); claveAp = '';
+  corta(cortes); corta(cortesAp); claveAp = ''; deAp.clear(); dejados.clear();
   if (!u) { cola = null; return pon({ fase: saliendo ? 'arranque' : 'fuera', yo: null, envios: [], avisos: [], crudos: {}, fichas: {} }); }
   const mia = new Cola(u.uid, enviar, async () => { const l = await mia.lista().catch(() => null); if (l && cola === mia) pon({ envios: l }); },
     (x, c) => pon({ confirmados: [...e.confirmados, { op: x.op, version: c.version }] }));
@@ -305,6 +328,7 @@ export async function sal() {
   corta(cortes); corta(cortesAp);
   await cola?.cierra().catch(() => {});
   await olvida().catch(() => {});
+  guarda.pon('enteros', '');
   location.hash = '';
   location.reload();
 }

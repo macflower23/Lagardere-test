@@ -4,7 +4,7 @@ import { leeNumero, numero } from '../../../comun/dinero.ts';
 import type { Bloque, Tipo } from '../../../comun/fichas.ts';
 import { Ic } from '../../iconos.tsx';
 import { di, ficha, useEstado } from '../../nucleo.ts';
-import { Acceso, Fallida, Hueco, Nota, useRecuerdo, Vacio } from '../../piezas.tsx';
+import { aCampo, Acceso, Fallida, Hueco, Nota, useRecuerdo, Vacio } from '../../piezas.tsx';
 import { pideD } from '../../vivo.ts';
 import { Reglas } from '../plano/Reglas.tsx';
 import { cuenta, sin, useMantenimientos } from './datos.ts';
@@ -13,7 +13,7 @@ import { cuenta, sin, useMantenimientos } from './datos.ts';
 type Tocado = Record<string, { min: string; max: string }>;
 const lee = (x: string) => (x.trim() ? leeNumero(x) : undefined), escribe = (v: number | undefined) => (v === undefined ? '' : numero(v));
 function Tabla({ T }: { T: Tipo[] }) {
-  const [e, ponE] = useRecuerdo<Tocado>('limites', {}), [va, ponVa] = useState(false), [mal, ponMal] = useState(false), caja = useRef<HTMLDivElement>(null);
+  const [e, ponE] = useRecuerdo<Tocado>('limites', {}), [va, ponVa] = useState(false), [mal, ponMal] = useState(false), caja = useRef<HTMLDivElement>(null), ult = useRef<HTMLElement>(null), alCampo = () => aCampo(ult.current ?? caja.current?.querySelector<HTMLElement>('.toca-l input'));
   const L = T.filter((t) => t.activo).flatMap((t) => t.bloques.filter((b) => b.clase === 'numero').map((b) => ({ t, b, k: `${t.id}|${b.id}` }))), n = L.filter((x) => e[x.k]).length;
   const de = (b: Bloque, k: string) => e[k] ?? { min: escribe(b.min), max: escribe(b.max) };
   const pon = (b: Bloque, k: string, que: 'min' | 'max', v: string) => { ponMal(false); const x = { ...de(b, k), [que]: v }; ponE(lee(x.min) === b.min && lee(x.max) === b.max ? sin(e, k) : { ...e, [k]: x }); };
@@ -32,15 +32,15 @@ function Tabla({ T }: { T: Tipo[] }) {
       for (const x of suyos) quedan = sin(quedan, x.k);
       hechos++;
     }
-    ponE({}); ponVa(false); di(`Límites guardados en ${cuenta(hechos, 'ficha')}`);
+    alCampo(); ponE({}); ponVa(false); di(`Límites guardados en ${cuenta(hechos, 'ficha')}`);
   };
   if (!L.length) return <Vacio i="calor" t="Ninguna medida">Cuando una ficha pida un número, aquí se le ponen los límites.</Vacio>;
   return (
-    <><div className="caja mt-lim" ref={caja} role="table" aria-label="Límites de cada medida"><div className="cab-l" role="row"><span role="columnheader">Medida</span><span role="columnheader">Ficha</span><span role="columnheader">Mínimo</span><span role="columnheader">Máximo</span></div>
+    <><div className="caja mt-lim" ref={caja} onInput={(ev) => { ult.current = ev.target as HTMLElement; }} role="table" aria-label="Límites de cada medida"><div className="cab-l" role="row"><span role="columnheader">Medida</span><span role="columnheader">Ficha</span><span role="columnheader">Mínimo</span><span role="columnheader">Máximo</span></div>
       {L.map(({ t, b, k }) => { const x = de(b, k), f = fallo(b, k), u = b.unidad ?? ''; return (
         <div className={`fil-l${e[k] ? ' toca-l' : ''}`} role="row" key={k}><span role="cell"><b className="dosl">{b.texto}</b>{f && <small className="falla" role="alert">{f}</small>}</span><span className="de-l" role="cell"><span className="dosl">{t.nombre}</span></span>
           {(['min', 'max'] as const).map((q) => <span role="cell" key={q}><i aria-hidden="true">{q === 'min' ? 'Mínimo' : 'Máximo'}</i><span className="unid"><input inputMode="decimal" autoComplete="off" disabled={va} aria-label={`${q === 'min' ? 'Mínimo' : 'Máximo'} de ${b.texto}, ${t.nombre}${u && `, en ${u}`}`} placeholder="Sin límite" value={x[q]} aria-invalid={lee(x[q]) === null || (!!f && f.startsWith('El'))} onChange={(ev) => pon(b, k, q, ev.target.value)} />{u && <b>{u}</b>}</span></span>)}</div>); })}</div>
-      {n > 0 && <div className="caja guarda-c" role="group" aria-label="Cambios sin guardar">{mal ? <p className="t-rojo" role="alert"><Ic n="alerta" /><span>Hay algo mal escrito</span></p> : <p role="status"><Ic n="lapiz" /><span>{cuenta(n, 'cambio sin guardar', 'cambios sin guardar')}</span></p>}<button type="button" className="b2" disabled={va} onClick={() => { ponMal(false); ponE({}); }}>Descartar</button><button type="button" className="b1" aria-busy={va} disabled={va} onClick={() => void guarda()}>{va ? 'Guardando' : 'Guardar'}</button></div>}</>
+      {n > 0 && <div className="caja guarda-c" role="group" aria-label="Cambios sin guardar">{mal ? <p className="t-rojo" role="alert"><Ic n="alerta" /><span>Hay algo mal escrito</span></p> : <p role="status"><Ic n="lapiz" /><span>{cuenta(n, 'cambio sin guardar', 'cambios sin guardar')}</span></p>}<button type="button" className="b2" aria-disabled={va || undefined} onClick={() => { if (va) return; alCampo(); ponMal(false); ponE({}); di('Cambios descartados', 'volver'); }}>Descartar</button><button type="button" className="b1" aria-busy={va} onClick={() => void guarda()}>{va ? 'Guardando' : 'Guardar'}</button></div>}</>
   );
 }
 /** En Ibiza, además, las reglas de desbroce. */

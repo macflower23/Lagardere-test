@@ -52,10 +52,10 @@ export function dice(t: Vista, dia: Dia, hoy: Dia, enLinea: boolean): Sit | null
   if (t.estado === 'curso') return ['azul', 'hora', 'En curso'];
   return t.hasta && t.hasta > dia && seccionDe(t) !== 'mensual' ? ['ambar', 'hora', `Hasta el ${corta(t.hasta)}`] : null;
 }
-/** Dónde es y cuánto es, dato a dato. */
+/** Dónde es y cuánto es, dato a dato. El sitio, antes que de qué se trata. */
 export function datosDe(t: Vista): string[] {
   const z = t.zonaId ? zona(t.zonaId) : undefined, x = llevaTabla(t), k = seccionDe(t), vigo = k === 'incidencias' || k === 'preventivos', p = t.pasada, parte = p && (parteDe(t) ?? 0) < 100;
-  const l = [t.abierto && t.hora, vigo && (t.numero ?? 'Nuevo'), k === 'avisos' && (t.labor === 'peligro' ? ['Peligro', t.categoria] : [claseDe(t)]).filter(Boolean).join(': '), z ? CATEGORIA[z.categoria] : t.lugar, z && z.medida > 0 && t.labor !== 'altura' && (parte ? `${cifraZ(z, p.m2).replace(/\s*m²?$/, '')} de ${cifraZ(z, p.total)}` : cifraZ(z, z.medida)), k === 'mensual' && t.abierto && `Hasta el ${enCorto(t.hasta || t.previsto)}`, x && x.de > 0 && k !== 'mensual' && `${x.de} ${x.de === 1 ? x.que.replace(/s$/, '') : x.que}`, t.menor && 'Obra menor'].filter((d) => typeof d === 'string' && !!d) as string[];
+  const l = [t.abierto && t.hora, vigo && (t.numero ?? 'Nuevo'), z ? CATEGORIA[z.categoria] : t.lugar, k === 'avisos' && (t.labor === 'peligro' ? ['Peligro', t.categoria] : [claseDe(t)]).filter(Boolean).join(': '), z && z.medida > 0 && t.labor !== 'altura' && (parte ? `${cifraZ(z, p.m2).replace(/\s*m²?$/, '')} de ${cifraZ(z, p.total)}` : cifraZ(z, z.medida)), k === 'mensual' && t.abierto && `Hasta el ${enCorto(t.hasta || t.previsto)}`, x && x.de > 0 && k !== 'mensual' && `${x.de} ${x.de === 1 ? x.que.replace(/s$/, '') : x.que}`, t.menor && 'Obra menor'].filter((d) => typeof d === 'string' && !!d) as string[];
   return l.length ? l : [MODULO[t.modulo].nombre];
 }
 export { Trozos };

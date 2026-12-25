@@ -39,9 +39,9 @@ function EditaTabla({ b, pon, mal }: { b: Bloque; pon: (c: Partial<Bloque>) => v
   );
 }
 function EditaBloque({ b, pon, quita, tipo, modulo, mal }: { b: Bloque; pon: (b: Bloque) => void; quita: () => void; tipo: string; modulo: Modulo; /** Qué le falta */ mal: string }) {
-  const [va, ponVa] = useState(false), ult = useRef(b), c = (x: Partial<Bloque>) => pon({ ...ult.current, ...x }), lim = (k: 'min' | 'max') => (v: number | undefined) => pon(v === undefined ? sin(b, k) : { ...b, [k]: v });
+  const { ap } = useEstado(), [va, ponVa] = useState(false), ult = useRef(b), c = (x: Partial<Bloque>) => pon({ ...ult.current, ...x }), lim = (k: 'min' | 'max') => (v: number | undefined) => pon(v === undefined ? sin(b, k) : { ...b, [k]: v });
   ult.current = b;
-  const sube = async (f: File | undefined) => { if (!f || va) return; ponVa(true); try { const r = await subeArchivo(tipo, f, modulo, 3200); c({ archivo: r.archivo }); di('Imagen subida. Guarda la ficha para usarla'); } catch (e) { di((e as Error).message, 'alerta'); } ponVa(false); };
+  const sube = async (f: File | undefined) => { if (!f || va) return; ponVa(true); try { const r = await subeArchivo(ap, tipo, f, modulo, 3200); c({ archivo: r.archivo }); di('Imagen subida. Guarda la ficha para usarla'); } catch (e) { di(`No se ha subido ${f.name}. ${(e as Error).message}`, 'alerta'); } ponVa(false); };
   const pre = { titulo: 'Título del apartado', subtitulo: 'Subtítulo', texto: 'Texto', imagen: 'Nombre de la imagen', foto: 'Qué hay que fotografiar', material: 'Título', tabla: 'Título de la tabla' }[b.clase as string] ?? 'Pregunta', falta = mal && b.clase !== 'tabla' ? mal : '';
   return (
     <div className="form mt-ed">

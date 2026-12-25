@@ -61,7 +61,7 @@ export function VerDocumento({ a, dueno = '', de = 'entrega', cierra, quita, ya,
     <Pantalla c="camara ver docu" t={a.nombre} cierra={cierra}>{(fuera) => <>
       <p>{a.nombre}</p>
       <div className="visor">{mal ? <p className="nada">{mal}</p> : !b ? <p className="nada">Abriendo</p> : img ? url && <img src={url} alt={a.nombre} /> : a.tipo === 'application/pdf' ? <Pdf b={b} /> : hoja ? <Tabla b={b} tipo={a.tipo} /> : <p className="nada">Este tipo de archivo se abre en su programa. Descárgalo.</p>}</div>
-      <div className="pie-c"><button type="button" onClick={fuera}>Cerrar</button><button disabled={!b} onClick={() => { baja(new Blob([b!], { type: a.tipo }), a.nombre); di('Descargado'); }}>Descargar</button>{quita ? <button onClick={() => ponSeguro(true)}>Quitar</button> : otra ? <button disabled={va} onClick={async () => { ponVa(true); await otra.haz(); ponVa(false); }}>{va ? 'Guardando' : otra.b}</button> : <span />}</div>
+      <div className={`pie-c${quita || otra ? ' p3' : ' p2'}`}><button type="button" onClick={fuera}>Cerrar</button><button disabled={!b} onClick={() => { baja(new Blob([b!], { type: a.tipo }), a.nombre); di('Descargado'); }}>Descargar</button>{quita ? <button onClick={() => ponSeguro(true)}>Quitar</button> : otra ? <button disabled={va} onClick={async () => { ponVa(true); await otra.haz(); ponVa(false); }}>{va ? 'Guardando' : otra.b}</button> : null}</div>
       {seguro && <Pregunta t="¿Quitar el documento?" texto="Dejará de verse. Queda anotado en el historial." b="Quitar" haz={() => { quita!(); fuera(); }} cierra={() => ponSeguro(false)} />}</>}
     </Pantalla>
   );

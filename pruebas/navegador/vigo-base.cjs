@@ -254,6 +254,18 @@ const sinFoto = async (p, motivo) => {
       const pend = await cel('Por aprobar');
       await L.va(p, 'incidencias');
       ok('por aprobar, los mismos en las dos listas', +pend > 0 && (await hasta(async () => (await cel('Por aprobar')) === pend, 15000)), `${pend} y ${await cel('Por aprobar')}`);
+      // Lo abierto cuenta igual en Resumen que en Análisis, y lo que está sin material, igual que en Actuaciones
+      const sinM = (await cel('Sin material')).trim();
+      await L.va(p, 'inicio');
+      const abiertas = /(\d+)\s+incidencias/i.exec(await p.locator('.lienzo', { hasText: /\d+\s*incidencias/i }).innerText())?.[1];
+      await L.va(p, 'estadisticas');
+      const gr = p.locator('.an-carr');
+      await gr.locator('.ley').waitFor();
+      const suma = async () => String(+(await gr.locator('.anillo text').textContent()) - (await ley('Completado'))),
+        ley = async (t) => gr.locator('.ley > div', { hasText: t }).locator('b').evaluate((x) => x.firstChild.textContent.trim());
+      ok('Análisis cuenta las mismas abiertas', +abiertas > 0 && (await hasta(async () => (await suma()) === abiertas, 8000)), `${abiertas} y ${await suma()}`);
+      ok('y las mismas sin material', (await ley('Sin material')) === sinM, `${sinM} y ${await ley('Sin material')}`);
+      await L.va(p, 'incidencias');
       await p.setViewportSize({ width: 360, height: 740 });
       await p.locator('.lienzo .vis').getByRole('button', { name: 'Kanban', exact: true }).click();
       await p.locator('.act.kan').first().waitFor();
@@ -303,6 +315,34 @@ const sinFoto = async (p, motivo) => {
       await p.locator('.docu').getByRole('button', { name: 'Quitar' }).click();
       await p.locator('dialog[open]').last().getByRole('button', { name: 'Quitar', exact: true }).last().click();
       ok('y queda como estaba', await hasta(async () => /Por entregar/.test(await F.innerText())));
+      // Los textos del informe a medio escribir siguen al ir a otra pantalla o al otro aeropuerto, y no se mezclan
+      await p.setViewportSize({ width: 1440, height: 900 });
+      await p.locator('.an-doc6').getByRole('button', { name: /Informe/ }).click();
+      const X = p.locator('.an-textos textarea').last(),
+        barra = p.getByRole('group', { name: 'Cambios sin guardar' });
+      await X.waitFor();
+      ok('sin tocar nada no pide guardar', !(await barra.count()));
+      const era = await X.inputValue();
+      await X.fill('Consideraciones a medias');
+      ok('avisa de que hay textos sin guardar', await si(barra));
+      await L.aer(p, 'VGO');
+      await L.aer(p, 'IBZ');
+      await L.va(p, 'historico');
+      await L.va(p, 'partes');
+      ok('el borrador sigue ahí al volver', await hasta(async () => (await X.inputValue().catch(() => '')) === 'Consideraciones a medias', 15000), await X.inputValue().catch(() => 'no está'));
+      await barra.getByRole('button', { name: 'Descartar' }).click();
+      ok('y se puede descartar', (await L.sinEl(barra)) && (await X.inputValue()) === era, await X.inputValue());
+      // El PDF del día lleva lo mismo que la hoja y devuelve el foco
+      await L.va(p, 'planificacion');
+      const D = p.getByRole('button', { name: 'Resumen del día' });
+      await D.focus();
+      await p.keyboard.press('Enter');
+      await p.locator('.docu canvas').first().waitFor({ timeout: 60000 });
+      const [pdf] = await Promise.all([p.waitForEvent('download'), p.locator('.docu').getByRole('button', { name: /Descargar/ }).first().click()]);
+      ok('baja el resumen del día', require('fs').statSync(await pdf.path()).size > 5000, pdf.suggestedFilename());
+      await p.keyboard.press('Escape');
+      await L.sinEl(p.locator('.docu'));
+      ok('y el foco vuelve a su botón', await hasta(() => D.evaluate((x) => x === document.activeElement), 5000), await p.evaluate(() => document.activeElement.outerHTML.slice(0, 90)));
       return c.errs;
     },
   };

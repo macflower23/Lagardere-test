@@ -20,7 +20,7 @@ import { diHecho, hechoDe, puedeReabrir, useCambio } from '../estados.tsx';
 import { limpiaDe } from '../paneles/Notificaciones.tsx';
 import { sueltaVacio } from '../plano/Zonas.tsx';
 import { leeBorrador, ponBorrador } from './borrador.ts';
-import { Camara } from './Camara.tsx';
+import { Camara, fotosT } from './Camara.tsx';
 import { conBorradores, guardaR, sinGuardar, type Borradores } from './Cuestionario.tsx';
 import { FichaDatos, QueHacer } from './Datos.tsx';
 import { Economica, PieEconomica } from './Economica.tsx';
@@ -46,9 +46,11 @@ function DeBaja({ t }: { t: Vista }) {
 /** `oficina`: abre en Datos y deja pasar a la anterior y a la siguiente. El técnico entra en Ejecución. `camara`: abre ya la cámara. */
 export function Ficha({ id, camara = false, oficina = false }: { id: string; camara?: boolean; oficina?: boolean }) {
   const s = useEstado(), t = trabajo(id, s), orden = useOrden(), pid = usePes(), { cambia, capa } = useCambio(), [de, ponDe] = useState(id), [hoja, ponHoja] = useState<PesFicha | null>(tomaPestana),
-    [cam, ponCam] = useState<Bloque | boolean>(camara), [sinFoto, ponSinFoto] = useState(false), [ver, ponVer] = useState<number | null>(null), [hecho, ponHecho] = useState(false), [borr, ponBorr] = useState<Borradores>(() => leeBorrador(`${id}|respuestas`, NADA)), [otroDia, ponDia] = useState<string | null>(null), [buscado, ponBuscado] = useState(''), [envios, ponEnvios] = useState(false), [pasando, ponPasando] = useState(false);
+    [cam, ponCam] = useState<Bloque | boolean>(camara), [sinFoto, ponSinFoto] = useState(false), [ver, ponVer] = useState<number | null>(null), [hecho, ponHecho] = useState(false), [borr, ponBorr] = useState<Borradores>(() => leeBorrador(`${id}|respuestas`, NADA)), [otroDia, ponDia0] = useState<string | null>(() => leeBorrador(`dia|${id}`, null)), [buscado, ponBuscado] = useState(''), [envios, ponEnvios] = useState(false), [pasando, ponPasando] = useState(false);
   // Al pasar a otra, la ventana es la misma y lo de la anterior no se arrastra.
-  if (de !== id) { ponDe(id); ponCam(camara); ponSinFoto(false); ponVer(null); ponHecho(false); ponBorr(leeBorrador(`${id}|respuestas`, NADA)); ponDia(null); ponEnvios(false); const p = tomaPestana(); if (p) ponHoja(p); }
+  if (de !== id) { ponDe(id); ponCam(camara); ponSinFoto(false); ponVer(null); ponHecho(false); ponBorr(leeBorrador(`${id}|respuestas`, NADA)); ponDia0(leeBorrador(`dia|${id}`, null)); ponEnvios(false); const p = tomaPestana(); if (p) ponHoja(p); }
+  // El día en que se hizo, si no es hoy, también espera a que se complete.
+  const ponDia = (d: string | null) => { ponBorrador(`dia|${id}`, d, null); ponDia0(d); };
   const aqui = useRef(id);
   aqui.current = id;
   // Al pasar a otra, lo que se estaba guardando de la anterior termina después: va a la suya.
@@ -63,7 +65,8 @@ export function Ficha({ id, camara = false, oficina = false }: { id: string; cam
   const mal = !!t?.rechazados;
   useEffect(() => { if (!mal) ponEnvios(false); }, [mal]);
   useEffect(() => { limpiaDe(id); }, [id, s.avisos.length]);
-  useEffect(() => () => void sueltaVacio(id), [id]);
+  // Al cerrarse, antes se guarda lo que estuviera a medias en sus campos y después se mira si se ha quedado vacío.
+  useEffect(() => { aqui.current = id; return () => { aqui.current = ''; queueMicrotask(() => void sueltaVacio(id)); }; }, [id]);
   const deBaja = trabajoDeBaja(id, s), eco = t?.modulo === 'incidencias' && puedo('importes', s), v: PesFicha = hoja && (hoja !== 'economica' || eco) ? hoja : !oficina || t?.estado === 'curso' || t?.estado === 'material' || t?.rechazados ? 'ejecucion' : 'datos';
   useSitioDePes(pid, v, `${id}|${!!t}`);
   if (!t && deBaja) return <DeBaja t={deBaja} />;
@@ -71,12 +74,12 @@ export function Ficha({ id, camara = false, oficina = false }: { id: string; cam
   const trab = puedo('trabajar', s), plan = puedo('planificar', s), mio = trab && esSuyo(t, s.yo!.uid), ok = !t.abierto, fotos = fotosDe(t), fijo = ok || !trab, corrige = (plan || mio) && t.estado === 'completado' && !t.certificado, dia = otroDia ?? t.hecho ?? s.hoy;
   const pestanas = [['datos', 'Datos'], ...(eco ? [['economica', 'Económica']] : []), ['ejecucion', 'Ejecución']] as [PesFicha, string][];
   const lleno = conBorradores(t, borr), f = falta(lleno), i = oficina ? orden.indexOf(id) : -1, reabre = puedeReabrir(t);
-  // La foto recién hecha: se dice y, con el teclado, se va a ella. El botón de «Hacer foto» ya es otro.
-  const aLaNueva = () => {
+  // Las fotos recién hechas: se dice y, con el teclado, se va a la primera. El botón de «Hacer foto» ya es otro.
+  const aLaNueva = (n: number) => {
     const ya = new Set(fotos.map(([k]) => k)), voz = document.getElementById('voz');
     flushSync(() => ponCam(false));
-    const l = fotosDe(trabajo(id) ?? t), n = l.findIndex(([k]) => !ya.has(k)), x = document.getElementById(`${pid}-ejecucion`)?.querySelector<HTMLElement>(`.foto[aria-label="Ver la foto ${n + 1}"]`);
-    if (voz) { voz.textContent = ''; setTimeout(() => { voz.textContent = 'Foto añadida'; }, 150); }
+    const l = fotosDe(trabajo(id) ?? t), j = l.findIndex(([k]) => !ya.has(k)), x = document.getElementById(`${pid}-ejecucion`)?.querySelector<HTMLElement>(`.foto[aria-label="Ver la foto ${j + 1}"]`);
+    if (voz) { voz.textContent = ''; setTimeout(() => { voz.textContent = fotosT(n); }, 150); }
     x?.focus({ preventScroll: true });
     if (x?.matches(':focus-visible')) x.scrollIntoView({ block: 'nearest' });
   };
@@ -92,6 +95,7 @@ export function Ficha({ id, camara = false, oficina = false }: { id: string; cam
     navigator.vibrate?.(25);
     diHecho(hechoDe(t), 'ok', { nombre: 'Deshacer', id: t.id, haz: () => void deshaz(op, t.id, t) });
     ponBorr(NADA);
+    ponDia(null);
     cierraHoja();
   };
   /** Abre Ejecución y lleva el foco a lo que falta. */
@@ -117,7 +121,7 @@ export function Ficha({ id, camara = false, oficina = false }: { id: string; cam
       <Panel key={`j${id}`} id={pid} k="ejecucion" v={v}><Ejecucion t={t} oficina={oficina} trab={trab} fijo={fijo} corrige={corrige} reabre={reabre} dia={dia} ponDia={ponDia} cambia={pasa} borr={borr} escribe={escribe} camara={ponCam} ver={ponVer} sinFoto={() => ponSinFoto(true)} /></Panel>
     </Hoja>{capa}
       {envios && t.rechazados > 0 && <Hoja t="Envíos" sub={queEs(t)} c="auto" cierra={() => ponEnvios(false)}><ListaEnvios de={id} /></Hoja>}
-      {cam && <Camara t={typeof cam === 'object' && cam.texto ? cam.texto : t.titulo} cierra={() => ponCam(false)} hecha={async (x) => { if (await guardaFoto(t.id, x, typeof cam === 'object' ? cam.id : undefined)) aLaNueva(); }} />}
+      {cam && <Camara t={typeof cam === 'object' && cam.texto ? cam.texto : t.titulo} cierra={() => ponCam(false)} hecha={(x) => guardaFoto(t.id, x, typeof cam === 'object' ? cam.id : undefined)} fin={aLaNueva} />}
       {ver !== null && fotos[ver] && <Visor t={t} fotos={fotos} i={ver} pon={ponVer} cierra={() => ponVer(null)} />}
       {sinFoto && <Pregunta t="¿Por qué no hay foto?" motivo="Motivo" b="Guardar" haz={(m) => opera('sinFoto', t.id, { motivo: m })} cierra={() => ponSinFoto(false)} />}</>
   );

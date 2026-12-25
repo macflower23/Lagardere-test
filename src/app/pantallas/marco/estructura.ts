@@ -67,6 +67,8 @@ let salto: { ap: string; k: string; de: string } | null = null;
 export function cambiaAp(ap: string) {
   const s = lee(), n = { ...s, ap }, r = ruta()[0] ?? '', x = CAMPO.includes(r) ? null : sitioDe(s, r), y = x && sitioDe(n, x.k);
   if (ap === s.ap) return;
+  // Lo que se esté escribiendo en una ficha se guarda antes, en su aeropuerto.
+  document.dispatchEvent(new Event('se-cambia'));
   if (x && y) {
     const zona = x.zona?.k ?? 'conf', antes = quedo.get(ap), vuelve = salto?.ap === s.ap && salto.k === x.k;
     const k = vuelve ? salto!.de : y.k === x.k && !y.calendario ? x.k : x.conf ? 'cuenta' : antes?.zona === zona ? antes.k : y.zona?.k === zona ? y.k : (antes?.k ?? primera(n));

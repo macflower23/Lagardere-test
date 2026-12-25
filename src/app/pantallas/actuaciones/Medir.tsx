@@ -27,7 +27,7 @@ export function Medir({ z, cierra }: { z: Zona; cierra: () => void }) {
     <Dialogo t="Altura de la vegetación" i="regla" c="verde" texto={`${z.codigo} ${z.nombre}`} cierra={cierra} sucia={!!t || dia !== s.hoy} manda={(fuera) => void guarda(fuera)}>{(fuera) => ({
       cuerpo: <><Campo t="Altura media, en cm" id="med-cm" mal={mal.cm} ayuda={dice}>{(id) => <input id={id} type="text" inputMode="decimal" autoFocus autoComplete="off" maxLength={6} value={t} aria-invalid={!!mal.cm} onChange={(e) => { ponMal({}); pon(e.target.value); }} />}</Campo>
         <Campo t="Día" id="med-dia" mal={mal.dia}>{(id) => <input id={id} type="date" max={s.hoy} value={dia} aria-invalid={!!mal.dia} onChange={(e) => { ponMal({}); ponDia(e.target.value); }} />}</Campo></>,
-      pie: <><button type="button" className="b2" onClick={fuera}>Cancelar</button><button className="b1" disabled={va}>Guardar</button></>,
+      pie: <><button type="button" className="b2" onClick={fuera}>Cancelar</button><button className="b1" aria-busy={va}>Guardar</button></>,
     })}</Dialogo>
   );
 }

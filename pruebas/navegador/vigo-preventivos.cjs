@@ -410,6 +410,25 @@ const R = {
       await p.getByRole('button', { name: 'Buscar en el último año' }).click();
       ok(await si(p.locator('.fa', { hasText: 'Ruta de aseos' }), 15000), 'el último año encuentra también preventivos');
     }
+    // Con la letra al 130 %, las tarjetas crecen a la vez y nada se sale de la suya
+    const [c2, p2] = await oficina(b, 'mantenimientos');
+    await p2.setViewportSize({ width: 820, height: 1180 });
+    await p2.locator('.man').first().waitFor();
+    await L.quieta(p2);
+    const A = await p2.evaluate(() => {
+      const l = [...document.querySelectorAll('.man, .man *')].map((e) => [e, parseFloat(getComputedStyle(e).fontSize)]);
+      for (const [e, n] of l) if (e.style) e.style.fontSize = n * 1.3 + 'px';
+      return [...document.querySelectorAll('.man')].map((m) => {
+        const r = m.getBoundingClientRect();
+        return { alto: Math.round(r.height), sale: [...m.querySelectorAll('*')].some((e) => ((q) => q.right > r.right - 6 || q.bottom > r.bottom - 6)(e.getBoundingClientRect())) };
+      });
+    });
+    ok(A.length > 3 && A.every((x) => x.alto === A[0].alto && !x.sale), `con la letra al 130 % las ${A.length} tarjetas miden lo mismo y nada se sale`);
+    await L.va(p2, 'series');
+    await p2.setViewportSize({ width: 1024, height: 800 });
+    await p2.locator('.mt-ser').first().waitFor();
+    ok(await p2.locator('.mt-ser b.una').evaluateAll((l) => l.length > 3 && l.every((x) => x.scrollWidth <= x.clientWidth)), 'a 1024 el nombre de cada serie se lee entero');
+    await c2.close();
     return c;
   },
   async limites(b) {

@@ -26,7 +26,7 @@ export function Semana() {
   const toca = (x: string, b: HTMLElement) => { const y = b.getBoundingClientRect().top; flushSync(() => ponDia(x === dia ? '' : x)); scrollBy(0, b.getBoundingClientRect().top - y); };
   return (
     <><Titulo t="Semana" /><Red /><Fecha p="s" v={lunes === act ? s.hoy : lunes} hoy={s.hoy} pon={(x) => { const l = lunesDe(x); ponLunes(l === act ? '' : l); }} />
-      {lejos && v.mal ? <Vacio i="sinred" t="Esta semana no está en el móvil" b="Ver esta semana" haz={() => ponLunes('')}>Hace falta cobertura para verla. Esta y la siguiente sí van contigo.</Vacio>
+      {lejos && (v.mal || v.parte) ? <Vacio i="sinred" t="Esta semana no está en el móvil" b="Ver esta semana" haz={() => ponLunes('')}>Hace falta cobertura para verla. Esta y la siguiente sí van contigo.</Vacio>
         : (lejos ? !v.d : s.carga === 'cargando') ? <Hueco altos={Array(7).fill(72)} />
           : !lejos && sinLeer(s) ? <NoLeido fila={(t) => <Tarjeta key={t.id} t={t} entero />} />
             : <div className="sem-t">{Array.from({ length: 7 }, (_, i) => sumaDias(lunes, i)).map((x) => {

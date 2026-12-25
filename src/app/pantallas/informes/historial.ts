@@ -9,7 +9,7 @@ import { db } from '../../firebase.ts';
 import { direccion } from '../../fotos.ts';
 import type { Icono } from '../../iconos.tsx';
 import { logoBytes } from '../../logo.ts';
-import { di, lee } from '../../nucleo.ts';
+import { apunta, di, lee } from '../../nucleo.ts';
 import { baja } from '../ficha/Documento.tsx';
 import { fotosPdf, guardaPdf, marcado } from '../ficha/Pdf.tsx';
 
@@ -29,17 +29,18 @@ export async function leeHistorico(ap: string, mods: Modulo[], desde: Dia, hasta
     // Las horas se guardan en hora universal: se pide un día más y se ajusta aquí.
     return [getDocs(query(r, m, where('cerrado', '>=', desde), where('cerrado', '<=', hasta))), getDocs(inc ? query(r, m, where('creado.en', '>=', sumaDias(desde, -1)), where('creado.en', '<=', sumaDias(hasta, 2))) : query(r, m, where('previsto', '>=', desde), where('previsto', '<=', hasta))), ...(inc ? [getDocs(query(r, m, where('apertura', '>=', desde), where('apertura', '<=', hasta)))] : [])];
   }));
+  for (const k of d) apunta(ap, k.docs.map((t) => t.id));
   const parte = d.some((k) => k.metadata.fromCache);
   if (parte && d.every((k) => k.empty)) throw new Error('Sin conexión');
   return { parte, l: [...new Map(d.flatMap((k) => k.docs.map((t) => [t.id, t.data() as Trabajo] as const))).values()].filter((t) => cae(t, desde, hasta)) };
 }
 /** Incidencias: las evidencias de las completadas, con sus fotos. Lo demás: la ficha de cada uno. */
 export async function bajaInforme(mod: Modulo, l: Trabajo[], desde: Dia, hasta: Dia, cat = ''): Promise<void> {
-  const inc = mod === 'incidencias', V = l.filter((t) => t.modulo === mod && !t.baja), s = lee(), fechas = `${enCorto(desde)} a ${enCorto(hasta)}`;
+  const inc = mod === 'incidencias', V = l.filter((t) => t.modulo === mod && !t.baja), s = lee(), marca = marcado(), fechas = `${enCorto(desde)} a ${enCorto(hasta)}`;
   if (!V.length) return di(inc ? 'No hay ninguna completada en esta lista' : 'No hay ninguno en esta lista', 'alerta');
   try {
     const m = await import('../../../comun/documentos.ts');
-    if (!inc) { guardaPdf(await m.pdfPreventivos(V, fechas, fotosPdf, await marcado()), `${cat || QUE[mod][0]} ${desde} a ${hasta}`); return di(`Informe con ${V.length} ${V.length === 1 ? 'trabajo' : 'trabajos'}`); }
+    if (!inc) { guardaPdf(await m.pdfPreventivos(V, fechas, fotosPdf, await marca), `${cat || QUE[mod][0]} ${desde} a ${hasta}`); return di(`Informe con ${V.length} ${V.length === 1 ? 'trabajo' : 'trabajos'}`); }
     let faltan = 0;
     const b = await m.pdfEvidencias([...V].sort((a, c) => a.completado!.dia.localeCompare(c.completado!.dia) || refDe(a).localeCompare(refDe(c))), fechas, s.aeropuertos[s.ap]?.nombre ?? s.ap, async (t) => (await Promise.all(fotosDe(t).slice(0, 5).map(async ([, f]) => {
       const u = await direccion(t.id, f.archivo), r = u ? await fetch(u).catch(() => null) : null;

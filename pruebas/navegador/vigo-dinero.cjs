@@ -15,6 +15,8 @@ const of = async (b, k, { ancho = 1440, correo } = {}) => {
   await L.va(p, k);
   return [c, p];
 };
+/** Cómo se llama lo que tiene el foco */
+const foco = (p) => p.evaluate(() => { const e = document.activeElement; return (e.getAttribute('aria-label') ?? e.innerText ?? '').trim(); });
 const PDF = Buffer.from(
   '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]>>endobj\ntrailer<</Root 1 0 R>>',
 );
@@ -40,12 +42,12 @@ const R = {
         B = (n) => F.getByRole('button', { name: n, exact: true });
       await L.pes(p, 'Económica');
       ok('sin planificar, aprueba y rechaza', (await si(B('Aprobar'))) && (await si(B('Rechazar'))));
-      ok('y no toca cifras, documentos ni mes', !(await F.getByRole('button', { name: /^(Poner|Cambiar|Sin oferta|Con oferta|Cambiar el mes|Añadir documento)$/ }).count()));
+      ok('y no toca cifras, documentos ni mes', !(await F.getByRole('button', { name: /^(Poner|Cambiar|Sin oferta|Con oferta|Añadir documento)/ }).count()));
       await B('Aprobar').click();
       await codigo(p);
       ok('el servidor lo acepta', await hasta(async () => val(await fs('aeropuertos/VGO/trabajos/t-persiana'), 'presupuesto') === 'interno'));
       ok('puede anotar el sí de AENA y no el envío', (await si(F.locator('.pasos li', { hasText: 'Aprobado por AENA' }).getByRole('button', { name: 'Anotar' }))) && !(await F.locator('.pasos li', { hasText: 'Enviado a AENA' }).getByRole('button').count()));
-      await B('Retirar').click();
+      await B('Retirar: Aprobación interna').click();
       await capa(p).getByLabel('Motivo').fill('Era una prueba');
       await capa(p).getByRole('button', { name: 'Retirar', exact: true }).click();
       ok('y retirarlo', await hasta(async () => val(await fs('aeropuertos/VGO/trabajos/t-persiana'), 'presupuesto') === 'aprobar'), val(await fs('aeropuertos/VGO/trabajos/t-persiana'), 'presupuesto'));
@@ -78,9 +80,12 @@ const R = {
       F = ficha(p),
       B = (n) => F.getByRole('button', { name: n, exact: true });
     await L.pes(p, 'Económica');
-    await B('Sin oferta').click();
+    await B('Sin oferta').focus();
+    await p.keyboard.press('Enter');
     ok('sin subcontrata', await ve(F, 'Sin subcontrata'));
-    await B('Poner').click();
+    ok('lo anuncia', await si(p.locator('.toast', { hasText: 'Sin subcontrata' })));
+    ok('y el foco sigue en su botón', await hasta(async () => (await foco(p)) === 'Con oferta', 5000), await foco(p));
+    await B('Poner: Coste y venta').click();
     await capa(p).getByLabel('Coste', { exact: true }).fill('200');
     await capa(p).getByLabel('Venta', { exact: true }).fill('2x');
     await capa(p).getByRole('button', { name: 'Guardar' }).click();
@@ -100,10 +105,13 @@ const R = {
     await L.foto(p, 'e-pdf');
     await p.keyboard.press('Escape');
     await L.sinEl(p.locator('.paginas'));
-    await B('Aprobar').click();
+    await B('Aprobar').focus();
+    await p.keyboard.press('Enter');
     await codigo(p);
     ok('aprobado', await hasta(async () => val(await fs('aeropuertos/VGO/trabajos/t-techo'), 'presupuesto') === 'interno'));
+    ok('y el foco pasa al paso siguiente, no a cerrar', await hasta(async () => (await foco(p)) === 'Retirar: Aprobación interna', 5000), await foco(p));
     const paso = (t) => F.locator('.pasos li', { hasText: t });
+    ok('cada botón dice de qué paso es', new Set(await F.locator('.pasos button').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label') ?? x.textContent))).size === (await F.locator('.pasos button').count()));
     await paso('Enviado a AENA').getByRole('button', { name: 'Anotar' }).click();
     await capa(p).getByRole('button', { name: 'Guardar' }).click();
     ok('enviado', await hasta(async () => /\d\d\/\d\d\/\d{4}/.test(await paso('Enviado a AENA').innerText())));
@@ -166,6 +174,7 @@ const R = {
     await L.foto(p, 'e-emitida');
     const d = await baja(p, B('PDF'), 'emitida.pdf');
     ok('PDF', d.bien, d.que);
+    ok('y el foco se queda en su botón', await hasta(async () => (await foco(p)) === 'PDF', 5000), await foco(p));
     const tocan = p.getByRole('button', { name: /^(Quitar:|Pasar a|Poner precio)/ });
     ok('no se puede tocar', await L.sinEl(tocan, 5000), (await tocan.allInnerTexts()).join());
     await p.locator('button.mas:visible').click();
@@ -226,6 +235,14 @@ const R = {
     ok('precio puesto, con su fecha', await hasta(async () => /Desde \d\d\/\d\d\/\d{4}/.test(await fila('Aaa junta').innerText())));
     await p.getByLabel('Buscar material').fill('aaa jun');
     ok('busca', await hasta(async () => (await p.locator('.precio').count()) === 1));
+    // Con un nombre en dos renglones, las demás filas crecen con él
+    await p.getByLabel('Buscar material').fill('');
+    for (const width of [1440, 390, 360]) {
+      await p.setViewportSize({ width, height: 900 });
+      const h = async () => [...new Set(await p.locator('.precio').evaluateAll((l) => l.map((x) => Math.round(x.getBoundingClientRect().height))))];
+      ok(`a ${width}, todas las filas de la misma altura`, await hasta(async () => (await h()).length === 1, 4000), (await h()).join());
+    }
+    await p.setViewportSize({ width: 1440, height: 900 });
     // Contrato: se guarda todo de una vez y se puede descartar
     await L.va(p, 'contrato');
     const E = p.getByLabel('Expediente'),

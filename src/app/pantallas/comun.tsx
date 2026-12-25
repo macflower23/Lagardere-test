@@ -119,10 +119,10 @@ export const masNuevo = (a: Trabajo, b: Trabajo) => aperturaDe(b).localeCompare(
 
 /** Qué no se ha podido cargar, por su nombre, y de qué módulo depende. */
 const FALTA: Record<string, [string, Modulo?]> = { incidencias: ['No se han podido cargar las incidencias', 'incidencias'], preventivos: ['No se han podido cargar los preventivos', 'preventivos'], desbroce: ['No se han podido cargar las zonas de desbroce', 'vegetacion'], revisiones: ['No se han podido cargar las revisiones', 'vegetacion'], avisos: ['No se han podido cargar los avisos', 'vegetacion'], planificacion: ['No se ha podido cargar la planificación'] };
-/** Un aeropuerto que no se ha leído nunca en este aparato: se dice, con Reintentar y sin una sola cifra. Debajo, lo creado aquí, que es lo único que se sabe. `fila`: cómo sale cada uno. */
+/** Un aeropuerto que no se ha leído nunca en este aparato: se dice, con Reintentar y sin una sola cifra. Si el título nombra una lista («No se han…»), también que puede haber algo en ella. Debajo, lo creado aquí, que es lo único que se sabe. `fila`: cómo sale cada uno. */
 export function NoLeido({ t = 'No se han podido cargar los trabajos', mod, fila }: { t?: string; mod?: Modulo | undefined; fila: (t: Vista) => ReactNode }) {
   const s = useEstado(), l = deAqui(s, mod);
-  return <><Fallida t={t}>{s.enLinea ? 'Vuelve a intentarlo.' : 'La primera vez hace falta conexión.'} Puede que haya, aunque no se vean.</Fallida>{l.length > 0 && <section aria-label="Creado en este aparato"><h2 className="tit">Creado en este aparato</h2><div className="filas">{l.map(fila)}</div></section>}</>;
+  return <><Fallida t={t}>{s.enLinea ? 'Vuelve a intentarlo.' : 'La primera vez hace falta conexión.'}{/^No se han/.test(t) && ' Puede que haya, aunque no se vean.'}</Fallida>{l.length > 0 && <section aria-label="Creado en este aparato"><h2 className="tit">Creado en este aparato</h2><div className="filas">{l.map(fila)}</div></section>}</>;
 }
 /** Lo que se enseña hasta tener todos los trabajos: el esqueleto (con la mitad, las cuentas saldrían mal) o, si no se han leído nunca, el aviso con Reintentar. Con datos, `null`. */
 export function sinCarga(s: Estado, x = FALTA[ruta()[0] ?? '']): ReactNode {

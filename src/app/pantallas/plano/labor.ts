@@ -3,8 +3,9 @@ import { diasEntre, type Dia } from '../../../comun/fechas.ts';
 import { junta } from '../../../comun/geo.ts';
 import { comentariosDe } from '../../../comun/operaciones.ts';
 import { CATEGORIA, LABOR, midePasada, porCuadro, tituloLabor, type Labor, type Zona } from '../../../comun/vegetacion.ts';
-import { lee, nuevoId, opera, trabajos, type Vista } from '../../nucleo.ts';
+import { lee, nuevoId, opera, trabajoEn, trabajos, type Vista } from '../../nucleo.ts';
 import { abre } from '../../ruta.ts';
+import { conBorrador } from '../ficha/borrador.ts';
 
 export const laborDe = (z: Pick<Zona, 'clase'>): 'desbroce' | 'corte' => (z.clase === 'vallado' ? 'corte' : 'desbroce');
 export const abreZona = (id: string) => abre(`z:${id}`);
@@ -14,17 +15,18 @@ const vacio = (t: Vista) => t.estado === 'previsto' && !t.pasada && !t.informe &
 /** Otra persona lo acaba de abrir y aún no ha marcado nada: si lo cierra así, se quita. No se comparte con ella. */
 const deOtra = (t: Vista, uid: string) => t.creado.por !== uid && !t.serie && !Object.keys(t.tecnicos).length && vacio(t) && Date.now() - Date.parse(t.creado.en) < 15 * 60_000;
 export async function sueltaVacio(id: string) {
-  if (!deprisa.delete(id)) return;
-  const t = trabajos(lee()).find((x) => x.id === id);
-  if (t && t.abierto && vacio(t)) await opera('baja', id, { motivo: 'Cerrado sin marcar nada' });
+  if (!deprisa.has(id) || conBorrador(id)) return;
+  deprisa.delete(id);
+  const t = trabajoEn(id);
+  if (t && !t.baja && t.abierto && vacio(t)) await opera('baja', id, { motivo: 'Cerrado sin marcar nada' });
 }
-/** Crea el trabajo de esa zona o sigue con el que ya había para hoy o antes. Con `otro`, siempre uno nuevo. */
-export async function empieza(z: Zona, labor: Labor, dia?: Dia, otro = false, tecnicos: Record<string, string> = {}): Promise<string | null> {
+/** Crea el trabajo de esa zona o sigue con el que ya había para hoy o antes. Con `otro`, siempre uno nuevo. Si se llama después de esperar a algo, hay que decir el aeropuerto. */
+export async function empieza(z: Zona, labor: Labor, dia?: Dia, otro = false, tecnicos: Record<string, string> = {}, ap = lee().ap): Promise<string | null> {
   const s = lee(), ya = !otro && trabajos(s).filter((t) => t.zonaId === z.id && t.labor === labor && t.abierto && !deOtra(t, s.yo!.uid) && (dia ? t.previsto === dia : t.previsto <= s.hoy)).sort((a, b) => b.previsto.localeCompare(a.previsto))[0];
   if (ya) return ya.id;
   const id = nuevoId();
   if (!dia) deprisa.add(id);
-  return (await opera('crear', id, { modulo: 'vegetacion', titulo: tituloLabor(labor, z), descripcion: '', lugar: CATEGORIA[z.categoria], zona: z.nombre, categoria: LABOR[labor].nombre, previsto: dia ?? s.hoy, hora: '', tecnicos, labor, zonaId: z.id })) ? id : null;
+  return (await opera('crear', id, { modulo: 'vegetacion', titulo: tituloLabor(labor, z), descripcion: '', lugar: CATEGORIA[z.categoria], zona: z.nombre, categoria: LABOR[labor].nombre, previsto: dia ?? s.hoy, hora: '', tecnicos, labor, zonaId: z.id }, undefined, ap)) ? id : null;
 }
 /** Con algo hecho ya no se quita de un día sin abrirlo. */
 export const conHecho = (t: Vista) => !t.abierto || !!t.pasada || Object.keys(t.fotos).length > 0;

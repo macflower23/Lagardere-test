@@ -94,6 +94,8 @@ export function llevaTabla(t: Pick<Trabajo, 'bloques' | 'respuestas'>): { n: num
 }
 /** Mover un trabajo de varios días mueve también su último día: si no, encoge o da error. */
 export const cambiosDeDia = (t: Pick<Trabajo, 'previsto' | 'hasta'>, dia: Dia): { previsto: Dia; hasta?: Dia } => (t.hasta ? { previsto: dia, hasta: sumaDias(dia, diasEntre(t.previsto, t.hasta)) } : { previsto: dia });
+/** Un parte oficial es de su fecha: el RGS03, de su mes, y el de limpieza, de su día. Informes los busca por ahí, así que no se mueven. El RGS02 sí: vale el día en que se mide. */
+export const fijoDe = (t: Pick<Trabajo, 'bloques'>): 'mes' | 'dia' | '' => (t.bloques.some((b) => b.modelo === 'rgs03') ? 'mes' : t.bloques.some((b) => b.modelo === 'limpieza') ? 'dia' : '');
 /** Si la casilla lo da por hecho de un toque o abre la ficha donde falta algo. Un desbroce se pinta siempre y un parte sin fotos no es un parte. */
 export const queHace = (t: Trabajo): 'marca' | 'abre' => (t.labor === 'desbroce' || (t.tipo === TIPO_PARTE && !fotosDe(t).length) || falta(t) ? 'abre' : 'marca');
 /** Lo mismo que quedó sin hacer varios días va junto: diez filas iguales no dicen más que una. */

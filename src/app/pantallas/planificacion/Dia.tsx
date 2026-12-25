@@ -3,12 +3,12 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { diaSemana, enCorto, mesDe, sumaDias, type Dia } from '../../../comun/fechas.ts';
 import { fotosDe } from '../../../comun/operaciones.ts';
 import type { Modulo } from '../../../comun/permisos.ts';
-import { agrupa, breve, corto, deNadie, desdeCuando, diaCerrado, OTROS, porQueSale, quedoMal, quienDe, repartoDe, SECCION, type Grupo, type Hoja as HojaD, type Reparto, type Seccion } from '../../../comun/plan.ts';
+import { agrupa, breve, corto, deNadie, desdeCuando, diaCerrado, fijoDe, OTROS, porQueSale, quedoMal, quienDe, repartoDe, SECCION, type Grupo, type Hoja as HojaD, type Reparto, type Seccion } from '../../../comun/plan.ts';
 import { DIAS } from '../../../comun/series.ts';
 import { cifraZ } from '../../../comun/vegetacion.ts';
 import { Ic, Tile, type Icono } from '../../iconos.tsx';
 import { di, ficha, opera, puedo, sinLeer, trabajos, useEstado, type Vista } from '../../nucleo.ts';
-import { Apt, Ava, desdeEl, Fa, Hoja, NoCoincide, QUIETO, situacion, useMudanza, VerMas } from '../../piezas.tsx';
+import { Apt, Ava, desdeEl, Fa, Hoja, NoCoincide, QUIETO, situacion, Trozos, useMudanza, VerMas } from '../../piezas.tsx';
 import { abre } from '../../ruta.ts';
 import { usePrevistos } from '../../vivo.ts';
 import { VerDocumento } from '../ficha/Documento.tsx';
@@ -46,7 +46,7 @@ export const HojaGrupo = ({ g, cierra }: { g: Grupo<Vista>; cierra: () => void }
 /** Los trabajos que cuentan ese día. Lo de hoy ya está en el móvil; lo demás se pide. */
 export function useDia(d: Dia): { l: Vista[] | null; mal: boolean } {
   const s = useEstado(), hoy = d === s.hoy, v = usePrevistos(ficha(s)?.modulos ?? [], hoy ? null : d, d, true), T = trabajos(s);
-  return useMemo(() => (hoy ? { l: s.carga === 'cargando' ? null : T, mal: sinLeer(s) } : { l: v.d && [...new Map([...T, ...v.d].map((t) => [t.id, t])).values()], mal: v.mal }), [hoy, T, v.d, v.mal, s.carga]);
+  return useMemo(() => (hoy ? { l: s.carga === 'cargando' ? null : T, mal: sinLeer(s) } : { l: v.d && !v.parte && [...new Map([...T, ...v.d].map((t) => [t.id, t])).values()] || null, mal: v.mal || v.parte }), [hoy, T, v.d, v.mal, v.parte, s.carga]);
 }
 
 /* ---------- La hoja ---------- */
@@ -57,20 +57,20 @@ const VISTOS = 4;
 /** Lo hecho de lo que hay. Acabado lo dice con el visto, no solo con el color. */
 const Cuenta = ({ l }: { l: Vista[] }) => { const h = l.filter((t) => !t.abierto).length; return l.length > 0 && <b className={h === l.length ? 't-verde' : ''}>{h === l.length && <Ic n="ok" />}{h} de {l.length}</b>; };
 /** «2 de 7 · sigue 1»: lo suyo del día y lo de varios días que tiene entre manos. */
-const llevaR = (r: Reparto, que = '') => [r.total > 0 && `${r.hechos} de ${r.total}${que}`, r.sigue > 0 && `${r.total ? 's' : 'S'}igue\u00a0${r.sigue}`].filter(Boolean).join(' · ');
+const llevaR = (r: Reparto, que = '') => [r.total > 0 && `${r.hechos} de ${r.total}${que}`, r.sigue > 0 && `${r.total ? 's' : 'S'}igue ${r.sigue}`].filter(Boolean);
 const nadie = (l: Vista[]) => l.filter(deNadie);
 /** Baja a un grupo de la hoja y deja el foco en su primera fila. */
 const baja = (id: string) => { const x = document.getElementById(id); x?.scrollIntoView({ behavior: QUIETO.matches ? 'auto' : 'smooth', block: 'start' }); x?.querySelector<HTMLElement>('.tra button:not(.hecho)')?.focus({ preventScroll: true }); };
 export interface PropsDia {
   dia: Dia; /** Todo lo que se sabe de ese día */ l: Vista[]; /** Los apartados de ese día, ya calculados */ h: HojaD<Vista>;
-  /** El control del mes: se ve cualquier día, también ya cerrado */ mensual: Vista[]; /** Aún no se sabe si este mes lo tiene: no se puede ofrecer otro */ busca: 'va' | 'mal' | '';
+  /** El control del mes: se ve cualquier día, también ya cerrado */ mensual: Vista[]; /** Aún no se sabe si este mes lo tiene: no se puede ofrecer otro */ busca: 'va' | 'mal' | ''; /** Solo lo guardado, y de ese día puede faltar algo: no se dan cifras */ parte: boolean;
   /** Con qué se queda la vista */ pasa: ((t: Vista) => boolean) | null; quitaFiltros: () => void;
   mando: Mando; reabre: (t: Vista) => void; elige?: Elige | undefined; empieza: (l: Vista[]) => void;
   /** Persona con la que se queda la vista */ quien: string; ponQuien: (k: string) => void; /** Abiertas que no salen por no tener día */ sueltas: { n: number; ve: () => void };
 }
-export function HojaDia({ dia, l, h, mensual, busca, pasa, quitaFiltros, mando, reabre, elige, empieza, quien, ponQuien, sueltas }: PropsDia) {
+export function HojaDia({ dia, l, h, mensual, busca, parte: medio, pasa, quitaFiltros, mando, reabre, elige, empieza, quien, ponQuien, sueltas }: PropsDia) {
   const s = useEstado(), mods = ficha(s)?.modulos ?? [], plan = puedo('planificar', s), vigo = mods.includes('incidencias'), [crea, ponCrea] = useState<Seccion | null>(null), [pone, ponPone] = useState<'area' | 'vallado' | null>(null), [k1, ponG] = useState<string | null>(null), [largos, ponLargos] = useState<string[]>([]), [doc, ponDoc] = useState<{ nombre: string; b: Uint8Array } | null>(null), [va, ponVa] = useState('');
-  const p = { dia, mando, reabre, elige }, si = (t: Vista) => !pasa || pasa(t), G = agrupa(h.tarde.filter(si)), g = G.find((x) => x.k === k1), solos = G.filter((x) => x.l.length === 1).flatMap((x) => x.l), C = h.secciones.flatMap((x) => x.suyo), R = repartoDe(C, h.duran);
+  const p = { dia, mando, reabre, elige }, si = (t: Vista) => !pasa || pasa(t), G = agrupa(h.tarde.filter(si)), g = G.find((x) => x.k === k1), solos = G.filter((x) => x.l.length === 1).flatMap((x) => x.l).filter((t) => !fijoDe(t)), C = h.secciones.flatMap((x) => x.suyo), R = repartoDe(C, h.duran);
   // Un doble toque no lo hace dos veces.
   const una = async (que: string, f: () => Promise<void>) => { if (va) return; ponVa(que); try { await f(); } catch (e) { di((e as Error).message, 'alerta'); } finally { ponVa(''); } };
   const control = () => una('mensual', async () => { const x = await creaControl(mesDe(dia)); if (x === 'sin') ponCrea('mensual'); else if (x) di(`${x.nombre}: creado`, 'ok', { nombre: 'Deshacer', id: x.id, haz: () => void opera('baja', x.id, { motivo: 'Quitado de la planificación' }) }); });
@@ -93,7 +93,7 @@ export function HojaDia({ dia, l, h, mensual, busca, pasa, quitaFiltros, mando, 
       {nada && <NoCoincide uno="Ninguno" quita={quitaFiltros} />}
       {S.map(({ k, suyo, otros, cuenta, L }) => {
         const nom = SECCION[k];
-        if (!suyo.length && !otros.length) return !pasa && <section className="renglon" key={k} aria-label={nom}><Tile n={ICONO_S[k]} /><div><h2>{nom}</h2><p>{k !== 'mensual' || !busca ? NADA[k] : busca === 'va' ? 'Buscando el de este mes' : 'No se ha podido comprobar'}</p></div>{elige ? hueco : botS(k, [], nom)}</section>;
+        if (!suyo.length && !otros.length) return !pasa && <section className="renglon" key={k} aria-label={nom}><Tile n={ICONO_S[k]} /><div><h2>{nom}</h2><p>{medio && k !== 'mensual' ? 'Sin datos guardados' : k !== 'mensual' || !busca ? NADA[k] : busca === 'va' ? 'Buscando el de este mes' : 'No se ha podido comprobar'}</p></div>{elige ? hueco : botS(k, [], nom)}</section>;
         return <Apt key={k} i={ICONO_S[k]} t={nom} c="suelto" n={<Cuenta l={cuenta} />} b={botS(k, L.filter(si), nom)}>
           {suyo.length > 0 && fila(k, suyo)}
           {k === 'parte' && suyo.map((t) => { const F = fotosDe(t); return F.length > 0 && <div className="minis" key={t.id}>{puedo('trabajar', s) && !elige && <Mete haz={() => mando.foto(t)} aria={`Añadir foto a ${t.titulo}`} />}{F.map(([id, f], i) => <Foto key={id} t={t.id} f={f} n={i + 1} abre={() => abre(t.id, 'ejecucion')} />)}</div>; })}
@@ -104,7 +104,7 @@ export function HojaDia({ dia, l, h, mensual, busca, pasa, quitaFiltros, mando, 
         <Filas ids={G.map((x) => x.k)}>{G.map((x) => (x.l.length > 1 ? <Varios key={x.k} g={x} abreG={() => ponG(x.k)} {...p} /> : <Tra key={x.k} t={x.l[0]!} entero {...p} />))}</Filas></Apt></div>}
       {sueltas.n > 0 && !elige && <button type="button" className="b2 mas-l ancha" onClick={sueltas.ve}>{sueltas.n === 1 ? 'Otra abierta sin día puesto' : `Otras ${sueltas.n} abiertas sin día puesto`}</button>}
       {!vigo && mods.length > 1 && !elige && <button type="button" className="b2 mas-l ancha" aria-busy={va === 'pdf' || undefined} onClick={() => void una('pdf', async () => ponDoc(await resumenDelDia(dia, mods)))}><Ic n="doc" />{va === 'pdf' ? 'Preparando' : 'Resumen del día'}</button>}</div>
-      <aside className="lateral"><section className="caja falta" aria-label="Cómo va el día"><div className="fn"><b>{!h.total ? (dura ? cuantosSiguen(dura) : 'Nada previsto') : h.faltan ? `${h.faltan === 1 ? 'Falta' : 'Faltan'} ${h.faltan} de ${h.total}` : quedan ? 'Lo del día, hecho' : 'Todo hecho'}</b><span>{h.total ? `${h.hechos} ${h.hechos === 1 ? 'hecho' : 'hechos'}${hoy ? ' hoy' : ''}` : dura ? 'De varios días. Nada más' : quedan ? 'Queda lo de otros días' : hoy ? 'Día libre' : 'Este día está libre'}</span><u><i style={{ width: `${h.total ? (h.hechos / h.total) * 100 : 0}%` }} /></u></div>
+      <aside className="lateral"><section className="caja falta" aria-label="Cómo va el día"><div className="fn"><b>{medio ? 'Sin conexión' : !h.total ? (dura ? cuantosSiguen(dura) : 'Nada previsto') : h.faltan ? `${h.faltan === 1 ? 'Falta' : 'Faltan'} ${h.faltan} de ${h.total}` : quedan ? 'Lo del día, hecho' : 'Todo hecho'}</b><span>{medio ? 'De este día puede faltar algo' : h.total ? `${h.hechos} ${h.hechos === 1 ? 'hecho' : 'hechos'}${hoy ? ' hoy' : ''}` : dura ? 'De varios días. Nada más' : quedan ? 'Queda lo de otros días' : hoy ? 'Día libre' : 'Este día está libre'}</span>{!medio && <u><i style={{ width: `${h.total ? (h.hechos / h.total) * 100 : 0}%` }} /></u>}</div>
         {plan && n > 0 && !elige && <button type="button" className="b1 t7" onClick={() => reparte(h.sinTecnico)}><Ic n="personas" />Repartir {n} sin técnico</button>}
         {(n > 0 || quedan) && <div className="filas ojos">{n > 0 && (plan ? <button type="button" className="ojo p-ambar m7" aria-label={`Repartir ${n} sin técnico`} onClick={() => reparte(h.sinTecnico)}><Ic n="persona" /><span>{n} sin técnico</span></button> : <p className="ojo p-ambar"><Ic n="persona" /><span>{n} sin técnico</span></p>)}
           {tarde > 0 && <button type="button" className="ojo p-rojo" onClick={() => baja('sin-hacer')}><Ic n="hora" /><span>{tarde} sin hacer</span></button>}
@@ -112,7 +112,7 @@ export function HojaDia({ dia, l, h, mensual, busca, pasa, quitaFiltros, mando, 
           {enDura && <button type="button" className="ojo p-azul ancho" onClick={() => baja(`g-${enDura}-dura`)}><Ic n="plan" /><span>{cuantosSiguen(dura)} otros días</span></button>}
           {plan && !n && resto.length > 0 && !elige && <button type="button" className="b2 ancho" onClick={() => reparte(resto)}><Ic n="personas" />Repartir {resto.length} {vigo ? 'en curso' : 'de antes'}</button>}</div>}
         {plan && vigo && !elige && [...h.secciones.flatMap((x) => x.l), ...h.tarde].some((t) => t.abierto) && <button type="button" className="b2 t7" data-elegir onClick={() => empieza([])}><Ic n="elige" />Seleccionar</button>}</section>
-        {R.length > 0 && <section className="caja gente" aria-label="Quién lleva qué"><h2>Quién lleva qué</h2><div>{R.map((r) => { const k = r.uid || '-'; return <button type="button" key={k} aria-pressed={quien === k} aria-label={`${r.nombre}, ${llevaR(r, ' hechos')}. ${quien === k ? 'Ver todo' : 'Ver solo lo suyo'}`} onClick={() => ponQuien(quien === k ? '' : k)}><Ava n={r.uid ? r.nombre : '?'} c={r.uid ? 'p' : 'p sin'} /><span><b className="dosl">{breve(r.nombre)}</b><em>{llevaR(r)}</em></span></button>; })}</div></section>}</aside>
+        {R.length > 0 && <section className="caja gente" aria-label="Quién lleva qué"><h2>Quién lleva qué</h2><div>{R.map((r) => { const k = r.uid || '-'; return <button type="button" key={k} aria-pressed={quien === k} aria-label={`${r.nombre}, ${llevaR(r, ' hechos').join(' · ')}. ${quien === k ? 'Ver todo' : 'Ver solo lo suyo'}`} onClick={() => ponQuien(quien === k ? '' : k)}><Ava n={r.uid ? r.nombre : '?'} c={r.uid ? 'p' : 'p sin'} /><span><b className="dosl">{breve(r.nombre)}</b><Trozos l={llevaR(r)} /></span></button>; })}</div></section>}</aside>
       {crea && <FormTrabajo dia={dia} {...MAS[crea][1]} cierra={() => ponCrea(null)} />}
       {pone && <PonZonas clase={pone} dia={dia} l={l} cierra={() => ponPone(null)} />}
       {g && <HojaGrupo g={g} cierra={() => ponG(null)} />}

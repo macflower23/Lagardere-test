@@ -149,6 +149,105 @@ const R = {
     await p.screenshot({ path: __dirname + '/capturas/cho_p.png' });
     await r.screenshot({ path: __dirname + '/capturas/cho_r.png' });
   },
+  /** Planificar un día desde el plano: el plano entero a la vista, lo que tiene cada día y cada uno, y zonas y tramos por su nombre */
+  async reparte(b) {
+    const [p] = await of(b),
+      T = (await L.lista('aeropuertos/IBZ/trabajos')).filter((t) => !t.fields.baja?.mapValue),
+      dia = (n) => new Intl.DateTimeFormat('sv', { timeZone: 'Europe/Madrid' }).format(Date.now() + n * 864e5),
+      /** El día en que cuenta: hecho, el suyo; sin hacer, el último que tiene */
+      cuenta = (t) => (val(t, 'abierto') ? (val(t, 'sinFecha') ? '' : val(t, 'hasta') || val(t, 'previsto')) : (t.fields.completado?.mapValue?.fields?.dia?.stringValue ?? val(t, 'cerrado') ?? val(t, 'previsto'))),
+      en = (d) => T.filter((t) => cuenta(t) === d),
+      M = p.locator('.plano .mapa'),
+      /** Cuánto se sale el dibujo por los lados, con el margen de los trazos */
+      sale = () => M.evaluate((m) => { const r = m.getBoundingClientRect(), l = [...m.querySelectorAll('.formas path')].map((x) => x.getBoundingClientRect()).filter((x) => x.width); return Math.max(r.left - Math.min(...l.map((x) => x.left)), Math.max(...l.map((x) => x.right)) - r.right); });
+    await L.va(p, 'mapa');
+    await M.locator('.rotulo').first().waitFor();
+    for (const [ancho, alto] of [[1440, 900], [820, 1180]]) {
+      await p.setViewportSize({ width: ancho, height: alto });
+      await L.quieta(p);
+      await p.getByRole('button', { name: /^Planificar/ }).first().click();
+      await p.locator('.toca').waitFor();
+      ok(await hasta(async () => (await sale()) < 24, 4000), `a ${ancho}, al salir la lista el plano se vuelve a encuadrar entero (${Math.round(await sale())})`);
+      await p.getByRole('button', { name: 'Terminar' }).click();
+      ok(await hasta(async () => (await sale()) < 24, 4000), 'y al irse, también');
+    }
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.getByRole('button', { name: /^Planificar/ }).first().click();
+    const E = p.locator('.elegidos'),
+      Q = p.locator('.toca .opt[aria-checked=false]'),
+      acerca = M.getByRole('button', { name: 'Acercar' });
+    for (let i = 0; i < 4; i++) await acerca.click();
+    const tramo = Q.filter({ hasText: /T-\d+/ }).first(),
+      cual = /T-\d+/.exec(await tramo.innerText())[0];
+    await tramo.click();
+    ok(await si(M.locator('.rotulo.puesta', { hasText: cual }), 4000), `al marcar ${cual} en la lista, el plano va a ella`);
+    await E.locator('button.b2').first().click();
+    const D = p.locator('.dias-z .opt');
+    ok(await hasta(async () => /trabajo|Libre|sigue/.test(await D.nth(1).innerText())), 'cada día dice lo que tiene');
+    const dicen = await D.locator('em').allInnerTexts(),
+      son = Array.from({ length: 7 }, (_, i) => en(dia(i)).length);
+    ok(son.every((n, i) => (n ? new RegExp(`^${n} trabajos?$`).test(dicen[i]) : !/trabajo/.test(dicen[i]))), `y es lo que hay en el servidor: ${dicen.slice(0, 7).join(', ')}`);
+    // Un día en que alguien lleva algo que no es de vegetación también está ocupado
+    const k = Array.from({ length: 6 }, (_, i) => i + 1).find((i) => en(dia(i)).some((t) => t.fields.tecnicos?.mapValue.fields?.neus));
+    await D.nth(k).click();
+    await ficha(p).locator('footer .b1').click();
+    await L.sinEl(p.locator('section.ficha'));
+    await E.locator('button.b2').nth(1).click();
+    const n = en(dia(k)).filter((t) => t.fields.tecnicos?.mapValue.fields?.neus).length,
+      neus = ficha(p).getByRole('radio', { name: /Neus/ });
+    ok(await hasta(async () => new RegExp(`\\b${n} trabajos? ese día`).test(await neus.innerText())), `y cada técnico, lo suyo: ${(await neus.innerText()).replace(/\n/g, ' ')}`);
+    await neus.click();
+    await ficha(p).locator('footer .b1').click();
+    await L.sinEl(p.locator('section.ficha'));
+    await E.getByRole('button', { name: 'Asignar' }).click();
+    const av = p.locator('.toast', { hasText: 'Neus' });
+    ok((await si(av)) && /(^| y )1 tramo para/.test((await av.innerText()).trim()), 'el aviso llama tramo a un tramo: ' + (await av.innerText()).replace(/\n/g, ' '));
+    await av.getByRole('button', { name: 'Deshacer' }).click();
+  },
+  /** Pasar el dedo por lo hecho hace poco lo dice sin tapar ninguna herramienta */
+  async freno(b) {
+    const [p] = await te(b, 'Neus');
+    await p.setViewportSize({ width: 360, height: 740 });
+    await zona(p, 'Z-10');
+    await apunta(p);
+    await marcaParte(p);
+    const F = p.locator('.plena .freno'),
+      m = await p.locator('.plena .mapa').boundingBox();
+    for (let y = m.y + 60; y < m.y + m.height - 60 && !(await F.count()); y += 16) {
+      await p.mouse.move(m.x + 30, y);
+      await p.mouse.down();
+      await p.mouse.move(m.x + m.width - 80, y, { steps: 10 });
+      await p.mouse.up();
+    }
+    ok(/Eso se hizo ayer/.test(await F.innerText()) && !(await p.locator('.toast').count()), 'lo hecho ayer lo dice sobre el plano');
+    ok(
+      await p.locator('.plena > footer').evaluate((f) => [...f.querySelectorAll('button')].every((x) => { const r = x.getBoundingClientRect(); return x.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })),
+      'y no tapa ninguna herramienta',
+    );
+    await p.waitForTimeout(6500);
+    ok(await F.count(), 'ni se va antes de poder leerlo');
+    const antes = await cm(p);
+    await F.getByRole('button', { name: 'Pintarlo igual' }).click();
+    for (let y = m.y + m.height / 2 - 100; y < m.y + m.height / 2 + 40 && (await cm(p)) <= antes; y += 20) {
+      await p.mouse.move(m.x + 30, y);
+      await p.mouse.down();
+      await p.mouse.move(m.x + m.width - 80, y, { steps: 10 });
+      await p.mouse.up();
+    }
+    ok(!(await F.count()) && (await cm(p)) > antes, 'y «Pintarlo igual» deja pintarlo');
+    // El día en que se hizo no se envía hasta completar: al salir y volver sigue puesto
+    await p.locator('.plena').getByRole('button', { name: 'Guardar' }).click();
+    await L.sinEl(p.locator('.plena'));
+    const dia = ficha(p).getByLabel('Día en que se hizo'),
+      ayer = new Intl.DateTimeFormat('sv', { timeZone: 'Europe/Madrid' }).format(Date.now() - 864e5),
+      suyo = new URL(p.url()).hash;
+    await dia.fill(ayer);
+    await p.goBack();
+    await cerrada(p);
+    await p.evaluate((h) => (location.hash = h), suyo);
+    await dia.waitFor();
+    ok((await dia.inputValue()) === ayer, 'y el día puesto no se pierde al salir');
+  },
   async parte(b) {
     const [p] = await te(b, 'Neus'),
       id = 's-tv-limpieza-0_' + HOY,
@@ -291,6 +390,19 @@ const R = {
     await L.va(m, 'plano');
     await m.locator('.plano .mapa').waitFor();
     ok(!(await m.getByRole('button', { name: /Planificar|Reglas/ }).count()), 'ni planifica desde el plano');
+    // Deja una zona para un día, sin poder dársela a nadie: el servidor no se lo admitiría
+    await zona(m, 'Z-15');
+    await ficha(m).getByRole('button', { name: 'Planificar' }).click();
+    await capa(m).waitFor();
+    ok(!(await capa(m).getByText('Técnico', { exact: true }).count()), 'quien no planifica no ve el campo del técnico');
+    // Sin sitio en el móvil no se guarda, y se dice en la propia ventana
+    await m.evaluate(() => { const P = IDBObjectStore.prototype; window.mete = P.add; P.add = () => { throw new Error('lleno'); }; });
+    await capa(m).getByRole('button', { name: 'Planificar' }).click();
+    ok((await si(capa(m).getByRole('alert').getByText(/No se ha podido guardar/), 5000)) && !(await m.locator('.toast').count()), 'si no se puede guardar, lo dice la ventana y no un aviso detrás de ella');
+    await m.evaluate(() => { IDBObjectStore.prototype.add = window.mete; });
+    await capa(m).getByRole('button', { name: 'Planificar' }).click();
+    const zid = val((await L.lista('aeropuertos/IBZ/zonas')).find((z) => val(z, 'codigo') === 'Z-15'), 'id');
+    ok((await L.sinEl(m.locator('dialog[open]'))) && (await hasta(async () => (await L.lista('aeropuertos/IBZ/trabajos')).some((t) => val(t, 'zonaId') === zid && val(t, 'previsto') === HOY))), 'y la zona queda puesta');
   },
 };
 (async () => {

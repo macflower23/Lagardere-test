@@ -7,7 +7,9 @@ import { claveR, type Bloque, type Fila, type Modelo } from './fichas.ts';
 import { aMetros, centro, pares, sitioNombre, type Puntos } from './geo.ts';
 import { fotosDe, minutos } from './operaciones.ts';
 import { DATO, semanasDe, semanaIso, TEXTO, type CfgPartes, type Informe } from './partes.ts';
-import { GRIS, GRISF, NEGRO, Pliego, VERDE, type Color } from './pdf.ts';
+import type { Modulo } from './permisos.ts';
+import { agrupa, corto, desdeCuando, hojaDe, llevaTabla, OTROS, porQueSale, repartoDe, SECCION, SECCIONES, seccionDe, type Seccion } from './plan.ts';
+import { GRIS, GRISF, NEGRO, Pliego, RAYA, VERDE, type Color } from './pdf.ts';
 import { ANTERIOR, type Trabajo } from './tipos.ts';
 import { AVISOS, CABLEADO, cifraZ, type Zona } from './vegetacion.ts';
 
@@ -22,17 +24,18 @@ export const frases = (l: readonly (string | false | undefined)[]) => l.map((x) 
 const nada = (que: string): never => { throw new Error(que); };
 
 /* ---------- Piezas ---------- */
-/** Contornos de las zonas a escala, girados con la pista. Las trabajadas van rellenas. */
-export function esquema(p: Pliego, Z: Zona[], marcadas: ReadonlySet<string>, caja: { x: number; y: number; w: number; h: number }, giro: number) {
+const NARANJA: Color = [0.88, 0.42, 0];
+/** Contornos de las zonas a escala, girados con la pista. Las trabajadas van rellenas; las `puestas`, solo con el borde marcado. */
+export function esquema(p: Pliego, Z: Zona[], marcadas: ReadonlySet<string>, caja: { x: number; y: number; w: number; h: number }, giro: number, puestas: ReadonlySet<string> = new Set()) {
   const L = Z.filter((z) => z.clase !== 'senal' && !z.baja);
   if (!L.length) return;
   const o = centro(L.flatMap((z) => z.puntos)), a = (-giro * Math.PI) / 180, gira = (q: Puntos) => pares(q).map((s): [number, number] => { const [x, y] = aMetros(s, o); return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]; });
   const G = L.map((z) => ({ z, l: gira(z.puntos) })), xs = G.flatMap((g) => g.l.map((q) => q[0])), ys = G.flatMap((g) => g.l.map((q) => q[1])), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   const k = Math.min(caja.w / Math.max(1, x1 - x0), caja.h / Math.max(1, y1 - y0)), pon = ([x, y]: [number, number]): [number, number] => [caja.x + caja.w / 2 + (x - (x0 + x1) / 2) * k, caja.y + caja.h / 2 + (y - (y0 + y1) / 2) * k];
-  for (const { z, l } of G) { const m = marcadas.has(z.id), v = z.clase === 'vallado'; p.trazo(l.map(pon), { c: m ? VERDE : [0.45, 0.5, 0.5], w: m ? 1.6 : 0.6, cierra: !v, ...(m && !v && { relleno: [0.45, 0.78, 0.3] as Color, op: 0.75 }), ...(v && !m && { raya: [3, 2] }) }); }
-  const puestos: [number, number, number][] = [];
-  for (const { z } of [...G].sort((q, r) => Number(marcadas.has(r.z.id)) - Number(marcadas.has(q.z.id)) || r.z.medida - q.z.medida)) {
-    const m = marcadas.has(z.id), s = sitioNombre(z.puntos, z.clase === 'vallado'), [x, y] = pon(gira([s.lat, s.lng])[0]!), t = m ? 6.5 : 5, w = p.mide(z.codigo, t, m) / 2 + 1.5;
+  for (const { z, l } of G) { const m = marcadas.has(z.id), q = puestas.has(z.id), v = z.clase === 'vallado'; p.trazo(l.map(pon), { c: m ? VERDE : q ? NARANJA : [0.45, 0.5, 0.5], w: m ? 1.6 : q ? 2 : 0.6, cierra: !v, ...(m && !v && { relleno: [0.45, 0.78, 0.3] as Color, op: 0.75 }), ...(v && !m && !q && { raya: [3, 2] }) }); }
+  const puestos: [number, number, number][] = [], destaca = (z: Zona) => marcadas.has(z.id) || puestas.has(z.id);
+  for (const { z } of [...G].sort((q, r) => Number(destaca(r.z)) - Number(destaca(q.z)) || r.z.medida - q.z.medida)) {
+    const m = destaca(z), s = sitioNombre(z.puntos, z.clase === 'vallado'), [x, y] = pon(gira([s.lat, s.lng])[0]!), t = m ? 6.5 : 5, w = p.mide(z.codigo, t, m) / 2 + 1.5;
     if (!m && puestos.some(([a, b, c]) => Math.abs(a - x) < c + w && Math.abs(b - y) < 7)) continue;
     puestos.push([x, y, w]);
     if (m) p.caja(x - w, y - 4, w * 2, 8, [1, 1, 1]);
@@ -194,25 +197,59 @@ async function soloFotos(p: Pliego, l: Trabajo[], fotos: FotosDe, tope: number) 
 
 /* ---------- Resumen del día ---------- */
 const suma = (l: Trabajo[], k: 'm2' | 'total' = 'm2') => l.reduce((a, t) => a + (t.pasada?.[k] ?? 0), 0);
-/** `T`: los trabajos del mes hasta ese día. */
-export async function pdfDiario(T: Trabajo[], Z: Zona[], dia: Dia, fotos: FotosDe, m: MarcaP): Promise<Uint8Array> {
-  const del = T.filter((t) => !t.baja && (t.completado ? t.completado.dia === dia : t.previsto <= dia && (t.hasta || t.previsto) >= dia)), H = del.filter(hecho), F = (l: Trabajo['labor'][]) => del.filter((t) => t.labor && l.includes(t.labor));
-  const p = await Pliego.crea({ logo: m.logo, titulo: 'Resumen de planificación diaria', sub: `Aeropuerto de ${m.aeropuerto} · ${enLargo(dia)} de ${dia.slice(0, 4)}`, en: m.en }), est = (t: Trabajo) => (hecho(t) ? `Hecho por ${t.completado!.nombre}` : t.estado === 'noaplica' ? `No aplica: ${t.motivo}` : 'Pendiente'), lista = (l: Trabajo[]) => p.tabla([{ t: 'Nº', w: 54 }, { t: 'Trabajo', w: 210 }, { t: 'Lugar', w: 120 }, { t: 'Situación', w: 140 }], l.map((t) => [t.numero ?? '', t.titulo, t.lugar, est(t)]));
-  const extra = F(['extra']), av = F(['aviso', 'peligro']), ofi = del.filter((t) => t.tipo), des = H.filter((t) => t.labor === 'desbroce'), cor = H.filter((t) => t.labor === 'corte'), pun = F(['actuacion']), otras = del.filter((t) => !t.labor && !t.tipo);
-  if (!del.length) p.parrafo('No hay nada previsto ni hecho ese día.', { c: GRIS });
-  if (extra.length) { p.titulo('Actuación extraordinaria'); for (const t of extra) p.parrafo(frases([t.titulo, t.descripcion, est(t)])); }
-  if (av.length) { p.titulo('Avisos y peligros', String(av.length)); lista(av); }
-  if (ofi.length) { p.titulo('Partes y comprobaciones', `${ofi.filter(hecho).length} de ${ofi.length}`); lista(ofi); }
-  if (des.length) {
-    p.titulo('Desbroce', `${numero(suma(des))} m²`);
-    const antes = (z: string) => suma(T.filter((t) => hecho(t) && t.zonaId === z && t.labor === 'desbroce' && t.completado!.dia <= dia));
-    p.tabla([{ t: 'Zona', w: 210 }, { t: 'Hoy, m²', w: 80, der: true }, { t: 'De la zona', w: 70, der: true }, { t: 'En el mes, m²', w: 90, der: true }, { t: 'Técnico', w: 110 }], des.map((t) => [t.zona, numero(t.pasada!.m2), `${t.pasada!.total ? Math.round((t.pasada!.m2 / t.pasada!.total) * 100) : 0} %`, numero(antes(t.zonaId!)), t.completado!.nombre]));
+const corta = (d: Dia) => enCorto(d).slice(0, 5);
+/** El técnico, con su nombre entero: quien lo hizo y, si está sin hacer, quien lo tiene. */
+const quien = (t: Trabajo) => t.completado?.nombre ?? (Object.values(t.tecnicos).join(', ') || (t.abierto ? 'Sin técnico' : ''));
+/** Cómo está un trabajo mirado desde la hoja de un día. */
+export function comoVa(t: Trabajo, dia: Dia, hoy: Dia): string {
+  const c = t.completado, x = llevaTabla(t), fin = t.hasta || t.previsto, viejo = fin < dia || fin < hoy;
+  if (c) return c.dia !== dia ? `Hecho el ${corta(c.dia)}` : `Hecho${diaDe(c.movil ?? c.en) === c.dia ? conHora(c.movil ?? c.en, ', ') : ''}`;
+  if (t.estado === 'noaplica') return t.motivo ? `No aplica: ${t.motivo}` : 'No aplica';
+  if (!t.sinFecha && viejo && seccionDe(t) !== 'avisos') return fin === dia ? 'Quedó sin hacer' : `Sin hacer, era el ${corta(fin)}`;
+  const e = t.estado === 'material' ? 'Sin material' : t.estado === 'curso' ? 'En curso' : 'Pendiente', desde = !t.sinFecha && viejo && fin !== dia, dura = !t.sinFecha && fin > dia;
+  return `${x?.n ? `${x.n} de ${x.de} ${x.que}` : e}${desde ? `, desde el ${corta(t.previsto)}` : dura ? `, hasta el ${corta(fin)}` : ''}`;
+}
+/** Lo que se da a la gente la víspera y lo que se guarda después: la misma hoja que se ve en Planificación, con sus apartados y su orden.
+ *  `T`: lo del mes y todo lo abierto. */
+export async function pdfDiario(T0: Trabajo[], Z: Zona[], dia: Dia, hoy: Dia, mods: readonly Modulo[], fotos: FotosDe, m: MarcaP): Promise<Uint8Array> {
+  const T = T0.filter((t) => !t.baja), h = hojaDe(T, dia, hoy, mods), en = new Set([...h.secciones.flatMap((x) => x.l), ...h.tarde].map((t) => t.id)), mes = dia.slice(0, 7);
+  // Lo que estaba puesto ese día y se apartó otro (no aplicaba) o se quedó sin fecha tampoco se calla.
+  const resto = T.filter((t) => !en.has(t.id) && !t.completado && seccionDe(t) !== 'mensual' && t.previsto <= dia && (t.hasta || t.previsto) >= dia), C = h.secciones.flatMap((x) => x.suyo);
+  const p = await Pliego.crea({ logo: m.logo, titulo: 'Resumen de planificación diaria', sub: `Aeropuerto de ${m.aeropuerto} · ${enLargo(dia)} de ${dia.slice(0, 4)}`, en: m.en });
+  const COLS = [{ t: 'Nº', w: 44 }, { t: 'Trabajo', w: 158 }, { t: 'Lugar', w: 98 }, { t: 'Hora', w: 40 }, { t: 'Técnico', w: 84 }, { t: 'Situación', w: 91 }], COLZ = (u: string, que: string) => [{ t: que, w: 139 }, { t: `Medida, ${u}`, w: 58, der: true }, { t: `Hecho, ${u}`, w: 54, der: true }, { t: 'Parte', w: 40, der: true }, ...(u === 'm²' ? [{ t: 'En el mes', w: 53, der: true }] : []), { t: 'Hora', w: 40 }, { t: 'Técnico', w: 72 }, { t: 'Situación', w: u === 'm²' ? 59 : 112 }];
+  const clase = (t: Trabajo) => (t.labor === 'peligro' ? ['Peligro', t.categoria].filter(Boolean).join(': ') : t.labor === 'aviso' && t.categoria !== t.titulo ? t.categoria : ''), explica = (t: Trabajo) => (['aviso', 'peligro', 'actuacion'].includes(t.labor ?? '') && t.descripcion !== t.titulo ? t.descripcion.trim() : '');
+  const lineas = (...l: (string | undefined)[]) => l.filter(Boolean).join('\n'), antes = (t: Trabajo) => suma(T.filter((x) => hecho(x) && x.zonaId === t.zonaId && x.labor === t.labor && x.completado!.dia.startsWith(mes) && x.completado!.dia <= dia));
+  const fila = (t: Trabajo) => [t.numero ?? '', lineas(t.titulo, clase(t), explica(t)), t.lugar, t.hora, quien(t), comoVa(t, dia, hoy)];
+  const filaZ = (t: Trabajo) => { const z = Z.find((x) => x.id === t.zonaId), q = t.pasada, total = q?.total || z?.medida; const n = corto(t); return [lineas(z && !n.includes(z.codigo) ? `${z.codigo} ${n}` : n, t.lugar), total ? numero(Math.round(total)) : '', q ? numero(q.m2) : '', q && q.total ? `${Math.round((q.m2 / q.total) * 100)} %` : '', ...(t.labor === 'desbroce' ? [numero(antes(t))] : []), t.hora, quien(t), comoVa(t, dia, hoy)]; };
+  const pinta = (k: Seccion, l: Trabajo[], sinCab: boolean) => {
+    if (k === 'extra') for (const t of l) { p.cabe(60); p.parrafo(t.titulo, { t: 12, b: true }); if (t.descripcion.trim() && t.descripcion !== t.titulo) p.parrafo(t.descripcion.trim()); p.parrafo([t.hora, t.lugar, quien(t), comoVa(t, dia, hoy)].filter(Boolean).join(' · '), { c: GRIS }); p.y -= 4; }
+    else if (k === 'desbroce' || k === 'vallado') p.tabla(k === 'desbroce' ? COLZ('m²', 'Zona') : COLZ('m', 'Tramo'), l.map(filaZ), { sinCab });
+    else p.tabla(COLS, l.map(fila), { sinCab });
+  };
+  const n = (k: number, uno: string, mas: string) => `${k} ${k === 1 ? uno : mas}`, R = repartoDe(C, h.duran);
+  p.parrafo(!h.total ? (en.size + resto.length ? 'Nada más que cubrir ese día: solo lo que sigue de otros.' : 'No hay nada previsto ni hecho ese día.') : [n(h.total, 'trabajo', 'trabajos'), n(h.hechos, 'hecho', 'hechos'), n(h.faltan, 'por hacer', 'por hacer'), h.sinTecnico.length && `${h.sinTecnico.length} sin técnico`].filter(Boolean).join(' · '), { t: 11, b: true });
+  if (R.length) p.parrafo(R.map((r) => `${r.nombre}: ${[r.total && n(r.total, 'trabajo', 'trabajos'), r.sigue && `sigue con ${r.sigue}`].filter(Boolean).join(', ')}`).join('   ·   '), { c: GRIS });
+  p.y -= 4;
+  // Con algo apartado en un apartado que ese día no saldría, sale igual.
+  const S = SECCIONES.flatMap((k) => { const x = h.secciones.find((y) => y.k === k), r = resto.filter((t) => seccionDe(t) === k); return x || r.length ? [{ k, suyo: x?.suyo ?? [], otros: x?.otros ?? [], r, hechos: x?.hechos ?? 0 }] : []; });
+  for (const { k, suyo, otros, r, hechos } of S) {
+    // El control del mes se enseña cualquier día, abierto o cerrado, como en la pantalla.
+    const M = k === 'mensual' ? [...suyo, ...otros, ...T.filter((t) => seccionDe(t) === k && t.previsto.startsWith(mes) && !en.has(t.id))] : null, L = M ?? suyo;
+    const G = [...(Object.keys(OTROS) as (keyof typeof OTROS)[]).map((q) => [OTROS[q], M ? [] : otros.filter((t) => porQueSale(t, dia) === q)] as const), ['También puestos ese día', r] as const].filter(([, l]) => l.length), m2 = suma(suyo.filter(hecho));
+    // Lo que no hay se dice en un renglón: así nadie se pregunta si falta.
+    if (!L.length && !G.length) { p.cabe(24); p.caja(p.m, p.y - 22, p.ancho, 22, undefined, RAYA); p.texto(SECCION[k], { x: p.m + 8, y: p.y - 15, t: 11, b: true, c: GRIS }); p.texto('Nada', { x: p.m, w: p.ancho - 8, y: p.y - 15, t: 11, c: GRIS, der: true }); p.y -= 30; continue; }
+    p.titulo(SECCION[k], [suyo.length > 0 && `${hechos} de ${suyo.length}`, m2 > 0 && `${numero(m2)} ${k === 'vallado' ? 'm' : 'm²'}`].filter(Boolean).join(' · '));
+    if (L.length) pinta(k, L, false);
+    G.forEach(([t, l], i) => { p.cabe(80); p.y -= 4; p.parrafo(`${t} · ${l.length}`, { b: true }); pinta(k, l, !!L.length || i > 0); });
   }
-  if (cor.length) { p.titulo('Vallado', `${numero(suma(cor))} m`); p.tabla([{ t: 'Tramo', w: 300 }, { t: 'Metros', w: 80, der: true }, { t: 'Técnico', w: 140 }], cor.map((t) => [t.zona, numero(t.pasada?.m2 ?? 0), t.completado!.nombre])); }
-  if (des.length + cor.length) { p.cabe(170); esquema(p, Z, new Set([...des, ...cor].map((t) => t.zonaId!)), { x: p.m, y: p.y - 150, w: p.ancho, h: 150 }, m.giro); p.y -= 164; }
-  if (pun.length + otras.length) { p.titulo('Actuaciones puntuales', String(pun.length + otras.length)); lista([...pun, ...otras]); }
-  const con = H.filter((t) => fotosDe(t).length);
-  if (con.length) { p.titulo('Fotos'); await soloFotos(p, con, fotos, 4); }
+  if (h.tarde.length) {
+    p.titulo('Quedó sin hacer', String(h.tarde.length));
+    p.tabla(COLS, agrupa(h.tarde).map((g) => (g.l.length === 1 ? fila(g.l[0]!) : ['', g.t, [...new Set(g.l.map((t) => t.lugar).filter(Boolean))].join(', '), '', [...new Set(g.l.map(quien))].join(', '), `${g.l.length} sin hacer, desde el ${corta(desdeCuando(g.l))}`])));
+  }
+  const veg = [...S.filter((x) => x.k === 'desbroce' || x.k === 'vallado').flatMap((x) => [...x.suyo, ...x.otros])], ya = new Set(veg.filter(hecho).map((t) => t.zonaId!)), puestas = new Set(veg.filter((t) => t.abierto && !ya.has(t.zonaId!)).map((t) => t.zonaId!));
+  if (ya.size + puestas.size && Z.length) { p.cabe(210); const alto = Math.min(300, p.y - 26 - 4 - 30 - p.pie); p.titulo('Dónde'); p.y -= 4; esquema(p, Z, ya, { x: p.m, y: p.y - alto, w: p.ancho, h: alto }, m.giro, puestas); p.y -= alto + 6; p.parrafo([ya.size && 'En verde y relleno, lo hecho', puestas.size && 'En naranja, lo que está por hacer'].filter(Boolean).join('. ') + '.', { t: 9, c: GRIS }); p.y -= 6; }
+  const con = S.flatMap((x) => [...x.suyo, ...x.otros]).filter((t) => fotosDe(t).length);
+  if (con.length) { p.cabe(180); p.titulo('Fotos'); p.y -= 4; await soloFotos(p, con, fotos, 4); }
   return p.guarda();
 }
 

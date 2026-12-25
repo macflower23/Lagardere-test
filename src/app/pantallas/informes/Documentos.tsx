@@ -17,7 +17,7 @@ const Caja = ({ t, s, children }: { t: string; s: string; children: ReactNode })
 function DeModulo({ m }: { m: Modulo }) {
   const s = useEstado(), [f, pon] = useRecuerdo<{ desde: Dia; hasta: Dia }>(`doc-${m}`, { desde: primerDia(mesDe(s.hoy)), hasta: s.hoy }), [va, ponVa] = useState(false), mal = f.desde > f.hasta || diasEntre(f.desde, f.hasta) > 370;
   const baja = async () => {
-    ponVa(true);
+    if (va) return; ponVa(true);
     const r = await leeHistorico(s.ap, [m], f.desde, f.hasta).catch(() => null);
     if (!r || r.parte) di('El informe necesita conexión', 'alerta'); else await bajaInforme(m, r.l.filter((t) => m !== 'incidencias' || (t.estado === 'completado' && cerradoEn(t, f.desde, f.hasta))), f.desde, f.hasta);
     ponVa(false);
@@ -25,7 +25,7 @@ function DeModulo({ m }: { m: Modulo }) {
   return (
     <Caja t={QUE[m][0]} s={QUEHAY[m]}><div className="par">{([['desde', 'Desde'], ['hasta', 'Hasta']] as const).map(([k, t]) => <Campo key={k} t={t}>{(id) => <input id={id} type="date" aria-invalid={mal} value={f[k]} onChange={(e) => e.target.value && pon({ ...f, [k]: e.target.value })} />}</Campo>)}</div>
       {mal && <p className="falla" role="alert"><Ic n="alerta" />La de inicio tiene que ser anterior a la de fin, con un año como máximo</p>}
-      <div className="an-bts"><button type="button" className="b2" disabled={mal} onClick={() => { enHistorico(s.ap, m, f.desde, f.hasta); ve('historico'); }}>Ver la lista</button><button type="button" className="b1" disabled={mal || va} onClick={() => void baja()}><Ic n="bajar" />{va ? 'Preparando' : 'Descargar'}</button></div></Caja>
+      <div className="an-bts"><button type="button" className="b2" disabled={mal} onClick={() => { enHistorico(s.ap, m, f.desde, f.hasta); ve('historico'); }}>Ver la lista</button><button type="button" className="b1" disabled={mal} aria-busy={va} onClick={() => void baja()}><Ic n="bajar" />{va ? 'Preparando' : 'Descargar'}</button></div></Caja>
   );
 }
 export function Documentos() {

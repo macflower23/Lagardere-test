@@ -11,13 +11,13 @@ import { ANTERIOR, type Estado, type Trabajo } from '../../../comun/tipos.ts';
 import { CATEGORIA, CATEGORIAS_Z, cuentaMes, type CuentaZ } from '../../../comun/vegetacion.ts';
 import { db } from '../../firebase.ts';
 import { Ic, Tile, type Icono } from '../../iconos.tsx';
-import { ficha, puedo, trabajos, useEstado, zonas } from '../../nucleo.ts';
+import { ficha, puedo, sinLeer, trabajos, useEstado, vuelveACargar, zonas } from '../../nucleo.ts';
 import { Et, Hueco, Meses, mueve, Nadie, Seg, useRecuerdo, Vacio } from '../../piezas.tsx';
 import { Economico, Sec } from './Economico.tsx';
 import { enMes, QUE } from './historial.ts';
 
 interface Punto { mes: string; abiertas: number; hechas: number }
-interface D { ap: string; mod: Modulo; mes: string; serie: Punto[]; hechas: Trabajo[]; estados: [Estado, number][] }
+interface D { ap: string; mod: Modulo; mes: string; serie: Punto[]; hechas: Trabajo[] }
 type Par = [string, number];
 const corto = (m: string) => nombreMes(m).slice(0, 3), por = (n: number, total: number) => (total ? `${Math.round((n / total) * 100)} %` : ''), orden = (o: Record<string, number>): Par[] => Object.entries(o).sort(([a, x], [b, y]) => y - x || a.localeCompare(b, 'es'));
 const cuenta = (l: string[]) => { const o: Record<string, number> = {}; for (const k of l) o[k] = (o[k] ?? 0) + 1; return o; };
@@ -98,29 +98,29 @@ export function Analisis() {
     void Promise.all([
       Promise.all(meses.map(async (x) => ({ mes: x, abiertas: await cuantas(where(campo, '>=', primerDia(x)), where(campo, '<', primerDia(mesMas(x, 1)))), hechas: await cuantas(where('estado', '==', 'completado'), where('cerrado', '>=', primerDia(x)), where('cerrado', '<=', ultimoDia(x))) }))),
       getDocsFromServer(query(r, m, where('cerrado', '>=', primerDia(mes)), where('cerrado', '<=', ultimoDia(mes)))),
-      Promise.all((['previsto', 'curso', 'material'] as Estado[]).map(async (e) => [e, await cuantas(where('estado', '==', e), where('abierto', '==', true), where('previsto', '<=', s.hoy))] as [Estado, number])),
       // Lo dado de baja no cuenta, y el recuento del servidor no sabe distinguirlo: se resta aquí.
       getDocsFromServer(query(r, m, where('baja.en', '>=', primerDia(mesMas(mes, -17))))),
       // Las que llevan la fecha de apertura puesta a mano cuentan en su mes, no en el que se apuntaron.
       inc ? getDocsFromServer(query(r, m, where('apertura', '>', ''))) : null,
-    ]).then(([todo, h, estados, bajas, aMano]) => {
+    ]).then(([todo, h, bajas, aMano]) => {
       if (vez.current !== yo) return;
       const B = bajas.docs.map((x) => x.data() as Trabajo), en = (x: string | undefined, a: string) => !!x && x >= primerDia(a) && x < primerDia(mesMas(a, 1)), M = (aMano?.docs ?? []).map((x) => x.data() as Trabajo).filter((t) => !t.baja), movidas = (a: string) => M.filter((t) => en(t.apertura || undefined, a)).length - M.filter((t) => en(t.creado.en, a)).length;
       const serie = todo.map((p) => ({ mes: p.mes, abiertas: p.abiertas + movidas(p.mes) - B.filter((t) => en(inc ? t.creado.en : t.previsto, p.mes)).length, hechas: p.hechas - B.filter((t) => t.estado === 'completado' && en(t.cerrado ?? undefined, p.mes)).length }));
-      pon({ ap: s.ap, mod, mes, serie, hechas: h.docs.map((x) => x.data() as Trabajo).filter((t) => t.estado === 'completado' && !t.baja), estados });
+      pon({ ap: s.ap, mod, mes, serie, hechas: h.docs.map((x) => x.data() as Trabajo).filter((t) => t.estado === 'completado' && !t.baja) });
     }, () => vez.current === yo && pon('mal'));
   }, [s.ap, mod, mes, otra]);
   let c;
-  if (d === 'mal') c = <Vacio mal i="sinred" t="No se han podido calcular" b="Reintentar" haz={() => ponOtra(otra + 1)}>Las estadísticas necesitan conexión.</Vacio>;
-  else if (!d || d.ap !== s.ap) c = <Hueco altos={[112, 560, 480, 286, 330]} />;
+  if (d === 'mal' || sinLeer(s, mod)) c = <Vacio mal i="sinred" t="No se han podido calcular" b="Reintentar" haz={() => { if (sinLeer(s, mod)) vuelveACargar(); ponOtra(otra + 1); }}>Las estadísticas necesitan conexión.</Vacio>;
+  else if (!d || d.ap !== s.ap || !s.leidos.includes(d.mod)) c = <Hueco altos={[112, 560, 480, 286, 330]} />;
   else {
     // Todo sale de lo que se leyó: mientras llega otro mes, los rótulos siguen diciendo de cuál es.
     const H = d.hechas, inc = d.mod === 'incidencias', hec = inc ? 'Completadas' : 'Completados', uno = inc ? 'Abiertas' : 'Previstos', cual = enMes(d.mes, s.hoy), nadie = inc ? 'Ninguna este mes.' : 'Ninguno este mes.', nada = inc ? 'No hay ninguna abierta.' : 'No hay ninguno abierto.';
     const media = (l: number[]) => Math.round((l.reduce((a, b) => a + b, 0) / l.length) * 10) / 10, min = H.map((t) => minutos(t.horaInicio, t.horaFin) ?? 0).filter(Boolean), dias = H.map((t) => Math.max(0, diasEntre(aperturaDe(t), t.completado!.dia))), mat = resumenMaterial(H), fuera = H.filter(estaFuera).length, antes = H.filter((t) => t.completado!.dia <= t.previsto).length, n = (f: (t: Trabajo) => unknown) => H.filter(f).length;
     const firma = orden(cuenta(H.flatMap((t) => { const l = Object.values(t.tecnicos); return l.length ? l : [t.completado!.nombre === ANTERIOR ? 'Sin firmar' : t.completado!.nombre]; }))), gente = [...firma.filter(([k]) => k !== 'Sin firmar'), ...firma.filter(([k]) => k === 'Sin firmar')];
-    const A = trabajos(s).filter((t) => t.modulo === d.mod && t.abierto && t.previsto <= s.hoy), clase = (t: Trabajo) => t.categoria || (inc ? 'Sin categoría' : t.titulo), edad = (t: Trabajo) => diasEntre(inc ? aperturaDe(t) : t.previsto, s.hoy), tramo = (a: number, b: number) => A.filter((t) => edad(t) >= a && edad(t) <= b).length, E = Object.fromEntries(d.estados) as Record<Estado, number>;
+    // Lo abierto sale de la misma lista que cuentan Resumen y Actuaciones. Una incidencia está abierta tenga el día que tenga; lo demás, desde que le toca.
+    const A = trabajos(s).filter((t) => t.modulo === d.mod && t.abierto && (inc || t.previsto <= s.hoy)), clase = (t: Trabajo) => t.categoria || (inc ? 'Sin categoría' : t.titulo), edad = (t: Trabajo) => diasEntre(inc ? aperturaDe(t) : t.previsto, s.hoy), tramo = (a: number, b: number) => A.filter((t) => edad(t) >= a && edad(t) <= b).length, E = (e: Estado) => A.filter((t) => t.estado === e).length;
     const graficos: Graf[] = [
-      { t: `${inc ? 'Abiertas' : 'Abiertos'} hoy y ${hec.toLowerCase()} en ${cual}`, nada: inc ? 'Ninguna abierta ni completada.' : 'Ninguno abierto ni completado.', l: [[ESTADO.previsto, E.previsto, 'var(--g1)'], [ESTADO.curso, E.curso, 'var(--g2)'], [ESTADO.completado, H.length, 'var(--g3)'], [ESTADO.material, E.material, 'var(--g4)']] },
+      { t: `${inc ? 'Abiertas' : 'Abiertos'} hoy y ${hec.toLowerCase()} en ${cual}`, nada: inc ? 'Ninguna abierta ni completada.' : 'Ninguno abierto ni completado.', l: [[ESTADO.previsto, E('previsto'), 'var(--g1)'], [ESTADO.curso, E('curso'), 'var(--g2)'], [ESTADO.completado, H.length, 'var(--g3)'], [ESTADO.material, E('material'), 'var(--g4)']] },
       { t: inc ? 'Cuánto llevan las abiertas hoy' : 'Abiertos hoy, según el día previsto', nada, l: (inc ? ['Hasta 3 días', 'De 4 a 7 días', 'De 8 a 30 días', 'Más de 30 días'] : ['De hace 3 días o menos', 'De hace 4 a 7 días', 'De hace 8 a 30 días', 'De hace más de 30 días']).map((t, i) => [t, tramo([-999, 4, 8, 31][i]!, [3, 7, 30, 99999][i]!), ORDINAL[i]!]) },
       { t: `${inc ? 'Abiertas' : 'Abiertos'} hoy por técnico`, nada, n: A.length, l: cuatro(orden(cuenta(A.flatMap((t) => (Object.keys(t.tecnicos).length ? Object.values(t.tecnicos) : ['Sin técnico'])))), 'Los demás') },
       { t: inc ? 'Abiertas hoy por categoría' : 'Abiertos hoy por tipo', nada, l: cuatro(orden(cuenta(A.map(clase))), inc ? 'Otras' : 'Otros') },

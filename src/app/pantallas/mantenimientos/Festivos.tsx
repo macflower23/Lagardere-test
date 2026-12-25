@@ -4,12 +4,12 @@ import { diaSemana, enCorto, enLargo } from '../../../comun/fechas.ts';
 import { DIAS, type Festivos as Dias } from '../../../comun/series.ts';
 import { Ic } from '../../iconos.tsx';
 import { di, useEstado } from '../../nucleo.ts';
-import { Campo, Fallida, Hueco, Nota, Pregunta, Vacio } from '../../piezas.tsx';
+import { Campo, Fallida, Hueco, Nota, Pregunta, useRecuerdo, Vacio } from '../../piezas.tsx';
 import { pideD, useDoc } from '../../vivo.ts';
 import type { Cuentas } from './Repetir.tsx';
 
 export function Festivos() {
-  const s = useEstado(), { d: f, mal } = useDoc<{ dias: Dias; version: number }>(s.ap ? `aeropuertos/${s.ap}/config/festivos` : null), [d, pon] = useState({ dia: '', nombre: '' }), [falta, ponFalta] = useState<{ dia?: string; nombre?: string; todo?: string }>({}), [va, ponVa] = useState(false), [quita, ponQuita] = useState(''), caja = useRef<HTMLFormElement>(null), espera = f === undefined;
+  const s = useEstado(), { d: f, mal } = useDoc<{ dias: Dias; version: number }>(s.ap ? `aeropuertos/${s.ap}/config/festivos` : null), [d, pon] = useRecuerdo('festivo', { dia: '', nombre: '' }), [falta, ponFalta] = useState<{ dia?: string; nombre?: string; todo?: string }>({}), [va, ponVa] = useState(false), [quita, ponQuita] = useState(''), caja = useRef<HTMLFormElement>(null), espera = f === undefined;
   const dias = f?.dias ?? {}, l = Object.entries(dias).filter(([k]) => k >= `${s.hoy.slice(0, 4)}-01-01`).sort(), anos = [...new Set(l.map(([k]) => k.slice(0, 4)))], escribe = (c: Partial<typeof d>) => { ponFalta({}); pon({ ...d, ...c }); };
   const guarda = async (n: Dias) => {
     ponVa(true);
@@ -34,7 +34,7 @@ export function Festivos() {
   return (
     <>{explica}
       <form className="caja mt-fes" ref={caja} noValidate aria-label="Añadir un festivo" onSubmit={(e) => { e.preventDefault(); void anade(); }}><Campo t="Día" mal={falta.dia}>{(id) => <input id={id} type="date" value={d.dia} aria-invalid={!!falta.dia} onChange={(e) => escribe({ dia: e.target.value })} />}</Campo><Campo t="Nombre" mal={falta.nombre}>{(id) => <input id={id} value={d.nombre} maxLength={60} autoComplete="off" aria-invalid={!!falta.nombre} onChange={(e) => escribe({ nombre: e.target.value })} />}</Campo>
-        <button className="b1" disabled={va}><Ic n="mas" />{va ? 'Guardando' : 'Añadir'}</button>{falta.todo && <p className="falla" role="alert"><Ic n="alerta" />{falta.todo}</p>}</form>
+        <button className="b1" aria-busy={va}><Ic n="mas" />{va ? 'Guardando' : 'Añadir'}</button>{falta.todo && <p className="falla" role="alert"><Ic n="alerta" />{falta.todo}</p>}</form>
       {!l.length ? <Vacio i="plan" t="Ningún festivo">Los trabajos caerán también en festivo. Añade el primero arriba.</Vacio>
         : anos.map((a) => { const suyos = l.filter(([k]) => k.startsWith(a)); return (
           <section key={a} aria-label={`Festivos de ${a}`}><h2 className="tit">{a} <em>{suyos.length}</em></h2><ul className="caja mt-fli">{suyos.map(([k, n]) => (

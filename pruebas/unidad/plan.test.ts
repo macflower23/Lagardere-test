@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agrupa, cambiosDeDia, corto, cuentaEn, enDia, hojaDe, llevaTabla, porQueSale, quedoMal, queHace, quienDe, repartoDe, seccionDe, seccionesDe, sigueEn, tramosDe } from '../../src/comun/plan.ts';
+import { fijoDe, agrupa, cambiosDeDia, corto, cuentaEn, enDia, hojaDe, llevaTabla, porQueSale, quedoMal, queHace, quienDe, repartoDe, seccionDe, seccionesDe, sigueEn, tramosDe } from '../../src/comun/plan.ts';
 import { sumaDias } from '../../src/comun/fechas.ts';
 import type { Trabajo } from '../../src/comun/tipos.ts';
 
@@ -115,6 +115,10 @@ it('nombres', () => {
   expect(quienDe({ completado: { ...firma, dia: H }, tecnicos: {} })).toBe('Ana Prueba');
   expect(quienDe({ completado: { por: 'origen', nombre: 'App anterior', en: '', dia: H }, tecnicos: {} })).toBe('');
   expect(quienDe({ tecnicos: { a: 'Ana Prueba Dos', b: 'Bea de la Prueba Dos', c: 'Leo' } })).toBe('Ana Prueba, Bea de la Prueba, Leo');
+});
+it('un parte oficial es de su mes o de su día; el de alturas se puede mover', () => {
+  const con = (modelo: string) => ({ bloques: [{ id: 'b', clase: 'tabla', texto: '', modelo }] }) as never;
+  expect([fijoDe(con('rgs03')), fijoDe(con('limpieza')), fijoDe(con('rgs02')), fijoDe({ bloques: [] })]).toEqual(['mes', 'dia', '', '']);
 });
 it('mover uno de tres días mantiene los tres', () => { expect(cambiosDeDia({ previsto: '2026-12-15', hasta: '2026-12-17' }, '2026-12-30')).toEqual({ previsto: '2026-12-30', hasta: '2027-01-01' }); expect(cambiosDeDia({ previsto: '2026-12-15' }, H)).toEqual({ previsto: H }); });
 it('una tabla avanza por filas acabadas, no por casillas', () => {

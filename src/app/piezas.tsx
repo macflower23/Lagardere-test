@@ -15,7 +15,7 @@ import { mueve } from './piezas/ventanas.tsx';
 import logo from './logo.jpg';
 
 export * from './piezas/ventanas.tsx';
-export { origen, vuelve } from './piezas/foco.ts';
+export { aCampo, origen, vuelve } from './piezas/foco.ts';
 export * from './piezas/campos.tsx';
 export * from './piezas/listas.tsx';
 export * from './piezas/tarjetas.tsx';

@@ -5,7 +5,7 @@ import { responde } from '../../../comun/fichas.ts';
 import { comentariosDe, estaFuera, fotosDe, visibles } from '../../../comun/operaciones.ts';
 import { desdeCuando, enDia, llevaTabla, type Grupo } from '../../../comun/plan.ts';
 import { conoce, puedo, trabajo, trabajos, useEstado, type Vista } from '../../nucleo.ts';
-import { Act, Chip, claseDe, Fallida, Hueco, Meses, Nota, oficio, Quien, useRecuerdo, vaTarde } from '../../piezas.tsx';
+import { Act, Chip, claseDe, Fallida, Hueco, Meses, oficio, Quien, useRecuerdo, vaTarde } from '../../piezas.tsx';
 import { usePrevistos } from '../../vivo.ts';
 import { tomaPedido } from '../comun.tsx';
 import { crea, usaDia } from '../marco/Crear.tsx';
@@ -42,7 +42,7 @@ function Lista({ mes, ponMes }: { mes: string; ponMes: (m: string) => void }) {
   return (
     // Lo que no está entre lo reciente se deja a mano antes de abrir su menú o de moverlo.
     <div onClickCapture={(e) => { const id = (e.target as Element).closest<HTMLElement>('[data-k]')?.dataset.k, t = id && l.find((x) => x.id === id); if (t && !trabajo(t.id)) conoce(t); }}>
-      <Listado mes={<><Meses mes={mes} hoy={s.hoy} pon={ponMes} {...(ahora && { nota: 'Este mes y lo atrasado' })} />{corto && ahora && <Nota i="sinred" k="ambar">No se ha podido cargar el mes entero. De lo ya hecho puede faltar algo.</Nota>}</>}
+      <Listado mes={<><Meses mes={mes} hoy={s.hoy} pon={ponMes} {...(ahora && { nota: 'Este mes y lo atrasado' })} /></>} parte={M.parte || (corto && ahora)}
         falta={corto && !ahora ? <Fallida t="No se han podido cargar">Para ver otro mes hace falta conexión.</Fallida> : !M.d && !corto && <Hueco altos={[68, 58, 194, 194, 194]} />}
         clave="preventivos" nombre="Preventivos" uno="preventivo" ninguna="Ninguno" l={l} m={3} calendario="preventivos" chips={chips} junta={{ si: (t) => tarde(t) && !estaFuera(t) && !t.rechazados, pinta: (g) => <Juntos key={g.k} g={g} /> }}
         peso={(t) => (estaFuera(t) || t.rechazados ? 0 : tarde(t) ? 1 : !t.abierto ? 6 : t.estado === 'curso' ? 2 : t.estado === 'material' ? 4 : 3) + (t.abierto ? porDia(t.previsto) : -porDia(t.previsto))}

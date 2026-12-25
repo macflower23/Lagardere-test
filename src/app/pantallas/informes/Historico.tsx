@@ -11,7 +11,7 @@ import { abre } from '../../ruta.ts';
 import { usePorNumero } from '../../vivo.ts';
 import { coincide, usaOrden } from '../comun.tsx';
 import { CATEGORIAS } from '../ficha/FormTrabajo.tsx';
-import { Trozos } from '../../piezas.tsx';
+import { Parcial, Trozos } from '../../piezas.tsx';
 import { bajaInforme, cae, cerradoEn, enMes, leeHistorico, QUE } from './historial.ts';
 
 type F = '' | 'hechos' | 'abiertos' | 'maximo' | 'menor' | 'material' | 'noaplica' | 'fuera';
@@ -61,10 +61,10 @@ export function Historico() {
     <><div className={`herr pla inf${mods.length > 1 ? '' : ' an-uno'}`}>{mods.length > 1 && <Seg nombre="Qué se ve" v={M.length > 1 ? '' : M[0]!} pon={(mod) => cambia({ mod, f: '', cat: '' })} ops={[['', 'Todo'], ...mods.map((m) => [m, QUE[m][0]] as [Modulo, string])] as [Modulo | '', string][]} />}
       {suyas ? <div className="caja fecha an-fechas" role="group" aria-label="Fechas"><span className="cen"><b>{enCorto(desde)} a {enCorto(hasta)}</b><small>{nota}</small></span><button type="button" aria-label="Quitar estas fechas" onClick={() => cambia({ desde: '', hasta: '' })}><Ic n="x" /></button></div>
         : <Meses mes={x.mes} pon={(mes) => cambia({ mes })} max={act} hoy={s.hoy} nota={nota} />}
-      <button type="button" ref={bInf} className="b2" aria-label="Informe" disabled={va || !l} onClick={() => (M.length > 1 ? ponMenu(bInf.current) : void informe(M[0]!))}><Ic n="bajar" /><span>{va ? 'Preparando' : 'Informe'}</span></button></div>
+      <button type="button" ref={bInf} className="b2" aria-label="Informe" disabled={!l} aria-busy={va} onClick={() => va || (M.length > 1 ? ponMenu(bInf.current) : void informe(M[0]!))}><Ic n="bajar" /><span>{va ? 'Preparando' : 'Informe'}</span></button></div>
       <Busca v={x.q} pon={(q) => cambia({ q })} que="Buscar trabajo…" n={puestos.length} filtros={() => ponFiltra(true)} /><Puestos l={puestos} todo={() => cambia(quita)} />
       {listo?.l === 'mal' ? <Vacio mal i="sinred" t="No se ha podido cargar" b="Reintentar" haz={() => ponOtra(otra + 1)}>El histórico necesita conexión.</Vacio> : !l ? <Hueco altos={[30, 66, 66, 30, 66, 66, 66]} /> : <>
-        {/* Con esto sobra la franja de arriba: un solo aviso */}{listo?.parte && <div className="sinred parte" role="status"><Ic n="sinred" /><span>Solo sale lo guardado en este aparato. Puede faltar algo</span>{s.enLinea && <button type="button" className="enl" onClick={() => { vuelveACargar(); ponOtra(otra + 1); }}>Actualizar</button>}</div>}
+        {listo?.parte && <Parcial haz={() => { vuelveACargar(); ponOtra(otra + 1); }} />}
         {V.length ? <ListaLarga l={V} c="filas an-dias" nombre="Trabajos" clave={`${clave}|${x.f}|${x.cat}|${x.baja}|${x.q}`}>{({ t, g }, i) => <div key={t.id}>{(!i || V[i - 1]!.g !== g) && <h2 className="tit">{g ? `${enLargo(g)}${g.slice(0, 4) === s.hoy.slice(0, 4) ? '' : ` de ${g.slice(0, 4)}`}` : 'Fuera de estas fechas'}</h2>}{linea(t, g)}</div>}</ListaLarga>
           : puestos.length || x.q.trim() ? <NoCoincide uno="Ninguno" quita={() => cambia({ ...quita, q: '' })} /> : <Vacio i="hora" t={suyas ? 'Nada entre esas fechas' : `Nada en ${enMes(x.mes, s.hoy)}`}>Prueba con otro mes o elige las fechas en Filtros.</Vacio>}</>}
       {menu && <Menu t="Informe de" junto={menu} cierra={() => ponMenu(null)} l={mods.map((m) => ({ t: QUE[m][0], i: QUE[m][1], haz: () => void informe(m) }))} />}

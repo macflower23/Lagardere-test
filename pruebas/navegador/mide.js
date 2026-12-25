@@ -109,5 +109,27 @@ window.mide = () => {
     }
     for (const h of G.values()) if (h.size > 1) R.push('DESIGUAL ' + s + ' ' + [...h]);
   }
+  // Los rótulos de la pastilla, contra su curva y no contra su caja: 4 px de aire por lo menos, y entre uno y otro
+  const pas = top === document.body && document.querySelector('.past');
+  if (pas && vis(pas)) {
+    const c = pas.getBoundingClientRect(),
+      k = Math.min(parseFloat(getComputedStyle(pas).borderTopLeftRadius), c.height / 2);
+    let antes = null;
+    for (const b of pas.querySelectorAll('button')) {
+      const n = [...b.childNodes].find((x) => x.nodeType === 3 && x.textContent.trim()),
+        g = document.createRange();
+      g.selectNodeContents(n);
+      const t = g.getBoundingClientRect(),
+        // La letra no llena su renglón: ni las altas ni la línea de abajo tocan el borde
+        aire = Math.min(
+          ...[t.left - c.left, c.right - t.right].flatMap((x) =>
+            [t.top + 3 - c.top, c.bottom - t.bottom + 3.5].map((y) => (x < k && y < k ? k - Math.hypot(k - x, k - y) : Math.min(x, y)) - 1),
+          ),
+        );
+      if (aire < 4) R.push(`CURVA ${aire.toFixed(1)} ${n.textContent}`);
+      if (antes && t.left - antes.right < 4) R.push(`JUNTOS ${(t.left - antes.right).toFixed(1)} ${n.textContent}`);
+      antes = t;
+    }
+  }
   return [...new Set(R)];
 };

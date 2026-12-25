@@ -150,6 +150,17 @@ const mas = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
       await p.locator('.camara input[multiple]').setInputFiles([JPG, JPG, JPG]);
       ok(await hasta(async () => (await p.locator('section.ficha button.foto').count()) === 3), 'tres fotos de una vez');
       await foto(p, 'fotos');
+      // Tocar una foto la abre; quitarla se puede deshacer
+      const F0 = p.locator('section.ficha button.foto'),
+        grande = p.locator('.camara.ver');
+      await F0.nth(1).click({ position: { x: 12, y: 12 } });
+      ok((await si(grande.getByText('2 de 3'))) && (await F0.count()) === 3, 'tocar una foto sin enviar la abre en grande');
+      await grande.getByRole('button', { name: 'Siguiente' }).click();
+      ok(await si(grande.getByText('3 de 3')), 'y se pasa a las demás');
+      await grande.getByRole('button', { name: 'Quitar' }).click();
+      ok((await si(p.locator('.toast', { hasText: 'Foto quitada' }))) && (await hasta(async () => (await F0.count()) === 2)), 'se quita desde ella y lo dice');
+      await p.locator('.toast').getByRole('button', { name: 'Deshacer' }).click();
+      ok(await hasta(async () => (await F0.count()) === 3), 'y se puede deshacer');
       await f.getByRole('button', { name: 'Crear incidencia' }).click();
       await avisa('Incidencia creada');
       ok(await limpio(), 'se cierra sin preguntar');
@@ -292,6 +303,109 @@ const mas = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
       await p.keyboard.press('Escape');
       await limpio();
       await L.aer(p, 'VGO');
+    },
+    /** Nada de lo escrito en la ficha se pierde al salir sin dejar antes el campo: con «atrás», la X, otra fila, otro aeropuerto o la app en segundo plano */
+    escrito: async () => {
+      let t = await L.tecnico(await L.ctx(b), 'Marta Souto', 'IBZ'),
+        h = t.locator('section.ficha').last();
+      const de = async (ap, tipo) => val((await L.lista(`aeropuertos/${ap}/trabajos`)).filter((x) => val(x, 'tipo') === tipo && val(x, 'abierto')).sort((x, y) => val(x, 'previsto').localeCompare(val(y, 'previsto')))[0], 'id'),
+        /** Una respuesta como quedó en el servidor */
+        dice = async (ap, id, k) => {
+          const r = (await L.fs(`aeropuertos/${ap}/trabajos/${id}`)).fields.respuestas?.mapValue.fields?.[k]?.mapValue.fields;
+          return r && { valor: String(Object.values(r.valor)[0]), donde: val({ fields: r }, 'donde') };
+        },
+        abre = async (id) => {
+          await t.evaluate((x) => (location.hash = '#/hoy/' + x), id);
+          await h.locator('.preguntas input, .tabla-p input').first().waitFor();
+          await L.quieta(t);
+        },
+        fuera = async (como) => {
+          await como();
+          await L.sinEl(t.locator('section.ficha'));
+        },
+        atras = () => fuera(() => t.goBack()),
+        equis = () => fuera(() => h.locator('.cierra').click()),
+        ibz = await de('IBZ', 'tv-rgs02'),
+        filas = (await L.fs(`aeropuertos/IBZ/trabajos/${ibz}`)).fields.bloques.arrayValue.values.map((x) => x.mapValue.fields).find((x) => val({ fields: x }, 'clase') === 'tabla').filas.arrayValue.values.map((x) => val({ fields: x.mapValue.fields }, 'id')),
+        celda = (n) => `rgs02.${filas[n]}.cm`,
+        campo = (n) => h.locator('.tabla-p .fila-t').nth(n).locator('input').first(),
+        escribe = async (c, x) => {
+          await c.click();
+          await t.keyboard.type(x);
+        },
+        llega = (ap, id, k, v) => hasta(async () => (await dice(ap, id, k))?.valor === v, 9000);
+      t.setDefaultTimeout(15000);
+      await abre(ibz);
+      await escribe(campo(3), '17');
+      await atras();
+      ok(await llega('IBZ', ibz, celda(3), '17'), 'una medida de la tabla se guarda al salir con «atrás»');
+      await abre(ibz);
+      ok((await campo(3).inputValue()) === '17', 'y al volver está');
+      await escribe(campo(4), '18');
+      await equis();
+      ok(await llega('IBZ', ibz, celda(4), '18'), 'con la X, también');
+      await abre(ibz);
+      await escribe(campo(5), '19');
+      await t.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        delete document.hidden;
+      });
+      ok(await llega('IBZ', ibz, celda(5), '19'), 'y con la app en segundo plano, sin haber salido del campo');
+      await escribe(campo(6), '1..5');
+      ok(await si(h.locator('.fila-t').nth(6).getByText('No es un número'), 4000), 'lo que no es un número se dice con palabras');
+      await foto(t, 'raro');
+      await atras();
+      await abre(ibz);
+      ok((await campo(6).inputValue()) === '1..5' && (await h.locator('.fila-t').nth(6).getByText('No es un número').count()) === 1 && !(await dice('IBZ', ibz, celda(6))), 'y al volver sigue escrito, sin haberse guardado');
+      await campo(6).fill('20');
+      await atras();
+      await t.locator('.cab .aer button', { hasText: 'VGO' }).click();
+      ok(await llega('IBZ', ibz, celda(6), '20'), 'corregido, se guarda en su aeropuerto aunque se cambie al otro enseguida');
+      // Cambiar de aeropuerto con la ficha abierta y el campo sin soltar: no puede ir al otro, así que espera escrito
+      const cambia = (x) => t.evaluate((q) => [...document.querySelectorAll('.aer button')].find((y) => y.innerText.includes(q)).click(), x);
+      await cambia('IBZ');
+      await abre(ibz);
+      await escribe(campo(7), '23');
+      await cambia('VGO');
+      await L.sinEl(h.locator('.tabla-p'));
+      ok(!(await t.locator('.toast', { hasText: /no|No/ }).count()) && !(await dice('IBZ', ibz, celda(7))), 'con la ficha abierta, cambiar de aeropuerto no lo manda al otro');
+      await cambia('IBZ');
+      await abre(ibz);
+      ok((await campo(7).inputValue()) === '23', 'y al volver sigue escrito');
+      await atras();
+      ok(await llega('IBZ', ibz, celda(7), '23'), 'y se guarda en el suyo');
+      const juegos = await de('VGO', 'tp-juegos'),
+        calor = await de('VGO', 'tp-calor');
+      await t.context().close();
+      t = await L.tecnico(await L.ctx(b), 'Iago Pena', 'VGO');
+      t.setDefaultTimeout(15000);
+      h = t.locator('section.ficha').last();
+      await abre(juegos);
+      await h.getByRole('button', { name: /roturas.*: Sí$/ }).click();
+      await escribe(h.getByLabel('¿Dónde?'), 'Tobogán azul');
+      await atras();
+      ok(await hasta(async () => (await dice('VGO', juegos, 'b-rot'))?.donde === 'Tobogán azul', 9000), 'el «¿Dónde?» de una pregunta se guarda al salir con «atrás»');
+      await abre(juegos);
+      await h.getByRole('button', { name: /roturas.*: No$/ }).click();
+      ok(await hasta(async () => ((x) => x?.valor === 'no' && x.donde === 'Tobogán azul')(await dice('VGO', juegos, 'b-rot')), 9000), 'y cambiar de Sí a No no lo borra');
+      await escribe(h.locator('[data-pto="b-nota"]'), 'Cambiar una cadena');
+      await atras();
+      ok(await llega('VGO', juegos, 'b-nota', 'Cambiar una cadena'), 'una respuesta escrita se guarda al salir con «atrás»');
+      await abre(calor);
+      const p1 = h.locator('[data-pto="b-temp"]');
+      await escribe(p1, '9');
+      await h.locator('[data-mot="b-temp"]').waitFor();
+      await atras();
+      await abre(calor);
+      ok((await p1.inputValue()) === '9' && (await h.locator('[data-mot="b-temp"]').count()) === 1 && !(await dice('VGO', calor, 'b-temp')), 'fuera de límite y sin motivo no se guarda, pero al volver sigue escrita y pide el motivo');
+      await escribe(h.locator('[data-mot="b-temp"]'), 'Bomba parada');
+      await atras();
+      ok(await llega('VGO', calor, 'b-temp', '9'), 'y con el motivo se guarda al salir');
+      await abre(calor);
+      await escribe(h.getByLabel('Nota', { exact: true }), 'Mirar la válvula');
+      await atras();
+      ok(await hasta(async () => val(await L.fs(`aeropuertos/VGO/trabajos/${calor}`), 'informe') === 'Mirar la válvula', 9000), 'la nota del informe, igual');
     },
     teclado: async () => {
       const foco = () => p.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.labels?.[0]?.innerText || document.activeElement?.innerText || ''),

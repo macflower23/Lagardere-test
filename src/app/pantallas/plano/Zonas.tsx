@@ -8,7 +8,7 @@ import { CATEGORIA, cifraZ, NIVEL, situa, type CfgVeg, type Zona } from '../../.
 import { db } from '../../firebase.ts';
 import { Ic } from '../../iconos.tsx';
 import { ICONO_N } from '../../Mapa.tsx';
-import { conoce, di, ficha, ponAp, puedo, trabajo, trabajos, useEstado, vuelveACargar, zona } from '../../nucleo.ts';
+import { callaToast, conoce, di, ficha, lee, ponAp, puedo, trabajo, trabajos, useEstado, vuelveACargar, zona } from '../../nucleo.ts';
 import { Apt, Campo, Datos, Dialogo, Fa, Hoja, Hueco, ListaLarga, Nadie, Pregunta, tecnicosDe, Vacio } from '../../piezas.tsx';
 import { abre, alPlano, cierra } from '../../ruta.ts';
 import { Medir } from '../actuaciones/Medir.tsx';
@@ -35,19 +35,21 @@ function porque(z: Zona, hoy: string, cfg: CfgVeg): string {
 
 /** Dejarla puesta para un día, con técnico o sin él. */
 function PonDia({ z, cierra: fin }: { z: Zona; cierra: () => void }) {
-  const s = useEstado(), labor = laborDe(z), [dia, ponDia] = useState(s.hoy), [tec, ponTec] = useState<Record<string, string>>({}), [mal, ponMal] = useState(''), [va, ponVa] = useState(false);
+  const s = useEstado(), labor = laborDe(z), [dia, ponDia] = useState(s.hoy), [tec, ponTec] = useState<Record<string, string>>({}), [mal, ponMal] = useState(''), [falla, ponFalla] = useState(''), [va, ponVa] = useState(false);
   const guarda = async (fuera: () => void) => {
     if (va) return;
+    ponFalla('');
     if (!dia) return ponMal('Elige un día');
     if (trabajos(s).some((t) => t.zonaId === z.id && t.labor === labor && t.abierto && t.previsto === dia)) return ponMal('Ya está puesta para ese día');
     ponVa(true);
-    if (!(await empieza(z, labor, dia, true, tec))) return ponVa(false);
+    // El aviso de por qué no se ha guardado quedaría detrás de la ventana: se dice dentro.
+    if (!(await empieza(z, labor, dia, true, tec))) { ponFalla(lee().toast?.texto ?? 'No se ha podido guardar'); callaToast(); return ponVa(false); }
     fuera();
     diHecho(`${z.codigo}: ${relativo(dia, s.hoy).toLowerCase()}${Object.keys(tec).length ? `, ${Object.values(tec).join(' y ')}` : ''}`);
   };
   return (
     <Dialogo t={labor === 'corte' ? 'Planificar el corte' : 'Planificar el desbroce'} texto={`${z.codigo} ${z.nombre}`} i="plan" c="verde" cierra={fin} sucia={dia !== s.hoy || Object.keys(tec).length > 0} manda={guarda}>{(fuera) => ({
-      cuerpo: <><Campo t="Día" mal={mal}>{(id) => <input id={id} type="date" autoFocus value={dia} aria-invalid={!!mal} onChange={(e) => { ponMal(''); ponDia(e.target.value); }} />}</Campo><Tecnicos mod="vegetacion" v={tec} pon={ponTec} /></>,
+      cuerpo: <><Campo t="Día" mal={mal}>{(id) => <input id={id} type="date" autoFocus value={dia} aria-invalid={!!mal} onChange={(e) => { ponMal(''); ponDia(e.target.value); }} />}</Campo>{puedo('planificar', s) && <Tecnicos mod="vegetacion" v={tec} pon={ponTec} />}{falla && <p className="falla" role="alert"><Ic n="alerta" />{falla}</p>}</>,
       pie: <><button type="button" className="b2" onClick={fuera}>Cancelar</button><button className="b1" disabled={va}>Planificar</button></>,
     })}</Dialogo>
   );
@@ -67,10 +69,10 @@ function Ficha({ z }: { z: Zona }) {
   const suyos = trabajos(s).filter((t) => t.zonaId === z.id && t.abierto).sort((a, b) => a.previsto.localeCompare(b.previsto)), curso = suyos.filter((t) => t.pasada);
   const pct = (h: { m2: number; total: number }) => (h.total ? Math.round((h.m2 / h.total) * 100) : 0), cifra = (h: { m2: number; total: number }) => cifraZ(z, h.m2) + (area && pct(h) < 100 ? ` · ${pct(h)} %` : '');
   const l: Registro[] = [...curso.map((t) => ({ id: t.id, dia: t.previsto, en: t.cambiado.en, k: 'azul', t: `Desbroce en curso · ${pct(t.pasada!)} %`, nombre: tecnicosDe(t) || t.cambiado.nombre })), ...[...Object.entries(z.hechos).map(([id, h]) => ({ id, dia: h.dia, en: h.en, k: 'verde', t: `${va ? 'Corte' : 'Desbroce'} · ${cifra(h)}`, nombre: h.nombre })), ...Object.entries(z.medidas).map(([id, h]) => ({ id, dia: h.dia, en: h.en, k: h.cm > q.limite ? 'rojo' : 'verde', t: `Altura · ${numero(h.cm)} cm`, nombre: h.nombre }))].sort((a, b) => b.dia.localeCompare(a.dia) || b.en.localeCompare(a.en))].slice(0, 40);
-  const apunta = async (otro = false) => { const id = await empieza(z, labor, undefined, otro); if (id) abre(id, 'ejecucion'); };
+  const apunta = async (otro = false) => { const id = await empieza(z, labor, undefined, otro); if (id && lee().ap === s.ap) abre(id, 'ejecucion'); };
   // Repetir lo que se acaba de hacer entero suele ser un descuido. Lo hecho a medias lo pregunta el pintor.
   const reciente = !!q.ultimo && diasEntre(q.ultimo, s.hoy) <= s.cfgVeg.freno && (va || q.pct >= 99) && !suyos.some((t) => t.labor === labor && t.previsto <= s.hoy);
-  const abreUno = async (id: string) => { if (!trabajo(id, s)) { const d = await getDocs(query(collection(db, `aeropuertos/${s.ap}/trabajos`), where('modulo', '==', 'vegetacion'), where('id', '==', id))).catch(() => null), t = d?.docs[0]?.data() as Trabajo | undefined; if (!t) return di('Hace falta conexión para abrirlo', 'sinred'); conoce(t); } abre(id); };
+  const abreUno = async (id: string) => { if (!trabajo(id, s)) { const d = await getDocs(query(collection(db, `aeropuertos/${s.ap}/trabajos`), where('modulo', '==', 'vegetacion'), where('id', '==', id))).catch(() => null), t = d?.docs[0]?.data() as Trabajo | undefined; if (!t) return di('Hace falta conexión para abrirlo', 'sinred'); if (lee().ap !== s.ap) return; conoce(t); } abre(id); };
   return (
     <Hoja t={`${z.codigo} ${z.nombre}`} sub={senal ? 'Señal' : `${CATEGORIA[z.categoria]} · ${cifraZ(z, z.medida)}`} c={senal ? 'auto' : ''} cierra={cierra} conRuta pie={trab && !senal && <button type="button" className="b1" onClick={() => (reciente ? ponVer('otra') : void apunta())}><Ic n={va ? 'ok' : 'pincel'} />{va ? 'Apuntar corte' : 'Apuntar desbroce'}</button>}>
       {!senal && <div className={`zsit p-${n.c}`}><span className="cuad"><Ic n={ICONO_N[q.nivel]} /></span><div><b>{n.nombre}</b><p>{porque(z, s.hoy, s.cfgVeg)}</p></div></div>}

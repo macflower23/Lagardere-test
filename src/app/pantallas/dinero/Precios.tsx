@@ -37,7 +37,7 @@ function Lista({ catalogo, precios }: { catalogo: Catalogo | null; precios: LosP
     if (!r) di(`${eur(p)} desde ${desde === s.hoy ? 'hoy' : `el ${enCorto(desde)}`}`, 'ok', { nombre: 'Otra fecha', haz: () => ponEd(m.k) });
     return r;
   };
-  const retira = async (m: M) => { const mal = await manda('material/guardar', { id: m.k, nombre: m.nombre, baja: true }); if (!mal) di('Material retirado', 'borrar', { nombre: 'Deshacer', haz: () => void mandaYa('material/guardar', { id: m.k, nombre: m.nombre }) }); return mal; };
+  const retira = async (m: M) => { const mal = await manda('material/guardar', { id: m.k, nombre: m.nombre, baja: true }); if (!mal) di('Material retirado', 'borrar', { nombre: 'Deshacer', haz: () => void mandaYa('material/guardar', { ap: s.ap, id: m.k, nombre: m.nombre }) }); return mal; };
   const cuando = (m: M) => (m.desde ? `Desde ${enCorto(m.desde)}` : m.luego ? `${eur(m.luego.importe)} desde ${enCorto(m.luego.desde)}` : usos[m.k] ? `En ${usos[m.k]} ${usos[m.k] === 1 ? 'trabajo' : 'trabajos'} este mes` : 'Sin usar este mes');
   const Fila = (m: M) => { const t = <><b>{m.nombre}</b><small className="una">{cuando(m)}</small></>; return <div className="precio" key={m.k} data-k={m.k}>{plan ? <button type="button" className="nom-p" aria-label={`Cambiar ${m.nombre}`} onClick={() => ponEd(m.k)}>{t}</button> : <span className="nom-p">{t}</span>}{plan ? <CajaEuros n={m.nombre} v={m.p} guarda={guarda(m)} /> : <strong className={m.p === null ? 't-ambar' : ''}>{m.p === null ? 'Sin precio' : eur(m.p)}</strong>}</div>; };
   const limpia = () => ponE(LISTA);
