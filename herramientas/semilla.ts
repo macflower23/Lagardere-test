@@ -13,6 +13,7 @@ import { opera } from '../src/servidor/trabajos.ts';
 import { economiaDePrueba } from './semilla-economia.ts';
 import { ibiza } from './semilla-ibiza.ts';
 import { preventivos, tipos } from './semilla-preventivos.ts';
+import { volumen } from './semilla-volumen.ts';
 
 export const PIN = '274915';
 export const CLAVE = 'prueba-local-1';
@@ -99,6 +100,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await preventivos();
   await ibiza();
   await economiaDePrueba(guardaEn('incidencias'));
+  await volumen();
   console.log(`Datos inventados cargados. Oficina: jefe@ejemplo.test / ${CLAVE}. Técnicos: PIN ${PIN}.`);
   process.exit(0);
 }

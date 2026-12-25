@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-const URLB = 'http://127.0.0.1:5173/';
+const URLB = process.env.URL_APP ?? 'http://127.0.0.1:5173/';
 const MOVIL = {
   id: 'movil-de-pruebas',
   secreto: 'secreto-del-movil-de-pruebas',
