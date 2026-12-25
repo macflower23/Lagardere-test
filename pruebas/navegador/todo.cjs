@@ -1,7 +1,8 @@
 // Todos los recorridos, con datos recién cargados en cada tanda: varios cambian los mismos trabajos.
 // Necesita el emulador (npm run emuladores) y la app local (npm run local) en marcha.
 //   node pruebas/navegador/todo.cjs            recorridos
-//   node pruebas/navegador/todo.cjs medidas    además, textos cortados, contraste, tamaños y zonas táctiles
+//   node pruebas/navegador/todo.cjs medidas    además, textos cortados, contraste, tamaños, zonas táctiles y altos iguales
+//   node pruebas/navegador/todo.cjs solo       nada más que las medidas
 const { spawn } = require('child_process'),
   fs = require('fs'),
   raiz = __dirname + '/../..';
@@ -17,6 +18,7 @@ const TANDAS = [
   // Uno por tanda los que piden el código de 6 cifras: el mismo código no vale dos veces.
   [['inicio']],
   [['repaso']],
+  [['nuevo']],
   [['vigo-base']],
   [['vigo-dinero']],
   [['ibiza-oficina']],
@@ -34,15 +36,12 @@ const TANDAS = [
   ],
   [['vigo-preventivos', 'limites']],
 ];
+// Cada grupo recorre todos sus tamaños, en claro y en oscuro. «p» pide el código: va con los que no lo usan.
 const MEDIDAS = [
-  [['m', '360'], ['m', '390'], ['t']],
-  [['o'], ['p']],
-  [
-    ['e', '1440'],
-    ['e', '390'],
-    ['q', '1440'],
-  ],
-  [['q', '390'], ['v', '1440'], ['v', '390'], ['i']],
+  [['m'], ['i']],
+  [['t'], ['p'], ['c']],
+  [['o'], ['v']],
+  [['e'], ['q']],
 ];
 (async () => {
   fs.mkdirSync(__dirname + '/capturas', { recursive: true });
@@ -65,8 +64,8 @@ const MEDIDAS = [
       if (l[i][0] === 'medidas') console.log(r.t.trim());
     }
   };
-  for (const l of TANDAS) await tanda(l);
-  if (process.argv[2] === 'medidas') for (const l of MEDIDAS) await tanda(l.map((x) => ['medidas', ...x]));
+  if (process.argv[2] !== 'solo') for (const l of TANDAS) await tanda(l);
+  if (['medidas', 'solo'].includes(process.argv[2])) for (const l of MEDIDAS) await tanda(l.map((x) => ['medidas', ...x]));
   console.log(mal ? `${mal} con fallos` : 'Todo bien');
   process.exitCode = mal ? 1 : 0;
 })();

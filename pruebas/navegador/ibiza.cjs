@@ -1,5 +1,7 @@
+// Ibiza en el móvil: apuntar desbroces, sin cobertura, dos personas a la vez, el parte de limpieza y quién puede qué
 const L = require('./base.cjs'),
-  V = require('./mapa.cjs');
+  V = require('./mapa.cjs'),
+  { hasta, si, val } = L;
 const q = process.argv.slice(2);
 let mal = 0;
 const ok = (c, t) => {
@@ -7,15 +9,27 @@ const ok = (c, t) => {
   if (!c) mal++;
 };
 const HOY = new Intl.DateTimeFormat('sv', { timeZone: 'Europe/Madrid' }).format(new Date());
+const ficha = (p) => p.locator('section.ficha').last(),
+  capa = (p) => p.locator('dialog[open]').last(),
+  /** La tarjeta de una zona, por su código exacto */
+  fact = (p, z) => p.locator('article.fact').filter({ has: p.locator('.num', { hasText: new RegExp(`^${z}$`) }) }),
+  cm = async (p) => Number((await p.locator('.plena .cuanto p').textContent()).split('·')[1].replace(/[^\d]/g, ''));
+/** Pinta de lado a lado en el plano y espera a que cuente */
 const raya = async (p, x0, y0, x1, y1) => {
-  const m = await p.locator('.plena .mapa').boundingBox(),
+  const antes = await p.locator('.plena .cuanto p').textContent(),
+    m = await p.locator('.plena .mapa').boundingBox(),
     X = m.x + m.width / 2,
     Y = m.y + m.height / 2;
   await p.mouse.move(X + x0, Y + y0);
   await p.mouse.down();
   await p.mouse.move(X + x1, Y + y1, { steps: 14 });
   await p.mouse.up();
-  await p.waitForTimeout(150);
+  await hasta(async () => (await p.locator('.plena .cuanto p').textContent()) !== antes, 5000);
+};
+const marcaParte = async (p) => {
+  await p.getByRole('button', { name: 'Marcar parte' }).click();
+  await p.locator('.plena .cuanto').waitFor();
+  await L.quieta(p);
 };
 const of = async (b, correo) => {
   const c = await V.nuevo(b, {
@@ -24,212 +38,207 @@ const of = async (b, correo) => {
       extra: { deviceScaleFactor: 1 },
     }),
     p = await L.oficina(c, correo);
-  p.setDefaultTimeout(9000);
-  if (!correo || /oficina|jefe/.test(correo))
-    await p
-      .locator('.lado .seg button', { hasText: 'IBZ' })
-      .click()
-      .catch(() => {});
-  await p.waitForTimeout(600);
+  p.setDefaultTimeout(30000);
+  await L.aer(p, 'IBZ');
   return [p, c];
 };
 const te = async (b, n) => {
   const c = await V.nuevo(b, { extra: { deviceScaleFactor: 1 } }),
-    p = await L.tecnico(c, n);
-  p.setDefaultTimeout(9000);
-  await p.waitForTimeout(1200);
+    p = await L.tecnico(c, n, 'IBZ');
+  p.setDefaultTimeout(30000);
   return [p, c];
 };
+/** La ficha de una zona, desde la lista de Revisiones */
 const zona = async (p, z) => {
-  await p.goto(L.URLB + '#/revisa');
-  await p.locator('.zona-f', { hasText: z }).click();
-  await p.waitForSelector('.ficha .acciones');
+  await L.va(p, (await p.locator('.tec').count()) ? 'revisa' : 'revisiones');
+  await p.locator('.busca input').fill(z);
+  await fact(p, z).locator('.num').click();
+  await ficha(p).getByRole('button', { name: 'Ver en el plano' }).waitFor();
+};
+const apunta = async (p) => {
+  await ficha(p).getByRole('button', { name: 'Apuntar desbroce' }).click();
+  await p.locator('.mini').waitFor();
+};
+const cerrada = (p) => L.sinEl(p.locator('section.ficha'));
+const buscaT = async (p, t) => {
+  await L.va(p, 'buscar');
+  await p.locator('input[type=search]').fill(t);
 };
 const R = {
   async abandona(b) {
     const [p] = await te(b, 'Neus');
-    const n0 = await p.evaluate(() => location.hash);
     await zona(p, 'Z-13');
-    await p.getByRole('button', { name: 'Apuntar desbroce' }).click();
-    await p.waitForSelector('.mini');
-    await p.waitForTimeout(400);
-    await p.goto(L.URLB + '#/hoy');
-    await p.waitForTimeout(1500);
-    await p.goto(L.URLB + '#/buscar');
-    await p.getByLabel('Buscar trabajos').fill('Z-13');
-    await p.waitForTimeout(600);
-    ok(!(await p.locator('.pila .abre', { hasText: 'Desbroce Z-13' }).count()), 'cerrar sin marcar no deja trabajo pendiente');
+    await apunta(p);
+    await L.quieta(p);
+    await L.va(p, 'hoy');
+    const suyos = async () => (await L.lista('aeropuertos/IBZ/trabajos')).filter((t) => val(t, 'zonaId') === 'z-expro' && val(t, 'abierto') && !t.fields.baja?.mapValue);
+    ok(await hasta(async () => !(await suyos()).length), 'cerrar sin marcar no lo deja abierto en el servidor');
+    await buscaT(p, 'Z-13');
+    await si(p.getByText('Ningún trabajo coincide'), 5000);
+    ok(!(await p.locator('.tar[data-k]', { hasText: 'Z-13' }).count()), 'cerrar sin marcar no deja trabajo pendiente');
   },
   async sinred(b) {
     const [p, c] = await te(b, 'Neus');
     await zona(p, 'Z-12');
-    await p.waitForTimeout(500);
     await c.setOffline(true);
-    await p.getByRole('button', { name: 'Apuntar desbroce' }).click();
-    await p.waitForSelector('.mini');
-    await p.getByRole('button', { name: 'Marcar parte' }).click();
-    await p.waitForTimeout(900);
+    await apunta(p);
+    await marcaParte(p);
     await raya(p, -50, -10, 50, -10);
-    const pin = await p.locator('.plena header p').textContent();
+    const pin = await p.locator('.plena .cuanto p').innerText();
     await p.locator('.plena').getByRole('button', { name: 'Guardar' }).click();
-    await p.waitForTimeout(400);
-    await p.locator('.ficha footer .b1').click();
-    await p.waitForTimeout(900);
-    const z = await p.locator('.zona-f', { hasText: 'Z-12' }).innerText();
-    ok(/Hecho (?!0 )\d+ %/.test(z) && z.includes(HOY.split('-').reverse().join('/')), `sin cobertura la zona cuenta en el móvil: ${pin}`);
-    await p.goto(L.URLB + '#/mas');
-    await p.waitForTimeout(500);
-    ok(
-      (await p
-        .locator('.pie i')
-        .innerText()
-        .catch(() => '')) === '3',
-      'avisa de que hay tres cambios por enviar',
-    );
+    await L.sinEl(p.locator('.plena'));
+    const completa = ficha(p).locator('footer .b1');
+    await hasta(async () => /Completar/.test(await completa.innerText()));
+    await completa.click();
+    await hasta(async () => !(await p.locator('.mini').count()));
+    await L.va(p, 'revisa');
+    await p.locator('.busca input').fill('Z-12');
+    const lee = async (x) => (await fact(x, 'Z-12').innerText()).replace(/\s+/g, ' '),
+      fecha = HOY.split('-').reverse().join('/');
+    ok(await hasta(async () => /(?<!\d)[1-9]\d* %/.test(await lee(p)) && (await lee(p)).includes(fecha)), `sin cobertura la zona cuenta en el móvil: ${pin}. ${await lee(p)}`);
+    const z = await lee(p);
+    const globo = p.locator('.pegada .globo');
+    ok(await hasta(async () => /^3/.test(await globo.innerText().catch(() => ''))), 'avisa de que hay tres cambios por enviar: ' + (await globo.innerText().catch(() => 'nada')));
+    await L.va(p, 'mas');
+    ok(/3/.test(await p.locator('.opt', { hasText: 'Envíos' }).innerText()), 'y en Más, Envíos dice lo mismo');
     await c.setOffline(false);
-    await p.waitForTimeout(3500);
-    ok(/Todo enviado/i.test(await p.locator('body').innerText()), 'al volver la cobertura se envía solo');
+    ok(await L.sinEl(globo, 45000), 'al volver la cobertura se envía solo');
+    ok(!/por enviar/i.test(await p.locator('.opt', { hasText: 'Envíos' }).innerText()), 'y no queda nada por enviar');
     const [o] = await of(b);
-    await o.goto(L.URLB + '#/revisiones');
-    const zo = await o.locator('.zona-f', { hasText: 'Z-12' }).innerText();
-    ok(zo.replace(/\s+/g, ' ') === z.replace(/\s+/g, ' '), 'la oficina ve lo mismo que el móvil');
+    await L.va(o, 'revisiones');
+    await o.locator('.busca input').fill('Z-12');
+    ok(await hasta(async () => (await lee(o)) === z), `la oficina ve lo mismo que el móvil: ${await lee(o)}`);
   },
   async choque(b) {
     const [o] = await of(b);
-    await o.goto(L.URLB + '#/mapa');
+    const zid = val((await L.lista('aeropuertos/IBZ/zonas')).find((z) => val(z, 'codigo') === 'Z-27'), 'id');
+    await L.va(o, 'mapa');
     await o.getByRole('button', { name: 'Planificar un día' }).click();
-    await o.waitForTimeout(700);
-    await o.locator('.rotulo', { hasText: 'Z-05' }).click();
-    await o.waitForTimeout(1200);
-    ok(/zona/.test(await o.locator('.asigna p').innerText()), 'la oficina planifica tocando');
+    const E = o.locator('.elegidos');
+    await E.waitFor();
+    await L.quieta(o);
+    const antes = await E.locator('b').first().innerText();
+    await o.locator('.rotulo', { hasText: 'Z-27' }).click();
+    ok(await hasta(async () => /zona/.test(await E.locator('b').first().innerText()) && (await E.locator('b').first().innerText()) !== antes), 'la oficina planifica tocando: ' + (await E.locator('b').first().innerText()));
+    await E.getByRole('button', { name: 'Asignar' }).click();
+    ok(await si(o.locator('.toast', { hasText: /zonas? para hoy/ })), 'y al asignar dice para cuándo');
+    const suyo = async () => (await L.lista('aeropuertos/IBZ/trabajos')).find((t) => val(t, 'zonaId') === zid && val(t, 'abierto') && val(t, 'previsto') === HOY && !t.fields.baja?.mapValue);
+    ok(await hasta(async () => !!(await suyo())), 'el desbroce queda puesto para hoy');
+    const id = val(await suyo(), 'id');
     const [[p], [r]] = await Promise.all([te(b, 'Neus'), te(b, 'Marta')]);
     const ab = async (x) => {
-      await x.goto(L.URLB + '#/buscar');
-      await x.getByLabel('Buscar trabajos').fill('Z-05');
-      await x.locator('.pila .abre', { hasText: 'Desbroce Z-05' }).first().click();
-      await x.getByRole('button', { name: 'Marcar parte' }).click();
-      await x.waitForTimeout(900);
+      await buscaT(x, 'Z-27');
+      await L.de(x, id).locator('.num').click();
+      await marcaParte(x);
     };
     await Promise.all([ab(p), ab(r)]);
     await raya(p, -60, 60, 60, 60);
     await raya(r, -60, -20, 60, -20);
-    const m = async (x) => Number((await x.locator('.plena header p').textContent()).split(' ')[0].replace('.', ''));
-    const a = await m(p),
-      d = await m(r);
+    const a = await cm(p),
+      d = await cm(r);
+    ok(a > 0 && d > 0, `cada uno marca lo suyo: ${a} y ${d}`);
+    const hecho = async (x) => Number((await x.locator('.hecho-z').innerText()).match(/([\d.]+) m² de [\d.]+ desbrozados/)?.[1].replace(/\./g, ''));
     await p.locator('.plena').getByRole('button', { name: 'Guardar' }).click();
-    await p.waitForTimeout(700);
+    await L.sinEl(p.locator('.plena'));
     await r.locator('.plena').getByRole('button', { name: 'Guardar' }).click();
-    await p.waitForTimeout(2500);
-    const f = Number((await p.locator('.ficha').innerText()).match(/([\d.]+) de [\d.]+ m² desbrozados/)?.[1].replace('.', ''));
-    await r.waitForTimeout(500);
-    console.log('   r ve', (await r.locator('.ficha').innerText()).match(/.*desbrozados.*/)?.[0], '| p ve', f);
+    await L.sinEl(r.locator('.plena'));
+    await hasta(async () => (await hecho(p)) === a + d);
+    const f = await hecho(p);
+    ok(f === a + d, `dos personas pintan a la vez y se suman: ${a} + ${d} = ${f}`);
+    ok(await hasta(async () => (await hecho(r)) === f), 'y los dos ven lo mismo');
     await p.screenshot({ path: __dirname + '/capturas/cho_p.png' });
     await r.screenshot({ path: __dirname + '/capturas/cho_r.png' });
-    ok(f === a + d, `dos personas pintan a la vez y se suman: ${a} + ${d} = ${f}`);
   },
   async parte(b) {
-    const [p] = await te(b, 'Neus');
-    await p.goto(L.URLB + '#/hoy/s-tv-limpieza-0_' + HOY);
-    await p.waitForSelector('.tabla-p');
-    await p.locator('.nom-t').first().click();
-    await p
-      .getByRole('button', { name: /baches: Sí/i })
-      .first()
-      .click();
-    await p.waitForTimeout(300);
-    await p
-      .locator('.nom-t')
-      .first()
-      .click()
-      .catch(() => {});
-    await p.waitForTimeout(150);
-    if (!(await p.getByRole('button', { name: 'Crear un aviso de esto' }).count())) await p.locator('.nom-t').first().click();
-    if (await p.getByRole('button', { name: 'Crear un aviso de esto' }).count()) {
-      await p.getByRole('button', { name: 'Crear un aviso de esto' }).first().click();
-      await p.waitForTimeout(500);
-      await p.getByRole('button', { name: 'Enviar aviso' }).click();
-      await p.waitForTimeout(1200);
-      ok(true, 'de una fila sale un aviso');
-      await p.goto(L.URLB + '#/hoy/s-tv-limpieza-0_' + HOY);
-      await p.waitForSelector('.tabla-p');
-    } else ok(false, 'no hay botón de aviso en la fila');
+    const [p] = await te(b, 'Neus'),
+      id = 's-tv-limpieza-0_' + HOY,
+      f = ficha(p);
+    await L.va(p, 'hoy/' + id);
+    await p.locator('.tabla-p').waitFor();
+    const fila = p.locator('.fila-t').first();
+    if (!(await fila.locator('.mas-t').count())) await fila.locator('.nom-t').click();
+    await fila.getByRole('button', { name: /baches: Sí/i }).click();
+    ok(await si(fila.getByRole('button', { name: 'Crear un aviso de esto' })), 'lo que está mal ofrece crear un aviso');
+    await L.quieta(p);
+    await fila.getByRole('button', { name: 'Crear un aviso de esto' }).click();
+    ok(await si(ficha(p).getByRole('button', { name: 'Enviar aviso' })), 'con el formulario ya relleno');
+    await ficha(p).getByRole('button', { name: 'Enviar aviso' }).click();
+    ok(await hasta(async () => (await p.locator('section.ficha').count()) === 1), 'de una fila sale un aviso');
+    ok(await hasta(async () => (await L.lista('aeropuertos/IBZ/trabajos')).some((t) => val(t, 'labor') === 'aviso' && /baches/i.test(val(t, 'titulo')))), 'y llega al servidor');
+    await L.va(p, 'hoy/' + id);
     await p.getByRole('button', { name: 'Marcar lo que falta como bien' }).click();
-    await p.waitForTimeout(500);
-    const h = p.locator('.ficha input[type=time]');
-    if (await h.count()) {
-      await h.nth(0).fill('07:00');
-      await h.nth(1).fill('09:15');
-      await h.nth(1).blur();
+    ok(await si(p.locator('.toast', { hasText: 'casillas marcadas' })), 'marca de una vez lo que falta');
+    await f.getByLabel('Empieza').fill('07:00');
+    await f.getByLabel('Empieza').blur();
+    await f.getByLabel('Termina').fill('09:15');
+    await f.getByLabel('Termina').blur();
+    const pie = f.locator('footer .b1');
+    if (!(await hasta(async () => /Completar/.test(await pie.innerText()), 4000))) {
+      await f.getByRole('button', { name: 'Sin foto' }).click();
+      await capa(p).getByLabel('Motivo').fill('No hace falta');
+      await capa(p).locator('.b1').click();
     }
-    await p.waitForTimeout(300);
-    console.log('   pie:', await p.locator('.ficha footer').innerText());
-    await p.locator('.ficha footer .b1,.ficha footer button').first().click();
-    await p.waitForTimeout(700);
-    if (await p.getByRole('button', { name: 'Sin foto' }).count()) {
-      await p.getByRole('button', { name: 'Sin foto' }).click();
-      await p.waitForTimeout(400);
-      const t = p.locator('dialog textarea,dialog input');
-      if (await t.count()) {
-        await t.first().fill('No hace falta');
-        await p.locator('dialog .b1').click();
-      }
-    }
-    await p.waitForTimeout(1800);
+    ok(await hasta(async () => /Completar/.test(await pie.innerText())), 'el pie deja completar: ' + (await pie.innerText()));
+    await pie.click();
+    await cerrada(p);
+    ok(await hasta(async () => (await L.lista('aeropuertos/IBZ/trabajos')).some((t) => val(t, 'id') === id && val(t, 'estado') === 'completado')), 'el parte queda cerrado');
     const [o] = await of(b);
-    await o.goto(L.URLB + '#/partes');
-    await o.getByRole('group', { name: 'Documento' }).getByRole('button', { name: 'Limpieza', exact: true }).click();
-    await o.waitForTimeout(1200);
-    const f = await o.locator('.parte-f').first().innerText();
-    ok(/Por entregar/.test(f) && /Neus/.test(f), 'el parte cerrado sale en la oficina: ' + f.replace(/\s+/g, ' '));
+    await L.va(o, 'partes');
+    await o.getByRole('group', { name: 'Documento' }).getByRole('button', { name: /Limpieza/ }).click();
+    const linea = o.locator('.an-parte').filter({ hasText: new RegExp(`^\\D+ ${Number(HOY.slice(8))}(?!\\d)`) }).first();
+    await linea.waitFor();
+    const t = (await linea.innerText()).replace(/\s+/g, ' ');
+    ok(/Por entregar/.test(t) && /Neus/.test(t), 'el parte cerrado sale en la oficina: ' + t);
   },
   async cierraotro(b) {
     // Dos personas abren la misma zona; una cierra sin marcar nada y la otra sigue con lo suyo
-    const abre = async (p, ruta) => {
-      await p.goto(L.URLB + ruta);
-      await p.locator('.zona-f').last().click();
-      await p.getByRole('button', { name: 'Apuntar desbroce' }).click();
-      await p.waitForSelector('.mini');
-    };
     const [p] = await te(b, 'Neus'),
-      [q] = await of(b);
-    await abre(p, '#/revisa');
-    await p.waitForTimeout(1500);
-    await abre(q, '#/revisiones');
-    await q.getByRole('button', { name: 'Marcar parte' }).click();
-    await q.waitForSelector('.plena');
-    await p.locator('.ficha .red[aria-label=Cerrar]').last().click();
-    await p.waitForTimeout(2500);
-    ok((await q.locator('.plena').count()) === 1, 'si otra persona cierra sin marcar, lo mío sigue abierto');
+      [w] = await of(b);
+    await zona(p, 'Z-09');
+    await apunta(p);
+    await hasta(async () => (await L.lista('aeropuertos/IBZ/trabajos')).some((t) => val(t, 'zonaId') === 'z-campo-n' && val(t, 'abierto')));
+    await zona(w, 'Z-09');
+    await apunta(w);
+    await marcaParte(w);
+    await p.locator('section.ficha .cierra').last().click();
+    await cerrada(p);
+    await hasta(async () => (await L.lista('aeropuertos/IBZ/trabajos')).some((t) => val(t, 'zonaId') === 'z-campo-n' && t.fields.baja?.mapValue));
+    await w.waitForTimeout(1500);
+    ok((await w.locator('.plena').count()) === 1 && (await w.locator('.plena .cuanto').isVisible()), 'si otra persona cierra sin marcar, lo mío sigue abierto');
   },
   async permisos(b) {
     const [p] = await of(b, 'visor@ejemplo.test');
-    const t = await p.locator('body').innerText();
-    await p.goto(L.URLB + '#/partes');
-    await p.waitForTimeout(600);
-    const n = await p
-      .getByRole('button', {
-        name: /Marcar entregado|Datos del contrato|Planificar un día|Dibujar/,
-      })
-      .count();
-    ok(!n, 'quien solo mira no puede tocar partes ni plano');
+    for (const r of ['partes', 'mapa', 'revisiones']) {
+      await L.va(p, r);
+      const n = await p.getByRole('button', { name: /Marcar entregado|Datos de los documentos|Planificar|Dibujar|^Nuevo$|^Medir / }).count();
+      ok(!n, 'quien solo mira no puede tocar ' + r);
+    }
     const [m] = await te(b, 'Neus');
-    await m.goto(L.URLB + '#/partes');
-    await m.waitForSelector('.parte-f').catch(() => {});
-    const q = await m.getByRole('button', { name: /Marcar entregado|Datos del contrato/ }).count();
-    ok((await m.locator('.parte-f').count()) > 0 && !q, 'el técnico consulta los partes, sin tocarlos');
+    await L.va(m, 'partes');
+    ok(await si(m.locator('.an-parte')), 'el técnico consulta los partes');
+    ok(!(await m.getByRole('button', { name: /Marcar entregado|Datos de los documentos/ }).count()), 'sin tocarlos');
+    await m.locator('.an-parte:not(:disabled)').first().click();
+    if (await si(m.locator('.docu .paginas canvas'), 20000)) ok(!(await m.locator('.docu').getByRole('button', { name: /Marcar entregado|Quitar/ }).count()), 'y al abrir uno tampoco puede entregarlo');
+    await L.va(m, 'plano');
+    await m.locator('.plano .mapa').waitFor();
+    ok(!(await m.getByRole('button', { name: /Planificar|Reglas/ }).count()), 'ni planifica desde el plano');
   },
 };
 (async () => {
   const b = await L.abre();
   // De uno en uno: casi todos los hace la misma persona, y en la vida real no está en ocho móviles a la vez.
-  for (const k of q.length ? q : Object.keys(R))
+  for (const k of q.length ? q : Object.keys(R)) {
     try {
       await R[k](b);
       console.log(k, 'hecho');
     } catch (e) {
       mal++;
       console.log('MAL', k, e.message.slice(0, 500));
+      let i = 0;
+      for (const c of b.contexts()) for (const p of c.pages()) await p.screenshot({ path: `${__dirname}/capturas/ibz_mal_${k}_${i++}.png` }).catch(() => {});
     }
+    for (const c of b.contexts()) await c.close();
+  }
   console.log(mal ? `${mal} fallos` : 'todo bien');
   await b.close();
 })();
