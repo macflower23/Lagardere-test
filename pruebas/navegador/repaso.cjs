@@ -310,8 +310,13 @@ const mas = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
       await L.va(p, 'inicio');
       await L.aer(p, 'VGO');
       await p.goto(L.URLB + '#/incidencias/z:z-radio');
-      ok(await si(p.locator('section.ficha h1', { hasText: 'Z-04' })), 'el enlace a una zona de Ibiza abierto en Vigo enseña la zona');
-      ok((await p.locator('.aer [aria-pressed=true]:visible').first().innerText()).includes('IBZ'), 'en su aeropuerto');
+      const alli = p.locator('section.ficha').getByRole('button', { name: 'Abrir en Ibiza' }),
+        aer = async () => await p.locator('.aer [aria-pressed=true]:visible').first().innerText();
+      ok(await si(alli), 'el enlace a una zona de Ibiza abierto en Vigo dice que está en Ibiza');
+      ok((await aer()).includes('VGO') && !(await p.locator('section.ficha h1', { hasText: 'Z-04' }).count()), 'sin cambiar solo de aeropuerto ni enseñar nada de la zona');
+      await alli.click();
+      ok(await si(p.locator('section.ficha h1', { hasText: 'Z-04' })), 'al abrirla allí, enseña la zona');
+      ok((await aer()).includes('IBZ'), 'en su aeropuerto');
       const cc = await L.ctx(b),
         t = await L.tecnico(cc, 'Iago Pena');
       await t.goto(L.URLB + '#/hoy/z:z-radio');
