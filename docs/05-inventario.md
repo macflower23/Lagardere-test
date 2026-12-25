@@ -2,6 +2,26 @@
 
 Las 362 funciones de `01-auditoria.md`, comparadas una a una con la app nueva. El repaso lo hicieron tres lecturas separadas del código, y lo que salió mal se ha arreglado y probado. La frontera entre «de otra forma» y «en parte» es de criterio.
 
+## Dónde está cada cosa desde el rediseño
+
+Ninguna función se ha quitado. Estas han cambiado de sitio, y las direcciones guardadas siguen llevando a su pantalla.
+
+| Antes | Ahora |
+|---|---|
+| Inicio | Resumen. Lo pendiente de ti está también en «Mis tareas», arriba |
+| Incidencias, Presupuestos y la lista de preventivos | Actuaciones, una pestaña para cada uno |
+| Planificación de Vigo | Actuaciones, vista Calendario |
+| Avisos y Revisiones de Ibiza | Actuaciones, con una pestaña nueva de Desbroce |
+| Certificación, Albaranes y Precios | Facturas |
+| Fijo del mes y datos del contrato | Configuración, Contrato |
+| Fichas, Series, Límites y Festivos | Configuración |
+| Reglas de desbroce | Configuración, Límites. Se llega también desde Capas, en el Plano |
+| Estadísticas | Análisis |
+| Histórico, Documentos y Partes | Informes |
+| Personas, Copias y uso gratuito | Configuración |
+| Ajustes | Configuración: Cuenta, Envíos, Notificaciones y Aspecto |
+| Situación y Datos, al lado de la lista | La ficha, que se abre al tocar la tarjeta |
+
 ## Lo que faltaba y ya está
 
 | Qué | Inventario |
@@ -53,10 +73,9 @@ Las 362 funciones de `01-auditoria.md`, comparadas una a una con la app nueva. E
 
 | Qué queda distinto | Inventario |
 |---|---|
-| El estado y la categoría se cambian en la ficha, no en la tarjeta | I-22, I-23 |
+| El estado se cambia también desde la tarjeta y en Kanban. La categoría, en la ficha | I-22, I-23 |
 | Se da acceso por módulo y por permiso, no pestaña a pestaña | I-11, V-10, V-25 |
-| Al cambiar de sección se pierden los filtros de Trabajos, Presupuestos y Albaranes | I-10 |
-| El filtro por categoría está en Histórico y Planificación | I-18 |
+| Los filtros se recuerdan al cambiar de sección, hasta que se recarga la app | I-10 |
 | Los albaranes se buscan por texto. Las fechas son solo para el informe | I-72 |
 | Un material nuevo de una línea de certificación no pasa solo a la lista de precios | I-88 |
 | Las estadísticas van por meses, sin intervalo libre | I-77 |
@@ -64,7 +83,7 @@ Las 362 funciones de `01-auditoria.md`, comparadas una a una con la app nueva. E
 | Los `.xls` antiguos y los Word se descargan, no se ven dentro | I-52, I-53 |
 | Avisos y peligros se ocultan juntos en el plano | V-35 |
 | Las revisiones no se pliegan por grupo | V-130 |
-| Para crear un tipo hay que ir a Mantenimientos | P-25 |
+| Para crear una ficha hay que ir a Configuración, Fichas | P-25 |
 
 ## De otra forma
 
@@ -74,7 +93,7 @@ Las 362 funciones de `01-auditoria.md`, comparadas una a una con la app nueva. E
 | Un técnico podía ser solo un nombre | Cada técnico tiene su acceso |
 | Ocho estados de incidencia | Cinco. Lo del presupuesto y lo del pedido de material van aparte |
 | Completar sin más | Pide foto, o el motivo de que no la haya |
-| Listas enteras | Trabajos enseña lo de hoy, lo atrasado y siete días. El resto, en Histórico, un año por búsqueda |
+| Listas enteras | Actuaciones enseña lo de hoy, lo atrasado y siete días. El resto, en Histórico, un año por búsqueda |
 | Estado del presupuesto puesto a mano | Sale de lo que hay: oferta, coste, documento y aprobaciones |
 | Margen en tanto por ciento | Coste y venta. El margen se calcula |
 | Certificar una selección | Certificación por mes natural. Lo tardío pasa al siguiente mes sin emitir |

@@ -1,148 +1,128 @@
-# Fase 2 · Diseño de Saidres de Trasdeza
+# Diseño de Saidres de Trasdeza
 
-> **Pendiente de aprobar.** Tercera ronda. La primera se descartó por sosa y la segunda por excesiva. Esta sigue el estilo de la app de referencia que indicó el jefe de proyecto, con todo medido sobre una misma cuadrícula.
+Cómo es la app por fuera y qué reglas sigue. Todo el estilo está en `src/app/estilo.css`, las piezas en `src/app/piezas.tsx` y `src/app/piezas/`, y las pantallas en `src/app/pantallas`. La carpeta `prototipo` es historia: no se usa.
 
-El prototipo se abre en cualquier navegador, sin instalar nada: `prototipo/index.html`. Todos los datos son inventados y nada se guarda ni se envía.
+Todas las imágenes de este documento llevan datos inventados.
 
-## 1. La propuesta
+## 1. La idea
 
-De la app de referencia se toman la forma de las tarjetas, las pestañas, las etiquetas de estado, las fichas que suben desde abajo, las letras (Sora e Inter) y el movimiento corto. No se copian ni su nombre, ni su marca, ni sus datos.
+Vigo e Ibiza son la misma app: la misma barra, la misma cabecera, las mismas tarjetas y las mismas fichas. Solo cambian los apartados, porque el trabajo es distinto. Siempre se ve en qué aeropuerto estás y cada uno enseña solo lo suyo.
 
-**Colores:** los del logo de Saidres, ya decididos.
+![Actuaciones de Vigo](img/dis-oficina.jpg)
 
-### Técnico
+## 2. Cómo se reparte
 
-![Hoy, ficha de trabajo por arriba y por abajo, y ficha en oscuro](img/dis-movil.jpg)
-
-- Todas las tarjetas miden lo mismo y llevan la cámara en el mismo sitio. La lista se divide en «Por hacer», con lo atrasado primero, y «Hechos».
-- Los cuatro contadores son filtros.
-- Completar con foto: **3 toques** (hacer foto, disparar, completar). Después se puede deshacer.
-- La ficha sube desde abajo y se cierra con el botón o bajándola con el dedo.
-- Cada apartado de la ficha lleva título con icono, línea de marca y un recuadro propio. Dentro, en blanco solo lo que se puede tocar.
-
-| Apartado de la ficha | Cuándo aparece |
+| Vigo | Ibiza |
 |---|---|
-| Estado: pendiente, en curso o sin material | Mientras no esté completado |
-| Datos: previsto, lugar, zona y técnico | Siempre |
-| Qué hacer | Siempre |
-| Comprobaciones, con bien o mal | Preventivos con lista |
-| Medida, límite y motivo | Trabajos con medida |
-| Fotos, o «Sin foto» | Siempre |
-| Material usado | Incidencias |
-| Conversación con la oficina | Siempre |
+| | **Planificación**: es lo primero que abre |
+| **Resumen** | **Resumen** |
+| **Actuaciones**: Incidencias, Presupuestos y Preventivos | **Actuaciones**: Desbroce, Revisiones y Avisos |
+| | **Plano** |
+| **Mantenimientos** | **Mantenimientos** |
+| **Facturas**: Certificación, Albaranes y Precios | |
+| **Análisis** | **Análisis** |
+| **Informes**: Histórico y Documentos | **Informes**: Partes, Histórico y Documentos |
+| **Configuración** | **Configuración**, sin Contrato |
 
-Los apartados propios de vegetación (superficie, altura, corte de vallado) se diseñan con estas mismas piezas al construir Ibiza.
+Cada persona ve solo lo que le permite su perfil. Quien planifica pero no puede ver importes entra en Facturas solo a Albaranes, sin cifras.
 
-### Oficina
+En ordenador hay una barra lateral. Al entrar en Configuración, la barra enseña sus apartados. En móvil y tableta, la oficina tiene una barra flotante abajo. El botón redondo «+» crea lo que toque en cada sitio.
 
-![Panel de oficina](img/dis-oficina.jpg)
+El técnico tiene en el móvil su barra pegada abajo: Hoy, Semana, Avisar, Buscar y Más. En Ibiza, además, Plano y Revisiones.
 
-- Los siete contadores son filtros, cada uno con el color de su estado. Los seis últimos suman el primero.
-- Cada trabajo es una tarjeta, no una fila de tabla. Todas miden lo mismo y llevan lo mismo en el mismo sitio:
+## 3. Las piezas
 
-| Parte de la tarjeta | Qué enseña |
+| Pieza | Para qué | Regla |
+|---|---|---|
+| Panel del total | Un número grande y, al lado, tipos y estados | Cada casilla filtra la lista. La cifra es la de las filas que enseña |
+| Buscador y Filtros | Encontrar | Lo que hay puesto se ve y se quita de un toque. Se recuerda al cambiar de sección |
+| Lista, Kanban y Calendario | Tres formas de ver lo mismo | En Kanban se cambia de estado arrastrando, con flechas o con el menú |
+| Tarjeta | Un trabajo | Todas miden lo mismo y llevan lo mismo en el mismo sitio |
+| Ficha | Un trabajo entero | Ventana centrada; en móvil, hoja desde abajo. Pestañas Datos, Económica y Ejecución |
+| Apartado | Un grupo de datos | Icono, título y raya de color |
+| Aviso de abajo | Lo que acaba de pasar | Con «Deshacer» cuando se puede |
+
+![Certificación](img/dis-cert.jpg)
+
+## 4. Planificación
+
+![Planificación de Ibiza](img/dis-planificacion.jpg)
+
+- **Día**: a la izquierda, la hoja del día por apartados y siempre en el mismo orden: extraordinaria, avisos, checklist mensual, checklist diario, desbroces, tramos de vallado, actuaciones puntuales y parte de trabajos. A la derecha, cuánto falta y quién lleva qué.
+- **Semana** y **Mes**: arrastrar cambia el día y se puede deshacer.
+- **Seleccionar**: elige varios y ponles técnico o cámbialos de día a la vez.
+- Vigo usa la misma pantalla en Actuaciones, vista Calendario.
+
+La cuenta de cada día sale de un solo sitio, `src/comun/plan.ts`:
+
+| Qué | Cómo cuenta |
 |---|---|
-| Borde izquierdo | Color del estado |
-| Primera línea | Número, trabajo y estado |
-| Segunda línea | Técnico y lugar; «Sin técnico» sale en gris y solo en incidencias |
-| A la derecha | Fotos, adjuntos, mensajes y fecha completa |
+| Un trabajo | En un solo día. La semana es la suma de sus días |
+| Un aviso de otro día sin resolver | Se enseña aparte, con su cuenta. No es un atraso |
+| Una incidencia en curso sin día | Se enseña aparte, con su cuenta |
+| Un día pasado en rojo | Solo si dejó algo atrasado |
 
-- La lista y el detalle empiezan y acaban a la misma altura, sin tarjetas cortadas por abajo. Los botones para decidir están siempre en el mismo sitio.
-- El lugar está en el detalle. En pantallas de 1600 px o más tiene además su columna.
-
-### Certificación
-
-![Certificación de noviembre](img/dis-cert.jpg)
-
-- Tres bloques, fijo, material y obras, cada uno con su total. Comparten columnas, con los importes alineados. El total cambia al momento.
-- No deja emitir mientras falte un precio o una aprobación, y dice qué falta.
-
-## 2. Qué probar
-
-La barra superior cambia de pantalla, tema y situación.
-
-1. **Técnico:** en «Hoy», pulsa la cámara y completa el trabajo. Prueba «Deshacer».
-2. **Medida:** abre «Temperatura del agua caliente», haz la foto y escribe `46,7`. Pide el motivo antes de completar.
-3. **Comprobaciones:** abre «Ruta de aseos», haz la foto y marca las tres antes de completar.
-4. **Oficina:** aprueba el presupuesto 0238 y cambia de Vigo a Ibiza.
-5. **Certificación:** intenta emitir. Pon `31,45` en el precio que falta, pasa la obra 0238 a diciembre y emite: total 6.137,00 €.
-6. **Situaciones:** «Sin conexión», «Error», «Textos largos» y las demás.
-
-La cámara es simulada y varios botones secundarios solo indican que se harán en la fase 3.
-
-## 3. Reglas de diseño
+## 5. Reglas
 
 ### Color y estado
 
-**Rojo significa que alguien tiene que actuar.** Cada estado lleva siempre su nombre escrito, de modo que se entiende sin distinguir colores.
+Los colores son los del logo: verdes y naranja. **El rojo significa que alguien tiene que actuar** y no se usa para nada más. Cada estado lleva su icono y su nombre: se entiende sin distinguir colores.
 
-| Estado | Icono | Color |
-|---|---|---|
-| Atrasado, fuera de límite | Triángulo de aviso | Rojo |
-| Por aprobar | Euro | Violeta |
-| Pendiente | Reloj | Ámbar |
-| En curso | Reloj | Azul |
-| Por enviar | Nube | Azul |
-| Sin material | Pausa | Gris |
-| Completado, enviado | Marca | Verde |
-
-El verde del logo se oscurece en los botones (`#347a00`) para que el texto blanco se lea. El naranja aparece en el logo, en la línea de cada apartado y en el gráfico de la certificación.
-
-### Orden
-
-- Los elementos del mismo tipo miden lo mismo: tarjetas, filas, contadores, pestañas, etiquetas y botones.
-- Los márgenes son iguales a los dos lados y los bordes de un bloque coinciden con los del siguiente.
-- En las listas, un título demasiado largo se corta con puntos suspensivos para no romper la altura. En la ficha se ve entero.
-- En oficina se desplaza la lista, no la página.
-
-### Movimiento
-
-Todo dura menos de un segundo y explica algo: la ficha sube, la tarjeta completada baja al final de la lista y el total de la certificación cuenta hasta el nuevo importe. No hay dibujos animados ni celebraciones. Si el móvil tiene activado «reducir movimiento», se quita.
+| Estado | Color |
+|---|---|
+| Atrasado, sobre el límite, no enviado | Rojo |
+| Pendiente, toca pronto, sin importe | Ámbar |
+| En curso, por enviar | Azul |
+| Por aprobar | Violeta |
+| Sin material | Gris |
+| Completado, enviado, al día | Verde |
 
 ### Medidas
 
 | Regla | Valor |
 |---|---|
-| Texto principal | Desde 16 px |
-| Texto secundario | Desde 13 px |
-| Contraste | 4,5:1 o más, en claro y en oscuro |
-| Zona táctil | Desde 48 px; acción principal en la ficha, 56 px |
-| Zoom | Siempre permitido |
+| Texto principal | 16 px o más |
+| Texto más pequeño | 12 px |
+| Contraste | 4,5:1 o más en textos; 3:1 en bordes de campos y gráficos. En claro y en oscuro |
+| Zona táctil | 48 px o más |
+| Letras | Sora en títulos y cifras; Inter en lo demás |
+| Zoom y letra grande | Permitidos: nada se corta al 130 % |
 
-### Aeropuerto y tema
+### Orden
 
-- El aeropuerto activo está siempre a la vista y se cambia en un toque. Quien solo tiene uno no ve selector.
-- Tema claro para el sol y oscuro para la noche.
+- Los elementos de la misma clase miden lo mismo y sus columnas coinciden.
+- Los márgenes son iguales a los dos lados y entre bloques.
+- Un título muy largo acaba en puntos tras dos renglones. En la ficha se lee entero.
+- El movimiento es corto y explica algo. Con «reducir movimiento» se quita.
 
 ### Situaciones
 
 | Situación | Qué hace la app |
 |---|---|
-| Cargando | Enseña el hueco con la misma forma que la pantalla |
-| Sin trabajos | Confirma que la lista está al día |
-| Error | Dice expresamente que no significa que no haya trabajos (C-2) |
-| Sin conexión | Avisa y deja seguir; cada trabajo queda «Por enviar» |
-| Sin permiso | Explica a quién pedirlo |
-| Textos largos | Se cortan en la lista y se ven enteros en la ficha |
+| Cargando | Enseña los huecos con la forma de la pantalla |
+| Vacía | Lo dice y ofrece el paso siguiente |
+| Error | Dice que no ha podido cargar y que no significa que no haya nada. Botón para reintentar |
+| Sin conexión | Lo dice, deja seguir y enseña lo que queda por enviar |
+| Datos sin actualizar | Lo dice y deja actualizar |
+| Sin permiso | No enseña el apartado |
+
+### Teclado
+
+Todo se puede hacer con el teclado: se ve dónde estás, Escape cierra lo último que se abrió y el sitio se conserva al volver. Ctrl K abre el buscador y Ctrl Z deshace lo último.
 
 ### Textos
 
-Frases cortas, de tú, en español de España. Los botones dicen lo que hacen («Aprobar», «Pasar a diciembre»). Un aviso explica qué ha pasado y qué hacer.
+Frases cortas, de tú, en español de España. Los botones dicen lo que hacen. Un aviso explica qué ha pasado y qué hacer. La campana se llama «Notificaciones»: «Avisos» son los trabajos que se avisan en Ibiza.
 
-## 4. Marca
+## 6. El móvil del técnico
 
-- **Logo:** se usa el JPG actual, sin redibujarlo. Sobre fondo oscuro necesita un recuadro blanco porque no tiene transparencia. No hay original vectorial, así que se queda así.
-- **Dónde aparece:** acceso, cabecera, pestaña, icono y documentos propios. En los modelos oficiales de AENA se respeta su cabecera.
-- **Nombre bajo el icono del móvil:** **Saidres**, ya decidido.
-- **Icono:** saldrá del símbolo del logo actual, recortado sobre blanco, sin redibujarlo. El archivo mide 600 × 273 px, así que en tamaños grandes puede verse algo borroso. Se enseñará al empezar la fase 3.
+![Hoy, ficha y semana del técnico](img/dis-movil.jpg)
 
-## 5. Qué se ha comprobado
+- Las mismas tarjetas y la misma ficha que la oficina, más grandes y con la cámara a mano.
+- Cerrar un trabajo con foto: cuatro toques o menos, con o sin cobertura.
+- Lo que no se ha enviado se ve siempre y sale solo al volver la señal.
+- Claro para el sol y oscuro para la noche.
 
-Con Chromium, sobre el prototipo:
+## 7. Marca
 
-- 126 combinaciones de pantalla, tema, situación y aeropuerto, a 360, 390, 1024 y 1440 px: sin errores, desbordes, contraste por debajo de 4,5:1, letra menor de 12 px ni zonas táctiles menores de 48 px.
-- Regularidad en 69 vistas, de 360 a 1920 px: mismas alturas, anchos, bordes y separación entre apartados, textos centrados y ningún título normal cortado.
-- 13 recorridos: completar con foto con y sin conexión, sin foto, estado, comprobaciones y mensajes, deshacer, doble toque, medida fuera de límite, día completo, cierre arrastrando, cambio de aeropuerto, decisiones de oficina, teclado y certificación.
-- Fluidez con el procesador frenado a la cuarta parte: el recorrido del técnico se mantiene en 60 imágenes por segundo, salvo algún salto suelto.
-
-**Sin comprobar:** móviles reales, sol directo, guantes, lectores de pantalla y personas del equipo. Lo más útil ahora sería que un técnico lo probase cinco minutos sin explicarle nada.
+El logo es el JPG actual, sin redibujar. En oscuro va sobre un recuadro blanco, porque no tiene transparencia. Bajo el icono del móvil se lee «Saidres».

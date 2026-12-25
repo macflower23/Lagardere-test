@@ -243,3 +243,52 @@ El resultado del repaso, función a función, está en `05-inventario.md`.
 | Hoy del técnico en una lista | Por apartados; primero lo de hoy, después lo que quedó sin hacer y las incidencias sin día |
 
 El reparto por día y apartado está en `src/comun/plan.ts`, con sus pruebas. Un aviso sin resolver sale cada día y no cuenta como atrasado. Una incidencia en marcha sin día se enseña, pero no cuenta en el avance. Las direcciones anteriores (`trabajos`, `calendario`, `tipos`) siguen funcionando.
+
+## Rediseño de todas las pantallas
+
+Cambia el aspecto y el orden de las pantallas, no lo que hace la app. El servidor, los permisos, los índices y la migración son los mismos. Las reglas están en `03-diseno.md` y dónde está ahora cada cosa, en `05-inventario.md`.
+
+| Qué | Cómo queda |
+|---|---|
+| Vigo e Ibiza | La misma app: barra, cabecera, tarjetas, filtros y fichas iguales |
+| Actuaciones | Panel del total que filtra, buscador, Filtros, Lista y Kanban. En Vigo, además, Calendario |
+| Planificación | El día por apartados con el resumen al lado, elegir varios para repartir o mover, arrastrar en Semana y deshacer |
+| Ficha | Ventana con pestañas Datos, Económica y Ejecución. En móvil sube desde abajo |
+| Mis tareas y Notificaciones | Dos botones siempre arriba |
+| Configuración | Todo lo que se ajusta, junto. La barra enseña sus apartados |
+| Lo de cada día | Una sola cuenta en `src/comun/plan.ts` para Resumen, Mis tareas, Planificación y el móvil |
+| Estilo | Un archivo rehecho, `src/app/estilo.css`, con un solo juego de colores, medidas y piezas |
+
+### Arreglado de paso
+
+- Deshacer un trabajo completado lo deja como estaba: sin día de hecho y, si no era de nadie, otra vez sin técnico. Antes se quedaba apuntado el día y a nombre de quien había tocado.
+- Un aeropuerto que no se ha cargado nunca en ese aparato lo dice. Antes, con una sola cosa creada sin conexión, enseñaba ceros que no eran ciertos.
+- Tocar una notificación del otro aeropuerto cambia de aeropuerto y abre el trabajo.
+- Lo escrito en Contrato sigue ahí al volver de otra pantalla.
+- Cerrar sesión pregunta siempre y, sin conexión, avisa de que no se podrá volver a entrar hasta tenerla.
+- «Buscar en el último año», en el móvil, busca en todos los módulos de esa persona. Antes, solo en el primero.
+- Los trabajos de varios días se ven todos sus días y cuentan en el último.
+- Mencionar a alguien en un mensaje y dibujar en el plano se pueden hacer con el teclado.
+- El «Resumen del día» en PDF sale de la misma hoja que la pantalla: lo hecho y lo que falta, con técnico, hora, lugar y situación, todos los apartados y los avisos abiertos. Antes solo llevaba lo hecho.
+- Lo escrito en preguntas, tablas, medidas o «¿Dónde?» se guarda al salir de la ficha de cualquier forma. Antes se perdía con el botón atrás del móvil.
+- Fotos y documentos van al aeropuerto donde se empezó, aunque se cambie a mitad de la subida.
+- Sin conexión, un mes o una semana que no se ha leído entero lo dice y no da cuentas ni días «libres».
+- El control de alturas del mes (RGS03) y el parte de limpieza no cambian de fecha: Informes los busca por ella.
+
+### Probado
+
+Pendiente del repaso final. Se rellena antes de publicar.
+
+### Sin probar
+
+- La foto aérea real de fondo del plano. Aquí la red no llega a ella.
+- Un móvil de verdad: pellizcar en el plano, pintar con el dedo, guantes, sol y la letra grande del teléfono.
+- Lectores de pantalla. Se ha revisado el teclado, los nombres y los avisos, pero no con uno de verdad.
+- Fotos en el almacén de la nube. En las pruebas se guardan en el ordenador.
+
+### A tener en cuenta
+
+- Repartir varios trabajos manda un aviso por cada uno.
+- El plazo para volver a cortar una zona sigue en 60 días. La app antigua de Ibiza usaba 45.
+- Los archivos de un albarán pueden llevar importes a la vista de quien planifica sin permiso de importes.
+- En Notificaciones, «Vistas» dura hasta recargar.
