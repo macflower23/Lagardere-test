@@ -339,7 +339,7 @@ const R = {
     await F.getByLabel('Termina').focus();
     ok('suma horas', await ve(F, '1 h 30 min'));
     await L.foto(p, 'e-thoras');
-    const q = F.getByRole('textbox', { name: 'Mensaje', exact: true });
+    const q = F.getByRole('combobox', { name: 'Mensaje', exact: true });
     await q.click();
     await q.pressSequentially('Mira esto @iag');
     await F.locator('.elige button', { hasText: 'Iago' }).first().waitFor();

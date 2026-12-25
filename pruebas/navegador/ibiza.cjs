@@ -238,6 +238,7 @@ const R = {
     await k('Enter');
     await M.waitFor();
     await L.quieta(p);
+    await hasta(async () => Number.isFinite(await lejos()));
     await M.focus();
     await k('Enter');
     // Si la cruz cae en el claro de en medio, añade uno y son cuatro.
