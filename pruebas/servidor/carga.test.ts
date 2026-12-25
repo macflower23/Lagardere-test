@@ -14,6 +14,8 @@ describe('la puerta de carga', () => {
     const r = (c: string) => new Request('http://x', { headers: { authorization: `Bearer ${c}` } });
     expect((await pide({ que: 'cuenta', c: 'aeropuertos/VGO/trabajos' }, 'otra')).estado).not.toBe(200);
     expect(permitida(r(CLAVE), {})).toBe(false);
+    expect(permitida(r(`Bearer ${CLAVE}`), { CLAVE_CARGA: `${CLAVE}\n` })).toBe(true);
+    expect(() => permitida(r('otra'), { CLAVE_CARGA: CLAVE })).toThrow('no coincide');
     expect(permitida(r(''), { CLAVE_CARGA: '' })).toBe(false);
     expect(permitida(r('corta'), { CLAVE_CARGA: 'corta' })).toBe(false);
   });

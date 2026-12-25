@@ -9,7 +9,7 @@ import { Fallo } from './respuesta.ts';
 /** `raiz`: la carpeta de esta app. La cuenta puede ser la misma que usan otras: nunca se escribe fuera de ella. */
 export interface CuentaFotos { nube: string; clave: string; secreto: string; raiz: string }
 export function cuentaFotos(env: Record<string, string | undefined> = process.env): CuentaFotos {
-  const c = { nube: env.FOTOS_NUBE ?? '', clave: env.FOTOS_CLAVE ?? '', secreto: env.FOTOS_SECRETO ?? '', raiz: env.ENTORNO === 'produccion' ? 'saidres' : 'saidres-test' };
+  const c = { nube: (env.FOTOS_NUBE ?? '').trim(), clave: (env.FOTOS_CLAVE ?? '').trim(), secreto: (env.FOTOS_SECRETO ?? '').trim(), raiz: env.ENTORNO === 'produccion' ? 'saidres' : 'saidres-test' };
   if (!/^[\w-]+$/.test(c.nube) || !c.clave || !c.secreto) throw new Fallo('servicio', 'Falta conectar la cuenta de fotos de este entorno');
   return c;
 }

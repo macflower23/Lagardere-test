@@ -13,8 +13,11 @@ import { invita } from './sesion.ts';
 import { tokenDe } from './uso.ts';
 
 export function permitida(r: Request, env: Record<string, string | undefined> = process.env) {
-  const clave = env.CLAVE_CARGA ?? '', trae = (r.headers.get('authorization') ?? '').replace(/^Bearer /, '');
-  return clave.length >= 32 && iguales(huella(trae), huella(clave));
+  // Al pegar es fácil que se cuele un salto de línea o un espacio, que no se ven.
+  const clave = (env.CLAVE_CARGA ?? '').trim(), trae = (r.headers.get('authorization') ?? '').replace(/^(Bearer\s+)+/i, '').trim();
+  if (clave.length < 32) return false;
+  if (!iguales(huella(trae), huella(clave))) throw new Fallo('permiso', `La clave de carga no coincide con la del sitio. Han llegado ${trae.length} caracteres`);
+  return true;
 }
 /** Solo datos de aeropuertos, y nunca los permisos de nadie. */
 const RUTA = /^aeropuertos\/[A-Z]{3}(\/(?!miembros\/)[A-Za-z]+\/[\w-]{1,64}(\/[A-Za-z]+\/[\w-]{1,64})?)?$/;

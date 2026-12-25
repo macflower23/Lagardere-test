@@ -4,7 +4,7 @@ export type Entorno = 'local' | 'test' | 'produccion';
 export interface Config { entorno: Entorno; proyecto: string; clave: string; archivos: string; copias: string }
 
 export function lee(env: Record<string, string | undefined> = process.env): Config {
-  const entorno = (env.ENTORNO ?? '') as Entorno, proyecto = env.PROYECTO ?? '', clave = env.CLAVE_SERVIDOR ?? '';
+  const entorno = (env.ENTORNO ?? '') as Entorno, proyecto = (env.PROYECTO ?? '').trim(), clave = (env.CLAVE_SERVIDOR ?? '').trim();
   if (!['local', 'test', 'produccion'].includes(entorno)) throw new Error('ENTORNO tiene que ser local, test o produccion');
   if (clave.length < 32) throw new Error('CLAVE_SERVIDOR tiene que tener al menos 32 caracteres');
   const demo = proyecto.startsWith('demo-'), emu = !!env.FIRESTORE_EMULATOR_HOST && !!env.FIREBASE_AUTH_EMULATOR_HOST;
