@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { calculaPrecio, mesMas, type Certificacion, type Precios } from '../../../comun/certificacion.ts';
 import { eur, leeImporte, numero } from '../../../comun/dinero.ts';
 import { diaDe, enCorto, mesDe, nombreMes } from '../../../comun/fechas.ts';
@@ -34,7 +34,9 @@ const ACEPTA = '.pdf,.jpg,.jpeg,.png,.xlsx,.xls,.ods,.docx,.doc,.odt';
 /** Pestaña Económica: pasos del presupuesto, importe, documentos y en qué mes se cobra. */
 export function Economica({ t }: { t: Trabajo }) {
   const s = useEstado(), { i, mal, va, v, con, haz, paso, fijo, apr } = useImporte(t), pr = useDoc<{ precios: Precios }>(`aeropuertos/${s.ap}/reservado/precios`).d, certs = useLista<Certificacion>(`certs-${s.ap}`, `aeropuertos/${s.ap}/certificaciones`).d;
-  const [pide, ponPide] = useState<Pide>(null), [junto, ponJunto] = useState<HTMLElement | null>(null), [sube, ponSube] = useState(false), [cual, ponCual] = useState(''), clase = useRef<Clase>('oferta'), en = useRef<HTMLInputElement>(null);
+  const [pide, ponPide] = useState<Pide>(null), [junto, ponJunto] = useState<HTMLElement | null>(null), [sube, ponSube] = useState(false), [cual, ponCual] = useState(''), clase = useRef<Clase>('oferta'), en = useRef<HTMLInputElement>(null), anade = useRef<HTMLButtonElement>(null), cuantos = documentosDe(i?.presupuesto).length;
+  // El documento nuevo entra encima del botón y lo empuja: quien va con el teclado lo sigue teniendo a la vista.
+  useEffect(() => { if (anade.current && anade.current === document.activeElement) anade.current.scrollIntoView({ block: 'nearest' }); }, [cuantos]);
   if (mal) return <Fallida t="No se ha podido cargar">Comprueba la conexión.</Fallida>;
   if (i === undefined) return s.enLinea ? <Hueco altos={[34, 440, 34, 260]} /> : <Vacio i="sinred" t="Sin conexión">Los importes se ven al volver la conexión.</Vacio>;
   const p = i?.presupuesto, cerrado = !!(p?.interno || p?.aena), obra = esObra(t), gastos = gastosDe(t), m = margenes(i?.coste ?? null, i?.venta ?? null), emitidos = new Set((certs ?? []).filter((c) => c.estado === 'emitida').map((c) => c.id));
@@ -62,7 +64,7 @@ export function Economica({ t }: { t: Trabajo }) {
       {!obra && gastos.length > 0 && i?.venta == null && <Apt i="caja" t="Precio del material" c="suelto"><ul className="panel precios">{gastos.map(([k, g]) => <Precio key={k} k={k} n={`${numero(g.cantidad)} × ${g.nombre}`} v={calculaPrecio(t, i ?? undefined, k, pr?.precios ?? {})} fijo={fijo} guarda={(precio) => con({ que: 'precio', gasto: k, precio })} />)}</ul></Apt>}
       {p && (D.length > 0 || cabe.length > 0) && <Apt i="clip" t="Documentos" n={D.length || ''} c="suelto"><div className="filas">
         <Adjuntos l={D} dueno={t.id} de="presupuesto" que="" quita={(id) => void haz({ que: 'quitar', id })} />
-        {cabe.length > 0 && <button type="button" className="b2 ancho-t" aria-busy={sube} aria-haspopup={cabe.length > 1 ? 'menu' : undefined} onClick={(e) => sube || (cabe.length > 1 ? ponJunto(e.currentTarget) : pon(cabe[0]!))}><Ic n="mas" />{sube ? 'Subiendo' : 'Añadir documento'}</button>}
+        {cabe.length > 0 && <button type="button" ref={anade} className="b2 ancho-t" aria-busy={sube} aria-haspopup={cabe.length > 1 ? 'menu' : undefined} onClick={(e) => sube || (cabe.length > 1 ? ponJunto(e.currentTarget) : pon(cabe[0]!))}><Ic n="mas" />{sube ? 'Subiendo' : 'Añadir documento'}</button>}
         <input ref={en} type="file" className="oculto" tabIndex={-1} aria-hidden="true" accept={ACEPTA} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && !sube) void manda1(f); }} /></div></Apt>}
       {(t.porCobrar || i?.mes || t.sinCobro) && <Apt i="sello" t="Certificación" c="suelto"><Datos l={[['Se cobra en', i?.mes === 'no' ? 'No se cobra' : i?.mes ? nombreMes(i.mes) : t.completado ? 'El mes que le toca' : 'Al completarlo'], i?.motivoMes && ['Motivo', i.motivoMes], i?.excepcion && ['Sin aprobación', i.excepcion.motivo]]} />
         {(!fijo || sinAena) && <div className={`${!fijo && sinAena ? 'dos' : 'filas'} bajo`}>{!fijo && b('Cambiar el mes', '', () => ponPide('mes'))}{sinAena && b('Cobrar sin AENA', '', () => ponPide('excepcion'))}</div>}</Apt>}

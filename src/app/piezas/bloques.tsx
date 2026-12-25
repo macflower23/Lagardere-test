@@ -1,5 +1,6 @@
 // Lo que llena una pantalla o una ficha: apartados, datos, pasos y los estados de carga, vacío y error.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Ic, Tile, type Icono } from '../iconos.tsx';
 import { useEstado, vuelveACargar } from '../nucleo.ts';
 import { horaDe } from '../../comun/fechas.ts';
@@ -32,12 +33,15 @@ export function NoEsta({ ruta, id, children }: { ruta: string; id: string; child
 }
 /** Sin datos por un fallo. No se pinta ningún cero. */
 export const Fallida = ({ t = 'No se han podido cargar', children = 'Comprueba la conexión. No significa que no haya ninguna.' }: { t?: string; children?: ReactNode }) => <Vacio mal i="alerta" t={t} b="Reintentar" haz={vuelveACargar}>{children}</Vacio>;
-/** Con datos guardados: se ven, y arriba se dice que pueden no estar al día. */
-/** Encima de una lista de la que solo hay trozos guardados. Con esto sobra la franja de arriba: un solo aviso. */
+/** Donde sale `Parcial`, esté donde esté en su pantalla: lo pone el marco junto a su franja. */
+export const SitioParcial = () => <div id="sitio-parcial" />;
+/** De una lista solo hay trozos guardados. Sale arriba, en el sitio de la franja del marco, que entonces sobra: un solo aviso. */
 export function Parcial({ haz = vuelveACargar }: { haz?: () => void }) {
-  const s = useEstado();
-  return <div className="sinred parte" role="status"><Ic n="sinred" /><span>Solo sale lo guardado en este aparato. Puede faltar algo</span>{s.enLinea && <button type="button" className="enl" onClick={haz}>Actualizar</button>}</div>;
+  const s = useEstado(), [en, pon] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => pon(document.getElementById('sitio-parcial')), []);
+  return en && createPortal(<div className="sinred parte" role="status"><Ic n="sinred" /><span>Solo sale lo guardado en este aparato. Puede faltar algo</span>{s.enLinea && <button type="button" className="enl" onClick={haz}>Actualizar</button>}</div>, en);
 }
+/** Con datos guardados: se ven, y arriba se dice que pueden no estar al día. */
 export function Atrasada() {
   const s = useEstado();
   return s.enLinea ? <div className="sinred" role="status"><Ic n="sinred" /><span>Lo que ves puede no estar al día</span><button type="button" className="enl" onClick={vuelveACargar}>Actualizar</button></div>

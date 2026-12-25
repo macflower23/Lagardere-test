@@ -3,7 +3,7 @@ import { collection, getDocs, query, where } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
 import type { Tipo } from '../../../comun/fichas.ts';
 import { enCorto } from '../../../comun/fechas.ts';
-import { aperturaDe, EDITABLES, enTexto, NOMBRE_CAMPO, PEDIDO, valorDe, type Editable } from '../../../comun/operaciones.ts';
+import { aperturaDe, autorDe, EDITABLES, enTexto, nombresDe, NOMBRE_CAMPO, PEDIDO, valorDe, type Editable } from '../../../comun/operaciones.ts';
 import { MODULO, type Modulo } from '../../../comun/permisos.ts';
 import { fijoDe } from '../../../comun/plan.ts';
 import { ubicacion } from '../../../comun/series.ts';
@@ -12,7 +12,7 @@ import { AVISOS, LABOR, PELIGROS, type Labor } from '../../../comun/vegetacion.t
 import { db } from '../../firebase.ts';
 import { guardaFoto } from '../../fotos.ts';
 import { Ic } from '../../iconos.tsx';
-import { callaToast, di, ficha, lee, nuevoId, opera, puedo, trabajos, useEstado } from '../../nucleo.ts';
+import { callaToast, conRed, di, ficha, haSalido, lee, nuevoId, opera, puedo, trabajos, useEstado } from '../../nucleo.ts';
 import { Apt, Campo, capaCierra, Casilla, cierraHoja, Hoja, llano, Pregunta, Seg, Sugiere, tecnicosDe } from '../../piezas.tsx';
 import { useLista } from '../../vivo.ts';
 import { creaSerie, reglaRep, Repite, Tecnicos, type Rep } from '../mantenimientos/Repetir.tsx';
@@ -44,6 +44,7 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
   // Si alguien cambia el trabajo mientras se edita: lo que no he tocado se pone al día solo; en lo que sí, elijo yo.
   const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const ajenos = t ? EDITABLES.filter((k) => !igual(valorDe(t, k), antes[k])) : [], choques = ajenos.filter((k) => !igual(d[k], antes[k]) && !igual(d[k], valorDe(t!, k)));
+  const quienes = t ? nombresDe(choques.map((k) => autorDe(t, k).por)) : '';
   const deT = (l: readonly (keyof Editable)[]) => Object.fromEntries(l.map((k) => [k, valorDe(t!, k)]));
   useEffect(() => {
     const l = ajenos.filter((k) => !choques.includes(k));
@@ -83,12 +84,16 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
       if (x) { ponVa(false); return ponYa(`${x.numero}, ${tecnicosDe(x) || 'sin asignar'}`); }
     }
     const id = nuevoId();
-    if (!(await opera('crear', id, { ...d, modulo: labor === 'aviso' ? (cat === 'Limpieza' ? 'limpieza' : 'vegetacion') : mod, ...(labor && { labor, categoria: cat || LABOR[labor].nombre, titulo: d.titulo.trim() || cat }), ...(tipo && { titulo: d.titulo.trim() || tipo.nombre, lugar: d.lugar.trim() || lugarT, descripcion: d.descripcion.trim() || tipo.descripcion, categoria: tipo.nombre, tipo: tipo.id, tipoVersion: tipo.version, aposta, ficha: { bloques: tipo.bloques, importante: tipo.importante, herramienta: tipo.herramienta, color: tipo.color, fotoOpcional: tipo.fotoOpcional } }) }, undefined, ap))) return ponVa(false);
+    const op = await opera('crear', id, { ...d, modulo: labor === 'aviso' ? (cat === 'Limpieza' ? 'limpieza' : 'vegetacion') : mod, ...(labor && { labor, categoria: cat || LABOR[labor].nombre, titulo: d.titulo.trim() || cat }), ...(tipo && { titulo: d.titulo.trim() || tipo.nombre, lugar: d.lugar.trim() || lugarT, descripcion: d.descripcion.trim() || tipo.descripcion, categoria: tipo.nombre, tipo: tipo.id, tipoVersion: tipo.version, aposta, ficha: { bloques: tipo.bloques, importante: tipo.importante, herramienta: tipo.herramienta, color: tipo.color, fotoOpcional: tipo.fotoOpcional } }) }, undefined, ap);
+    if (!op) return ponVa(false);
     for (const x of fotos) await guardaFoto(id, x.f);
-    di(s.enLinea ? (!plan ? 'Aviso enviado' : ibz ? `${d.titulo.trim() || tipo?.nombre || cat || nuevo}: creado` : `${nuevo} creada`.replace(/o creada/, 'o creado')) : 'Guardado en este aparato. Se enviará solo', s.enLinea ? 'ok' : 'nube');
-    if (!aqui()) return;
-    cierraHoja();
-    hecho?.(id);
+    if (aqui()) { cierraHoja(); hecho?.(id); }
+    // «Enviado», solo cuando ha llegado: puede haber red y que no pase nada por ella.
+    if (!plan && conRed()) di('Enviando el aviso', 'env', undefined, true);
+    const sale = plan ? (conRed() ? 'si' : 'no') : await haSalido(op);
+    if (sale === 'mal') di('No se ha aceptado. Míralo en Envíos', 'alerta');
+    else if (sale === 'no') di('Guardado en este aparato. Se enviará solo', 'nube');
+    else di(!plan ? 'Aviso enviado' : ibz ? `${d.titulo.trim() || tipo?.nombre || cat || nuevo}: creado` : `${nuevo} creada`.replace(/o creada/, 'o creado'));
   };
   const uno = MODULO[mod].uno, titulo = deSerie ? 'Nueva serie' : t ? `Editar ${(t.menor ? 'Obra menor' : t.labor ? LABOR[t.labor].nombre : uno).toLowerCase()}` : !plan ? 'Avisar de algo' : obra ? 'Nuevo presupuesto' : ibz ? CLASES_V[clase][1] : `${mod === 'incidencias' ? 'Nueva' : 'Nuevo'} ${uno.toLowerCase()}`;
   const boton = t ? 'Guardar cambios' : serie ? 'Crear la serie' : !plan ? 'Enviar aviso' : obra ? 'Crear presupuesto' : `Crear ${ibz ? (clase === 'tipo' ? 'mantenimiento' : CLASES_V[clase][0].toLowerCase()) : uno.toLowerCase()}`;
@@ -120,7 +125,7 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
       {deSerie && mods.length > 1 && ibz && <Seg nombre="Módulo" v={mod} pon={cambiaMod} ops={mods.map((m) => [m, MODULO[m].nombre] as const)} />}
       {!t && !ibz && mods.length > 1 && !de && <Seg nombre="Módulo" v={mod} pon={cambiaMod} ops={mods.map((m) => [m, MODULO[m].uno] as const)} />}
       {mal.todo && <p className="nota i c p-rojo" role="alert" data-campo="todo"><Ic n="alerta" />{mal.todo}</p>}
-      {choques.length > 0 && <Apt i="personas" t="Cambiado mientras editabas"><p role="alert">{t!.cambiado.nombre} acaba de cambiar lo mismo que tú. Elige qué se queda.</p>
+      {choques.length > 0 && <Apt i="personas" t="Cambiado mientras editabas"><p role="alert">{quienes} {quienes.includes(' y ') ? 'acaban' : 'acaba'} de cambiar lo mismo que tú. Elige qué se queda.</p>
         <dl className="choque">{choques.map((k) => <div key={k}><dt>{NOMBRE_CAMPO[k]}, lo suyo</dt><dd>{enTexto(k, t![k]) || 'Vacío'}</dd><dt>{NOMBRE_CAMPO[k]}, lo tuyo</dt><dd>{enTexto(k, d[k]) || 'Vacío'}</dd></div>)}</dl>
         <div className="dos"><button type="button" className="b2" onClick={() => decide(false)}>Dejar lo suyo</button><button type="button" className="b1" onClick={() => decide(true)}>Poner lo mío</button></div></Apt>}
       {!plan ? <>{F.clase}{F.fotos}{F.cats}{F.titulo}{F.lugar}{F.punto}

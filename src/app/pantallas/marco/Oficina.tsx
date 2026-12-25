@@ -4,7 +4,7 @@ import { PERFIL } from '../../../comun/permisos.ts';
 import { ENTORNO } from '../../firebase.ts';
 import { Ic, type Icono } from '../../iconos.tsx';
 import { ficha, lee, puedo, useEstado } from '../../nucleo.ts';
-import { Aeropuertos, Atrasada, Ava, Hueco, iniciales, Logo, Pes, recordado, recuerda, sitRed, tope, usaTitulo, usePes } from '../../piezas.tsx';
+import { Aeropuertos, Atrasada, Ava, Hueco, iniciales, Logo, Pes, recordado, recuerda, SitioParcial, sitRed, tope, usaTitulo, usePes } from '../../piezas.tsx';
 import { CAMPO, corrige, useRuta, ve } from '../../ruta.ts';
 import { useAlgoViejo } from '../../vivo.ts';
 import { Actuaciones } from '../actuaciones/Actuaciones.tsx';
@@ -15,13 +15,13 @@ import { Analisis } from '../informes/Analisis.tsx';
 import { Informes } from '../informes/Informes.tsx';
 import { Mantenimientos } from '../mantenimientos/Mantenimientos.tsx';
 import { Buscador } from '../paneles/Buscador.tsx';
-import { MisTareas, useTareas } from '../paneles/MisTareas.tsx';
+import { MisTareas, Pendientes, tareasDe, usaPendiente } from '../paneles/MisTareas.tsx';
 import { Notificaciones } from '../paneles/Notificaciones.tsx';
 import { Planificacion } from '../planificacion/Planificacion.tsx';
 import { Plano } from '../plano/Plano.tsx';
 import { Resumen } from '../Resumen.tsx';
 import { BotonCrear, Creando } from './Crear.tsx';
-import { configuracion, estructura, sitioDe, type Zona } from './estructura.ts';
+import { apuntaEnlace, configuracion, estructura, sitioDe, type Zona } from './estructura.ts';
 import { Mas } from './Mas.tsx';
 import { usaSalida } from './Salida.tsx';
 
@@ -55,7 +55,7 @@ function Menu({ nombre, en, children }: { nombre: string; /** Dónde se está */
 
 export function Oficina() {
   const s = useEstado(), r = useRuta(), x = sitioDe(s, r[0] ?? ''), m = ficha(s), { boton, dialogo } = usaSalida('sale'), piden = usePiden(puedo('personas', s)), viejo = useAlgoViejo();
-  const [panel, ponPanel] = useState<'' | 'tareas' | 'avisos' | 'busca' | 'mas'>(''), T = useTareas(), { c: color, i: icono, t: texto } = sitRed(s), quieto = color === 'verde', sitio = `${s.ap}|${x?.k}`;
+  const [panel, ponPanel] = useState<'' | 'tareas' | 'avisos' | 'busca' | 'mas'>(''), P = usaPendiente(), T = tareasDe(s, P), { c: color, i: icono, t: texto } = sitRed(s), quieto = color === 'verde', sitio = `${s.ap}|${x?.k}`;
   const sub = x?.zona && x.zona.subs.length > 1 ? x.zona.subs.find((y) => y.k === x.k)?.t : '', nombre = !x ? '' : x.conf ? configuracion(s).flatMap((g) => g.l).find((y) => y.k === x.k)!.t : x.zona!.t;
   usaTitulo([nombre, sub].filter(Boolean).join(' · '));
   // Las direcciones de antes y las que aquí no existen pasan a la suya, sin perder la ficha abierta.
@@ -63,6 +63,7 @@ export function Oficina() {
     const e = lee(), y = sitioDe(e, d[0] ?? '');
     if (!y || (d[0] === y.k && !y.calendario) || d[0] === 'configuracion' || CAMPO.includes(d[0] ?? '')) return null;
     if (y.calendario) { const v = `vista-${y.k}`; prestada ??= { ap: e.ap, k: y.k, era: recordado(v) }; recuerda(v, 'calendario'); }
+    apuntaEnlace(d[0] ?? '', d[1] ?? '');
     return [y.k, d[1] ?? ''];
   }), [r[0], x?.k, x?.calendario]);
   // Al salir de ahí, esa lista recupera la vista que tenía.
@@ -84,7 +85,7 @@ export function Oficina() {
   if (!x) return <div className="app"><main className="lienzo"><Hueco altos={[64, 192, 194]} /></main></div>;
   const Z = estructura(s), act = x.zona?.k, G = configuracion(s), ir = (z: Zona) => ve(z.subs[0]!.k), enMas = Z.filter((z) => z.en === 'mas'), pastilla = Z.filter((z) => z.en !== 'mas');
   return (
-    <><div className="app">
+    <Pendientes value={P}><div className="app">
       <aside className="barra" aria-label="Menú">
         {x.conf ? <div className="marca"><button type="button" className="volver" aria-label="Volver" onClick={() => ve(deAntes || Z[0]!.subs[0]!.k)}><Ic n="izq" /></button><b>Configuración</b></div> : <div className="marca"><Logo /><Prueba /></div>}
         <Aeropuertos />
@@ -96,17 +97,17 @@ export function Oficina() {
         <header className="cab">
           <button type="button" className="lupa solo-o" onClick={() => ponPanel('busca')}><Ic n="buscar" />Buscar…<kbd>{/Mac|iP/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd></button><Logo c="solo-m" /><Aeropuertos c="solo-m" /><span className="hueco" />
           <button type="button" className="redo solo-m" aria-label="Buscar" onClick={() => ponPanel('busca')}><Ic n="buscar" /></button>
-          <button type="button" className="bdeg t3" aria-label={`Mis tareas, ${T.n || 'nada pendiente'}`} onClick={() => ponPanel('tareas')}><Ic n="tarea" /><span className="solo-o">Mis tareas</span>{T.n > 0 && <span className={`globo${T.urge ? ' r' : ''}`}>{tope(T.n)}</span>}</button>
+          <button type="button" className="bdeg t3" aria-label={`Mis tareas, ${T.dice}`} onClick={() => ponPanel('tareas')}><Ic n="tarea" /><span className="solo-o">Mis tareas</span>{T.n > 0 && <span className={`globo${T.urge ? ' r' : ''}`}>{tope(T.n)}</span>}</button>
           <button type="button" className="bdeg" aria-label={`Notificaciones, ${s.avisos.length || 'ninguna'} sin ver`} onClick={() => ponPanel('avisos')}><Ic n="campana" /><span className="solo-o">Notificaciones</span>{s.avisos.length > 0 && <span className="globo">{tope(s.avisos.length)}</span>}</button>
           <button type="button" className={quieto ? 'bdeg q t7' : `bdeg mal ${color === 'rojo' ? '' : 'suave'}`} aria-label={`Envíos: ${texto.toLowerCase()}`} onClick={() => ve('envios')}><Ic n={icono} />{!quieto && <span className="solo-o">{texto}</span>}</button>
           <button type="button" className="ava yo solo-m t7" aria-label="Tu cuenta" onClick={() => ve('cuenta')}>{iniciales(m?.nombre ?? '')}</button>
         </header>
-        <main className="lienzo" key={s.ap}><Prueba /><h1 className="sr">{nombre}</h1>{viejo && <Atrasada />}{x.conf ? <Configuracion k={x.k} lista={r[0] === 'configuracion'} /> : PANTALLA[act!]!(x.k)}</main>
+        <main className="lienzo" key={s.ap}><Prueba /><h1 className="sr">{nombre}</h1>{viejo && <Atrasada />}<SitioParcial />{x.conf ? <Configuracion k={x.k} lista={r[0] === 'configuracion'} /> : PANTALLA[act!]!(x.k)}</main>
       </div></div>
       <div className="pie-m"><nav className="past" aria-label="Menú">{pastilla.map((z) => <button type="button" key={z.k} aria-current={z.k === act ? 'page' : undefined} onClick={() => ir(z)}><Ic n={z.i} />{z.t}</button>)}
         <button type="button" aria-current={x.conf || enMas.some((z) => z.k === act) ? 'page' : undefined} aria-haspopup="dialog" onClick={() => ponPanel('mas')}><Ic n="menu" />Más{piden > 0 && <em aria-label="Alguien pide acceso">{piden}</em>}</button></nav><BotonCrear en={x.k} conf={x.conf} /></div>
       {panel === 'tareas' && <MisTareas cierra={() => ponPanel('')} />}{panel === 'avisos' && <Notificaciones cierra={() => ponPanel('')} />}{panel === 'busca' && <Buscador cierra={() => ponPanel('')} />}
       {panel === 'mas' && <Mas l={enMas} n={T.n} piden={piden} cierra={() => ponPanel('')} tareas={() => ponPanel('tareas')} />}
-      <Creando />{dialogo}</>
+      <Creando />{dialogo}</Pendientes>
   );
 }

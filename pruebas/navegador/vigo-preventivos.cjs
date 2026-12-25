@@ -187,6 +187,12 @@ const R = {
     const puesto = f.locator('.dl', { hasText: '4 ud' });
     ok(await si(puesto), 'el material puesto queda con su sitio');
     sal((await puesto.innerText()).replace(/\n/g, ' '));
+    await f.getByRole('button', { name: 'Añadir material' }).first().click();
+    await f.getByRole('combobox', { name: 'Material', exact: true }).or(f.getByRole('textbox', { name: 'Material', exact: true })).first().click();
+    await f.locator('.sugiere li button').nth(1).click();
+    await f.getByRole('button', { name: 'Apuntar' }).click();
+    const altos = () => f.locator('.preguntas .dl > div').evaluateAll((l) => l.map((x) => x.offsetHeight));
+    ok((await hasta(async () => (await altos()).length === 2)) && Math.max(...(await altos())) - Math.min(...(await altos())) <= 1, `dos materiales, dos filas iguales y sin huecos (${await altos()})`);
     await L.foto(p, 'r4-aseos');
     await t(pie(p));
     await p.locator('.disp:not(:disabled)').waitFor();
@@ -424,6 +430,27 @@ const R = {
       });
     });
     ok(A.length > 3 && A.every((x) => x.alto === A[0].alto && !x.sale), `con la letra al 130 % las ${A.length} tarjetas miden lo mismo y nada se sale`);
+    // La última vez y la próxima: enteras, sin pisarse y puestas igual en todas. Solo una tableta agranda la letra
+    const c3 = await L.ctx(b, { ancho: 820, alto: 1180, extra: { isMobile: true, hasTouch: true } }),
+      p3 = await L.oficina(c3);
+    for (const ap of ['VGO', 'IBZ']) {
+      await L.aer(p3, ap);
+      await L.va(p3, 'mantenimientos');
+      await p3.locator('.man dd').first().waitFor();
+      await L.sinEl(p3.locator('.man .mt-esp'));
+      for (const ancho of [712, 768, 820, 1024]) for (const letra of [100, 115, 130]) {
+        await p3.setViewportSize({ width: ancho, height: 1180 });
+        await p3.evaluate((x) => document.documentElement.style.setProperty('-webkit-text-size-adjust', x + '%', 'important'), letra);
+        await p3.waitForTimeout(150);
+        const F = await p3.locator('.man').evaluateAll((l) => l.map((m) => {
+          const [a, b] = [...m.querySelectorAll('dd')].map((x) => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect(); }), k = m.getBoundingClientRect(), junto = b.top < a.bottom - 1;
+          return { alto: m.offsetHeight, junto, bien: (!junto || b.left - a.right >= 8) && Math.max(a.right, b.right) <= k.right - 12 };
+        }));
+        if (!(F.length > 3 && F.every((x) => x.bien && x.junto === F[0].junto && x.alto === F[0].alto))) ok(false, `${ap} a ${ancho} y ${letra} %: ${JSON.stringify(F)}`);
+      }
+      ok(true, `${ap}: las fechas de cada mantenimiento, comprobadas de 712 a 1024 y hasta el 130 %`);
+    }
+    await c3.close();
     await L.va(p2, 'series');
     await p2.setViewportSize({ width: 1024, height: 800 });
     await p2.locator('.mt-ser').first().waitFor();

@@ -28,7 +28,94 @@ const baja = async (p, boton, guarda) => {
   if (guarda) fsn.copyFileSync(f, `${__dirname}/capturas/${guarda}`);
   return { bien: fsn.readFileSync(f).subarray(0, 5).toString() === '%PDF-' && fsn.statSync(f).size > 2000, que: `${d.suggestedFilename()} ${fsn.statSync(f).size}` };
 };
+/** Lo que pone un PDF, seguido */
+const texto = async (f) => {
+  const { PDFDocument, PDFRawStream } = require('pdf-lib'),
+    d = await PDFDocument.load(fsn.readFileSync(f));
+  let t = '';
+  for (const [, o] of d.context.enumerateIndirectObjects())
+    if (o instanceof PDFRawStream)
+      try {
+        t += [...require('zlib').inflateSync(o.contents).toString('latin1').matchAll(/<([0-9A-F]+)>\s*Tj/g)].map((x) => `${Buffer.from(x[1], 'hex').toString('latin1')} `).join('');
+      } catch {
+        /* Una imagen */
+      }
+  return t;
+};
 const R = {
+  async informes(b) {
+    // Un informe es del aeropuerto en que se pidió, aunque mientras se prepara se pase al otro
+    const [c, p] = await of(b, 'documentos'),
+      caja = (t) => p.locator('.an-doc', { hasText: t }).first(),
+      franja = p.locator('.sinred:visible'),
+      parcial = p.locator('.sinred.parte'),
+      toast = (t) => p.locator('.toast', { hasText: t });
+    const pideYcambia = async (t, a) => {
+      await caja(t).waitFor();
+      const [d] = await Promise.all([
+        p.waitForEvent('download', { timeout: 60000 }),
+        p.evaluate(([t, a]) => {
+          [...[...document.querySelectorAll('.an-doc')].find((x) => x.querySelector('h2').textContent === t).querySelectorAll('button')].find((x) => /Descargar/.test(x.textContent)).click();
+          if (a) [...document.querySelectorAll('.aer button')].find((x) => x.getClientRects().length && x.textContent.includes(a)).click();
+        }, [t, a]),
+      ]);
+      return [d.suggestedFilename(), await texto(await d.path())];
+    };
+    for (const [ap, otro, sigla, t, suyo] of [['VGO', 'Ibiza', 'IBZ', 'Incidencias', 'Incidencias completadas en Vigo'], ['VGO', 'Ibiza', 'IBZ', 'Preventivos', 'Aeropuerto de Vigo'], ['IBZ', 'Vigo', 'VGO', 'Desbroce', 'Aeropuerto de Ibiza'], ['IBZ', 'Vigo', 'VGO', 'Limpieza', 'Aeropuerto de Ibiza']]) {
+      await L.aer(p, ap);
+      await L.va(p, 'documentos');
+      const [n, x] = await pideYcambia(t, otro);
+      ok(`${t}: con el otro aeropuerto ya a la vista`, await si(p.locator('.aer [aria-pressed=true]:visible', { hasText: sigla }), 5000));
+      ok(`${t}: el PDF es del aeropuerto en que se pidió`, x.includes(suyo) && !x.includes(ap === 'VGO' ? 'Ibiza' : 'Vigo'), x.slice(0, 90));
+      if (ap === 'IBZ') ok(`${t}: se titula como su apartado de Ibiza`, x.trim().startsWith(t) && !x.includes('Preventivos'), `${n} · ${x.slice(0, 40)}`);
+    }
+    // Sin conexión, de un mes con datos sueltos no se dan cuentas ni se saca un informe
+    for (const ap of ['VGO', 'IBZ']) {
+      await L.aer(p, ap);
+      await L.va(p, 'inicio');
+      await p.locator('.cas,.res').first().waitFor();
+    }
+    await L.aer(p, 'VGO');
+    await L.va(p, 'historico');
+    const nota = p.locator('.fecha small:visible').first(),
+      informe = p.locator('.lienzo').getByRole('button', { name: 'Informe', exact: true });
+    ok('Con red, Histórico cuenta lo cerrado', await hasta(async () => /^\d+ cerrad/.test(await nota.innerText())), await nota.innerText());
+    await c.setOffline(true);
+    for (const ap of ['VGO', 'IBZ']) {
+      await L.aer(p, ap);
+      await L.va(p, 'incidencias');
+      await franja.first().waitFor();
+      const arriba = await franja.first().boundingBox();
+      for (const k of ap === 'VGO' ? ['historico', 'preventivos'] : ['historico']) {
+        await L.va(p, k);
+        if (k === 'preventivos') await p.getByRole('button', { name: 'Mes anterior' }).click().catch(() => {});
+        if (!(await si(parcial, 20000))) { ok(`Sin red, ${ap} ${k}: se dice que es parcial`, k === 'preventivos'); continue; }
+        await L.quieta(p);
+        const y = await parcial.boundingBox();
+        ok(`Sin red, ${ap} ${k}: un solo aviso, en el sitio de siempre`, (await franja.count()) === 1 && Math.abs(y.y - arriba.y) < 1 && y.height === arriba.height, `${arriba.y}/${arriba.height} ${y.y}/${y.height}`);
+        await L.foto(p, `v-sinred-${k}-${ap}`);
+        if (k !== 'historico') continue;
+        ok(`Sin red, ${ap}: Histórico no cuenta lo cerrado`, !/\d/.test(await nota.innerText()), await nota.innerText());
+        await informe.click();
+        ok(`Sin red, ${ap}: el informe dice que necesita conexión`, (await si(toast('El informe necesita conexión'), 5000)) && !(await p.getByRole('menu').count()));
+        await p.locator('.fil:visible').click();
+        const F = p.locator('[role=dialog]').last();
+        ok(`Sin red, ${ap}: Filtros sin cuentas`, (await si(F.getByRole('button', { name: 'Ver', exact: true }), 5000)) && !/\(\d+\)/.test(await F.innerText()) && !/\d+ en estas fechas/.test(await F.innerText()), (await F.innerText()).replace(/\s+/g, ' ').slice(0, 160));
+        await F.locator('.cierra').click();
+      }
+    }
+    await c.setOffline(false);
+    // Descartar los textos del informe se dice, y el foco queda en un sitio con nombre
+    await L.aer(p, 'IBZ');
+    await L.va(p, 'partes');
+    await p.locator('.an-doc6 .cel', { hasText: 'Del mes' }).click();
+    const hueco = p.getByLabel('Consideraciones');
+    await hueco.fill('Una frase que no se guarda');
+    await p.getByRole('button', { name: 'Descartar' }).press('Enter');
+    ok('Partes: se dice que se han descartado los textos', await si(toast('Cambios descartados'), 5000));
+    ok('Partes: el foco queda en los textos, con su nombre', (await foco(p)) === 'Textos del informe' && (await hueco.inputValue()) === '', await foco(p));
+    return c;
+  },
   async permisos(b) {
     // Aprobar y planificar son permisos distintos: con «aprobar» e «importes» basta para aprobar, y no para tocar cifras
     const ruta = 'aeropuertos/VGO/miembros/jefe',

@@ -101,6 +101,12 @@ const R = {
     ok(await hasta(async () => /^3/.test(await globo.innerText().catch(() => ''))), 'avisa de que hay tres cambios por enviar: ' + (await globo.innerText().catch(() => 'nada')));
     await L.va(p, 'mas');
     ok(/3/.test(await p.locator('.opt', { hasText: 'Envíos' }).innerText()), 'y en Más, Envíos dice lo mismo');
+    await zona(p, 'Z-20');
+    await ficha(p).getByRole('button', { name: 'Medir altura' }).click();
+    await capa(p).getByLabel('Altura media, en cm').fill('12');
+    await capa(p).getByRole('button', { name: 'Guardar' }).click();
+    ok(await si(p.locator('.toast', { hasText: 'Z-20: 12 cm. Se enviará solo' }), 5000), 'una altura medida sin cobertura dice que saldrá sola');
+    await L.va(p, 'mas');
     await c.setOffline(false);
     ok(await L.sinEl(globo, 45000), 'al volver la cobertura se envía solo');
     ok(!/por enviar/i.test(await p.locator('.opt', { hasText: 'Envíos' }).innerText()), 'y no queda nada por enviar');
@@ -148,6 +154,92 @@ const R = {
     ok(await hasta(async () => (await hecho(r)) === f), 'y los dos ven lo mismo');
     await p.screenshot({ path: __dirname + '/capturas/cho_p.png' });
     await r.screenshot({ path: __dirname + '/capturas/cho_r.png' });
+    // Neus, sin red, escribe una nota y cambia el estado. Mientras, Marta lo cambia también: al volver, quien choca es Marta y no la propia Neus, que ha tocado el trabajo la última
+    const E2 = (x, e) => ficha(x).getByRole('radio', { name: e });
+    await p.context().setOffline(true);
+    await ficha(p).getByLabel('Nota', { exact: true }).fill('Medio camino');
+    await ficha(p).getByLabel('Nota', { exact: true }).blur();
+    await E2(p, 'En curso').click();
+    await E2(r, 'Sin material').click();
+    await capa(r).getByRole('textbox').fill('Hilo de nailon');
+    await capa(r).getByRole('button', { name: 'Guardar' }).click();
+    const en = (k) => async () => val(await L.fs(`aeropuertos/IBZ/trabajos/${id}`), k);
+    ok(await hasta(async () => (await en('estado')()) === 'material'), 'Marta lo deja sin material');
+    await p.context().setOffline(false);
+    await ficha(p).locator('.franja-r').click({ timeout: 60000 });
+    await ficha(p).getByRole('button', { name: /^Abrir:/ }).click();
+    const dice = ficha(p).locator('.choque');
+    await dice.waitFor();
+    ok((await en('informe')()) === 'Medio camino' && /lo de Marta Souto/.test(await dice.innerText()) && !/Neus/.test(await ficha(p).locator('.cuerpo').innerText()), 'el choque nombra a quien cambió el estado: ' + (await ficha(p).locator('.nota').innerText()).replace(/\n/g, ' '));
+    await ficha(p).getByRole('button', { name: 'Dejar lo suyo' }).click();
+    await L.sinEl(ficha(p).locator('.franja-r'));
+  },
+  /** Lo que quedó sin hacer o ya está puesto otro día se dice, y no se pone dos veces sin preguntar */
+  async otrodia(b) {
+    const [p] = await of(b),
+      dia = (n) => new Intl.DateTimeFormat('sv', { timeZone: 'Europe/Madrid' }).format(Date.now() + n * 864e5),
+      cod = Object.fromEntries((await L.lista('aeropuertos/IBZ/zonas')).map((z) => [val(z, 'id'), val(z, 'codigo')])),
+      suyos = async (z) => (await L.lista('aeropuertos/IBZ/trabajos')).filter((t) => val(t, 'zonaId') === z && /^(corte|desbroce)$/.test(val(t, 'labor')) && val(t, 'abierto') && !t.fields.baja?.mapValue),
+      viejo = (await L.lista('aeropuertos/IBZ/trabajos')).find((t) => val(t, 'labor') === 'corte' && val(t, 'abierto') && (val(t, 'hasta') || val(t, 'previsto')) < HOY),
+      zv = val(viejo, 'zonaId'),
+      cv = cod[zv],
+      era = val(viejo, 'previsto'),
+      E = p.locator('.elegidos'),
+      fila = (z) => p.locator('.toca .opt', { hasText: z }),
+      planifica = async (n) => {
+        await L.va(p, 'mapa');
+        await p.getByRole('button', { name: /^Planificar/ }).first().click();
+        await E.locator('button.b2').first().click();
+        await ficha(p).getByRole('radio', { name: 'Otro día' }).click();
+        await ficha(p).getByLabel('Fecha').fill(dia(n));
+        await ficha(p).locator('footer .b1').click();
+        await L.sinEl(p.locator('section.ficha'));
+        await fila('T-').first().waitFor();
+        await L.quieta(p);
+      };
+    await planifica(75);
+    ok(new RegExp(`Quedó sin hacer el ${era.slice(8)}/${era.slice(5, 7)}`).test(await fila(cv).innerText()), 'la lista dice lo que quedó sin hacer: ' + (await fila(cv).innerText()).replace(/\s+/g, ' '));
+    ok(await p.locator('.toca .opt').evaluateAll((l) => new Set(l.map((x) => x.offsetHeight)).size === 1 && l.every((x) => x.scrollHeight <= x.clientHeight + 1)), 'y todas las filas miden lo mismo');
+    await L.foto(p, 'ibz-otrodia');
+    await fila(cv).click();
+    await capa(p).getByRole('button', { name: /^Pasarlo al/ }).waitFor();
+    ok(/quedó sin hacer/.test(await capa(p).locator('h1').innerText()) && (await fila(cv).getAttribute('aria-checked')) === 'false', 'al marcarlo pregunta antes: ' + (await capa(p).locator('.cuerpo').innerText()).replace(/\n/g, ' '));
+    await capa(p).getByRole('button', { name: /^Pasarlo al/ }).click();
+    ok(await hasta(async () => (await fila(cv).getAttribute('aria-checked')) === 'true'), 'y entonces queda marcado');
+    await E.getByRole('button', { name: 'Asignar' }).click();
+    const t = p.locator('.toast', { hasText: '1 tramo para' });
+    await t.hover(); // Con el ratón encima no se va
+    ok((await si(t)) && (await hasta(async () => ((l) => l.length === 1 && val(l[0], 'id') === val(viejo, 'id') && val(l[0], 'previsto') === dia(75))(await suyos(zv)))), 'pasa el mismo, no hay dos');
+    await t.getByRole('button', { name: 'Deshacer' }).click();
+    ok(await hasta(async () => ((l) => l.length === 1 && val(l[0], 'previsto') === era)(await suyos(zv))), 'y deshacer lo devuelve a su día');
+    // Uno puesto a más de dos semanas, que el aparato no lleva encima
+    await planifica(76);
+    const libre = p.locator('.toca .opt', { hasText: 'Z-', hasNotText: /Quedó|Ya puest|En marcha/ }).first(),
+      cz = /Z-\d+/.exec(await libre.innerText())[0],
+      zz = Object.keys(cod).find((k) => cod[k] === cz);
+    await libre.click();
+    await E.getByRole('button', { name: 'Asignar' }).click();
+    ok(await hasta(async () => (await suyos(zz)).some((x) => val(x, 'previsto') === dia(76))), `${cz} queda puesta a 76 días`);
+    await p.reload();
+    await p.waitForSelector('.app');
+    await planifica(75);
+    const primeras = async () => (await p.locator('.toca .opt').allInnerTexts()).slice(0, 12).join();
+    ok(await hasta(async () => !(await primeras()).includes(cz), 15000), `${cz} ya no sale entre lo primero`);
+    await p.locator('.toca .mas-l').click();
+    ok(await hasta(async () => /Ya puesta el/.test(await fila(cz).innerText()), 9000), 'al volver a entrar, un día cercano a ese dice que ya está puesta y va al final: ' + (await fila(cz).innerText()).replace(/\s+/g, ' '));
+    await fila(cz).click();
+    await capa(p).getByRole('button', { name: 'Cancelar' }).click();
+    ok((await fila(cz).getAttribute('aria-checked')) === 'false', 'cancelar no la marca');
+    await p.getByRole('button', { name: 'Terminar' }).click();
+    // Lo mismo desde la ficha de la zona
+    await zona(p, cz);
+    await ficha(p).getByRole('button', { name: 'Planificar', exact: true }).click();
+    await capa(p).getByLabel('Día').fill(dia(74));
+    ok(await si(capa(p).getByText(/Ya puesta el/), 8000), 'la ficha de la zona también lo dice');
+    await hasta(() => capa(p).locator('footer .b1').isEnabled());
+    await capa(p).locator('footer .b1').click();
+    await capa(p).getByRole('button', { name: /^Pasarla al/ }).click();
+    ok(await hasta(async () => ((l) => l.length === 1 && val(l[0], 'previsto') === dia(74))(await suyos(zz))), 'y la pasa a ese día sin poner otra');
   },
   /** Planificar un día desde el plano: el plano entero a la vista, lo que tiene cada día y cada uno, y zonas y tramos por su nombre */
   async reparte(b) {
@@ -177,7 +269,7 @@ const R = {
       Q = p.locator('.toca .opt[aria-checked=false]'),
       acerca = M.getByRole('button', { name: 'Acercar' });
     for (let i = 0; i < 4; i++) await acerca.click();
-    const tramo = Q.filter({ hasText: /T-\d+/ }).first(),
+    const tramo = Q.filter({ hasText: /T-\d+/, hasNotText: /Quedó sin hacer|Ya puest/ }).first(),
       cual = /T-\d+/.exec(await tramo.innerText())[0];
     await tramo.click();
     ok(await si(M.locator('.rotulo.puesta', { hasText: cual }), 4000), `al marcar ${cual} en la lista, el plano va a ella`);
@@ -224,6 +316,10 @@ const R = {
       await p.locator('.plena > footer').evaluate((f) => [...f.querySelectorAll('button')].every((x) => { const r = x.getBoundingClientRect(); return x.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })),
       'y no tapa ninguna herramienta',
     );
+    await p.locator('.plena .mapa').focus();
+    await p.keyboard.press('ArrowRight');
+    const pisa = await p.evaluate(() => { const [a, b, m] = ['.freno', '.ayuda-t', '.mapa'].map((x) => document.querySelector('.plena ' + x).getBoundingClientRect()); return { vista: getComputedStyle(document.querySelector('.plena .ayuda-t')).visibility, entre: Math.round(a.top - b.bottom), dentro: b.top > m.top + m.height / 2 }; });
+    ok(pisa.vista === 'visible' && pisa.entre >= 0 && pisa.dentro, `con el teclado, la ayuda no pisa ese aviso (${pisa.entre} px entre los dos)`);
     await p.waitForTimeout(6500);
     ok(await F.count(), 'ni se va antes de poder leerlo');
     const antes = await cm(p);
@@ -247,6 +343,13 @@ const R = {
     await p.evaluate((h) => (location.hash = h), suyo);
     await dia.waitFor();
     ok((await dia.inputValue()) === ayer, 'y el día puesto no se pierde al salir');
+    // Marcar el sitio de un aviso: la única instrucción se lee entera
+    while (await p.locator('section.ficha').count()) await L.cierra(p);
+    await p.locator('.pegada button', { hasText: 'Avisar' }).click();
+    await ficha(p).getByRole('button', { name: 'Marcar en el plano' }).click();
+    await p.locator('.plena .mapa').click({ position: { x: 150, y: 260 } });
+    const que = p.locator('.plena header p');
+    ok((await hasta(async () => /Marcado/.test(await que.innerText()))) && (await que.evaluate((x) => x.scrollWidth <= x.clientWidth)), 'a 360 la instrucción de marcar el sitio se lee entera: ' + (await que.innerText()));
   },
   async parte(b) {
     const [p] = await te(b, 'Neus'),
@@ -365,7 +468,9 @@ const R = {
     // Elegir zonas para un día: el lector dice cuáles van y cuánto suman
     await L.va(p, 'mapa');
     await p.getByRole('button', { name: 'Planificar un día' }).click();
-    const z = p.locator('.rotulo[aria-pressed=false]').first(),
+    // Una que no esté puesta otro día: de esas se pregunta antes
+    const sola = /[ZT]-\d+/.exec(await p.locator('.toca .opt[aria-checked=false]').filter({ hasText: 'Z-', hasNotText: /Quedó|Ya puest|En marcha/ }).first().innerText())[0],
+      z = p.locator('.rotulo[aria-pressed=false]', { hasText: sola }).first(),
       dicho = p.locator('p.sr[role=status]').filter({ hasText: /zona/ }),
       ya = await dicho.innerText(),
       cual = await z.getAttribute('aria-label');

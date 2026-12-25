@@ -98,6 +98,8 @@ export interface Trabajo {
   cerrado?: Dia;
   creado: Autoria;
   cambiado: Autoria;
+  /** Quién puso lo que hay ahora en cada dato que dos personas pueden cambiar a la vez. `cambiado` es solo lo último que se tocó, sea lo que sea */
+  tocado?: Record<string, Pick<Autoria, 'por' | 'nombre' | 'en'>>;
   /** `serie`: la quitó un cambio de la serie, no una persona */
   baja?: Autoria & { motivo: string; serie?: boolean };
   /** De qué app y con qué identificador viene, si se trajo de una anterior */

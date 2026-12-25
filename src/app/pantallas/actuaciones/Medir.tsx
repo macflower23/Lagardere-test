@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { leeNumero, numero } from '../../../comun/dinero.ts';
 import { ALTURA, CATEGORIA, LABOR, situa, tituloLabor, type Zona } from '../../../comun/vegetacion.ts';
 import { Ic } from '../../iconos.tsx';
-import { di, nuevoId, opera, useEstado } from '../../nucleo.ts';
+import { nuevoId, opera, useEstado } from '../../nucleo.ts';
 import { Campo, Dialogo } from '../../piezas.tsx';
+import { diHecho } from '../estados.tsx';
 
 /** Apuntar la altura media de una zona. Queda en su historial y en el RGS02. Según se escribe, dice si pasa del límite. */
 export function Medir({ z, cierra }: { z: Zona; cierra: () => void }) {
@@ -19,7 +20,7 @@ export function Medir({ z, cierra }: { z: Zona; cierra: () => void }) {
     if (!(await opera('crear', id, { modulo: 'vegetacion', titulo: tituloLabor('altura', z), descripcion: '', lugar: CATEGORIA[z.categoria], zona: z.nombre, categoria: LABOR.altura.nombre, previsto: dia, hora: '', tecnicos: {}, labor: 'altura', zonaId: z.id }))) { ponVa(false); return ponMal({ cm: 'No se ha podido guardar' }); }
     await opera('responder', id, { bloque: ALTURA, valor: cm, antes: null });
     await opera('completar', id, dia === s.hoy ? {} : { dia });
-    di(`${z.codigo}: ${numero(cm!)} cm`, 'ok', { nombre: 'Deshacer', haz: () => void opera('baja', id, { motivo: 'Deshacer' }) });
+    diHecho(`${z.codigo}: ${numero(cm!)} cm`, 'ok', { nombre: 'Deshacer', haz: () => void opera('baja', id, { motivo: 'Deshacer' }) });
     fuera();
   };
   const dice = <span role="status" className={`med-l${vale ? (pasa ? ' t-rojo' : ' t-verde') : ''}`}>{vale ? <><Ic n={pasa ? 'alerta' : 'ok'} />{pasa ? 'Sobre el límite' : 'Dentro del límite'}: {numero(cm)} de {limite} cm</> : <><Ic n="info" />El límite es {limite} cm</>}</span>;

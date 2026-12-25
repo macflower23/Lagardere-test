@@ -8,8 +8,7 @@ import type { Trabajo } from '../../../comun/tipos.ts';
 import { db } from '../../firebase.ts';
 import { direccion } from '../../fotos.ts';
 import type { Icono } from '../../iconos.tsx';
-import { logoBytes } from '../../logo.ts';
-import { apunta, di, lee } from '../../nucleo.ts';
+import { apunta, di } from '../../nucleo.ts';
 import { baja } from '../ficha/Documento.tsx';
 import { fotosPdf, guardaPdf, marcado } from '../ficha/Pdf.tsx';
 
@@ -34,19 +33,22 @@ export async function leeHistorico(ap: string, mods: Modulo[], desde: Dia, hasta
   if (parte && d.every((k) => k.empty)) throw new Error('Sin conexión');
   return { parte, l: [...new Map(d.flatMap((k) => k.docs.map((t) => [t.id, t.data() as Trabajo] as const))).values()].filter((t) => cae(t, desde, hasta)) };
 }
-/** Incidencias: las evidencias de las completadas, con sus fotos. Lo demás: la ficha de cada uno. */
-export async function bajaInforme(mod: Modulo, l: Trabajo[], desde: Dia, hasta: Dia, cat = ''): Promise<void> {
-  const inc = mod === 'incidencias', V = l.filter((t) => t.modulo === mod && !t.baja), s = lee(), marca = marcado(), fechas = `${enCorto(desde)} a ${enCorto(hasta)}`;
+/** Lo que se contesta en vez de dar un informe hecho con datos a medias. */
+export const sinRedNoHay = () => di('El informe necesita conexión', 'alerta');
+/** Incidencias: las evidencias de las completadas, con sus fotos. Lo demás: la ficha de cada uno. `ap`: el aeropuerto de esa lista; mientras se prepara se puede pasar al otro. */
+export async function bajaInforme(ap: string, mod: Modulo, l: Trabajo[], desde: Dia, hasta: Dia, cat = ''): Promise<void> {
+  const inc = mod === 'incidencias', V = l.filter((t) => t.modulo === mod && !t.baja), marca = marcado(ap), fechas = `${enCorto(desde)} a ${enCorto(hasta)}`;
   if (!V.length) return di(inc ? 'No hay ninguna completada en esta lista' : 'No hay ninguno en esta lista', 'alerta');
   try {
     const m = await import('../../../comun/documentos.ts');
-    if (!inc) { guardaPdf(await m.pdfPreventivos(V, fechas, fotosPdf, await marca), `${cat || QUE[mod][0]} ${desde} a ${hasta}`); return di(`Informe con ${V.length} ${V.length === 1 ? 'trabajo' : 'trabajos'}`); }
+    if (!inc) { guardaPdf(await m.pdfPreventivos(V, fechas, fotosPdf, await marca, QUE[mod][0]), `${cat || QUE[mod][0]} ${desde} a ${hasta}`); return di(`Informe con ${V.length} ${V.length === 1 ? 'trabajo' : 'trabajos'}`); }
+    const { aeropuerto, en, logo } = await marca;
     let faltan = 0;
-    const b = await m.pdfEvidencias([...V].sort((a, c) => a.completado!.dia.localeCompare(c.completado!.dia) || refDe(a).localeCompare(refDe(c))), fechas, s.aeropuertos[s.ap]?.nombre ?? s.ap, async (t) => (await Promise.all(fotosDe(t).slice(0, 5).map(async ([, f]) => {
+    const b = await m.pdfEvidencias([...V].sort((a, c) => a.completado!.dia.localeCompare(c.completado!.dia) || refDe(a).localeCompare(refDe(c))), fechas, aeropuerto, async (t) => (await Promise.all(fotosDe(t).slice(0, 5).map(async ([, f]) => {
       const u = await direccion(t.id, f.archivo), r = u ? await fetch(u).catch(() => null) : null;
       if (!r?.ok) { faltan++; return null; }
       return { tipo: f.tipo, bytes: new Uint8Array(await r.arrayBuffer()) };
-    }))).filter((y) => y !== null), new Date().toISOString(), await logoBytes());
+    }))).filter((y) => y !== null), en, logo);
     baja(new Blob([b as BlobPart], { type: 'application/pdf' }), `Evidencias ${desde} a ${hasta}.pdf`);
     di(faltan ? `Informe descargado, pero ${faltan === 1 ? 'falta una foto que no se ha podido' : `faltan ${faltan} fotos que no se han podido`} leer` : `Informe con ${V.length} ${V.length === 1 ? 'incidencia' : 'incidencias'}`, faltan ? 'alerta' : 'ok');
   } catch { di('No se ha podido crear el informe. Vuelve a intentarlo', 'alerta'); }

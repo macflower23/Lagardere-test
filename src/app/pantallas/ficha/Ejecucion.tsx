@@ -29,7 +29,7 @@ function DiaHecho({ t, dia, ponDia, puede }: { t: Vista; dia: Dia; ponDia: (d: D
   const d = c?.dia ?? dia, otro = dia === s.hoy ? t.hecho! : s.hoy;
   return (
     <p className="hecho-el">{c || t.hecho === d ? `Hecho el ${enCorto(d)}` : d === s.hoy ? 'Se apunta con la fecha de hoy' : `Se apunta el ${enCorto(d)}`} · <button type="button" className="enl" onClick={() => (c || campo ? ponEd(true) : ponDia(otro))}>{c || campo ? 'Cambiar' : otro === s.hoy ? 'Poner hoy' : `Poner el ${enCorto(otro)}`}</button>
-      {ed && <Formulario t="¿Qué día se hizo?" i="plan" b="Guardar" cierra={() => ponEd(false)} campos={[{ k: 'dia', t: 'Fecha', tipo: 'fecha', v: d }]} haz={async (x) => { if (x.dia! > s.hoy) return 'No puede ser una fecha futura'; if (!c) { ponDia(x.dia!); return ''; } return (await opera('resuelto', t.id, { dia: x.dia!, antes: c.dia })) ? '' : 'No se ha podido guardar'; }} />}</p>
+      {ed && <Formulario t="¿Qué día se hizo?" i="plan" b="Guardar" cierra={() => ponEd(false)} campos={[{ k: 'dia', t: 'Fecha', tipo: 'fecha', v: d }]} haz={async (x) => { if (x.dia! > s.hoy) return ['dia', 'No puede ser una fecha futura']; if (!c) { ponDia(x.dia!); return ''; } return (await opera('resuelto', t.id, { dia: x.dia!, antes: c.dia })) ? '' : 'No se ha podido guardar'; }} />}</p>
   );
 }
 export interface PropsEjec {

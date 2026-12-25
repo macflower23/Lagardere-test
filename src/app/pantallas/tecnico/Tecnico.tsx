@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { Ic, type Icono } from '../../iconos.tsx';
 import { llevaFotos } from '../../Mapa.tsx';
 import { ficha, puedo, useEstado } from '../../nucleo.ts';
-import { Aeropuertos, Logo, recuerda, sitRed, tope, usaTitulo } from '../../piezas.tsx';
+import { Aeropuertos, Logo, recuerda, SitioParcial, sitRed, tope, usaTitulo } from '../../piezas.tsx';
 import { CONSULTA, useRuta, ve, vuelveDeConsulta } from '../../ruta.ts';
 import { llevaPlanos } from '../../vivo.ts';
 import { Revisiones } from '../actuaciones/Revisiones.tsx';
@@ -36,7 +36,7 @@ export function Tecnico() {
     <><div className={`tec${mira || (v === 'plano' && puedo('planificar', s)) ? ' ancho' : ''}`}><header className="cab"><Logo /><Prueba /><span className="hueco" /><Aeropuertos />
         {(pend > 0 || !s.enLinea) && <button type="button" className={`bdeg mal${mal ? '' : ' suave'}`} aria-label={`Envíos: ${red.t.toLowerCase()}`} onClick={() => { recuerda('mas-ventana', 'envios'); ve('mas'); }}><Ic n={red.i} />{pend > 0 && <span className={`globo${mal ? ' r' : ''}`}>{tope(pend)}</span>}</button>}
         <button type="button" className="bdeg q" aria-label={`Notificaciones, ${nA || 'ninguna'} sin ver`} onClick={() => ponAvisos(true)}><Ic n="campana" />{nA > 0 && <span className="globo">{tope(nA)}</span>}</button></header>
-      <main className={`lienzo${v === 'plano' ? ' con-mapa' : ''}`} key={mira ? s.ap : sitio}><Prueba />{mira ? <><Titulo t={VER[mira]!} atras={vuelveDeConsulta} /><Red />{mira === 'estadisticas' ? <Analisis /> : <Informes k={mira} />}</> : v === 'plano' ? <><h1 className="sr">Plano</h1><PantallaMapa /></> : v === 'revisa' ? <><Titulo t="Revisiones" /><Red /><Revisiones tecnico /></> : v === 'semana' ? <Semana /> : v === 'buscar' ? <Buscar /> : v === 'mas' ? <Mas /> : <Hoy />}</main></div>
+      <main className={`lienzo${v === 'plano' ? ' con-mapa' : ''}`} key={mira ? s.ap : sitio}><Prueba />{mira ? <><Titulo t={VER[mira]!} atras={vuelveDeConsulta} /><Red /><SitioParcial />{mira === 'estadisticas' ? <Analisis /> : <Informes k={mira} />}</> : v === 'plano' ? <><h1 className="sr">Plano</h1><PantallaMapa /></> : v === 'revisa' ? <><Titulo t="Revisiones" /><Red /><Revisiones tecnico /></> : v === 'semana' ? <Semana /> : v === 'buscar' ? <Buscar /> : v === 'mas' ? <Mas /> : <Hoy />}</main></div>
       <nav className="pegada" aria-label="Menú"><div className={B.length > 5 ? 'siete' : ''}>{B.map(([k, t, i]) => <button type="button" key={k} aria-current={v === k || (mira && k === 'mas') ? 'page' : undefined} onClick={() => (k === 'avisar' ? ponCrea(true) : ve(k))}><Ic n={i} />{t}{k === 'mas' && pend > 0 && <i className={`globo${mal ? ' r' : ''}`}>{tope(pend)}</i>}</button>)}</div></nav>
       {avisos && <Notificaciones cierra={() => ponAvisos(false)} />}{crea && <FormTrabajo avisa cierra={() => ponCrea(false)} />}<Creando /></>
   );

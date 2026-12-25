@@ -439,7 +439,22 @@ const mas = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
       await abre(calor);
       await escribe(h.getByLabel('Nota', { exact: true }), 'Mirar la válvula');
       await atras();
-      ok(await hasta(async () => val(await L.fs(`aeropuertos/VGO/trabajos/${calor}`), 'informe') === 'Mirar la válvula', 9000), 'la nota del informe, igual');
+      const informe = async () => val(await L.fs(`aeropuertos/VGO/trabajos/${calor}`), 'informe'),
+        copia = () => t.evaluate(() => sessionStorage.getItem('a-medias'));
+      ok(await hasta(async () => (await informe()) === 'Mirar la válvula', 9000), 'la nota del informe, igual');
+      // Recargar con el cursor dentro del campo
+      await abre(calor);
+      const nota = h.getByLabel('Nota', { exact: true });
+      await nota.fill('Mirar la válvula y el filtro');
+      await h.locator('.escribe input').fill('Mañana sigo');
+      await nota.focus();
+      await t.reload();
+      await nota.waitFor();
+      const hay = async () => [await nota.inputValue(), await h.locator('.escribe input').inputValue()].join(' | ');
+      ok(await hasta(async () => (await hay()) === 'Mirar la válvula y el filtro | Mañana sigo', 9000), 'al recargar la página, lo escrito sigue en su sitio: ' + (await hay()));
+      await atras().catch(() => equis());
+      ok(await hasta(async () => (await informe()) === 'Mirar la válvula y el filtro', 9000), 'y la nota se guarda al salir');
+      ok(!(await copia()), 'fuera de la ficha no queda copia en el navegador');
     },
     teclado: async () => {
       const foco = () => p.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.labels?.[0]?.innerText || document.activeElement?.innerText || ''),

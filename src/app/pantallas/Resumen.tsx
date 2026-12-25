@@ -8,7 +8,7 @@ import { copiaVieja, gasto, nivelUso, USO, type Autoria } from '../../comun/tipo
 import { NIVEL, NIVELES, situa } from '../../comun/vegetacion.ts';
 import { Ic, type Icono } from '../iconos.tsx';
 import { ficha, manda, puedo, sinLeer, trabajos, useEstado, vuelveACargar, zonas, type Vista } from '../nucleo.ts';
-import { Acceso, claseDe, Contadores, Fa, Franja, ListaLarga, Nadie, Nota, Opt, useRecuerdo } from '../piezas.tsx';
+import { Acceso, claseDe, Contadores, Fa, Franja, Hueco, ListaLarga, Nadie, Nota, Opt, useRecuerdo } from '../piezas.tsx';
 import { abre, ve } from '../ruta.ts';
 import { usePrevistos } from '../vivo.ts';
 import { Actuacion, HojaRazon, lleva, NoLeido, usaOrden, usePiden, type Razon } from './comun.tsx';
@@ -30,11 +30,13 @@ function DeLaApp() {
 }
 /** La banda de arriba. Plegada al entrar; si se abre, sigue abierta al volver. Lo extraordinario se ve siempre. */
 function Atencion() {
-  const s = useEstado(), { l, n, meses, falta } = usePendiente(), [ab, ponAb] = useRecuerdo('aten', false), [ver, ponVer] = useState<Razon | null>(null), sitio = s.aeropuertos[s.ap]?.nombre ?? s.ap, C = l.filter((x) => x.k !== 'extra'), X = trabajos(s).filter((t) => t.abierto && t.labor === 'extra');
+  const s = useEstado(), { l, n, meses, falta, espera } = usePendiente(), [ab, ponAb] = useRecuerdo('aten', false), [ver, ponVer] = useState<Razon | null>(null), sitio = s.aeropuertos[s.ap]?.nombre ?? s.ap, C = l.filter((x) => x.k !== 'extra'), X = trabajos(s).filter((t) => t.abierto && t.labor === 'extra');
+  // Con una cifra a medias no se dice ninguna: la banda sale entera, a la vez que el globo de «Mis tareas».
+  if (espera) return <Hueco altos={[88]} />;
   if (!n && !meses) return <section className="caja aten bien"><div className="arr"><span className="cuad"><Ic n="ok" /></span><div><h2>Todo al día</h2><p>{falta ? `Falta mirar ${falta}` : `Nada pendiente en ${sitio}`}</p></div></div></section>;
   return (
     <><section className={`caja aten${l.some((x) => x.n && x.c === 'rojo') ? '' : ' media k-ambar'}`}><div className="arr"><span className="cuad"><Ic n="alerta" /></span>
-      <div><h2>Requiere atención</h2><p>{n > 0 && <><b>{n}</b> {n === 1 ? 'pendiente' : 'pendientes'}</>}{meses > 0 && `${n ? ' · ' : ''}${meses} ${meses === 1 ? 'mes' : 'meses'} sin certificar`}</p></div>
+      <div><h2>Requiere atención</h2><p>{n > 0 && <><b>{n}</b> {n === 1 ? 'pendiente' : 'pendientes'}</>}{meses > 0 && `${n ? ' · ' : ''}${meses} ${meses === 1 ? 'mes' : 'meses'} sin certificar`}{falta && ` · falta mirar ${falta}`}</p></div>
       <button type="button" className="ver" aria-expanded={ab} onClick={() => ponAb(!ab)}>{ab ? 'Ocultar' : 'Ver'}<Ic n={ab ? 'arriba' : 'abajo'} /></button></div>
       {X.length > 0 && <div className="ext"><Opt i="rayo" t={X.length > 1 ? `${X.length} actuaciones extraordinarias` : X[0]!.titulo} s={X.length > 1 ? 'Ver cuáles son' : 'Actuación extraordinaria'} k="rojo" haz={() => (X.length > 1 ? lleva('avisos', { celdas: ['extra'] }) : abre(X[0]!.id))} /></div>}
       {ab && <div style={{ '--n': C.length } as React.CSSProperties}><Contadores l={C.map((x) => ({ k: x.k, i: x.i, n: x.n, t: x.t, c: x.c, haz: () => (x.ver ? ponVer(x.ver) : x.va!()) }))} /></div>}</section>

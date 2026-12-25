@@ -397,6 +397,77 @@ const sinFoto = async (p, motivo) => {
       ok('y el foco vuelve a su botón', await hasta(() => D.evaluate((x) => x === document.activeElement), 5000), await p.evaluate(() => document.activeElement.outerHTML.slice(0, 90)));
       return c.errs;
     },
+    async opciones() {
+      // Elegir una entre varias, en las cuatro ventanas de repartir: una sola parada de tabulador, flechas, Inicio y Fin, saltando lo que no se puede elegir
+      const c = await L.ctx(b, { ancho: 1440, alto: 900 }),
+        p = await L.oficina(c);
+      p.setDefaultTimeout(30000);
+      await L.aer(p, 'IBZ');
+      const G = p.getByRole('radiogroup').last(),
+        aqui = () => G.evaluate((g) => { const l = [...g.querySelectorAll('[role=radio]')]; return { i: l.indexOf(document.activeElement), n: l.length, si: l.map((x, k) => (x.getAttribute('aria-disabled') === 'true' ? -1 : k)).filter((k) => k >= 0), on: l.findIndex((x) => x.getAttribute('aria-checked') === 'true'), tab: l.filter((x) => x.tabIndex === 0).length }; });
+      const mira = async (t) => {
+        await G.waitFor();
+        await L.quieta(p);
+        const a = await aqui();
+        ok(`${t}: una sola parada`, a.tab === 1 && a.n > 1, JSON.stringify(a));
+        await G.locator('[role=radio][tabindex="0"]').focus();
+        await p.keyboard.press('Home');
+        const uno = (await aqui()).i;
+        const visto = [uno];
+        for (let k = 1; k < a.si.length; k++) { await p.keyboard.press('ArrowDown'); visto.push((await aqui()).i); }
+        ok(`${t}: las flechas pasan por todas las que se pueden`, visto.join() === a.si.join(), `${visto} de ${a.n}`);
+        ok(`${t}: moverse no elige`, (await aqui()).on === a.on);
+        await p.keyboard.press('ArrowDown');
+        ok(`${t}: de la última a la primera`, (await aqui()).i === a.si[0]);
+        await p.keyboard.press('End');
+        await p.keyboard.press('ArrowUp');
+        await p.keyboard.press('Space');
+        const x = await aqui();
+        ok(`${t}: Espacio elige y el foco sigue ahí`, x.i === a.si.at(-2) && x.on === x.i && x.tab === 1, JSON.stringify(x));
+        await p.keyboard.press('Tab');
+        ok(`${t}: con el tabulador se sale`, (await aqui()).i === -1);
+        await p.keyboard.press('Shift+Tab');
+        await L.foto(p, `r-opciones-${t.replace(/\W+/g, '')}`);
+        ok(`${t}: y se vuelve a la elegida`, (await aqui()).i === x.on);
+        await p.keyboard.press('Escape');
+        // Con algo elegido puede preguntar antes de salir
+        await p.waitForTimeout(400);
+      };
+      await L.va(p, 'planificacion');
+      await p.locator('.falta').getByRole('button', { name: /^Repartir/ }).first().click();
+      await mira('Planificación, quién');
+      await p.locator('.elegidos').getByRole('button', { name: 'Día', exact: true }).click();
+      await mira('Planificación, día');
+      await p.locator('.elegidos').getByRole('button', { name: 'Cancelar' }).click();
+      await L.va(p, 'mapa');
+      await p.getByRole('button', { name: /^(Planificar|Repartir|Elegir zonas)/ }).first().click();
+      await p.getByRole('button', { name: /^Día: / }).click();
+      await mira('Plano, día');
+      await p.getByRole('button', { name: /^Técnico: / }).click();
+      await mira('Plano, quién');
+      return c.errs;
+    },
+    async panel() {
+      // El panel del total en el móvil: celdas de 48 iguales, con las cifras de cada renglón a la misma altura, y las vistas con su icono sean dos o tres
+      for (const ancho of [360, 390, 412]) {
+        const c = await L.ctx(b, { ancho, alto: 844 }),
+          p = await L.oficina(c);
+        for (const [ap, K] of [['VGO', ['incidencias', 'presupuestos', 'preventivos', 'albaranes']], ['IBZ', ['desbroce', 'revisiones', 'avisos']]]) {
+          await L.aer(p, ap);
+          for (const k of K) {
+            await L.va(p, k);
+            await p.locator('.total .cel').first().waitFor();
+            const x = await p.evaluate(() => {
+              const C = [...document.querySelectorAll('.total .cel')].map((c) => ({ y: Math.round(c.getBoundingClientRect().y), h: Math.round(c.getBoundingClientRect().height), b: Math.round(c.querySelector('b').getBoundingClientRect().y) })),
+                V = [...document.querySelectorAll('.lienzo .vis button')].map((v) => ({ w: v.offsetWidth, i: !!v.querySelector('.ic')?.getClientRects().length }));
+              return { altos: [...new Set(C.map((c) => c.h))], filas: new Set(C.map((c) => c.y)).size, cifras: new Set(C.map((c) => c.b)).size, iconos: V.every((v) => v.i), anchos: new Set(V.map((v) => v.w)).size, vistas: V.length };
+            });
+            ok(`${ancho} ${ap} ${k}: panel y vistas`, x.altos.join() === '48' && x.filas === x.cifras && x.iconos && x.anchos <= 1, JSON.stringify(x));
+          }
+        }
+        await c.close();
+      }
+    },
   };
   await L.corre(b, pruebas, r);
 })();

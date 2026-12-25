@@ -19,7 +19,7 @@ import { ListaEnvios } from '../config/Envios.tsx';
 import { diHecho, hechoDe, puedeReabrir, useCambio } from '../estados.tsx';
 import { limpiaDe } from '../paneles/Notificaciones.tsx';
 import { sueltaVacio } from '../plano/Zonas.tsx';
-import { leeBorrador, ponBorrador } from './borrador.ts';
+import { leeBorrador, ponBorrador, useRecarga } from './borrador.ts';
 import { Camara, fotosT } from './Camara.tsx';
 import { conBorradores, guardaR, sinGuardar, type Borradores } from './Cuestionario.tsx';
 import { FichaDatos, QueHacer } from './Datos.tsx';
@@ -45,6 +45,7 @@ function DeBaja({ t }: { t: Vista }) {
 }
 /** `oficina`: abre en Datos y deja pasar a la anterior y a la siguiente. El técnico entra en Ejecución. `camara`: abre ya la cámara. */
 export function Ficha({ id, camara = false, oficina = false }: { id: string; camara?: boolean; oficina?: boolean }) {
+  useRecarga(id);
   const s = useEstado(), t = trabajo(id, s), orden = useOrden(), pid = usePes(), { cambia, capa } = useCambio(), [de, ponDe] = useState(id), [hoja, ponHoja] = useState<PesFicha | null>(tomaPestana),
     [cam, ponCam] = useState<Bloque | boolean>(camara), [sinFoto, ponSinFoto] = useState(false), [ver, ponVer] = useState<number | null>(null), [hecho, ponHecho] = useState(false), [borr, ponBorr] = useState<Borradores>(() => leeBorrador(`${id}|respuestas`, NADA)), [otroDia, ponDia0] = useState<string | null>(() => leeBorrador(`dia|${id}`, null)), [buscado, ponBuscado] = useState(''), [envios, ponEnvios] = useState(false), [pasando, ponPasando] = useState(false);
   // Al pasar a otra, la ventana es la misma y lo de la anterior no se arrastra.

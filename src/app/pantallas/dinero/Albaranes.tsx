@@ -9,7 +9,7 @@ import { direccion } from '../../fotos.ts';
 import { Ic } from '../../iconos.tsx';
 import { logoBytes } from '../../logo.ts';
 import { di, nuevoId, puedo, trabajos, useEstado } from '../../nucleo.ts';
-import { Acceso, Apt, Busca, Campo, Chip, cierraHoja, cuantos, Datos, enPuestos, Et, Eur, Fact, Fallida, Formulario, Hoja, Hueco, ListaLarga, llano, NoCoincide, Opt, Pregunta, Puestos, Sugiere, Total, useRecuerdo, Vacio, VentanaFiltros, type Filtros, type FiltroF } from '../../piezas.tsx';
+import { Acceso, Apt, Busca, Campo, Chip, cierraHoja, cuantos, Datos, enPuestos, Et, Eur, Fact, Fallida, Formulario, Hoja, Hueco, ListaLarga, llano, NoCoincide, Opt, Pregunta, Puestos, Sugiere, Total, useRecuerdo, Vacio, VentanaFiltros, type Filtros, type FiltroF, type MalF } from '../../piezas.tsx';
 import { abre } from '../../ruta.ts';
 import { manda, mandaYa, pideD, subeArchivo, useDoc, useLista, usePorNumero } from '../../vivo.ts';
 import { LISTA, type EnLista } from '../comun.tsx';
@@ -69,10 +69,10 @@ const useAlbaranes = () => { const s = useEstado(); return useLista<Albaran>(`al
 /** Entre dos fechas, una página por albarán con sus archivos. Se abre desde aquí y desde Informes. */
 export function InformeAlbaranes({ cierra }: { cierra: () => void }) {
   const s = useEstado(), { d, mal } = useAlbaranes();
-  const crea = async (x: Record<string, string>) => {
+  const crea = async (x: Record<string, string>): Promise<MalF> => {
     const l = (d ?? []).filter((a) => a.fecha >= x.desde! && a.fecha <= x.hasta!).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.codigo.localeCompare(b.codigo));
     if (!d) return mal ? 'No se han podido leer los albaranes. Comprueba la conexión' : 'Todavía se están cargando. Vuelve a pulsar en un momento';
-    if (x.desde! > x.hasta!) return 'La fecha de inicio es posterior a la de fin';
+    if (x.desde! > x.hasta!) return ['desde', 'La fecha de inicio es posterior a la de fin'];
     if (!l.length) return 'No hay albaranes entre esas fechas';
     try {
       const m = await import('../../../comun/documentos.ts');

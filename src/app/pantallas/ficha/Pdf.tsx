@@ -13,7 +13,8 @@ export const fotosPdf = async (t: Trabajo) => Object.fromEntries((await Promise.
   const b = await r.blob();
   return [k, { tipo: 'image/jpeg', bytes: new Uint8Array((await reduce(b, 900)).bytes) }] as const;
 }).map((p) => p.catch(() => null)))).filter((x) => x !== null));
-export const marcado = async (ap = lee().ap) => { return { aeropuerto: lee().aeropuertos[ap]?.nombre ?? ap, en: new Date().toISOString(), logo: await logoBytes() }; };
+/** Lo que identifica un documento. El aeropuerto se dice siempre: es el de lo que lleva dentro, no el que se esté viendo. */
+export const marcado = async (ap: string) => { return { aeropuerto: lee().aeropuertos[ap]?.nombre ?? ap, en: new Date().toISOString(), logo: await logoBytes() }; };
 export const guardaPdf = (b: Uint8Array, nombre: string) => baja(new Blob([b as BlobPart], { type: 'application/pdf' }), `${nombre.replace(/[\\/:*?"<>|]/g, '-')}.pdf`);
 export async function exporta(t: Trabajo) {
   try {

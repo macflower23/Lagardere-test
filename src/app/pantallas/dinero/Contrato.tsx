@@ -5,10 +5,10 @@ import { eur, leeImporte } from '../../../comun/dinero.ts';
 import { mesDe, nombreMes } from '../../../comun/fechas.ts';
 import { Ic } from '../../iconos.tsx';
 import { di, puedo, useEstado } from '../../nucleo.ts';
-import { aCampo, Ajuste, Fallida, Formulario, Hueco, Nota, useRecuerdo } from '../../piezas.tsx';
+import { aCampo, Ajuste, Fallida, Formulario, Hueco, MALIMP, Nota, useRecuerdo } from '../../piezas.tsx';
 import { manda, useDoc } from '../../vivo.ts';
 
-const MALIMP = 'Escribe el importe así: 1234,50', CAMPOS = Object.entries(EMPRESA) as [keyof Empresa, string][];
+const CAMPOS = Object.entries(EMPRESA) as [keyof Empresa, string][];
 export const VACIA = Object.fromEntries(Object.keys(EMPRESA).map((k) => [k, ''])) as unknown as Empresa;
 export function Contrato() {
   const s = useEstado(), c = useDoc<ElContrato>(`aeropuertos/${s.ap}/reservado/contrato`);
@@ -33,6 +33,6 @@ function DatosContrato({ c }: { c: ElContrato | null }) {
       <div className="junto contr-2">{parte('Contratista', 'Quien hace el trabajo y lo cobra.', 'empresa')}{parte('Cliente', 'A quien se le certifica.', 'cliente')}</div>
       {puede && sucio && <div className="caja guarda-c" role="group" aria-label="Cambios sin guardar">{mal ? <p className="t-rojo" role="alert"><Ic n="alerta" /><span>{mal}</span></p> : <p><Ic n="lapiz" /><span>Hay cambios sin guardar</span></p>}<button type="button" className="b2" aria-disabled={va || undefined} onClick={() => { if (va) return; alCampo(); ponMal(''); pon({}); di('Cambios descartados', 'volver'); }}>Descartar</button><button type="button" className="b1" aria-busy={va} onClick={() => void guarda()}>{va ? 'Guardando' : 'Guardar'}</button></div>}
       {fijo && <Formulario t="Importe fijo mensual" i="euro" texto="Los meses ya emitidos no cambian." b="Guardar" cierra={() => ponFijo(false)} campos={[{ k: 'i', t: 'Importe sin IVA', tipo: 'importe' }, { k: 'desde', t: 'Vale desde', tipo: 'elige', v: vigente(fijos, hoy) === null ? hoy : mesMas(hoy, 1), ops: Array.from({ length: 16 }, (_, k) => mesMas(hoy, 3 - k)).map((m) => [m, nombreMes(m)] as const) }]}
-        haz={async (x) => { const i = leeImporte(x.i ?? ''); return i === null || i < 0 ? MALIMP : manda('contrato/guardar', { version, ...era, fijo: { desde: x.desde, importe: i } }, 'Importe guardado'); }} />}</>
+        haz={async (x) => { const i = leeImporte(x.i ?? ''); return i === null || i < 0 ? ['i', MALIMP] : manda('contrato/guardar', { version, ...era, fijo: { desde: x.desde, importe: i } }, 'Importe guardado'); }} />}</>
   );
 }

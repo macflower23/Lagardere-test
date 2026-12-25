@@ -79,9 +79,17 @@ export function cambiaAp(ap: string) {
   }
   ponAp(ap);
 }
+/** La pantalla de un enlace que aquí no existe. Si lo que abre es de otro aeropuerto, allí se vuelve a ella. */
+let enlace: { k: string; id: string } | null = null;
+export const apuntaEnlace = (k: string, id: string) => { enlace = id ? { k, id } : null; };
 /** Abre algo de un aeropuerto, esté o no elegido: un trabajo, `z:` una zona o `m:` un mantenimiento. */
 export function abreEn(ap: string, id: string, en: PesFicha | null = null) {
+  // El técnico sigue en su pantalla: si ya está abierto encima, basta con cambiar de aeropuerto. Otro paso haría falta cerrarlo dos veces.
+  const x = enlace, ya = !en && CAMPO.includes(ruta()[0] ?? '') && ruta()[1] === id;
   cambiaAp(ap);
+  if (ya) return;
+  if (x?.id === id && sitioDe(lee(), x.k)?.k === x.k) ve(x.k);
+  enlace = null;
   if (id.startsWith('m:')) ve('mantenimientos', id); else abre(id, en);
 }
 /** ¿Puede avisar de algo sin planificar? El técnico, sí. */

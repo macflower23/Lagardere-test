@@ -88,6 +88,22 @@ const SITIO = { Vigo: 'VGO', Ibiza: 'IBZ' };
       const suyos = () => p.locator('.tira button').evaluateAll((l) => l.flatMap((x, i) => (x.querySelector('em.t-rojo') ? [i] : [])).join());
       ok(await hasta(async () => (await suyos()) === rojos, 20000), `${ap}: quedó mal los mismos días (${rojos || 'ninguno'}; en la planificación, ${(await suyos()) || 'ninguno'})`);
     }
+    // Al entrar en un aeropuerto no sale una cifra a medias: el globo y la banda dan solo la buena, y a la vez
+    await portada('Vigo');
+    await p.evaluate(() => {
+      window.pasos = [];
+      const m = () => {
+        const g = document.querySelector('.cab .t3 .globo')?.textContent ?? '',
+          b = document.querySelector('.aten .arr p b')?.textContent ?? '',
+          x = `${document.querySelector('.barra .aer [aria-pressed=true]').textContent.trim().slice(-3)} ${g}/${Number(b) > 99 ? '99+' : b}`;
+        if (window.pasos.at(-1) !== x) window.pasos.push(x);
+        requestAnimationFrame(m);
+      };
+      m();
+    });
+    for (const ap of ['Ibiza', 'Vigo', 'Ibiza']) await portada(ap);
+    const pasos = await p.evaluate(() => window.pasos);
+    ok(['VGO', 'IBZ'].every((ap) => new Set(pasos.filter((x) => x.startsWith(ap) && !x.endsWith(' /'))).size === 1) && pasos.every((x) => { const [g, n] = x.slice(4).split('/'); return g === n; }), `ninguna cifra a medias al cambiar de aeropuerto (${pasos.join(' · ')})`);
     // Lo abierto se recuerda al volver
     await portada('Vigo');
     ok((await p.locator('.aten .ver').getAttribute('aria-expanded')) === 'true', 'la banda sigue abierta al volver');

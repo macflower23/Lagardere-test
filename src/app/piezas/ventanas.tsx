@@ -1,6 +1,7 @@
 // Lo que sale por encima de la pantalla: ficha, cajón, menú, preguntas y aviso breve.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { leeImporte } from '../../comun/dinero.ts';
 import { corto } from '../../comun/plan.ts';
 import { Ic, Tile, type Icono } from '../iconos.tsx';
 import { callaToast, di, lee, paraToast, sigueToast, trabajo, useEstado } from '../nucleo.ts';
@@ -139,9 +140,20 @@ export function Menu({ t, l, junto, cierra }: { t: string; l: OpcionM[]; junto: 
 
 /** Flechas, Inicio y Fin entre los botones de una caja. */
 export function porBotones(e: React.KeyboardEvent<HTMLElement>) {
-  const b = [...e.currentTarget.querySelectorAll<HTMLElement>('button')], i = b.indexOf(document.activeElement as HTMLElement), n = { ArrowDown: (i + 1) % b.length, ArrowRight: (i + 1) % b.length, ArrowUp: (i - 1 + b.length) % b.length, ArrowLeft: (i - 1 + b.length) % b.length, Home: 0, End: b.length - 1 }[e.key];
+  // Lo que no se puede elegir se salta, y en un campo de dentro las flechas son del campo.
+  if (!(e.target instanceof HTMLElement) || e.target.matches('input')) return;
+  const b = [...e.currentTarget.querySelectorAll<HTMLElement>('button[role]:not(:disabled,[aria-disabled=true])')], i = b.indexOf(document.activeElement as HTMLElement), mas = (i + 1) % b.length, menos = (Math.max(i, 0) - 1 + b.length) % b.length, n = { ArrowDown: mas, ArrowRight: mas, ArrowUp: menos, ArrowLeft: menos, Home: 0, End: b.length - 1 }[e.key];
   if (n === undefined) return;
   e.preventDefault(); b[n]?.focus();
+}
+/** Opciones y una elegida, cada una con `role="radio"`: una sola parada de tabulador, en la elegida, y flechas, Inicio y Fin. Moverse no elige: eso es Intro o Espacio. */
+export function Radios({ nombre, c = '', children }: { nombre: string; c?: string; children: ReactNode }) {
+  const caja = useRef<HTMLDivElement>(null), para = () => {
+    const l = [...(caja.current?.querySelectorAll<HTMLElement>('[role=radio]') ?? [])], en = l.find((x) => x === document.activeElement) ?? l.find((x) => x.getAttribute('aria-checked') === 'true') ?? l.find((x) => x.getAttribute('aria-disabled') !== 'true');
+    for (const x of l) x.tabIndex = x === en ? 0 : -1;
+  };
+  useLayoutEffect(para);
+  return <div className={`filas ${c}`} role="radiogroup" aria-label={nombre} ref={caja} onKeyDown={porBotones} onFocus={para} onBlur={para}>{children}</div>;
 }
 
 /* ---------- Preguntas breves ---------- */
@@ -167,11 +179,11 @@ const DE: [RegExp, Icono, string][] = [[/quitar|borrar|baja|descartar|rechazar|r
 const aspecto = (t: string): [Icono, string] => { const x = DE.find(([r]) => r.test(t)); return x ? [x[1], x[2]] : ['alerta', 'ambar']; };
 /** Una pregunta con motivo o sin él. El botón de la derecha dice lo que hace. */
 export function Pregunta({ t, texto, b, motivo, haz, cierra, largo }: { t: string; texto?: string; b: string; /** Rótulo del motivo; si está, hace falta escribirlo */ motivo?: string; haz: (motivo: string) => unknown; cierra: () => void; largo?: boolean }) {
-  const [v, pon] = useState(''), [mal, ponMal] = useState(''), [i, c] = aspecto(t);
+  const [v, pon] = useState(''), [mal, ponMal] = useState(''), [i, c] = aspecto(t), id = useId();
   const at = { value: v, onChange: (e: { target: { value: string } }) => { ponMal(''); pon(e.target.value); }, autoFocus: true, autoComplete: 'off', maxLength: 300, 'aria-invalid': !!mal };
   return (
-    <Dialogo t={t} {...(texto && { texto })} i={i} c={c} cierra={cierra} sucia={!!motivo && !!v.trim()} manda={(fuera) => { if (motivo && !v.trim()) return ponMal('Escríbelo para continuar'); fuera(); haz(v.trim()); }}>{(fuera) => ({
-      cuerpo: motivo && <Campo t={motivo} mal={mal}>{(id) => (largo ? <textarea id={id} {...at} /> : <input id={id} {...at} />)}</Campo>,
+    <Dialogo t={t} {...(texto && { texto })} i={i} c={c} cierra={cierra} sucia={!!motivo && !!v.trim()} manda={(fuera) => { if (motivo && !v.trim()) { document.getElementById(id)?.focus(); return ponMal('Escríbelo para continuar'); } fuera(); haz(v.trim()); }}>{(fuera) => ({
+      cuerpo: motivo && <Campo t={motivo} mal={mal} id={id}>{(id) => (largo ? <textarea id={id} {...at} /> : <input id={id} {...at} />)}</Campo>,
       pie: <><button type="button" className="b2" onClick={fuera}>Cancelar</button><button className="b1">{b}</button></>,
     })}</Dialogo>
   );
@@ -183,20 +195,24 @@ export const Elegir = ({ t, texto, ops, cierra }: { t: string; texto?: string; o
 
 /* ---------- Ventana con varios campos ---------- */
 export interface CampoF { k: string; t: string; tipo?: 'texto' | 'fecha' | 'importe' | 'numero' | 'elige'; v?: string; ops?: (readonly [string, string])[]; opcional?: boolean; max?: number }
-/** `haz` devuelve un mensaje si algo va mal: la ventana sigue abierta con lo escrito. */
-export function Formulario({ t, texto, b, campos, haz, cierra, otro, i = 'lapiz' }: { t: string; texto?: string; b: string; campos: CampoF[]; haz: (v: Record<string, string>) => Promise<string>; cierra: () => void; otro?: { b: string; haz: () => Promise<string> }; i?: Icono }) {
-  const [v, pon] = useState<Record<string, string>>(() => Object.fromEntries(campos.map((c) => [c.k, c.v ?? '']))), [mal, ponMal] = useState<[string, string]>(['', '']), [va, ponVa] = useState(false), id = useId();
-  const lanza = async (f: () => Promise<string>, fuera: () => void) => { if (va) return; ponVa(true); const m = await f(); ponVa(false); if (m) ponMal(['', m]); else fuera(); };
+/** Lo que va mal: un mensaje, o `[campo, mensaje]` si es de un campo. Vacío, nada. */
+export type MalF = string | readonly [string, string];
+export const MALIMP = 'Escribe el importe así: 1234,50';
+/** `haz` devuelve lo que va mal: la ventana sigue abierta con lo escrito. Que un importe sea un número ya se mira aquí. */
+export function Formulario({ t, texto, b, campos, haz, cierra, otro, i = 'lapiz' }: { t: string; texto?: string; b: string; campos: CampoF[]; haz: (v: Record<string, string>) => Promise<MalF>; cierra: () => void; otro?: { b: string; haz: () => Promise<MalF> }; i?: Icono }) {
+  const [v, pon] = useState<Record<string, string>>(() => Object.fromEntries(campos.map((c) => [c.k, c.v ?? '']))), [mal, ponMal] = useState<readonly [string, string]>(['', '']), [va, ponVa] = useState(false), id = useId();
+  // El fallo sale en su campo, y se queda ahí para corregirlo.
+  const falla = (k: string, m: string) => { ponMal([k, m]); if (k) document.getElementById(`${id}-${k}`)?.focus(); };
+  const lanza = async (f: () => Promise<MalF>, fuera: () => void) => { if (va) return; ponVa(true); const m = await f(); ponVa(false); if (!m) fuera(); else if (typeof m === 'string') falla('', m); else falla(...m); };
   return (
     <Dialogo t={t} {...(texto && { texto })} i={i} c="verde" cierra={cierra} sucia={campos.some((c) => (v[c.k] ?? '') !== (c.v ?? ''))} pila={!!otro} manda={(fuera) => {
-      const f = campos.find((c) => !c.opcional && !v[c.k]?.trim());
-      if (f) { document.getElementById(`${id}-${f.k}`)?.focus(); return ponMal([f.k, 'Hace falta rellenarlo']); }
+      for (const c of campos) { const x = v[c.k]?.trim(), m = !x ? !c.opcional && 'Hace falta rellenarlo' : c.tipo === 'importe' && leeImporte(x) === null && MALIMP; if (m) return falla(c.k, m); }
       void lanza(() => haz(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim()]))), fuera);
     }}>{(fuera) => ({
       cuerpo: <>{campos.map((c, n) => <Campo key={c.k} t={c.t} id={`${id}-${c.k}`} mal={mal[0] === c.k ? mal[1] : ''}>{(k) => { const at = { id: k, value: v[c.k], 'aria-invalid': mal[0] === c.k }, cambia = (x: string) => { ponMal(['', '']); pon({ ...v, [c.k]: x }); };
         return c.tipo === 'elige' ? <select {...at} onChange={(e) => cambia(e.target.value)}>{c.ops!.map(([o, x]) => <option key={o} value={o}>{x}</option>)}</select>
           : <span className={c.tipo === 'importe' ? 'unid' : 'solo'}><input {...at} type={c.tipo === 'fecha' ? 'date' : 'text'} inputMode={c.tipo === 'importe' || c.tipo === 'numero' ? 'decimal' : undefined} autoFocus={!n} autoComplete="off" maxLength={c.max ?? 300} onChange={(e) => cambia(e.target.value)} />{c.tipo === 'importe' && <b>€</b>}</span>; }}</Campo>)}
-        {!mal[0] && mal[1] && <p className="falla" role="alert"><Ic n="alerta" />{mal[1]}</p>}</>,
+        {!mal[0] && mal[1] && <p className="nota i c p-rojo" role="alert"><Ic n="alerta" />{mal[1]}</p>}</>,
       pie: otro ? <><button className="b1" aria-busy={va}>{b}</button><button type="button" className="b2" aria-busy={va} onClick={() => void lanza(otro.haz, fuera)}>{otro.b}</button><button type="button" className="enl" onClick={fuera}>Cancelar</button></>
         : <><button type="button" className="b2" onClick={fuera}>Cancelar</button><button className="b1" aria-busy={va}>{b}</button></>,
     })}</Dialogo>
@@ -211,7 +227,7 @@ export function Avisito() {
     const x = a?.id && trabajo(a.id);
     callaToast();
     a!.haz();
-    if (deshacer && !lee().toast) di(x ? `Deshecho: ${x.modulo === 'vegetacion' || x.modulo === 'limpieza' ? corto(x) : (x.numero ?? x.titulo)}` : 'Deshecho', 'volver');
+    if (deshacer && !lee().toast) di(a!.que ? `Deshecho: ${a!.que}` : x ? `Deshecho: ${x.modulo === 'vegetacion' || x.modulo === 'limpieza' ? corto(x) : (x.numero ?? x.titulo)}` : 'Deshecho', 'volver');
     if (tecla && a!.id) aTarjeta(a!.id);
   };
   // Seis segundos no dan para llegar con el tabulador: Ctrl Z hace lo mismo desde cualquier sitio. En un campo sigue siendo lo suyo.

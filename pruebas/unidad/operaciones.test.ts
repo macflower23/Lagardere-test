@@ -37,6 +37,22 @@ describe('trabajar a la vez sin pisarse', () => {
     expect(e.codigo).toBe('conflicto');
     expect(e.conflictos[0]).toMatchObject({ campo: 'lugar', actual: 'Puerta 4', mio: 'Puerta 5', por: 'jefe' });
   });
+  it('un choque nombra a quien cambió ese dato, no a quien tocó el trabajo el último', () => {
+    // Marta lo deja sin material; Neus, que estaba sin red, envía antes su nota y luego su estado.
+    const t0 = pasa(nuevo(), [op('estado', { estado: 'material', antes: 'previsto', motivo: 'Hilo' }), q('marta')]), nota = op('parte', { cambios: { informe: 'Medio camino' }, antes: { informe: '' } }), curso = op('estado', { estado: 'curso', antes: 'previsto' });
+    const t = pasa(t0, [nota, q('neus')]), e = falla(() => pasa(t, [curso, q('neus')]));
+    expect(t.cambiado.nombre).toBe('neus');
+    expect(e.message).toBe('marta lo ha dejado en «Sin material»');
+    expect(e.conflictos[0]).toMatchObject({ campo: 'estado', por: 'marta' });
+    // Lo mismo con la nota, los datos y el día en que se hizo.
+    expect(falla(() => pasa(pasa(t, [foto(), JEFE]), [op('parte', { cambios: { informe: 'Otra' }, antes: { informe: '' } }), BLAS])).conflictos[0]!.por).toBe('neus');
+    const d = pasa(nuevo(), [op('editar', { cambios: { lugar: 'Puerta 4' }, antes: { lugar: 'Aseo' } }), JEFE], [op('editar', { cambios: { titulo: 'Roto' }, antes: { titulo: 'Grifo' } }), q('ofi', 'oficina')]), c = falla(() => pasa(d, [op('editar', { cambios: { lugar: 'Puerta 5', titulo: 'Fuga' }, antes: { lugar: 'Aseo', titulo: 'Grifo' } }), q('ofi', 'oficina')]));
+    expect(c.conflictos.map((x) => [x.campo, x.por]).sort()).toEqual([['lugar', 'jefe'], ['titulo', 'ofi']]);
+    expect(c.message).toMatch(/^(jefe y ofi|ofi y jefe) han cambiado lo mismo mientras tanto$/);
+    // De lo guardado antes no se sabe quién fue: no se inventa.
+    const { tocado: _, ...viejo } = t, v = falla(() => pasa(viejo, [curso, q('neus')]));
+    expect([v.message, v.conflictos[0]!.por]).toEqual(['Otra persona lo ha dejado en «Sin material»', 'otra persona']);
+  });
   it('la misma medida con otro valor: avisa', () => {
     const t = pasa(nuevo({ ficha: ficha(num('temp', 'Temperatura')) }), [mide('temp', 55), ANA]);
     expect(falla(() => pasa(t, [mide('temp', 56), BLAS])).codigo).toBe('conflicto');

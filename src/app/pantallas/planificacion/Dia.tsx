@@ -7,7 +7,7 @@ import { agrupa, breve, corto, deNadie, desdeCuando, diaCerrado, fijoDe, OTROS, 
 import { DIAS } from '../../../comun/series.ts';
 import { cifraZ } from '../../../comun/vegetacion.ts';
 import { Ic, Tile, type Icono } from '../../iconos.tsx';
-import { di, ficha, opera, puedo, sinLeer, trabajos, useEstado, type Vista } from '../../nucleo.ts';
+import { di, ficha, opera, puedo, trabajos, useEstado, type Vista } from '../../nucleo.ts';
 import { Apt, Ava, desdeEl, Fa, Hoja, NoCoincide, QUIETO, situacion, Trozos, useMudanza, VerMas } from '../../piezas.tsx';
 import { abre } from '../../ruta.ts';
 import { usePrevistos } from '../../vivo.ts';
@@ -46,7 +46,9 @@ export const HojaGrupo = ({ g, cierra }: { g: Grupo<Vista>; cierra: () => void }
 /** Los trabajos que cuentan ese día. Lo de hoy ya está en el móvil; lo demás se pide. */
 export function useDia(d: Dia): { l: Vista[] | null; mal: boolean } {
   const s = useEstado(), hoy = d === s.hoy, v = usePrevistos(ficha(s)?.modulos ?? [], hoy ? null : d, d, true), T = trabajos(s);
-  return useMemo(() => (hoy ? { l: s.carga === 'cargando' ? null : T, mal: sinLeer(s) } : { l: v.d && !v.parte && [...new Map([...T, ...v.d].map((t) => [t.id, t])).values()] || null, mal: v.mal || v.parte }), [hoy, T, v.d, v.mal, v.parte, s.carga]);
+  // Con un módulo sin leer, lo de hoy estaría a medias.
+  const falta = (ficha(s)?.modulos ?? []).some((m) => !s.leidos.includes(m));
+  return useMemo(() => (hoy ? { l: s.carga === 'cargando' || falta ? null : T, mal: falta && s.carga !== 'cargando' } : { l: v.d && !v.parte && [...new Map([...T, ...v.d].map((t) => [t.id, t])).values()] || null, mal: v.mal || v.parte }), [hoy, falta, T, v.d, v.mal, v.parte, s.carga]);
 }
 
 /* ---------- La hoja ---------- */
@@ -73,7 +75,7 @@ export function HojaDia({ dia, l, h, mensual, busca, parte: medio, pasa, quitaFi
   const p = { dia, mando, reabre, elige }, si = (t: Vista) => !pasa || pasa(t), G = agrupa(h.tarde.filter(si)), g = G.find((x) => x.k === k1), solos = G.filter((x) => x.l.length === 1).flatMap((x) => x.l).filter((t) => !fijoDe(t)), C = h.secciones.flatMap((x) => x.suyo), R = repartoDe(C, h.duran);
   // Un doble toque no lo hace dos veces.
   const una = async (que: string, f: () => Promise<void>) => { if (va) return; ponVa(que); try { await f(); } catch (e) { di((e as Error).message, 'alerta'); } finally { ponVa(''); } };
-  const control = () => una('mensual', async () => { const x = await creaControl(mesDe(dia)); if (x === 'sin') ponCrea('mensual'); else if (x) di(`${x.nombre}: creado`, 'ok', { nombre: 'Deshacer', id: x.id, haz: () => void opera('baja', x.id, { motivo: 'Quitado de la planificación' }) }); });
+  const control = () => una('mensual', async () => { const x = await creaControl(mesDe(dia)); if (x === 'sin') ponCrea('mensual'); else if (x && x.ya) { di('El de este mes ya estaba', 'info'); abre(x.id); } else if (x) di(`${x.nombre}: creado`, 'ok', { nombre: 'Deshacer', id: x.id, haz: () => void opera('baja', x.id, { motivo: 'Quitado de la planificación' }) }); });
   // El parte de trabajos es uno por día: las fotos van al que haya, abierto o cerrado, y si no lo hay nace con la primera.
   const partes = h.secciones.find((x) => x.k === 'parte')?.l ?? [], parte = partes.find((t) => t.abierto) ?? partes[0];
   const mas = (k: Seccion) => (k === 'parte' && puedo('trabajar', s) ? (parte ? mando.foto(parte) : mando.fotoDe(dia)) : k === 'mensual' ? void control() : k === 'desbroce' ? ponPone('area') : k === 'vallado' ? ponPone('vallado') : ponCrea(k));
@@ -94,25 +96,25 @@ export function HojaDia({ dia, l, h, mensual, busca, parte: medio, pasa, quitaFi
       {S.map(({ k, suyo, otros, cuenta, L }) => {
         const nom = SECCION[k];
         if (!suyo.length && !otros.length) return !pasa && <section className="renglon" key={k} aria-label={nom}><Tile n={ICONO_S[k]} /><div><h2>{nom}</h2><p>{medio && k !== 'mensual' ? 'Sin datos guardados' : k !== 'mensual' || !busca ? NADA[k] : busca === 'va' ? 'Buscando el de este mes' : 'No se ha podido comprobar'}</p></div>{elige ? hueco : botS(k, [], nom)}</section>;
-        return <Apt key={k} i={ICONO_S[k]} t={nom} c="suelto" n={<Cuenta l={cuenta} />} b={botS(k, L.filter(si), nom)}>
+        return <Apt key={k} i={ICONO_S[k]} t={nom} c="suelto" n={medio ? '' : <Cuenta l={cuenta} />} b={botS(k, L.filter(si), nom)}>
           {suyo.length > 0 && fila(k, suyo)}
           {k === 'parte' && suyo.map((t) => { const F = fotosDe(t); return F.length > 0 && <div className="minis" key={t.id}>{puedo('trabajar', s) && !elige && <Mete haz={() => mando.foto(t)} aria={`Añadir foto a ${t.titulo}`} />}{F.map(([id, f], i) => <Foto key={id} t={t.id} f={f} n={i + 1} abre={() => abre(t.id, 'ejecucion')} />)}</div>; })}
           {/* Lo de otros días va aparte, con su título y su cuenta. Con muchos no tapa lo demás. */}
-          {(Object.keys(OTROS) as (keyof typeof OTROS)[]).map((r) => { const O = otros.filter((t) => porQueSale(t, dia) === r), id = `g-${k}-${r}`, corta = O.length > VISTOS + 1 && !elige && !largos.includes(id); return O.length > 0 && <div className="de-otros" id={id} key={r}><h3>{OTROS[r]} · {O.length}</h3>{fila(k, corta ? O.slice(0, VISTOS) : O)}{corta && <VerMas n={O.length - VISTOS} haz={() => ponLargos([...largos, id])} />}</div>; })}</Apt>;
+          {(Object.keys(OTROS) as (keyof typeof OTROS)[]).map((r) => { const O = otros.filter((t) => porQueSale(t, dia) === r), id = `g-${k}-${r}`, corta = O.length > VISTOS + 1 && !elige && !largos.includes(id); return O.length > 0 && <div className="de-otros" id={id} key={r}><h3>{OTROS[r]}{!medio && ` · ${O.length}`}</h3>{fila(k, corta ? O.slice(0, VISTOS) : O)}{corta && <VerMas n={O.length - VISTOS} haz={() => ponLargos([...largos, id])} />}</div>; })}</Apt>;
       })}
-      {G.length > 0 && <div id="sin-hacer"><Apt i="hora" t="Quedó sin hacer" c="suelto" n={G.reduce((a, x) => a + x.l.length, 0)} b={elige ? bot('elige', 'Todos', 'Elegir todo lo que quedó sin hacer', () => elige.toca(G.flatMap((x) => x.l))) : plan && !vigo && solos.length > 1 ? bot('plan', 'Pasar a hoy', `Pasar a hoy ${solos.length} trabajos`, () => mando.aDia(solos, s.hoy)) : hueco}>
+      {G.length > 0 && <div id="sin-hacer"><Apt i="hora" t="Quedó sin hacer" c="suelto" n={medio ? '' : G.reduce((a, x) => a + x.l.length, 0)} b={elige ? bot('elige', 'Todos', 'Elegir todo lo que quedó sin hacer', () => elige.toca(G.flatMap((x) => x.l))) : plan && !vigo && solos.length > 1 ? bot('plan', 'Pasar a hoy', `Pasar a hoy ${solos.length} trabajos`, () => mando.aDia(solos, s.hoy)) : hueco}>
         <Filas ids={G.map((x) => x.k)}>{G.map((x) => (x.l.length > 1 ? <Varios key={x.k} g={x} abreG={() => ponG(x.k)} {...p} /> : <Tra key={x.k} t={x.l[0]!} entero {...p} />))}</Filas></Apt></div>}
       {sueltas.n > 0 && !elige && <button type="button" className="b2 mas-l ancha" onClick={sueltas.ve}>{sueltas.n === 1 ? 'Otra abierta sin día puesto' : `Otras ${sueltas.n} abiertas sin día puesto`}</button>}
       {!vigo && mods.length > 1 && !elige && <button type="button" className="b2 mas-l ancha" aria-busy={va === 'pdf' || undefined} onClick={() => void una('pdf', async () => ponDoc(await resumenDelDia(dia, mods)))}><Ic n="doc" />{va === 'pdf' ? 'Preparando' : 'Resumen del día'}</button>}</div>
-      <aside className="lateral"><section className="caja falta" aria-label="Cómo va el día"><div className="fn"><b>{medio ? 'Sin conexión' : !h.total ? (dura ? cuantosSiguen(dura) : 'Nada previsto') : h.faltan ? `${h.faltan === 1 ? 'Falta' : 'Faltan'} ${h.faltan} de ${h.total}` : quedan ? 'Lo del día, hecho' : 'Todo hecho'}</b><span>{medio ? 'De este día puede faltar algo' : h.total ? `${h.hechos} ${h.hechos === 1 ? 'hecho' : 'hechos'}${hoy ? ' hoy' : ''}` : dura ? 'De varios días. Nada más' : quedan ? 'Queda lo de otros días' : hoy ? 'Día libre' : 'Este día está libre'}</span>{!medio && <u><i style={{ width: `${h.total ? (h.hechos / h.total) * 100 : 0}%` }} /></u>}</div>
-        {plan && n > 0 && !elige && <button type="button" className="b1 t7" onClick={() => reparte(h.sinTecnico)}><Ic n="personas" />Repartir {n} sin técnico</button>}
-        {(n > 0 || quedan) && <div className="filas ojos">{n > 0 && (plan ? <button type="button" className="ojo p-ambar m7" aria-label={`Repartir ${n} sin técnico`} onClick={() => reparte(h.sinTecnico)}><Ic n="persona" /><span>{n} sin técnico</span></button> : <p className="ojo p-ambar"><Ic n="persona" /><span>{n} sin técnico</span></p>)}
+      <aside className="lateral"><section className="caja falta" aria-label="Cómo va el día"><div className="fn"><b>{medio ? (s.enLinea ? 'Faltan datos' : 'Sin conexión') : !h.total ? (dura ? cuantosSiguen(dura) : 'Nada previsto') : h.faltan ? `${h.faltan === 1 ? 'Falta' : 'Faltan'} ${h.faltan} de ${h.total}` : quedan ? 'Lo del día, hecho' : 'Todo hecho'}</b><span>{medio ? 'De este día puede faltar algo' : h.total ? `${h.hechos} ${h.hechos === 1 ? 'hecho' : 'hechos'}${hoy ? ' hoy' : ''}` : dura ? 'De varios días. Nada más' : quedan ? 'Queda lo de otros días' : hoy ? 'Día libre' : 'Este día está libre'}</span>{!medio && <u><i style={{ width: `${h.total ? (h.hechos / h.total) * 100 : 0}%` }} /></u>}</div>
+        {plan && n > 0 && !elige && !medio && <button type="button" className="b1 t7" onClick={() => reparte(h.sinTecnico)}><Ic n="personas" />Repartir {n} sin técnico</button>}
+        {(n > 0 || quedan) && !medio && <div className="filas ojos">{n > 0 && (plan ? <button type="button" className="ojo p-ambar m7" aria-label={`Repartir ${n} sin técnico`} onClick={() => reparte(h.sinTecnico)}><Ic n="persona" /><span>{n} sin técnico</span></button> : <p className="ojo p-ambar"><Ic n="persona" /><span>{n} sin técnico</span></p>)}
           {tarde > 0 && <button type="button" className="ojo p-rojo" onClick={() => baja('sin-hacer')}><Ic n="hora" /><span>{tarde} sin hacer</span></button>}
           {siguen.map((x) => <button type="button" key={x.id} className={`ojo p-${x.sin ? 'ambar' : 'gris'} ancho`} onClick={() => baja(x.id)}><Ic n={ICONO_S[x.k]} /><span>{x.t}{x.sin > 0 && <small>{x.sin === x.n ? 'Sin técnico' : `${x.sin} sin técnico`}</small>}</span></button>)}
           {enDura && <button type="button" className="ojo p-azul ancho" onClick={() => baja(`g-${enDura}-dura`)}><Ic n="plan" /><span>{cuantosSiguen(dura)} otros días</span></button>}
           {plan && !n && resto.length > 0 && !elige && <button type="button" className="b2 ancho" onClick={() => reparte(resto)}><Ic n="personas" />Repartir {resto.length} {vigo ? 'en curso' : 'de antes'}</button>}</div>}
         {plan && vigo && !elige && [...h.secciones.flatMap((x) => x.l), ...h.tarde].some((t) => t.abierto) && <button type="button" className="b2 t7" data-elegir onClick={() => empieza([])}><Ic n="elige" />Seleccionar</button>}</section>
-        {R.length > 0 && <section className="caja gente" aria-label="Quién lleva qué"><h2>Quién lleva qué</h2><div>{R.map((r) => { const k = r.uid || '-'; return <button type="button" key={k} aria-pressed={quien === k} aria-label={`${r.nombre}, ${llevaR(r, ' hechos').join(' · ')}. ${quien === k ? 'Ver todo' : 'Ver solo lo suyo'}`} onClick={() => ponQuien(quien === k ? '' : k)}><Ava n={r.uid ? r.nombre : '?'} c={r.uid ? 'p' : 'p sin'} /><span><b className="dosl">{breve(r.nombre)}</b><Trozos l={llevaR(r)} /></span></button>; })}</div></section>}</aside>
+        {R.length > 0 && <section className="caja gente" aria-label="Quién lleva qué"><h2>Quién lleva qué</h2><div>{R.map((r) => { const k = r.uid || '-'; return <button type="button" key={k} aria-pressed={quien === k} aria-label={`${r.nombre}${medio ? '' : `, ${llevaR(r, ' hechos').join(' · ')}`}. ${quien === k ? 'Ver todo' : 'Ver solo lo suyo'}`} onClick={() => ponQuien(quien === k ? '' : k)}><Ava n={r.uid ? r.nombre : '?'} c={r.uid ? 'p' : 'p sin'} /><span><b className="dosl">{breve(r.nombre)}</b>{!medio && <Trozos l={llevaR(r)} />}</span></button>; })}</div></section>}</aside>
       {crea && <FormTrabajo dia={dia} {...MAS[crea][1]} cierra={() => ponCrea(null)} />}
       {pone && <PonZonas clase={pone} dia={dia} l={l} cierra={() => ponPone(null)} />}
       {g && <HojaGrupo g={g} cierra={() => ponG(null)} />}

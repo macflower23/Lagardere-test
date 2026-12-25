@@ -8,8 +8,8 @@ import { cambiosDeDia, corto, cuentaEn, fijoDe, sigueEn } from '../../../comun/p
 import { DIAS } from '../../../comun/series.ts';
 import { guardaFoto } from '../../fotos.ts';
 import { Ic } from '../../iconos.tsx';
-import { conoce, di, ficha, lee, opera, puedo, trabajos, useEstado, type Vista } from '../../nucleo.ts';
-import { Ava, capaCierra, cierraHoja, Hoja, Hueco, Marcada, Menu, Nota, vaTarde, type OpcionM } from '../../piezas.tsx';
+import { conoce, conRed, di, ficha, lee, opera, puedo, trabajos, useEstado, type Vista } from '../../nucleo.ts';
+import { Ava, capaCierra, cierraHoja, Hoja, Hueco, Marcada, Menu, Nota, Radios, vaTarde, type OpcionM } from '../../piezas.tsx';
 import { abre, alPlano, ve } from '../../ruta.ts';
 import { usePrevistos } from '../../vivo.ts';
 import { Camara, fotosT, type FotoHecha } from '../ficha/Camara.tsx';
@@ -25,7 +25,7 @@ const alDe = (d: Dia, hoy: Dia) => (d === hoy ? 'a hoy' : d === sumaDias(hoy, 1)
 async function tanda(l: Vista[], haz: (t: Vista) => Promise<unknown>, vuelve: (t: Vista) => Promise<unknown>, dicho: (si: Vista[]) => string): Promise<Vista[]> {
   const si: Vista[] = [], no: Vista[] = [];
   for (const t of l) { conoce(t); ((await haz(t)) ? si : no).push(t); }
-  const accion = { nombre: 'Deshacer', ...(si[0] && { id: si[0].id }), haz: () => void (async () => { for (const t of si) await vuelve(t); })() }, red = lee().enLinea;
+  const accion = { nombre: 'Deshacer', ...(si[0] && { id: si[0].id }), ...(si.length > 1 && { que: cuantos(si.length) }), haz: () => void (async () => { for (const t of si) await vuelve(t); })() }, red = conRed();
   if (si.length && no.length) di(`${si.length} de ${l.length}. No se ha podido con ${no.map(corto).join(', ')}`, 'alerta', accion);
   else if (si.length) di(`${dicho(si)}${red ? '' : '. Se enviará solo'}`, red ? 'ok' : 'nube', accion);
   return no;
@@ -108,10 +108,10 @@ function VentanaTecnico({ l, dia, lista, haz, cierra }: { l: Vista[]; dia: Dia; 
   const caben = gente.filter((x) => x.si.length), [puesto, pon] = useState<string | null>(null), u = puesto ?? gente.find(({ p }) => l.every((t) => tiene(t, p.uid)))?.p.uid ?? (caben.length === 1 && caben[0]!.si.length === N ? caben[0]!.p.uid : null), yo = gente.find((x) => x.p.uid === u), si = u === '' ? l : (yo?.si ?? []), nuevos = u ? si.filter((t) => !tiene(t, u)).length : 0, nom = yo?.p.nombre.split(' ')[0];
   const lleva = (x: string, A: Vista[]) => { const n = D.filter((t) => (t.completado ? t.completado.por === x : t.tecnicos[x])).length, m = A.filter((t) => !tiene(t, x)).length, k = M.filter((t) => t.tecnicos[x]).length; return `${n || !k ? `${n ? cuantos(n) : 'Nada'} ${cuando}` : ''}${n && k ? ' · ' : ''}${k ? `${n ? 'sigue' : 'Sigue'} con ${k === 1 ? 'uno' : k} de varios días` : ''}${u === x && m ? ` · quedaría con ${n + m}` : ''}`; };
   const sin = (p: { modulos: readonly Modulo[] }) => [...new Set(l.filter((t) => !p.modulos.includes(t.modulo)).map((t) => MODULO[t.modulo].nombre))].join(' ni ');
-  const Uno = ({ k, n, sub, pega, no }: { k: string; n: string; sub: string; pega?: string | false; no?: boolean }) => <button type="button" className="opt" role="radio" aria-checked={u === k} aria-disabled={no || undefined} onClick={() => !no && pon(k)}><Ava n={k ? n : '?'} c={k ? 'p' : 'p sin'} /><span><b>{n}</b>{pega && <small className="t-ambar">{pega}</small>}<small>{sub}</small></span>{no ? <span /> : <Marcada on={u === k} r />}</button>;
+  const uno = ({ k, n, sub, pega, no }: { k: string; n: string; sub: string; pega?: string | false; no?: boolean }) => <button type="button" key={k} className="opt" role="radio" aria-checked={u === k} aria-disabled={no || undefined} onClick={() => !no && pon(k)}><Ava n={k ? n : '?'} c={k ? 'p' : 'p sin'} /><span><b>{n}</b>{pega && <small className="t-ambar">{pega}</small>}<small>{sub}</small></span>{no ? <span /> : <Marcada on={u === k} r />}</button>;
   return (
     <Hoja t="¿Quién lo hace?" c="auto" sub={deQue(l, dia)} cierra={cierra} pie={<Pie b={u === '' ? 'Dejar sin técnico' : u && si.length < N ? `Asignar ${si.length}` : 'Asignar'} no={u === null || si.every((t) => tiene(t, u))} haz={() => haz(u!, yo?.p.nombre ?? '', si)} />}>
-      {!s.equipo.length ? <Hueco altos={[64, 64, 64]} /> : <div className="filas" role="radiogroup" aria-label="Técnico">{gente.map(({ p, si: A }) => <Uno key={p.uid} k={p.uid} n={p.nombre} no={!A.length} pega={A.length < N && (A.length ? `Puede con ${A.length} de ${N}: no tiene ${sin(p)}` : `No tiene ${sin(p)}`)} sub={lleva(p.uid, A)} />)}<Uno k="" n="Sin técnico" sub="Queda por repartir" /></div>}
+      {!s.equipo.length ? <Hueco altos={[64, 64, 64]} /> : <Radios nombre="Técnico">{gente.map(({ p, si: A }) => uno({ k: p.uid, n: p.nombre, no: !A.length, pega: A.length < N && (A.length ? `Puede con ${A.length} de ${N}: no tiene ${sin(p)}` : `No tiene ${sin(p)}`), sub: lleva(p.uid, A) }))}{uno({ k: '', n: 'Sin técnico', sub: 'Queda por repartir' })}</Radios>}
       {s.equipo.length > 0 && !caben.length && <Nota i="info">Nadie tiene acceso a esto todavía. Se da en Configuración, en Personas.</Nota>}
       {yo && nuevos > 0 && u !== s.yo?.uid && <Nota i="campana">{yo.p.sinAviso?.includes('asignado') ? `${nom} tiene apagados estos avisos: díselo tú.` : nuevos === 1 ? `${nom} recibirá un aviso.` : `${nom} recibirá ${nuevos} avisos, uno por trabajo.`}</Nota>}
     </Hoja>
@@ -123,8 +123,8 @@ function VentanaDia({ l, queda, dia, haz, cierra }: { l: Vista[]; queda: string;
   const [d, pon] = useState<Dia>(() => { const m = sumaDias(dia > s.hoy ? dia : s.hoy, 1); return dias.includes(m) && !ya(m) ? m : dias.find((x) => !ya(x))!; }), campo = useRef<HTMLInputElement>(null), T = !v.parte && v.d ? [...new Map([...trabajos(s), ...v.d].map((t) => [t.id, t])).values()] : null, otro = !dias.includes(d);
   return (
     <Hoja t="Cambiar de día" c="auto" sub={deQue(l, dia)} cierra={cierra} pie={<Pie b={`Pasar ${d === s.hoy || d === sumaDias(s.hoy, 1) ? alDe(d, s.hoy) : `al ${diaT(d, s.hoy).toLowerCase()}`}`} no={ya(d)} haz={() => haz(d)} />}>
-      <div className="filas dias-e" role="radiogroup" aria-label="Día">{dias.map((x) => { const n = T?.filter((t) => cuentaEn(t) === x).length, k = T?.filter((t) => sigueEn(t, x) && !l.some((y) => y.id === t.id)).length, nom = diaT(x, s.hoy); return <button type="button" key={x} className="opt" role="radio" aria-checked={x === d} aria-disabled={ya(x)} onClick={() => !ya(x) && pon(x)}><b>{x === s.hoy ? `Hoy, ${nom.toLowerCase()}` : x === sumaDias(s.hoy, 1) ? `Mañana, ${nom.toLowerCase()}` : nom}</b><em>{ya(x) ? 'Ya está aquí' : n === undefined ? '' : n ? cuantos(n) : k ? cuantosSiguen(k) : 'Libre'}</em><Marcada on={x === d} r /></button>; })}
-        <span className="otro-d"><button type="button" className={`b2${otro ? ' on' : ''}`} onClick={() => { try { campo.current?.showPicker(); } catch { campo.current?.focus(); } }}><Ic n="plan" />{otro ? enLargo(d) : 'Otro día'}</button><input ref={campo} type="date" tabIndex={-1} aria-hidden="true" min={s.hoy} value={d} onChange={(e) => e.target.value && pon(e.target.value)} /></span></div>
+      <Radios nombre="Día" c="dias-e">{dias.map((x) => { const n = T?.filter((t) => cuentaEn(t) === x).length, k = T?.filter((t) => sigueEn(t, x) && !l.some((y) => y.id === t.id)).length, nom = diaT(x, s.hoy); return <button type="button" key={x} className="opt" role="radio" aria-checked={x === d} aria-disabled={ya(x)} onClick={() => !ya(x) && pon(x)}><b>{x === s.hoy ? `Hoy, ${nom.toLowerCase()}` : x === sumaDias(s.hoy, 1) ? `Mañana, ${nom.toLowerCase()}` : nom}</b><em>{ya(x) ? 'Ya está aquí' : n === undefined ? '' : n ? cuantos(n) : k ? cuantosSiguen(k) : 'Libre'}</em><Marcada on={x === d} r /></button>; })}
+        <span className="otro-d"><button type="button" className={`b2${otro ? ' on' : ''}`} onClick={() => { try { campo.current?.showPicker(); } catch { campo.current?.focus(); } }}><Ic n="plan" />{otro ? enLargo(d) : 'Otro día'}</button><input ref={campo} type="date" tabIndex={-1} aria-hidden="true" min={s.hoy} value={d} onChange={(e) => e.target.value && pon(e.target.value)} /></span></Radios>
       {queda && <Nota i="info">{queda}.</Nota>}
     </Hoja>
   );

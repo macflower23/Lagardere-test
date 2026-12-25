@@ -1,6 +1,6 @@
 // La ficha de una zona, un tramo o una señal: cómo está, qué se le ha hecho y qué se puede apuntar.
 import { collection, getDocs, query, where } from 'firebase/firestore';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { numero } from '../../../comun/dinero.ts';
 import { diasEntre, enCorto, relativo } from '../../../comun/fechas.ts';
 import type { Trabajo } from '../../../comun/tipos.ts';
@@ -8,14 +8,15 @@ import { CATEGORIA, cifraZ, NIVEL, situa, type CfgVeg, type Zona } from '../../.
 import { db } from '../../firebase.ts';
 import { Ic } from '../../iconos.tsx';
 import { ICONO_N } from '../../Mapa.tsx';
-import { callaToast, conoce, di, ficha, lee, ponAp, puedo, trabajo, trabajos, useEstado, vuelveACargar, zona } from '../../nucleo.ts';
-import { Apt, Campo, Datos, Dialogo, Fa, Hoja, Hueco, ListaLarga, Nadie, Pregunta, tecnicosDe, Vacio } from '../../piezas.tsx';
+import { callaToast, conoce, di, ficha, lee, puedo, trabajo, trabajos, useEstado, vuelveACargar, zona } from '../../nucleo.ts';
+import { Apt, Campo, Datos, Dialogo, Fa, Hoja, Hueco, ListaLarga, Nadie, NoEsta, Pregunta, tecnicosDe, Vacio } from '../../piezas.tsx';
 import { abre, alPlano, cierra } from '../../ruta.ts';
 import { Medir } from '../actuaciones/Medir.tsx';
 import { diHecho } from '../estados.tsx';
 import { Tecnicos } from '../mantenimientos/Repetir.tsx';
 import { EditaZona } from './EditaZona.tsx';
 import { empieza, haceDias, laborDe } from './labor.ts';
+import { CuandoOtro, ponEnDia, useDeOtroDia, YaPuesta } from './OtroDia.tsx';
 
 export { abreZona, empieza, laborDe, sueltaVacio } from './labor.ts';
 export { EnZona } from './Pintor.tsx';
@@ -35,40 +36,40 @@ function porque(z: Zona, hoy: string, cfg: CfgVeg): string {
 
 /** Dejarla puesta para un día, con técnico o sin él. */
 function PonDia({ z, cierra: fin }: { z: Zona; cierra: () => void }) {
-  const s = useEstado(), labor = laborDe(z), [dia, ponDia] = useState(s.hoy), [tec, ponTec] = useState<Record<string, string>>({}), [mal, ponMal] = useState(''), [falla, ponFalla] = useState(''), [va, ponVa] = useState(false);
-  const guarda = async (fuera: () => void) => {
-    if (va) return;
+  const s = useEstado(), labor = laborDe(z), [dia, ponDia] = useState(s.hoy), [tec, ponTec] = useState<Record<string, string>>({}), [mal, ponMal] = useState(''), [falla, ponFalla] = useState(''), [va, ponVa] = useState(false), O = useDeOtroDia(dia || s.hoy, true), otro = O.otros.get(z.id), [ofrece, ponOfrece] = useState<(() => void) | null>(null);
+  const guarda = async (fuera: () => void, pasa?: boolean) => {
+    if (va || O.espera) return;
     ponFalla('');
     if (!dia) return ponMal('Elige un día');
     if (trabajos(s).some((t) => t.zonaId === z.id && t.labor === labor && t.abierto && t.previsto === dia)) return ponMal('Ya está puesta para ese día');
+    if (otro && pasa === undefined) return ponOfrece(() => fuera);
     ponVa(true);
     // El aviso de por qué no se ha guardado quedaría detrás de la ventana: se dice dentro.
-    if (!(await empieza(z, labor, dia, true, tec))) { ponFalla(lee().toast?.texto ?? 'No se ha podido guardar'); callaToast(); return ponVa(false); }
+    if (!(await ponEnDia(z, dia, tec, pasa ? otro : undefined, s.ap))) { ponFalla(lee().toast?.texto ?? 'No se ha podido guardar'); callaToast(); return ponVa(false); }
     fuera();
     diHecho(`${z.codigo}: ${relativo(dia, s.hoy).toLowerCase()}${Object.keys(tec).length ? `, ${Object.values(tec).join(' y ')}` : ''}`);
   };
   return (
-    <Dialogo t={labor === 'corte' ? 'Planificar el corte' : 'Planificar el desbroce'} texto={`${z.codigo} ${z.nombre}`} i="plan" c="verde" cierra={fin} sucia={dia !== s.hoy || Object.keys(tec).length > 0} manda={guarda}>{(fuera) => ({
-      cuerpo: <><Campo t="Día" mal={mal}>{(id) => <input id={id} type="date" autoFocus value={dia} aria-invalid={!!mal} onChange={(e) => { ponMal(''); ponDia(e.target.value); }} />}</Campo>{puedo('planificar', s) && <Tecnicos mod="vegetacion" v={tec} pon={ponTec} />}{falla && <p className="falla" role="alert"><Ic n="alerta" />{falla}</p>}</>,
-      pie: <><button type="button" className="b2" onClick={fuera}>Cancelar</button><button className="b1" disabled={va}>Planificar</button></>,
+    <><Dialogo t={labor === 'corte' ? 'Planificar el corte' : 'Planificar el desbroce'} texto={`${z.codigo} ${z.nombre}`} i="plan" c="verde" cierra={fin} sucia={dia !== s.hoy || Object.keys(tec).length > 0} manda={guarda}>{(fuera) => ({
+      cuerpo: <><Campo t="Día" mal={mal} ayuda={otro && <CuandoOtro t={otro} va={labor === 'corte'} hoy={s.hoy} />}>{(id) => <input id={id} type="date" autoFocus value={dia} aria-invalid={!!mal} onChange={(e) => { ponMal(''); ponDia(e.target.value); }} />}</Campo>{puedo('planificar', s) && <Tecnicos mod="vegetacion" v={tec} pon={ponTec} />}{falla && <p className="falla" role="alert"><Ic n="alerta" />{falla}</p>}</>,
+      pie: <><button type="button" className="b2" onClick={fuera}>Cancelar</button><button className="b1" disabled={va || O.espera}>Planificar</button></>,
     })}</Dialogo>
+      {ofrece && otro && <YaPuesta z={z} t={otro} dia={dia} elige={(pasa) => void guarda(ofrece, pasa)} cierra={() => ponOfrece(null)} />}</>
   );
 }
 
 interface Registro { id: string; dia: string; en: string; k: string; t: string; nombre: string }
 export function FichaZona({ id }: { id: string }) {
   const s = useEstado(), z = zona(id, s);
-  // Un enlace puede ser de otro aeropuerto: si este no lleva vegetación, la zona se abre en el que sí, si se entra en él.
-  const aps = s.yo?.aeropuertos ?? [], lleva = !!ficha(s)?.modulos.includes('vegetacion'), otro = lleva ? '' : (aps.find((a) => s.fichas[a]?.activo && s.fichas[a].modulos.includes('vegetacion')) ?? ''), fuera = !lleva && !otro && aps.every((a) => s.fichas[a]);
-  useEffect(() => { if (otro) ponAp(otro); }, [otro]);
+  const lleva = !!ficha(s)?.modulos.includes('vegetacion');
   if (z) return <Ficha z={z} />;
-  return <Hoja t="Zona" c={s.zonas || fuera ? 'auto' : ''} cierra={cierra} conRuta>{fuera ? <Vacio i="mapa" t="No se encuentra">{s.aeropuertos[s.ap]?.nombre ?? s.ap} no lleva plano de zonas.</Vacio> : s.zonas ? <Vacio i="mapa" t="Esta zona ya no está en el plano" b="Ver el plano" haz={() => alPlano('')}>Lo que se hizo en ella sigue en el histórico.</Vacio> : lleva && s.carga !== 'cargando' && (!s.enLinea || s.carga === 'error') ? <Vacio mal i="alerta" t="No se ha podido abrir" b="Reintentar" haz={vuelveACargar}>Comprueba la conexión y vuelve a intentarlo.</Vacio> : <Hueco altos={[98, 104, 34, 262, 34, 214]} />}</Hoja>;
+  return <Hoja t="Zona" c={s.zonas || !lleva ? 'auto' : ''} cierra={cierra} conRuta>{!lleva ? <NoEsta ruta={`zonas/${id}`} id={`z:${id}`}>{s.aeropuertos[s.ap]?.nombre ?? s.ap} no lleva plano de zonas.</NoEsta> : s.zonas ? <Vacio i="mapa" t="Esta zona ya no está en el plano" b="Ver el plano" haz={() => alPlano('')}>Lo que se hizo en ella sigue en el histórico.</Vacio> : lleva && s.carga !== 'cargando' && (!s.enLinea || s.carga === 'error') ? <Vacio mal i="alerta" t="No se ha podido abrir" b="Reintentar" haz={vuelveACargar}>Comprueba la conexión y vuelve a intentarlo.</Vacio> : <Hueco altos={[98, 104, 34, 262, 34, 214]} />}</Hoja>;
 }
 function Ficha({ z }: { z: Zona }) {
   const s = useEstado(), q = situa(z, s.hoy, s.cfgVeg), trab = puedo('trabajar', s), plan = puedo('planificar', s), [ver, ponVer] = useState<'mide' | 'dia' | 'edita' | 'otra' | null>(null), va = z.clase === 'vallado', senal = z.clase === 'senal', area = z.clase === 'area', labor = laborDe(z), n = NIVEL[q.nivel], no = () => ponVer(null);
   const suyos = trabajos(s).filter((t) => t.zonaId === z.id && t.abierto).sort((a, b) => a.previsto.localeCompare(b.previsto)), curso = suyos.filter((t) => t.pasada);
   const pct = (h: { m2: number; total: number }) => (h.total ? Math.round((h.m2 / h.total) * 100) : 0), cifra = (h: { m2: number; total: number }) => cifraZ(z, h.m2) + (area && pct(h) < 100 ? ` · ${pct(h)} %` : '');
-  const l: Registro[] = [...curso.map((t) => ({ id: t.id, dia: t.previsto, en: t.cambiado.en, k: 'azul', t: `Desbroce en curso · ${pct(t.pasada!)} %`, nombre: tecnicosDe(t) || t.cambiado.nombre })), ...[...Object.entries(z.hechos).map(([id, h]) => ({ id, dia: h.dia, en: h.en, k: 'verde', t: `${va ? 'Corte' : 'Desbroce'} · ${cifra(h)}`, nombre: h.nombre })), ...Object.entries(z.medidas).map(([id, h]) => ({ id, dia: h.dia, en: h.en, k: h.cm > q.limite ? 'rojo' : 'verde', t: `Altura · ${numero(h.cm)} cm`, nombre: h.nombre }))].sort((a, b) => b.dia.localeCompare(a.dia) || b.en.localeCompare(a.en))].slice(0, 40);
+  const l: Registro[] = [...curso.map((t) => ({ id: t.id, dia: t.previsto, en: t.cambiado.en, k: 'azul', t: `Desbroce en curso · ${pct(t.pasada!)} %`, nombre: tecnicosDe(t) || (t.tocado?.pintar ?? t.cambiado).nombre })), ...[...Object.entries(z.hechos).map(([id, h]) => ({ id, dia: h.dia, en: h.en, k: 'verde', t: `${va ? 'Corte' : 'Desbroce'} · ${cifra(h)}`, nombre: h.nombre })), ...Object.entries(z.medidas).map(([id, h]) => ({ id, dia: h.dia, en: h.en, k: h.cm > q.limite ? 'rojo' : 'verde', t: `Altura · ${numero(h.cm)} cm`, nombre: h.nombre }))].sort((a, b) => b.dia.localeCompare(a.dia) || b.en.localeCompare(a.en))].slice(0, 40);
   const apunta = async (otro = false) => { const id = await empieza(z, labor, undefined, otro); if (id && lee().ap === s.ap) abre(id, 'ejecucion'); };
   // Repetir lo que se acaba de hacer entero suele ser un descuido. Lo hecho a medias lo pregunta el pintor.
   const reciente = !!q.ultimo && diasEntre(q.ultimo, s.hoy) <= s.cfgVeg.freno && (va || q.pct >= 99) && !suyos.some((t) => t.labor === labor && t.previsto <= s.hoy);

@@ -15,7 +15,7 @@ import type { Icono } from './iconos.tsx';
 
 export interface Yo { uid: string; nombre: string; acceso: 'pin' | 'correo'; aeropuertos: string[]; segundo?: boolean; direccion?: boolean }
 export interface Compa extends Miembro { uid: string }
-export interface Toast { id: number; texto: string; icono: Icono; accion?: { nombre: string; haz: () => void; /** El trabajo del que se habla: al deshacer con el teclado, el foco va a su tarjeta */ id?: string }; fijo?: boolean }
+export interface Toast { id: number; texto: string; icono: Icono; accion?: { nombre: string; haz: () => void; /** El trabajo del que se habla: al deshacer con el teclado, el foco va a su tarjeta */ id?: string; /** Lo que se deshace, si son varios: «4 trabajos» */ que?: string }; fijo?: boolean }
 export type Tema = 'auto' | 'claro' | 'oscuro';
 export interface Estado {
   fase: 'arranque' | 'fuera' | 'dentro' | 'sinacceso';
@@ -170,6 +170,15 @@ export async function deshaz(idOp: string, idTrabajo: string, era: Vista) {
 }
 /** Hay red y aun así algo no ha salido a la primera: no hay salida a Internet o el servidor no puede. */
 export const atascado = (s: Estado = e) => s.enLinea && s.envios.some((x) => x.estado === 'espera' && x.intentos > 0);
+/** ¿Sale ya lo que se guarda? Si no, se dice que se enviará solo. */
+export const conRed = (s: Estado = e) => s.enLinea && !atascado(s);
+/** Espera un momento a que un envío llegue, para no decir «enviado» de algo que sigue aquí. `mal`: el servidor no lo ha querido. */
+export function haSalido(idOp: string, ms = 6000): Promise<'si' | 'no' | 'mal'> {
+  return new Promise((fin) => {
+    const mira = () => { const x = e.envios.find((y) => y.op.id === idOp); if (!x) acaba('si'); else if (x.estado === 'rechazado') acaba('mal'); else if (!conRed()) acaba('no'); }, acaba = (r: 'si' | 'no' | 'mal') => { clearTimeout(t); oyen.delete(mira); fin(r); }, t = setTimeout(() => acaba('no'), ms);
+    oyen.add(mira); mira();
+  });
+}
 export const reintenta = (idTrabajo?: string) => cola?.reintenta(idTrabajo);
 /** En un choque: poner lo mío, sabiendo ya lo que hay. */
 export const ponLoMio = (x: Envio) => cola?.reintenta(x.op.trabajo, (op) => {

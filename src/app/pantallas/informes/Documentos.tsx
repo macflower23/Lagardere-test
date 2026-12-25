@@ -3,12 +3,12 @@ import { useState, type ReactNode } from 'react';
 import { diasEntre, mesDe, primerDia, type Dia } from '../../../comun/fechas.ts';
 import type { Modulo } from '../../../comun/permisos.ts';
 import { Ic } from '../../iconos.tsx';
-import { di, ficha, puedo, useEstado } from '../../nucleo.ts';
+import { ficha, puedo, useEstado } from '../../nucleo.ts';
 import { Campo, Meses, useRecuerdo } from '../../piezas.tsx';
 import { ve } from '../../ruta.ts';
 import { lleva } from '../comun.tsx';
 import { InformeAlbaranes } from '../dinero/Albaranes.tsx';
-import { bajaInforme, cerradoEn, leeHistorico, QUE } from './historial.ts';
+import { bajaInforme, cerradoEn, leeHistorico, QUE, sinRedNoHay } from './historial.ts';
 import { enHistorico } from './Historico.tsx';
 import type { EnPartes } from './Partes.tsx';
 
@@ -19,7 +19,7 @@ function DeModulo({ m }: { m: Modulo }) {
   const baja = async () => {
     if (va) return; ponVa(true);
     const r = await leeHistorico(s.ap, [m], f.desde, f.hasta).catch(() => null);
-    if (!r || r.parte) di('El informe necesita conexión', 'alerta'); else await bajaInforme(m, r.l.filter((t) => m !== 'incidencias' || (t.estado === 'completado' && cerradoEn(t, f.desde, f.hasta))), f.desde, f.hasta);
+    if (!r || r.parte) sinRedNoHay(); else await bajaInforme(s.ap, m, r.l.filter((t) => m !== 'incidencias' || (t.estado === 'completado' && cerradoEn(t, f.desde, f.hasta))), f.desde, f.hasta);
     ponVa(false);
   };
   return (

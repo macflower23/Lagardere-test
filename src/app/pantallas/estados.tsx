@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { esSuyo, falta, type EstadoAMano } from '../../comun/operaciones.ts';
 import { corto } from '../../comun/plan.ts';
 import type { Estado as EstadoT } from '../../comun/tipos.ts';
-import { atascado, deshaz, di, lee, opera, puedo, trabajo, useEstado, type Vista } from '../nucleo.ts';
+import { conRed, deshaz, di, lee, opera, puedo, trabajo, useEstado, type Vista } from '../nucleo.ts';
 import type { Icono } from '../iconos.tsx';
 import { Menu, Pregunta, type OpcionM } from '../piezas.tsx';
 import { abre } from '../ruta.ts';
@@ -11,7 +11,7 @@ import { abre } from '../ruta.ts';
 export const ESTADOS: readonly (readonly [EstadoT, string, string])[] = [['previsto', 'Pendiente', 'ambar'], ['curso', 'En curso', 'azul'], ['material', 'Sin material', 'gris'], ['completado', 'Completado', 'verde'], ['noaplica', 'No aplica', 'gris']];
 export const NOMBRE_E = Object.fromEntries(ESTADOS.map(([k, n]) => [k, n])) as Record<EstadoT, string>;
 /** Lo que se acaba de guardar. Sin conexión se dice que saldrá solo, con la nube: un visto diría que ya ha llegado. */
-export const diHecho = (texto: string, icono: Icono = 'ok', accion?: Parameters<typeof di>[2]) => (lee().enLinea && !atascado() ? di(texto, icono, accion) : di(`${texto}. Se enviará solo`, 'nube', accion));
+export const diHecho = (texto: string, icono: Icono = 'ok', accion?: Parameters<typeof di>[2]) => (conRed() ? di(texto, icono, accion) : di(`${texto}. Se enviará solo`, 'nube', accion));
 /** «0242 completada» o «P-108 completado». En Ibiza el número no sale en las filas: «Papeleras: hecho». */
 export const hechoDe = (t: Vista) => t.modulo === 'vegetacion' || t.modulo === 'limpieza' ? `${corto(t)}: hecho` : `${t.numero ?? t.titulo} ${t.modulo === 'incidencias' ? 'completada' : 'completado'}`;
 /** Completar con un toque. Si falta la foto o una respuesta, abre la ficha justo ahí. */

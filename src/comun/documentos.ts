@@ -136,11 +136,11 @@ export async function pdfPreventivo(t: Trabajo, fotos: FotosDe, m: Marcado): Pro
   await fichaPreventivo(p, t, await fotos(t), true);
   return p.guarda();
 }
-/** Informe entre dos fechas, un tipo detrás de otro. Con `material`, el total puesto y dónde se gasta más. */
-export async function pdfPreventivos(l: Trabajo[], rango: string, fotos: FotosDe, m: Marcado): Promise<Uint8Array> {
+/** Informe entre dos fechas, un tipo detrás de otro. Con `material`, el total puesto y dónde se gasta más. `nombre`: cómo se llama ese apartado en su aeropuerto; es el título si hay varios tipos. */
+export async function pdfPreventivos(l: Trabajo[], rango: string, fotos: FotosDe, m: Marcado, nombre = 'Preventivos'): Promise<Uint8Array> {
   const tipos = [...new Set(l.map((t) => t.categoria || t.titulo))].sort((a, b) => a.localeCompare(b, 'es'));
-  const p = await Pliego.crea({ logo: m.logo, titulo: tipos.length === 1 ? tipos[0]! : 'Preventivos', sub: `Aeropuerto de ${m.aeropuerto} · ${rango}`, en: m.en });
-  if (!l.length) p.parrafo('No hay preventivos entre esas fechas.', { c: GRIS });
+  const p = await Pliego.crea({ logo: m.logo, titulo: tipos.length === 1 ? tipos[0]! : nombre, sub: `Aeropuerto de ${m.aeropuerto} · ${rango}`, en: m.en });
+  if (!l.length) p.parrafo(`No hay ${nombre.toLowerCase()} entre esas fechas.`, { c: GRIS });
   const cuenta = (x: Trabajo[]) => [x.length, x.filter((t) => t.estado === 'completado').length, x.filter((t) => t.estado === 'noaplica').length] as const;
   if (tipos.length > 1) { p.titulo('Resumen'); p.tabla([{ t: 'Tipo', w: 280 }, { t: 'Previstos', w: 70, der: true }, { t: 'Completados', w: 80, der: true }, { t: 'No aplica', w: 70, der: true }], [...tipos.map((k) => [k, ...cuenta(l.filter((t) => (t.categoria || t.titulo) === k)).map(String)]), ['Total', ...cuenta(l).map(String)]]); }
   for (const k of tipos) {

@@ -37,6 +37,10 @@ describe('documentos', () => {
     const s = await lee(await pdfPreventivos([medida, t('d', { categoria: 'Pozos', estado: 'previsto', completado: undefined, abierto: true } as never)], '01/11/2026 a 30/11/2026', sinFotos, m));
     for (const x of ['Resumen', 'Pozos', '1 de 1 completados', '0 de 1 completados', 'Total']) expect(s, x).toContain(x);
   });
+  it('con varios tipos se titula como su apartado, no siempre «Preventivos»', async () => {
+    const l = [t('a', { modulo: 'vegetacion', categoria: 'Desbroce' } as never), t('b', { modulo: 'vegetacion', categoria: 'Vallado' } as never)], s = await lee(await pdfPreventivos(l, '01/11/2026 a 30/11/2026', sinFotos, { ...m, aeropuerto: 'Ibiza' }, 'Desbroce'));
+    expect(s).toContain('Aeropuerto de Ibiza'); expect(s).not.toContain('Preventivos');
+  });
   it('sin nada, lo dice', async () => { expect(await lee(await pdfPreventivos([], '01/11/2026 a 30/11/2026', sinFotos, m))).toContain('No hay preventivos entre esas fechas'); });
   it('una foto que no se puede leer se avisa, no desaparece', async () => {
     expect(await lee(await pdfPreventivo(t('e', { fotos: { p: { ...f, archivo: 'ar', tipo: 'image/jpeg' } } } as never), sinFotos, m))).toContain('1 foto no se ha podido leer');

@@ -240,6 +240,12 @@ export const enTexto = (campo: string, v: unknown): string => {
   return typeof v === 'number' ? numero(v) : (FIJAS[String(v)] ?? String(v));
 };
 
+/** Quién puso lo que hay en ese dato. Si no se sabe, «otra persona»: decir un nombre que no es sería peor. */
+export const autorDe = (t: Trabajo, k: string): { por: string; en: string } => { const a = t.tocado?.[k]; return { por: a?.nombre ?? 'otra persona', en: a?.en ?? t.cambiado.en }; };
+/** «Marta Souto y otra persona», para empezar una frase. */
+export const nombresDe = (l: string[]): string => [...new Set(l)].sort((a, b) => Number(a === 'otra persona') - Number(b === 'otra persona')).join(' y ').replace(/^otra persona/, 'Otra persona');
+const lioDe = (l: Conflicto[]) => new ErrorOp('conflicto', `${nombresDe(l.map((c) => c.por))} ${new Set(l.map((c) => c.por)).size > 1 ? 'han' : 'ha'} cambiado lo mismo mientras tanto`, l);
+
 export interface Quien { uid: string; nombre: string; miembro: Miembro | null }
 
 export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: string): Aplicado {
@@ -277,6 +283,7 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
 
   const v = t as Trabajo;
   const n: Trabajo = { ...v, cambiado: firma, version: v.version + 1 };
+  const toca = (...K: string[]) => { n.tocado = { ...n.tocado, ...Object.fromEntries(K.map((k) => [k, { por: firma.por, nombre: firma.nombre, en }])) }; };
   const fin = (...cambios: Cambio[]): Aplicado => { n.porCobrar = hayQueCobrar(n); return { trabajo: n, cambios }; };
   if (v.baja && op.tipo !== 'recuperar') return no('estado', 'Este trabajo está dado de baja');
   const cerrado = () => v.estado === 'completado' && no('estado', `Ya lo completó ${v.completado?.nombre ?? 'otra persona'}`);
@@ -294,10 +301,10 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
         if (!Object.hasOwn(NOMBRE_PARTE, k)) return no('datos', 'Campo desconocido');
         const x = cambios[k], mio = k === 'informe' ? texto(x, 2000, NOMBRE_PARTE[k]) : x === '' || esHora(x) ? x : no('datos', 'Hora no válida');
         if (v[k] === mio) continue;
-        if (v[k] !== (antes?.[k] ?? '')) choques.push({ campo: k, actual: v[k], mio, por: v.cambiado.nombre, en: v.cambiado.en });
-        else { Object.assign(n, { [k]: mio }); cs.push({ campo: NOMBRE_PARTE[k], antes: v[k], despues: mio }); }
+        if (v[k] !== (antes?.[k] ?? '')) choques.push({ campo: k, actual: v[k], mio, ...autorDe(v, k) });
+        else { Object.assign(n, { [k]: mio }); toca(k); cs.push({ campo: NOMBRE_PARTE[k], antes: v[k], despues: mio }); }
       }
-      if (choques.length) throw new ErrorOp('conflicto', `${v.cambiado.nombre} ha cambiado lo mismo mientras tanto`, choques);
+      if (choques.length) throw lioDe(choques);
       return cs.length ? fin(...cs) : { trabajo: v, cambios: [] };
     }
     case 'gastar': {
@@ -326,13 +333,14 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
         if (!EDITABLES.includes(k)) return no('datos', 'Campo desconocido');
         const mio = editable(k, cambios[k]);
         if (igual(valorDe(v, k), mio)) continue;
-        if (!igual(valorDe(v, k), valorDe(antes ?? {}, k))) choques.push({ campo: k, actual: v[k], mio, por: v.cambiado.nombre, en: v.cambiado.en });
+        if (!igual(valorDe(v, k), valorDe(antes ?? {}, k))) choques.push({ campo: k, actual: v[k], mio, ...autorDe(v, k) });
         else {
+          toca(k);
           Object.assign(n, { [k]: mio }, k === 'previsto' && v.sinFecha && { sinFecha: false });
           cs.push({ campo: NOMBRE_CAMPO[k], antes: k === 'previsto' && v.sinFecha ? 'Sin fecha' : enTexto(k, v[k]), despues: enTexto(k, mio) });
         }
       }
-      if (choques.length) throw new ErrorOp('conflicto', `${v.cambiado.nombre} ha cambiado lo mismo mientras tanto`, choques);
+      if (choques.length) throw lioDe(choques);
       if (n.hasta && n.hasta < n.previsto) return no('datos', 'El último día es anterior al primero');
       if (cambios?.apertura && cambios.apertura > diaDe(momento)) return no('datos', 'La fecha de apertura no puede ser futura');
       return cs.length ? fin(...cs) : { trabajo: v, cambios: [] };
@@ -343,9 +351,12 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
       if (!['previsto', 'curso', 'material', 'noaplica'].includes(estado)) return no('datos', 'Estado desconocido');
       const motivo = texto(op.datos.motivo, 500, 'Motivo', estado === 'noaplica');
       if (v.estado === estado && v.motivo === motivo) return { trabajo: v, cambios: [] };
-      if (v.estado !== antes && v.estado !== estado)
-        throw new ErrorOp('conflicto', `${v.cambiado.nombre} lo ha dejado en «${ESTADO[v.estado]}»`, [{ campo: 'estado', actual: v.estado, mio: estado, por: v.cambiado.nombre, en: v.cambiado.en }]);
+      if (v.estado !== antes && v.estado !== estado) {
+        const a = autorDe(v, 'estado');
+        throw new ErrorOp('conflicto', `${nombresDe([a.por])} lo ha dejado en «${ESTADO[v.estado]}»`, [{ campo: 'estado', actual: v.estado, mio: estado, ...a }]);
+      }
       Object.assign(n, { estado, motivo, abierto: estado !== 'noaplica' });
+      toca('estado');
       if (n.abierto) delete n.cerrado; else n.cerrado = diaDe(momento);
       return fin({ campo: 'Estado', antes: ESTADO[v.estado], despues: ESTADO[estado] + (motivo ? `: ${motivo}` : '') });
     }
@@ -357,6 +368,7 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
       const elDia = diaDe(momento), dia = op.datos.dia ?? v.hecho ?? elDia;
       if (dia !== elDia && dia !== v.hecho && (!CAMPO.includes(v.modulo) || !esDia(dia) || dia > elDia || dia < '2020-01-01')) return no('datos', 'La fecha no es válida');
       Object.assign(n, { estado: 'completado', motivo: '', abierto: false, cerrado: dia, completado: { ...firma, dia } });
+      toca('estado', 'resuelto');
       delete n.hecho;
       // Si no era de nadie, pasa a ser de quien lo ha hecho.
       if (!Object.keys(v.tecnicos).length) n.tecnicos = { [quien.uid]: quien.nombre };
@@ -367,6 +379,7 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
       cobrado();
       const motivo = texto(op.datos.motivo, 500, 'Motivo', true), des = op.datos.deshacer, c = v.completado;
       Object.assign(n, { estado: 'previsto', motivo: '', abierto: true });
+      toca('estado');
       // Al corregir se queda el día en que se hizo. Al deshacer, el de antes; otro distinto solo lo pone quien planifica.
       if (c && (!des || des.hecho)) n.hecho = des && esDia(des.hecho) && puede(quien.miembro, 'planificar') ? des.hecho : c.dia;
       // Pasó a ser de quien lo completó: vuelve a no ser de nadie. A otra persona no se le quita.
@@ -381,8 +394,9 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
       cobrado();
       if (!esDia(dia) || dia > diaDe(en) || dia < '2020-01-01') return no('datos', 'La fecha no es válida');
       if (c.dia === dia) return { trabajo: v, cambios: [] };
-      if (c.dia !== antes) throw new ErrorOp('conflicto', `${v.cambiado.nombre} ha cambiado la fecha mientras tanto`, [{ campo: 'resuelto', actual: enCorto(c.dia), mio: enCorto(dia), por: v.cambiado.nombre, en: v.cambiado.en }]);
+      if (c.dia !== antes) { const a = autorDe(v, 'resuelto'); throw new ErrorOp('conflicto', `${nombresDe([a.por])} ha cambiado la fecha mientras tanto`, [{ campo: 'resuelto', actual: enCorto(c.dia), mio: enCorto(dia), ...a }]); }
       Object.assign(n, { cerrado: dia, completado: { ...c, dia } });
+      toca('resuelto');
       return fin({ campo: 'Fecha de resolución', antes: enCorto(c.dia), despues: enCorto(dia) });
     }
     case 'comentar': {
@@ -477,8 +491,9 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
       const { forma, celdas, m2, total, antes } = op.datos, ya = v.pasada?.celdas ?? '';
       if (!esJunto(celdas) || !Number.isInteger(forma) || forma < 1 || ![m2, total].every((x) => typeof x === 'number' && x >= 0 && x < 1e8) || (celdas !== '' && !m2)) return no('datos', 'Lo marcado en el plano no es válido');
       if (ya === celdas && (!celdas || v.pasada!.forma === forma)) return { trabajo: v, cambios: [] };
-      if (ya !== antes) throw new ErrorOp('conflicto', `${v.cambiado.nombre} ha marcado otra parte de la zona`, [{ campo: 'pintar', actual: ya, mio: celdas, por: v.cambiado.nombre, en: v.cambiado.en }]);
+      if (ya !== antes) { const a = autorDe(v, 'pintar'); throw new ErrorOp('conflicto', `${nombresDe([a.por])} ha marcado otra parte de la zona`, [{ campo: 'pintar', actual: ya, mio: celdas, ...a }]); }
       if (celdas) n.pasada = { forma, celdas, m2, total }; else if (v.estado === 'completado') return no('datos', 'Marca al menos un cuadro'); else delete n.pasada;
+      toca('pintar');
       const tx = (p: Trabajo['pasada']) => (p ? `${numero(p.m2)} m², el ${p.total ? Math.round((p.m2 / p.total) * 100) : 0} %` : '');
       return fin({ campo: 'Desbrozado', antes: tx(v.pasada), despues: tx(n.pasada) });
     }
