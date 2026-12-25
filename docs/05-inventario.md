@@ -18,7 +18,7 @@ Ninguna función se ha quitado. Estas han cambiado de sitio, y las direcciones g
 | Reglas de desbroce | Configuración, Límites. Se llega también desde Capas, en el Plano |
 | Estadísticas | Análisis |
 | Histórico, Documentos y Partes | Informes |
-| Personas, Copias y uso gratuito | Configuración |
+| Personas, Copias y uso gratuito | Configuración. Copias, solo el jefe de proyecto |
 | Ajustes | Configuración: Cuenta, Envíos, Notificaciones y Aspecto |
 | Situación y Datos, al lado de la lista | La ficha, que se abre al tocar la tarjeta |
 

@@ -88,6 +88,8 @@ pinta();
 /* ---------- Permisos y vista ---------- */
 export const ficha = (s: Estado = e): Miembro | null => s.fichas[s.ap] ?? null;
 export const puedo = (p: Permiso, s: Estado = e) => puede(ficha(s), p);
+/** El jefe de proyecto que montó la app. No es el perfil: ese lo reparte cualquiera que dé permisos. */
+export const manda = (s: Estado = e) => !!s.yo?.direccion;
 export const quien = (s: Estado = e): Quien => ({ uid: s.yo?.uid ?? '', nombre: ficha(s)?.nombre ?? s.yo?.nombre ?? '', miembro: ficha(s) });
 
 export interface Vista extends Trabajo { porEnviar: number; rechazados: number }

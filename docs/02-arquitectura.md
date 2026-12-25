@@ -168,7 +168,8 @@ No se registra la ubicación de los técnicos salvo que lo pidas.
 | Comprobación | Cada copia se vuelve a leer al terminar. Si no se abre o le falta algo, no cuenta como hecha |
 | Copia aparte | Archivo que descargas desde Ajustes y guardas donde quieras, uno a la semana. Se abre sin la app. No lleva claves ni fotos |
 | Fotos y documentos | Nada se borra de verdad: se da de baja y se puede recuperar |
-| Vigilancia | Si a las 26 horas no hay copia nueva y correcta, mensaje en Inicio a quien da permisos |
+| Vigilancia | Si a las 26 horas no hay copia nueva y correcta, mensaje en Inicio al jefe de proyecto |
+| Quién | Verlas, hacerlas y descargarlas, solo el jefe de proyecto: llevan los importes y los datos de los dos aeropuertos. Dar permisos no basta, ni tener su mismo perfil |
 | Restauración | `node herramientas/restaura.ts` la carga en el emulador y cuenta lo que llega. Conviene hacerlo una vez al mes |
 
 Nunca van a git. La copia de Incidencias llevaba parada desde el 12 de agosto sin que nadie lo supiera: por eso se vigila que exista la copia, y no solo que no haya habido un error.

@@ -1,7 +1,7 @@
 // Técnico › Más: consultar lo de la oficina, los envíos y su cuenta. Cada cosa se abre en su ventana.
 import type { ReactNode } from 'react';
 import type { Icono } from '../../iconos.tsx';
-import { ficha, puedo, useEstado } from '../../nucleo.ts';
+import { ficha, manda, puedo, useEstado } from '../../nucleo.ts';
 import { Franja, Hoja, Opt, sitRed, Subt, useRecuerdo } from '../../piezas.tsx';
 import { consulta, ve } from '../../ruta.ts';
 import { Aspecto } from '../config/Aspecto.tsx';
@@ -28,7 +28,7 @@ export function Mas() {
     <><Titulo t="Más" />{mal && <Franja i="alerta" k="rojo" t="Hay algo que no se ha enviado" haz={() => pon('envios')} />}
       <div className="grupos">
         {!soloConsulta(s) ? grupo('Oficina', [['Ir a la oficina', 'lista', '', () => ve('')]]) : grupo('Consultar', [['Histórico', 'hora', '', () => consulta('historico')], ['Análisis', 'barras', '', () => consulta('estadisticas')], ...(deCampo(m) ? [['Partes', 'sello', '', () => consulta('partes')] as const] : [])])}
-        {puedo('personas', s) && grupo('Administración', [['copias', 'nube'], ['uso', 'grafico']])}
+        {puedo('personas', s) && grupo('Administración', [...(manda(s) ? [['copias', 'nube'] as const] : []), ['uso', 'grafico']])}
         {grupo('Tu cuenta', [['envios', red.i, red.t], ['avisos', 'campana', 'De qué quieres enterarte'], ['aspecto', 'sol', TEMA[s.tema]], ['cuenta', 'persona', m?.nombre], ['Cerrar sesión', 'salir', '', pide]])}</div>
       {x && <Hoja t={x[0]} c="auto" cierra={() => pon('')}><div className="conf">{x[1]()}</div></Hoja>}{dialogo}</>
   );

@@ -11,7 +11,7 @@ import { base } from './base.ts';
 import { cajonNetlify, copiasNube } from './nube.ts';
 import { apVale } from './personas.ts';
 import { Fallo } from './respuesta.ts';
-import { exige, type Sesion } from './sesion.ts';
+import { exige, persona, type Sesion } from './sesion.ts';
 
 export interface AlmacenCopias { pon(n: string, b: Uint8Array): Promise<void>; lee(n: string): Promise<Uint8Array>; lista(): Promise<{ nombre: string; bytes: number }[]>; quita(n: string): Promise<void> }
 export type Fila = [ruta: string, datos: Record<string, unknown>];
@@ -111,17 +111,22 @@ export async function reune(a: AlmacenCopias, clave: string, nombre?: string): P
 }
 
 /* ---------- Desde la app ---------- */
+/** Lleva los importes y los datos de todos los aeropuertos: solo el jefe de proyecto. El perfil no basta, porque lo reparte cualquiera que dé permisos. */
+async function soloJefe(s: Sesion, ap: unknown) {
+  if (!(await persona(s.uid)).direccion) throw new Fallo('permiso', 'Las copias son solo para el jefe de proyecto');
+  await exige(s, apVale(ap), 'personas');
+}
 export async function lista(s: Sesion, d: { ap?: unknown }) {
-  await exige(s, apVale(d.ap), 'personas');
+  await soloJefe(s, d.ap);
   return { copias: porHora(await almacen().lista()).map((x) => ({ ...x, completa: x.nombre.startsWith('completa') })) };
 }
 export async function ahora(s: Sesion, d: { ap?: unknown }) {
-  await exige(s, apVale(d.ap), 'personas');
+  await soloJefe(s, d.ap);
   return copia();
 }
 /** Un zip con un archivo por colección, que se abre sin la app y sin claves. */
 export async function descarga(s: Sesion, d: { ap?: unknown }) {
-  await exige(s, apVale(d.ap), 'personas');
+  await soloJefe(s, d.ap);
   const { nombre, filas } = await reune(almacen(), base().cfg.clave), g: Record<string, Record<string, unknown>> = {};
   for (const [r, v] of filas) if (!PRIVADAS.includes(r.split('/')[0]!)) (g[r.split('/').slice(0, -1).join('_')] ??= {})[r] = v;
   return { nombre: `Copia ${hora(nombre).slice(0, 10)}.zip`, zip: Buffer.from(zipSync(Object.fromEntries(Object.entries(g).map(([k, v]) => [`${k}.json`, strToU8(JSON.stringify(v, null, 1))])))).toString('base64') };

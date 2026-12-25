@@ -127,6 +127,11 @@ const EMU = 'http://127.0.0.1:8080/v1/projects/demo-saidres/databases/(default)/
   AUT = { authorization: 'Bearer owner', 'content-type': 'application/json' };
 /** Un documento del emulador, tal y como quedó en el servidor */
 exports.fs = async (ruta) => (await fetch(EMU + ruta, { headers: AUT })).json();
+/** Deja un documento del emulador con estos campos, para probar lo que la semilla no trae */
+exports.ponfs = async (ruta, fields) => {
+  const r = await fetch(EMU + ruta, { method: 'PATCH', headers: AUT, body: JSON.stringify({ fields }) });
+  if (!r.ok) throw new Error(`No se ha podido preparar ${ruta}: ${r.status}`);
+};
 /** Todos los de una colección */
 exports.lista = async (ruta) => {
   const l = [];

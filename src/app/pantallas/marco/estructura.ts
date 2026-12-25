@@ -2,7 +2,7 @@
 import { AVISABLES } from '../../../comun/operaciones.ts';
 import type { Miembro } from '../../../comun/permisos.ts';
 import type { Icono } from '../../iconos.tsx';
-import { ficha, lee, ponAp, puedo, useEstado, type Estado } from '../../nucleo.ts';
+import { ficha, lee, manda, ponAp, puedo, useEstado, type Estado } from '../../nucleo.ts';
 import { abre, CAMPO, ruta, ve, type PesFicha } from '../../ruta.ts';
 
 export interface Sub { /** La dirección: `#/<k>` */ k: string; t: string; i: Icono }
@@ -37,7 +37,7 @@ export function configuracion(s: Estado): GrupoC[] {
     { t: 'Tu cuenta', l: [{ k: 'cuenta', t: 'Cuenta', i: 'persona' }, { k: 'envios', t: 'Envíos', i: 'env' }, { k: 'mis-avisos', t: 'Notificaciones', i: 'campana' }, { k: 'aspecto', t: 'Aspecto', i: 'sol' }, { k: 'hoy', t: 'Vista de técnico', i: 'movil' }] },
     ...(plan && M.some((x) => x !== 'incidencias') ? [{ t: 'Mantenimientos', l: [{ k: 'fichas', t: 'Fichas', i: 'doc' }, { k: 'series', t: 'Series', i: 'repite' }, { k: 'limites', t: 'Límites', i: 'calor' }, { k: 'festivos', t: 'Festivos', i: 'plan' }] satisfies Sub[] }] : []),
     ...(dinero ? [{ t: 'Contrato', l: [{ k: 'contrato', t: 'Contrato', i: 'albaran' }] satisfies Sub[] }] : []),
-    ...(puedo('personas', s) ? [{ t: 'Administración', l: [{ k: 'personas', t: 'Personas', i: 'personas' }, { k: 'copias', t: 'Copias', i: 'nube' }, { k: 'uso', t: 'Uso gratuito', i: 'grafico' }] satisfies Sub[] }] : []),
+    ...(puedo('personas', s) ? [{ t: 'Administración', l: [{ k: 'personas', t: 'Personas', i: 'personas' }, ...(manda(s) ? [{ k: 'copias', t: 'Copias', i: 'nube' }] satisfies Sub[] : []), { k: 'uso', t: 'Uso gratuito', i: 'grafico' }] satisfies Sub[] }] : []),
   ];
 }
 /** De qué zona es cada dirección, aunque aquí no exista: al cambiar de aeropuerto se sigue en la misma. */

@@ -7,7 +7,7 @@ import { corto, enDia, hojaDe, quedoMal, quienDe, SECCION, SECCIONES, seccionDe,
 import { copiaVieja, gasto, nivelUso, USO, type Autoria } from '../../comun/tipos.ts';
 import { NIVEL, NIVELES, situa } from '../../comun/vegetacion.ts';
 import { Ic, type Icono } from '../iconos.tsx';
-import { ficha, puedo, sinLeer, trabajos, useEstado, vuelveACargar, zonas, type Vista } from '../nucleo.ts';
+import { ficha, manda, puedo, sinLeer, trabajos, useEstado, vuelveACargar, zonas, type Vista } from '../nucleo.ts';
 import { Acceso, claseDe, Contadores, Fa, Franja, ListaLarga, Nadie, Nota, Opt, useRecuerdo } from '../piezas.tsx';
 import { abre, ve } from '../ruta.ts';
 import { usePrevistos } from '../vivo.ts';
@@ -21,7 +21,7 @@ import { alDia } from './planificacion/Planificacion.tsx';
 
 /** Lo que hay que mirar de la propia app: una copia que no se ha hecho, el uso alto o alguien que pide acceso. */
 function DeLaApp() {
-  const s = useEstado(), si = s.yo!.aeropuertos.find((a) => puede(s.fichas[a] ?? null, 'personas')), c = useCopias(!!si), n = usePiden(!!si), u = useUso(!!si);
+  const s = useEstado(), si = s.yo!.aeropuertos.find((a) => puede(s.fichas[a] ?? null, 'personas')), c = useCopias(!!si && manda(s)), n = usePiden(!!si), u = useUso(!!si);
   if (!si) return null;
   const alto = (u?.medidas ?? []).filter((m) => nivelUso(m)).sort((a, b) => gasto(b)! - gasto(a)!)[0], mal = c !== undefined && (copiaVieja(c, Date.now()) || c!.mal > c!.en);
   // Se mira desde el aeropuerto donde se puede.

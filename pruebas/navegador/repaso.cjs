@@ -52,6 +52,29 @@ const mas = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
       ok((await piden.first().innerText()) === '1', 'el menú cuenta la solicitud');
       await foto(p, 'inicio');
     },
+    // Dar permisos, o tener su mismo perfil, no basta para llegar a las copias: son solo del jefe de proyecto.
+    sincopias: async () => {
+      const m = 'aeropuertos/VGO/miembros/oficina',
+        antes = (await L.fs(m)).fields,
+        lista = (l) => ({ arrayValue: { values: l.map((x) => ({ stringValue: x })) } });
+      await L.ponfs(m, { ...antes, perfil: { stringValue: 'jefe' }, permisos: lista(['trabajar', 'planificar', 'importes', 'aprobar', 'emitir', 'reabrir', 'personas']) });
+      try {
+        const c2 = await L.ctx(b, { ancho: 1440, alto: 900 }),
+          q = await L.oficina(c2, 'oficina@ejemplo.test');
+        await L.va(q, 'uso');
+        ok(await si(q.locator('aside.barra nav button', { hasText: 'Personas' })), 'quien da permisos ve Personas en Configuración');
+        ok(await L.sinEl(q.locator('aside.barra nav button', { hasText: 'Copias' })), 'pero no ve Copias');
+        await foto(q, 'sin-copias');
+        await q.goto(L.URLB + '#/copias');
+        ok(await L.sinEl(q.getByRole('button', { name: 'Descargar' })), 'ni llega con la dirección escrita a mano');
+        await L.va(q, 'inicio');
+        await q.locator('main h1, main h2').first().waitFor();
+        ok(await L.sinEl(q.getByText(/copia de seguridad/i)), 'ni se le avisa de algo que no puede mirar');
+        await c2.close();
+      } finally {
+        await L.ponfs(m, antes);
+      }
+    },
     copias: async () => {
       await L.va(p, 'inicio');
       await p.locator('button', { hasText: 'Todavía no hay copia de seguridad' }).click();

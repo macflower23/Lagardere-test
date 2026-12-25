@@ -156,7 +156,7 @@ Los importes están en fichas aparte. A quien no tiene ese permiso no le llegan,
 | Inicio | Lo que pide atención hoy en cada aeropuerto, uno al lado del otro. Cada número abre su lista ya filtrada |
 | Certificaciones olvidadas | Avisa de cualquier mes pasado con algo por cobrar sin emitir, no solo del último |
 | En el móvil | Quien trabaja en varios aeropuertos ve en Hoy cuánto tiene en los otros |
-| Copias | En Ajustes: cuándo fue la última, hacer una ahora y descargarla. Si faltan, avisa Inicio |
+| Copias | En Ajustes: cuándo fue la última, hacer una ahora y descargarla. Si faltan, avisa Inicio. Solo para el jefe de proyecto |
 | Dados de baja | En Histórico, con quién, cuándo y por qué. Se recuperan con un botón |
 | Técnicos | Desde Más consultan Histórico, Estadísticas y Partes. No pueden cambiar nada ahí |
 | Solicitudes de acceso | Se cuentan en el menú y en Inicio, y se quitan solas al dar acceso |
@@ -178,7 +178,7 @@ El resultado del repaso, función a función, está en `05-inventario.md`.
 
 ### Probado
 
-- 146 pruebas de cálculo y 78 contra el servidor local. Siete son de las copias: que se abran, que cuadre el recuento, que una mala no cuente y que solo las descargue quien puede.
+- 146 pruebas de cálculo y 78 contra el servidor local. Siete son de las copias: que se abran, que cuadre el recuento, que una mala no cuente y que solo las descargue el jefe de proyecto.
 - Una copia restaurada en otra base vacía, con el mismo recuento.
 - Todos los recorridos de los cinco pasos, repetidos con datos nuevos: `node pruebas/navegador/todo.cjs medidas`.
 - Más de 300 vistas medidas en claro y oscuro, de 360 a 1440 px: contraste, tamaño táctil, textos cortados y desplazamiento lateral.

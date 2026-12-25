@@ -4,6 +4,8 @@ import { doc, getDoc } from 'firebase/firestore';
 import { strFromU8, unzipSync } from 'fflate';
 import { base } from '../../src/servidor/base.ts';
 import { copia, copiasLocales, desempaqueta, empaqueta, leeTodo, reune } from '../../src/servidor/copias.ts';
+import { identifica } from '../../src/servidor/sesion.ts';
+import { PERMISOS } from '../../src/comun/permisos.ts';
 import { copiaVieja } from '../../src/comun/tipos.ts';
 import { restaura } from '../../herramientas/restaura.ts';
 import { borra, gente, trabajos } from '../../herramientas/semilla.ts';
@@ -50,7 +52,16 @@ describe('copias de seguridad', () => {
     b[20]! ^= 1;
     expect(() => desempaqueta(b, 'clave-buena')).toThrow();
   });
-  it('solo quien da permisos, y con su código', async () => {
+  it('solo el jefe de proyecto: ni con todos los permisos ni con su mismo perfil se llega a ellas', async () => {
+    const { db } = base(), ofi = await entra('oficina'), m = db.doc('aeropuertos/VGO/miembros/oficina'), antes = (await m.get()).data()!;
+    await m.update({ perfil: 'jefe', permisos: [...PERMISOS] });
+    await db.doc(`sesiones/${(await identifica(new Request('http://x', { headers: { authorization: `Bearer ${await ofi.token()}` } }))).id}`).set({ hasta: Date.now() + 600_000 });
+    // Lo demás de dar permisos sigue siendo suyo.
+    expect((await ofi.pide('persona/lista', { ap: 'VGO' })).estado).toBe(200);
+    for (const q of ['copias/lista', 'copias/ahora', 'copias/descargar']) { const r = await ofi.pide(q, { ap: 'VGO' }); expect([q, r.estado, r.d.error, r.d.zip]).toEqual([q, 403, 'permiso', undefined]); }
+    await m.set(antes);
+  });
+  it('y con su código', async () => {
     for (const q of ['copias/lista', 'copias/ahora', 'copias/descargar']) expect((await neus.pide(q, { ap: 'IBZ' })).estado).toBe(403);
     expect((await jefe.pide('copias/descargar', { ap: 'IBZ' })).d.error).toBe('segundo');
     await jefe.pide('segundo/confirmar', { codigo: codigoAhora() });
