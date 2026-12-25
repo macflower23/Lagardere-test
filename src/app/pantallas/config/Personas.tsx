@@ -14,21 +14,22 @@ interface P extends Miembro { uid: string; correo: string; acceso: 'pin' | 'corr
 /** Un correo largo, donde no cabe, se parte por la arroba. */
 const parte = (c: string) => { const [a, b] = c.split('@'); return b ? <>{a}<wbr />@{b}</> : c; };
 /** Con correo, pide la oficina; con `codigo`, un técnico desde su móvil, y es el número que está viendo. */
-interface Solicitud { id: string; nombre: string; en: string; correo?: string; confirmado?: boolean; codigo?: string }
+interface Solicitud { id: string; nombre: string; en: string; correo?: string; confirmado?: boolean; dentro?: boolean; codigo?: string }
 type Ed = Partial<P> & Miembro & { solicitud?: Solicitud };
 /** A quien se da de alta sin que lo haya pedido le falta un paso suyo. */
-interface Alta { nombre: string; correo: string; falta: 'correo' | 'movil' }
+interface Alta { nombre: string; correo: string; falta: 'correo' | 'movil'; mandado?: boolean }
 const nueva = (perfil: Perfil = 'tecnico'): Ed => ({ nombre: '', perfil, activo: true, modulos: [], permisos: [...PERFIL[perfil].permisos] });
 /** El nombre del perfil, corto: cabe en una etiqueta. */
 const corto = (k: Perfil) => (k === 'jefe' ? 'Jefe' : PERFIL[k].nombre);
 /** En el orden de siempre, no en el que se marcaron. */
 const enOrden = <T extends string>(todos: readonly T[], l: T[]) => todos.filter((k) => l.includes(k));
 
+const diClave = (ha: boolean) => (ha ? di('Le llega un correo para poner su contraseña', 'correo') : di('No ha salido el correo. Que lo pida en la entrada, en «¿Olvidaste la contraseña?»', 'alerta'));
 /** Lo que falta para que entre quien se da de alta sin haberlo pedido. El código lleva a la entrada, la misma para todos. */
-function YaDeAlta({ nombre, correo, falta, cierra }: Alta & { cierra: () => void }) {
+function YaDeAlta({ nombre, correo, falta, mandado, cierra }: Alta & { cierra: () => void }) {
   return (
     <Hoja t="Ya está de alta" sub={nombre} c="auto" cierra={cierra} pie={<button type="button" className="b1" onClick={() => capaCierra()}>Entendido</button>}>
-      {falta === 'correo' ? <div className="invi"><p>Le hemos mandado un correo a <b>{parte(correo)}</b> para que ponga su contraseña. Si no le llega, puede pedir otro en la entrada, en «¿Olvidaste la contraseña?».</p></div>
+      {falta === 'correo' ? <div className="invi"><p>{mandado ? <>Le hemos mandado un correo a <b>{parte(correo)}</b> para que ponga su contraseña. Si no le llega, puede pedir otro</> : <>No ha salido el correo para que <b>{parte(correo)}</b> ponga su contraseña. Que lo pida</>} en la entrada, en «¿Olvidaste la contraseña?».</p></div>
         : <div className="invi"><p>Falta <b>su móvil</b>: que abra la app con él, toque «Acceso de técnicos» y ponga su nombre y un PIN. Te saldrá aquí para aprobarlo.</p><Qr t={`${location.origin}/`} que="Dirección de la app" /></div>}</Hoja>
   );
 }
@@ -51,17 +52,17 @@ function Editor({ p, gente, cierra, fin }: { p: Ed; gente: P[]; cierra: () => vo
   useEffect(() => { const x = caja.current?.querySelector<HTMLElement>('[aria-invalid=true],[role=alert]'); x?.scrollIntoView({ block: 'center' }); x?.focus({ preventScroll: true }); }, [mal]);
   const haz = async (f: () => Promise<void>) => { if (va) return; ponVa(true); ponMal({}); try { await f(); } catch (e) { if ((e as FalloApi).motivo !== 'cancelado') ponMal(deQuien((e as Error).message)); } finally { ponVa(false); } };
   const guarda = (aSabiendas = false) => {
-    if (sol && quien) return void haz(async () => { await pideSeguro('persona/movil', { ap: s.ap, uid: quien, solicitud: sol.id }); di('Móvil autorizado', 'movil'); fin(); });
+    if (sol && quien) return void haz(async () => { await pideSeguro('persona/movil', { ap: s.ap, uid: quien, solicitud: sol.id, codigo: sol.codigo }); di('Móvil autorizado', 'movil'); fin(); });
     const m: Miembro = { nombre: d.nombre.trim(), perfil: d.perfil, activo: true, modulos: enOrden(MODULOS, d.modulos), permisos: enOrden(PERMISOS, d.permisos) }, correo = (d.correo ?? '').trim(), no = revisaMiembro(m);
     if (no) return ponMal(deQuien(no));
     if (!p.uid && !correo && d.perfil !== 'tecnico') return ponMal({ correo: 'La oficina entra con correo: escríbelo' });
     if (!p.uid && correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return ponMal({ correo: 'El correo no es válido' });
     if (sol?.confirmado === false && !aSabiendas) return ponFiarse(true);
     void haz(async () => {
-      const r = await pideSeguro<{ uid: string; falta?: Alta['falta'] }>('persona/guardar', { ap: s.ap, uid: p.uid, solicitud: sol?.id, correo, miembro: m, ...(aSabiendas && { aSabiendas }) });
-      if (r.falta === 'correo') await recuerdaClave(correo);
+      const r = await pideSeguro<{ uid: string; falta?: Alta['falta'] }>('persona/guardar', { ap: s.ap, uid: p.uid, solicitud: sol?.id, codigo: sol?.codigo, correo, miembro: m, ...(aSabiendas && { aSabiendas }) });
+      const mandado = r.falta === 'correo' && await recuerdaClave(correo);
       if (!r.falta) di(p.uid ? (p.activo ? 'Permisos guardados' : 'Vuelve a tener acceso') : 'Ya tiene acceso');
-      fin(r.falta && { nombre: m.nombre, correo, falta: r.falta });
+      fin(r.falta && { nombre: m.nombre, correo, falta: r.falta, mandado });
     });
   };
   return (
@@ -74,12 +75,12 @@ function Editor({ p, gente, cierra, fin }: { p: Ed; gente: P[]; cierra: () => vo
         {!quien && <><Campo t="Nombre y apellidos *" mal={mal.nombre}>{(id) => <input id={id} value={d.nombre} maxLength={60} autoComplete="off" aria-invalid={!!mal.nombre} onChange={(e) => pon({ nombre: e.target.value })} />}</Campo>
         <div><span className="rot">Perfil</span><Seg<Perfil> nombre="Perfil" c="solo" v={d.perfil} pon={(k) => pon({ perfil: k, permisos: [...PERFIL[k].permisos] })} ops={PERFILES.map((k) => [k, corto(k)] as const)} /></div>
         {p.uid || sol?.codigo ? <Datos l={[['Entra con', p.correo || 'PIN en su móvil']]} />
-          : <Campo t={d.perfil === 'tecnico' ? 'Correo' : 'Correo *'} mal={mal.correo} ayuda={sol ? 'Entrará con este correo y la contraseña que ha elegido' : d.perfil === 'tecnico' ? 'Déjalo vacío y entrará con PIN en su móvil' : 'Con este correo entrará'}>{(id) => <input id={id} type="email" value={d.correo ?? ''} maxLength={120} autoComplete="off" readOnly={!!sol} aria-invalid={!!mal.correo} onChange={(e) => pon({ correo: e.target.value })} />}</Campo>}
+          : <Campo t={d.perfil === 'tecnico' ? 'Correo' : 'Correo *'} mal={mal.correo} ayuda={sol ? 'Entrará con este correo' : d.perfil === 'tecnico' ? 'Déjalo vacío y entrará con PIN en su móvil' : 'Con este correo entrará'}>{(id) => <input id={id} type="email" value={d.correo ?? ''} maxLength={120} autoComplete="off" readOnly={!!sol} aria-invalid={!!mal.correo} onChange={(e) => pon({ correo: e.target.value })} />}</Campo>}
         <Apt i="capas" t="Qué ve" c="suelto"><div className="filas">{mods.map((k) => <Casilla key={k} t={MODULO[k].nombre} on={d.modulos.includes(k)} pon={(on) => pon({ modulos: alterna(d.modulos, k, on) })} />)}</div></Apt>
         <Apt i="llave" t="Qué puede hacer" c="suelto">{mal.permisos && <p className="nota i c p-rojo" role="alert" tabIndex={-1}><Ic n="alerta" />{mal.permisos}</p>}
           <div className="filas">{PERMISOS.map((k) => <Casilla key={k} t={PERMISO[k]} {...(SENSIBLES.includes(k) && { s: 'Pide el código de 6 cifras' })} on={d.permisos.includes(k)} pon={(on) => pon({ permisos: alterna(d.permisos, k, on) })} />)}</div></Apt>
         {p.uid && p.activo && <Apt i="candado" t="Su acceso" c="suelto">{p.acceso === 'pin' && <Nota i="info">¿Móvil nuevo o PIN olvidado? Que lo pida en la entrada, en «Acceso de técnicos». Te saldrá aquí para aprobarlo.</Nota>}
-          <div className={p.acceso === 'pin' ? '' : 'dos'}>{p.acceso === 'correo' && <button type="button" className="b2" disabled={va} onClick={() => void haz(async () => { await recuerdaClave(p.correo!); di('Le llega un correo para poner otra contraseña', 'correo'); })}><Ic n="correo" />Cambiar contraseña</button>}
+          <div className={p.acceso === 'pin' ? '' : 'dos'}>{p.acceso === 'correo' && <button type="button" className="b2" disabled={va} onClick={() => void haz(async () => { diClave(await recuerdaClave(p.correo!)); })}><Ic n="correo" />Cambiar contraseña</button>}
           <button type="button" className="b2" disabled={va} onClick={() => ponBaja(true)}><Ic n="x" />Quitar acceso</button></div></Apt>}</>}
       </div></Hoja>
       {fiarse && <Pregunta t="¿Dar acceso sin confirmar el correo?" texto={`${p.nombre} todavía no ha confirmado que ${p.correo} sea suyo. Dale acceso solo si sabes que lo ha pedido.`} b="Dar acceso" haz={() => { ponFiarse(false); guarda(true); }} cierra={() => ponFiarse(false)} />}
@@ -102,6 +103,8 @@ export function Personas() {
   const campos: FiltroF[] = [{ k: 'perfil', t: 'Perfil', ops: [['', 'Todos'], ...PERFILES.map((k) => [k, corto(k)] as const)] }, { k: 'modulo', t: 'Módulo', ops: [['', 'Todos'], ...mods.map((k) => [k, MODULO[k].nombre] as const)] }, { k: 'acceso', t: 'Acceso', ops: [['', 'Todas'], ['si', 'Con acceso'], ['no', 'Sin acceso']] }];
   const suena = (...x: string[]) => llano(x.join(' ')).includes(llano(v.q.trim())), clase = (p: P) => (p.perfil === 'tecnico' ? 'tecnico' : 'oficina');
   const filtra = (f: Filtros) => l.personas.filter((p) => (!f.perfil || p.perfil === f.perfil) && (!f.modulo || p.modulos.includes(f.modulo as never)) && (!f.acceso || p.activo === (f.acceso === 'si')) && (!v.celda || clase(p) === v.celda) && suena(p.nombre, p.correo, PERFIL[p.perfil].nombre)).sort((a, b) => Number(b.uid === s.yo?.uid) - Number(a.uid === s.yo?.uid) || a.nombre.localeCompare(b.nombre, 'es'));
+  // Ya entraba y ha vuelto a pedirlo: lo que le falta es la contraseña, no los permisos.
+  const reenvia = (x: Solicitud) => void (async () => { try { await pideSeguro('solicitud/descartar', { ap: s.ap, id: x.id }); diClave(await recuerdaClave(x.correo!)); } catch (e) { if ((e as FalloApi).motivo !== 'cancelado') di((e as Error).message, 'alerta'); } carga(); })();
   const n = cuantos(campos, v.f), V = filtra(v.f), P1 = n || (v.celda && v.celda !== 'piden') ? [] : l.solicitudes.filter((x) => suena(x.nombre, x.correo ?? '')), hay = l.personas.filter((p) => p.activo), limpia = () => ponV(VER);
   const grupo = (t: string, G: P[]) => G.length > 0 && <><h2 className="tit">{t}</h2><div className="lista">{G.map((p) => { const yo = p.uid === s.yo?.uid; return (
     <button type="button" key={p.uid} data-k={p.uid} className={`per${p.activo ? '' : ' fuera'}`} onClick={() => ponEd(p)}><Ava n={p.nombre} c={yo ? 'yo' : ''} /><span className="una"><b className="dosl">{p.nombre}</b><small className="una">{yo && 'Eres tú · '}{p.acceso === 'pin' ? 'Entra con PIN' : parte(p.correo)}</small></span>
@@ -113,8 +116,8 @@ export function Personas() {
         grupos={[{ l: [{ k: 'oficina', n: hay.filter((p) => clase(p) === 'oficina').length, t: 'Oficina' }, { k: 'tecnico', n: hay.filter((p) => clase(p) === 'tecnico').length, t: 'Técnicos' }, { k: 'piden', n: l.solicitudes.length, t: 'Solicitudes', c: 'ambar' }] }]} />
       <Busca v={v.q} pon={(q) => ponV({ ...v, q })} que="Buscar persona…" n={n} filtros={() => ponFiltros(true)} />
       <Puestos l={enPuestos(campos, v.f, (f) => ponV({ ...v, f }))} todo={() => ponV({ ...v, f: {} })} />
-      {P1.length > 0 && <><h2 className="tit">Piden acceso</h2><div className="lista">{P1.map((x) => <article className="per sol" key={x.id} data-k={x.id}><Ava n={x.nombre} /><div className="una"><b className="dosl">{x.nombre}</b><small className="una">{x.correo ? parte(x.correo) : `Desde su móvil, número ${x.codigo}`} · {momentoCorto(x.en)}{x.confirmado === false && <span className="t-ambar"> · Correo sin confirmar</span>}</small></div>
-        <div className="bts"><button type="button" className="b1" onClick={() => ponEd({ ...nueva(x.codigo ? 'tecnico' : 'oficina'), solicitud: x, nombre: x.nombre, correo: x.correo ?? '' })}>Dar acceso</button><button type="button" className="b2" onClick={() => ponFuera(x)}>Descartar</button></div></article>)}</div></>}
+      {P1.length > 0 && <><h2 className="tit">Piden acceso</h2><div className="lista">{P1.map((x) => <article className="per sol" key={x.id} data-k={x.id}><Ava n={x.nombre} /><div className="una"><b className="dosl">{x.nombre}</b><small className="una">{x.correo ? parte(x.correo) : `Desde su móvil, número ${x.codigo}`} · {momentoCorto(x.en)}{x.dentro ? ' · Ya tiene acceso aquí' : x.confirmado === false && <span className="t-ambar"> · Correo sin confirmar</span>}</small></div>
+        <div className="bts">{x.dentro ? <button type="button" className="b1" onClick={() => reenvia(x)}>Mandar contraseña</button> : <button type="button" className="b1" onClick={() => ponEd({ ...nueva(x.codigo ? 'tecnico' : 'oficina'), solicitud: x, nombre: x.nombre, correo: x.correo ?? '' })}>Dar acceso</button>}<button type="button" className="b2" onClick={() => ponFuera(x)}>Descartar</button></div></article>)}</div></>}
       {grupo('Con acceso', V.filter((p) => p.activo))}{grupo('Sin acceso', V.filter((p) => !p.activo))}
       {!V.length && !P1.length && (v.celda === 'piden' && !v.q && !n ? <Vacio i="ok" t="Nadie pide acceso">Cuando alguien lo pida desde la entrada, saldrá aquí.</Vacio> : <NoCoincide quita={limpia} />)}
       {ed && (ed.uid && ed.uid === s.yo?.uid ? <Yo p={ed as P} cierra={() => ponEd(null)} /> : <Editor key={ed.uid ?? ed.solicitud?.id ?? 'nueva'} p={ed} gente={hay.filter((p) => p.acceso === 'pin')} cierra={() => ponEd(null)} fin={(a) => { ponEd(null); if (a) ponAlta(a); carga(); }} />)}

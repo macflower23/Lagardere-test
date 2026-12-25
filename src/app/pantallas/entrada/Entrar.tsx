@@ -76,17 +76,16 @@ function Olvido({ ir }: { ir: Ir }) {
   );
 }
 function PedirAcceso({ ir }: { ir: Ir }) {
-  const [nombre, ponNombre] = useState(''), [correo, ponCorreo] = useState(''), [clave, ponClave] = useState(''), [hecho, ponHecho] = useState<{ ya: boolean; mandado: boolean } | null>(null), { de, suelto, ponMal, va, haz } = useEnvio();
+  const [nombre, ponNombre] = useState(''), [correo, ponCorreo] = useState(''), [clave, ponClave] = useState(''), [hecho, ponHecho] = useState(false), { de, suelto, ponMal, va, haz } = useEnvio();
   if (hecho) return (
-    <Marco><Vacio i="ok" t="Solicitud enviada" b="Volver a la entrada" haz={() => ir('entra')}>{hecho.ya ? 'Ese correo ya tenía cuenta. Cuando la oficina te dé acceso, entra con la contraseña que ya usabas o pide otra en «¿Olvidaste la contraseña?».'
-      : `${hecho.mandado ? 'Te hemos mandado un correo: ábrelo y confirma que la dirección es tuya. ' : ''}Cuando la oficina te dé acceso, entra con tu correo y tu contraseña.`}</Vacio></Marco>
+    <Marco><Vacio i="ok" t="Solicitud enviada" b="Volver a la entrada" haz={() => ir('entra')}>Mira tu correo y confirma que la dirección es tuya. Cuando la oficina te dé acceso, entra con tu correo y tu contraseña. Si no la acepta, pide otra en «¿Olvidaste la contraseña?».</Vacio></Marco>
   );
   const envia = (e: FormEvent) => {
     e.preventDefault();
     if (!nombre.trim()) return ponMal('Escribe tu nombre', 'nombre');
     if (!CORREO.test(correo.trim())) return ponMal(correo.trim() ? 'El correo no es válido' : 'Escribe tu correo', 'correo');
     if (clave.length < 10) return ponMal('Tiene que tener al menos 10 caracteres', 'clave');
-    void haz(async () => ponHecho(await pideConCorreo(nombre.trim(), correo.trim(), clave)));
+    void haz(async () => { await pideConCorreo(nombre.trim(), correo.trim(), clave); ponHecho(true); });
   };
   return (
     <Marco i="persona" t="Solicitar acceso" sub="Cuando la oficina lo apruebe, entrarás con estos datos." vuelve={() => ir('entra')}><form noValidate onSubmit={envia}>

@@ -306,8 +306,9 @@ export const movil = (): Movil | null => { try { return JSON.parse(guarda.lee('m
 const ponMovil = (m: Movil) => guarda.pon('movil', JSON.stringify(m));
 /** `ya`: ese correo tenía cuenta y sigue con su contraseña. `mandado`: le ha salido el correo para confirmarlo. */
 export async function pideConCorreo(nombre: string, correo: string, clave: string) {
-  const { ya } = await pide<{ ya: boolean }>('solicitud', { nombre, correo, clave });
-  return { ya, mandado: !ya && await confirmaCorreo(correo, clave) };
+  await pide('solicitud', { nombre, correo, clave });
+  // Siempre, también al repetirla: si la primera vez se cortó aquí, el correo no llegó a salir.
+  return await confirmaCorreo(correo, clave);
 }
 export async function pideConMovil(nombre: string, pin: string) {
   const m = movil(), r = await pide<{ id: string; codigo: string; dispositivo: { id: string; secreto: string } }>('solicitud', { nombre, pin, ...(m && { dispositivo: { id: m.id, secreto: m.secreto } }) });
@@ -334,7 +335,8 @@ export async function entraConCorreo(correo: string, clave: string) {
     throw new FalloApi('sesion', c.includes('network') ? 'No hay conexión' : c.includes('too-many') ? 'Demasiados intentos. Espera unos minutos' : c.includes('disabled') ? 'Tu acceso está dado de baja' : 'El correo o la contraseña no son correctos');
   }
 }
-export const recuerdaClave = (correo: string) => sendPasswordResetEmail(auth, correo.trim()).catch(() => {});
+/** Dice si ha salido. En la entrada no se enseña, para no contar qué correos tienen cuenta; a la oficina, sí. */
+export const recuerdaClave = (correo: string) => sendPasswordResetEmail(auth, correo.trim()).then(() => true, () => false);
 export async function aceptaInvitacion(codigo: string, d: { pin?: string; clave?: string }): Promise<void> {
   const m = movil();
   const r = await pide<{ acceso: string; correo: string; uid: string; nombre: string; token: string; dispositivo: { id: string; secreto: string } }>('invitacion/aceptar', { codigo, ...d, ...(m && { dispositivo: { id: m.id, secreto: m.secreto } }) });

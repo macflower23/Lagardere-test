@@ -36,6 +36,13 @@ describe('copias de seguridad', () => {
     expect(await restaura(filas)).toBe(filas.length);
     expect(await foto()).toEqual(antes);
   });
+  it('lo que se pide para entrar y sigue sin aprobar no va en ninguna copia', async () => {
+    const { db } = base(), p = ['solicitudes/x', 'secretos/sol-x'];
+    for (const r of p) await db.doc(r).set({ sal: 'a', pin: 'b', nombre: 'Sin aprobar' });
+    const l = (await leeTodo(db)).map(([r]) => r);
+    for (const r of p) { expect(l).not.toContain(r); await db.doc(r).delete(); }
+    expect(l.some((r) => r.startsWith('secretos/'))).toBe(true);
+  });
   it('va cifrada: sin la clave, o tocada, no se abre', () => {
     const b = empaqueta([['a/b', { x: 'Secreto' }]], 'clave-buena');
     expect(Buffer.from(b).toString('latin1')).not.toContain('Secreto');

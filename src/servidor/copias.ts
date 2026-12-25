@@ -19,6 +19,8 @@ const ESTADO = 'sistema/copias';
 export const NOMBRE_COPIA = /^(completa|diaria)-\d{4}-\d{2}-\d{2}T\d{6}\.copia$/;
 /** Claves y accesos: van en la copia cifrada y nunca en el archivo que se descarga. */
 const PRIVADAS = ['secretos', 'sesiones', 'intentos', 'dispositivos', 'invitaciones'];
+/** Lo que se pide para entrar y nadie ha aprobado todavía no va en ninguna: si se pierde, se vuelve a pedir. */
+const PENDIENTE = /^(solicitudes\/|secretos\/sol-)/;
 const SEMANAS = 14, DIARIAS = 14;
 
 export function copiasLocales(carpeta: string): AlmacenCopias {
@@ -61,7 +63,7 @@ export async function leeTodo(db: Firestore, desde = ''): Promise<Fila[]> {
     if (c.id === 'aeropuertos') for (const a of await c.listDocuments()) await Promise.all((await a.listCollections()).map(de));
   }
   for (const g of DENTRO) l.push(...(await todos(db.collectionGroup(g))).filter(([r]) => r.split('/').length > 4 || g === 'avisos'));
-  return l;
+  return l.filter(([r]) => !PENDIENTE.test(r));
 }
 const llave = (clave: string) => createHash('sha256').update(`copia:${clave}`).digest();
 export function empaqueta(l: Fila[], clave: string): Uint8Array {
