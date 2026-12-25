@@ -1,5 +1,5 @@
-import { initializeApp } from 'firebase/app';
-import { browserLocalPersistence, connectAuthEmulator, indexedDBLocalPersistence, initializeAuth } from 'firebase/auth';
+import { deleteApp, initializeApp } from 'firebase/app';
+import { browserLocalPersistence, connectAuthEmulator, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, sendEmailVerification, signInWithEmailAndPassword } from 'firebase/auth';
 import { clearIndexedDbPersistence, connectFirestoreEmulator, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, terminate } from 'firebase/firestore';
 import { leeConfigWeb } from '../comun/configWeb.ts';
 
@@ -15,6 +15,19 @@ export const db = initializeFirestore(app, { localCache: persistentLocalCache({ 
 if (ENTORNO === 'local') {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   connectFirestoreEmulator(db, '127.0.0.1', 8080);
+}
+// Los correos de confirmar y de cambiar la contraseña, en español.
+auth.languageCode = 'es';
+/** Tras pedir acceso, manda el correo para confirmar que la dirección es suya. Va con una sesión aparte, que no se guarda: quien lo pide todavía no entra. */
+export async function confirmaCorreo(correo: string, clave: string): Promise<boolean> {
+  const otra = initializeApp(cfg, 'pide-acceso');
+  try {
+    const a = initializeAuth(otra, { persistence: inMemoryPersistence });
+    a.languageCode = 'es';
+    if (ENTORNO === 'local') connectAuthEmulator(a, 'http://127.0.0.1:9099', { disableWarnings: true });
+    await sendEmailVerification((await signInWithEmailAndPassword(a, correo, clave)).user);
+    return true;
+  } catch { return false; } finally { await deleteApp(otra).catch(() => {}); }
 }
 /** Al salir no queda en el aparato nada de lo que esa persona podía ver. */
 export async function olvida() {

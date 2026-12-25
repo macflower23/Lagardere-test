@@ -71,7 +71,7 @@ Con la dirección del sitio, se lanza `node herramientas/sube.ts https://SITIO -
 2. Vacía lo que hubiera de una carga anterior. Las cuentas de las personas no se borran.
 3. Carga la copia migrada, da de alta a las personas y crea la planificación.
 4. Vuelve a leer lo que ha quedado y compara los totales con el origen.
-5. Da una invitación de un solo uso para el jefe de proyecto. Los técnicos se invitan desde Personas.
+5. Da una invitación de un solo uso para el jefe de proyecto. Es la única: los demás piden acceso desde la entrada y se aprueban en Personas.
 
 Con `--fotos` copia además las fotos a su carpeta nueva. Las originales no se cambian ni se borran, así que ese espacio se ocupa dos veces.
 

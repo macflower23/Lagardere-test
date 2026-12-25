@@ -135,44 +135,96 @@ const sinFoto = async (p, motivo) => {
       await L.codigo(p);
       ok('la lista de personas pide el código', await si(p.locator('.per[data-k="iago"]')));
       await L.foto(p, 'r-gente');
-      await L.mas(p);
-      await p.getByLabel('Nombre y apellidos').fill('Uxía Lago');
-      await L.foto(p, 'r-alta');
-      await p.getByRole('button', { name: 'Dar de alta' }).click();
-      await p.getByRole('img', { name: /Invitación para Uxía Lago/ }).waitFor();
-      await L.foto(p, 'r-inv');
-      await p.getByRole('button', { name: 'Copiar enlace' }).click();
-      const u = await p.evaluate(() => navigator.clipboard.readText());
-      ok('invitación', /invitacion/.test(u));
-      const m = await L.ctx(b),
+      const f = p.locator('section.ficha').last(),
+        pide = p.locator('.per.sol', { hasText: 'Uxía Lago' }),
+        m = await L.ctx(b),
         t = await m.newPage(),
         pin = async (x) => {
           for (const k of x) await t.getByRole('button', { name: k, exact: true }).click();
+        },
+        /** Lo que cuenta la oficina se vuelve a leer al entrar en la pantalla */
+        relee = async () => {
+          await L.va(p, 'cuenta');
+          await L.va(p, 'personas');
+          await L.codigo(p);
+          await pide.waitFor();
+        },
+        sale = async () => {
+          await t.locator('.pegada button', { hasText: 'Más' }).click();
+          await t.getByRole('button', { name: 'Cerrar sesión' }).click();
+          const si2 = t.locator('dialog[open]').getByRole('button', { name: /Cerrar sesión|Salir/ });
+          if (await si(si2, 1500)) await si2.click();
+          await t.getByRole('button', { name: 'Acceso de técnicos' }).click();
         };
-      await t.goto(u);
-      await t.getByText('Elige un PIN').waitFor();
+      // El técnico pide acceso desde la entrada, sin que nadie le mande nada.
+      await t.goto(L.URLB);
+      await t.getByRole('button', { name: 'Acceso de técnicos' }).click();
+      await t.getByLabel('Nombre y apellidos').fill('Uxía Lago');
+      await t.getByRole('button', { name: 'Elegir mi PIN' }).click();
+      await t.getByText('Elige tu PIN').waitFor();
       await L.foto(t, 'r-pin');
       await pin('481592');
       await t.getByText('Repite').waitFor();
+      await pin('481593');
+      ok('dos PIN distintos no valen', await si(t.getByText('No coinciden')));
       await pin('481592');
-      ok('entra con su PIN nuevo', !!(await t.waitForSelector('.cab', { timeout: 45000 }).catch(() => null)));
+      await t.getByText('Repite').waitFor();
+      await pin('481592');
+      const numero = await t.locator('.ent-n b').innerText();
+      ok('le da un número para decírselo a la oficina', /^\d{4}$/.test(numero), numero);
+      await L.foto(t, 'r-espera');
+      await relee();
+      ok('la oficina ve su nombre y el mismo número', (await pide.innerText()).includes(numero));
+      await L.foto(p, 'r-piden');
+      await pide.getByRole('button', { name: 'Dar acceso' }).click();
+      ok('y viene como técnico, para entrar con PIN', (await f.getByLabel('Nombre y apellidos *').inputValue()) === 'Uxía Lago' && (await f.innerText()).includes('PIN en su móvil') && !(await f.getByLabel('Correo').count()));
+      await L.foto(p, 'r-alta');
+      await f.getByRole('button', { name: 'Dar acceso' }).click();
+      await L.codigo(p);
+      await L.sinEl(pide);
+      await t.getByRole('button', { name: 'Comprobar ahora' }).click({ timeout: 3000 }).catch(() => {});
+      ok('el móvil se entera y le pide su PIN', await si(t.getByText('Escribe tu PIN'), 20000));
+      await pin('481592');
+      ok('entra con su PIN', !!(await t.waitForSelector('.cab', { timeout: 45000 }).catch(() => null)));
       await L.foto(t, 'r-uxia');
-      await t.locator('.pegada button', { hasText: 'Más' }).click();
-      await t.getByRole('button', { name: 'Cerrar sesión' }).click();
-      const sale = t.locator('dialog[open]').getByRole('button', { name: /Cerrar sesión|Salir/ });
-      if (await si(sale, 1500)) await sale.click();
+      await sale();
       ok('sale', await si(t.getByText('Escribe tu PIN')));
       await pin('111111');
       ok('PIN malo avisa', await si(t.locator('.falla'), 20000), await t.locator('.falla').innerText().catch(() => ''));
       await L.foto(t, 'r-malo');
-      await pin('481592');
+      // PIN olvidado: elige otro y la oficina lo aprueba para la misma persona.
+      await t.getByRole('button', { name: '¿Olvidaste el PIN?' }).click();
+      await t.getByText('Elige un PIN nuevo').waitFor();
+      await pin('736104');
+      await t.getByText('Repite').waitFor();
+      await pin('736104');
+      await t.locator('.ent-n').waitFor();
+      await relee();
+      await pide.getByRole('button', { name: 'Dar acceso' }).click();
+      ok('si ya estaba, propone su nombre', (await f.getByLabel('Quién es').locator('option:checked').innerText()) === 'Uxía Lago');
+      await L.foto(p, 'r-movil');
+      await f.getByRole('button', { name: 'Autorizar su móvil' }).click();
+      await L.codigo(p);
+      await L.sinEl(pide);
+      ok('no se duplica', (await p.locator('.per[data-k]', { hasText: 'Uxía Lago' }).count()) === 1);
+      await t.getByRole('button', { name: 'Comprobar ahora' }).click({ timeout: 3000 }).catch(() => {});
+      await t.getByText('Escribe tu PIN').waitFor();
+      await pin('736104');
       await t.waitForSelector('.cab');
+      ok('y entra con el PIN nuevo', true);
+      // Alta de alguien que no lo ha pedido: se explica lo que falta.
+      await L.mas(p);
+      await p.getByLabel('Nombre y apellidos').fill('Brais Otero');
+      await p.getByRole('button', { name: 'Dar de alta' }).click();
+      await L.codigo(p);
+      ok('un alta directa dice que falta su móvil', await si(p.getByRole('img', { name: 'Dirección de la app' })));
+      await L.foto(p, 'r-inv');
       await L.cierra(p);
       await p.locator('.per', { hasText: 'Uxía' }).click();
       await p.getByRole('button', { name: 'Quitar acceso' }).click();
       await p.locator('dialog[open]').getByRole('button', { name: 'Quitar', exact: true }).click();
       await L.codigo(p);
-      ok('la baja la echa al momento', await si(t.getByText(/No tienes acceso|Escribe tu PIN/), 25000));
+      ok('la baja la echa al momento', await si(t.getByText(/No tienes acceso|Acceso de técnicos/), 25000));
       await L.foto(t, 'r-baja');
       ok('en la lista queda sin acceso', await si(p.locator('.per.fuera', { hasText: 'Uxía' })));
       return [...c.errs, ...m.errs];

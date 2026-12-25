@@ -86,9 +86,14 @@ Reglas que cumple todo registro:
 
 ### Entrar
 
-1. La oficina da de alta a la persona e indica aeropuerto y permisos.
-2. La persona abre una invitación de un solo uso en su móvil y elige un **PIN personal de 6 cifras**.
+La entrada es una sola para todos: correo y contraseña, «¿Olvidaste la contraseña?», «Solicitar acceso» y «Acceso de técnicos». No hay invitaciones: cada persona pide acceso y la oficina lo aprueba en **Configuración › Personas**, donde indica aeropuerto y permisos.
+
+1. **Oficina.** Pide acceso con su nombre, su correo y la contraseña que quiere usar. Le llega un correo para confirmar que la dirección es suya. Aprobada, entra con eso.
+2. **Técnico.** En su móvil toca «Acceso de técnicos», pone su nombre y elige un **PIN personal de 6 cifras**. El móvil le enseña un número de cuatro cifras, y la oficina ve el mismo junto a su nombre: así se sabe que es él. Aprobado, ese móvil queda autorizado.
 3. La sesión se mantiene. En un móvil compartido se toca el nombre y se escribe el PIN.
+4. **Móvil nuevo o PIN olvidado:** se pide otra vez y la oficina elige a la persona que ya estaba. Sus permisos no cambian.
+
+Pedir acceso no da nada: ni permisos, ni datos. Si alguien pide con el correo de otra persona, la oficina ve «Correo sin confirmar» y tiene que decir expresamente que sabe quién es. Si ese correo ya tenía cuenta, su contraseña no se toca. Solo queda una invitación, la del primer jefe de proyecto al montar la app, porque todavía no hay nadie que le apruebe.
 
 El PIN solo sirve en un móvil autorizado, se guarda en el servidor de forma que nadie puede leerlo y los intentos se cuentan por persona y móvil. Así nadie puede bloquear a los demás (I-A19, V-A18). Oficina entra con correo y contraseña. Aprobar, emitir, reabrir y cambiar permisos piden además un segundo paso: el código de 6 cifras de una app de claves del móvil, que vale para 12 horas. No cuesta nada ni depende de mensajes SMS.
 
@@ -230,7 +235,7 @@ El origen solo se lee. El proceso se puede repetir entero tantas veces como haga
 | Posibles duplicados de las zonas 47 y 52 | Se conservan y se marcan para revisar |
 | Textos con letras estropeadas | Se reparan y se guarda el original |
 | Fotos de Cloudinary | Se copian; el original no se borra |
-| Cuentas actuales | No se migran contraseñas ni PIN: invitación nueva |
+| Cuentas actuales | No se migran contraseñas ni PIN: cada persona pide acceso desde la entrada |
 
 ## 13. Orden de construcción
 

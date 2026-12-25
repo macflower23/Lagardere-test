@@ -33,7 +33,7 @@ La app se monta directamente como definitiva, por decisión del jefe de proyecto
 3. Dejar las tres apps actuales en solo lectura a una hora fijada. Lo que se apunte después se perdería.
 4. Volver a cargar, sustituyendo lo de la prueba, y comprobar que todos los totales cuadran. Si uno no cuadra, se para y se sigue con las apps actuales.
 5. Copiar las fotos a la carpeta `saidres`. Las originales no se borran. Cuando ya nadie use las apps antiguas, se decide qué hacer con ellas.
-6. Invitar a cada persona que falte. Los PIN y las contraseñas antiguas no valen.
+6. Pedir a cada persona que solicite acceso desde la entrada, y aprobarla en Personas. Los PIN y las contraseñas antiguas no valen.
 7. Cerrar la carga para siempre y borrar `CLAVE_CARGA`.
 8. Hacer la primera copia de seguridad y restaurarla en otro proyecto para ver que se abre.
 

@@ -24,6 +24,7 @@ const mas = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
       body: JSON.stringify({
         nombre: 'Rosa Nueva',
         correo: 'rosa@ejemplo.test',
+        clave: 'clave-de-rosa-1',
       }),
     }),
   );
@@ -73,14 +74,24 @@ const mas = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
     solicitud: async () => {
       await L.va(p, 'personas');
       await seguro();
-      await p.getByRole('button', { name: 'Dar acceso' }).click();
+      await p.locator('.per.sol', { hasText: 'Rosa Nueva' }).getByRole('button', { name: 'Dar acceso' }).click();
       ok((await f.getByLabel('Nombre y apellidos *').inputValue()) === 'Rosa Nueva' && (await f.getByLabel('Correo *').inputValue()) === 'rosa@ejemplo.test', 'la solicitud trae nombre y correo');
-      await p.getByRole('button', { name: 'Dar de alta' }).click();
+      ok(!(await f.getByLabel('Correo *').isEditable()), 'el correo es el que escribió, y no se cambia');
+      await f.getByRole('button', { name: 'Dar acceso' }).click();
+      ok(await si(dlg.getByText('todavía no ha confirmado')), 'avisa de que el correo está sin confirmar');
+      await dlg.getByRole('button', { name: 'Dar acceso' }).click();
       await seguro();
-      ok(await si(p.getByRole('img', { name: 'Invitación para Rosa Nueva' }).or(p.getByLabel('Invitación para Rosa Nueva'))), 'sale su invitación');
-      await L.cierra(p);
+      await limpio();
       ok(await si(p.locator('.per[data-k]', { hasText: 'Rosa Nueva' })), 'y ya está en la lista');
       ok((await L.sinEl(p.getByText('Piden acceso'))) && (await L.sinEl(piden)), 'al dar acceso, la solicitud se quita sola');
+      const cr = await L.ctx(b, { ancho: 1440, alto: 900 }),
+        r = await cr.newPage();
+      await r.goto(L.URLB);
+      await r.getByLabel('Correo').fill('rosa@ejemplo.test');
+      await r.getByLabel('Contraseña', { exact: true }).fill('clave-de-rosa-1');
+      await r.getByRole('button', { name: 'Entrar', exact: true }).click();
+      ok(await si(r.locator('.app'), 45000), 'y entra con la contraseña que eligió al pedirlo');
+      await cr.close();
     },
     papelera: async () => {
       await L.aer(p, 'VGO');

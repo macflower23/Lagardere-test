@@ -26,7 +26,7 @@ Los totales de antes se cuentan sobre la copia original y los de después sobre 
 | Preventivos futuros sin tocar | 222 | Los crea la serie nueva. Se comparan las fechas |
 | Preventivos posteriores a la copia | 356 | Entre el 13 de agosto y el día del ensayo. En la copia nadie los tocó y no se sabe si se hicieron. Con una copia del mismo día no habrá ninguno |
 | Registro de copias antiguas | 271 | Apuntes técnicos, sin trabajo dentro |
-| Cuentas | 9 | No se migran contraseñas: invitación nueva |
+| Cuentas | 9 | No se migran contraseñas: cada persona pide acceso |
 | Alturas intermedias | 7 | La app anterior guardaba cifras a medio teclear. Manda el RGS02 firmado |
 | Líneas de material sin terminar | 5 | Tres sitios sin decir qué se puso, un borrador y una línea en blanco |
 | Zonas asignadas que ya no existen | 3 | Apuntaban a zonas borradas |

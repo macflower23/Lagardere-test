@@ -10,7 +10,7 @@ import type { Aeropuerto, Trabajo } from '../comun/tipos.ts';
 import { CFG_VEG, conTrabajos, type CfgVeg, type Zona } from '../comun/vegetacion.ts';
 import { enviar, FalloApi, pide } from './api.ts';
 import { Cola, type Archivo, type Envio } from './cola.ts';
-import { auth, db, olvida } from './firebase.ts';
+import { auth, confirmaCorreo, db, olvida } from './firebase.ts';
 import type { Icono } from './iconos.tsx';
 
 export interface Yo { uid: string; nombre: string; acceso: 'pin' | 'correo'; aeropuertos: string[]; segundo?: boolean; direccion?: boolean }
@@ -300,8 +300,30 @@ document.addEventListener('visibilitychange', despierta);
 setInterval(() => hoy() !== e.hoy && despierta(), 30_000);
 
 /* ---------- Entrar y salir ---------- */
-export interface Movil { id: string; secreto: string; personas: { uid: string; nombre: string }[] }
+/** El móvil autorizado y quién entra en él. `pide`: la solicitud que espera respuesta de la oficina. */
+export interface Movil { id: string; secreto: string; personas: { uid: string; nombre: string }[]; pide?: { id: string; nombre: string; codigo: string } }
 export const movil = (): Movil | null => { try { return JSON.parse(guarda.lee('movil') ?? 'null'); } catch { return null; } };
+const ponMovil = (m: Movil) => guarda.pon('movil', JSON.stringify(m));
+/** `ya`: ese correo tenía cuenta y sigue con su contraseña. `mandado`: le ha salido el correo para confirmarlo. */
+export async function pideConCorreo(nombre: string, correo: string, clave: string) {
+  const { ya } = await pide<{ ya: boolean }>('solicitud', { nombre, correo, clave });
+  return { ya, mandado: !ya && await confirmaCorreo(correo, clave) };
+}
+export async function pideConMovil(nombre: string, pin: string) {
+  const m = movil(), r = await pide<{ id: string; codigo: string; dispositivo: { id: string; secreto: string } }>('solicitud', { nombre, pin, ...(m && { dispositivo: { id: m.id, secreto: m.secreto } }) });
+  // Si el servidor ha dado una llave nueva, la de antes ya no valía, ni quien entraba con ella.
+  ponMovil({ ...r.dispositivo, personas: m?.id === r.dispositivo.id ? m.personas : [], pide: { id: r.id, nombre, codigo: r.codigo } });
+}
+/** Pregunta por la solicitud de este móvil. Aprobada, la persona queda en su lista. */
+export async function miraSolicitud(): Promise<{ estado: 'espera' | 'no' } | { estado: 'dada'; uid: string }> {
+  const m = movil();
+  if (!m?.pide) return { estado: 'no' };
+  const r = await pide<{ estado: 'espera' | 'no' } | { estado: 'dada'; uid: string; nombre: string }>('solicitud/estado', { id: m.pide.id, dispositivo: { id: m.id, secreto: m.secreto } });
+  if (r.estado === 'espera') return r;
+  const { pide: _, ...resto } = m;
+  ponMovil(r.estado === 'dada' ? { ...resto, personas: [...m.personas.filter((p) => p.uid !== r.uid), { uid: r.uid, nombre: r.nombre }] } : resto);
+  return r;
+}
 export async function entraConPin(uid: string, pin: string) {
   const m = movil(), r = await pide<{ token: string }>('entrar', { uid, pin, dispositivo: { id: m?.id, secreto: m?.secreto } });
   await signInWithCustomToken(auth, r.token);
@@ -318,7 +340,7 @@ export async function aceptaInvitacion(codigo: string, d: { pin?: string; clave?
   const r = await pide<{ acceso: string; correo: string; uid: string; nombre: string; token: string; dispositivo: { id: string; secreto: string } }>('invitacion/aceptar', { codigo, ...d, ...(m && { dispositivo: { id: m.id, secreto: m.secreto } }) });
   if (r.acceso === 'correo') return entraConCorreo(r.correo, d.clave!);
   const otras = m?.id === r.dispositivo.id ? m.personas.filter((p) => p.uid !== r.uid) : [];
-  guarda.pon('movil', JSON.stringify({ ...r.dispositivo, personas: [...otras, { uid: r.uid, nombre: r.nombre }] } satisfies Movil));
+  ponMovil({ ...r.dispositivo, personas: [...otras, { uid: r.uid, nombre: r.nombre }] });
   await signInWithCustomToken(auth, r.token);
 }
 /** Hasta que la app se recarga no se enseña la entrada: se perderían las primeras cifras del PIN. */

@@ -70,6 +70,7 @@ exports.tecnico = async (c, nombre, ap) => {
   }, MOVIL);
   const p = await c.newPage();
   await p.goto(URLB);
+  await p.getByRole('button', { name: 'Acceso de técnicos' }).click();
   await p.getByRole('button', { name: nombre }).click();
   for (const d of '274915') await p.getByRole('button', { name: d, exact: true }).click();
   await p.waitForSelector('.cab', { timeout: 45000 });
@@ -83,7 +84,6 @@ exports.oficina = async (c, correo = 'jefe@ejemplo.test') => {
   const p = await c.newPage();
   await p.goto(URLB);
   await p.waitForSelector('.entra button');
-  if (await p.getByRole('button', { name: 'Entrar con correo' }).count()) await p.getByRole('button', { name: 'Entrar con correo' }).click();
   await p.getByLabel('Correo').fill(correo);
   await p.getByLabel('Contraseña', { exact: true }).fill('prueba-local-1');
   await p.getByRole('button', { name: 'Entrar', exact: true }).click();

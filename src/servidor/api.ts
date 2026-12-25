@@ -11,6 +11,7 @@ import * as personas from './personas.ts';
 import * as preventivos from './preventivos.ts';
 import { Fallo, json } from './respuesta.ts';
 import * as sesion from './sesion.ts';
+import * as solicitudes from './solicitudes.ts';
 import * as trabajos from './trabajos.ts';
 import * as vegetacion from './vegetacion.ts';
 
@@ -25,7 +26,8 @@ const ABIERTAS: Record<string, (d: Cuerpo) => Promise<unknown>> = {
   entrar: sesion.entrar,
   'invitacion/ver': sesion.veInvitacion,
   'invitacion/aceptar': sesion.aceptaInvitacion,
-  solicitud: personas.solicita,
+  solicitud: solicitudes.solicita,
+  'solicitud/estado': solicitudes.estado,
 };
 const CON_SESION: Record<string, (s: sesion.Sesion, d: Cuerpo) => Promise<unknown>> = {
   operacion: (s, d) => trabajos.opera(s, (d as { op: never }).op, almacen()),
@@ -35,7 +37,7 @@ const CON_SESION: Record<string, (s: sesion.Sesion, d: Cuerpo) => Promise<unknow
   'segundo/confirmar': sesion.confirmaSegundo,
   'persona/lista': personas.lista,
   'persona/guardar': personas.guarda,
-  'persona/invitar': personas.reinvita,
+  'persona/movil': personas.autorizaMovil,
   'persona/baja': personas.baja,
   'aeropuerto/guardar': personas.guardaAeropuerto,
   'copias/lista': copias.lista,

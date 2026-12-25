@@ -1,16 +1,19 @@
-// La entrada: correo en la oficina, PIN en el móvil, invitación y pedir acceso.
+// La entrada, una para todos: correo y contraseña, solicitar acceso, recordar la contraseña y acceso de técnicos con PIN.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Ic } from '../../iconos.tsx';
-import { aceptaInvitacion, di, entraConCorreo, entraConPin, movil, recuerdaClave } from '../../nucleo.ts';
+import { Ic, Tile, type Icono } from '../../iconos.tsx';
+import { aceptaInvitacion, di, entraConCorreo, entraConPin, miraSolicitud, movil, pideConCorreo, pideConMovil, recuerdaClave, useEstado } from '../../nucleo.ts';
 import { pide } from '../../api.ts';
 import { ENTORNO } from '../../firebase.ts';
-import { Ava, Campo, Hueco, Logo, Vacio } from '../../piezas.tsx';
+import { Ava, Campo, Hueco, Logo, Nota, Vacio } from '../../piezas.tsx';
 import { useRuta, ve } from '../../ruta.ts';
 
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/, pila = (n: string) => n.split(' ')[0];
-/** La tarjeta. `mal` sale en el sitio de la frase: así el teclado no se mueve. */
-const Marco = ({ t, sub, mal, c = '', children }: { t?: string; sub?: string; mal?: string; c?: string; children: ReactNode }) => (
-  <main className={`entra ${c}`}><div>{ENTORNO !== 'produccion' && <b className="et max test">TEST</b>}<Logo />{t && <h1>{t}</h1>}{mal ? <Mal t={mal} /> : sub && <p className="sub">{sub}</p>}{children}</div></main>
+/** La portada: el logo arriba y debajo lo que toque. `mal` sale en el sitio de la frase: así el teclado no se mueve. */
+const Marco = ({ i, t, sub, mal, vuelve, children }: { i?: Icono; t?: string; sub?: string; mal?: string; vuelve?: (() => void) | undefined; children: ReactNode }) => (
+  <main className="entra"><div>{ENTORNO !== 'produccion' && <b className="et max test">TEST</b>}
+    <header><Logo /><p>Gestión de mantenimiento</p></header>
+    {t && <div className="ent-t">{i && <Tile n={i} />}<div><h1>{t}</h1>{mal ? <Mal t={mal} /> : sub && <p className="sub">{sub}</p>}</div></div>}{children}
+    {vuelve && <button type="button" className="ent-v" onClick={vuelve}><Ic n="izq" />Volver a la entrada</button>}</div></main>
 );
 const Mal = ({ t }: { t: string }) => <p className="falla" role="alert"><Ic n="alerta" /><span>{t}</span></p>;
 /** Ejecuta un envío mostrando espera y error. `en`: el campo que no vale; sin él, el fallo es de todo. */
@@ -27,7 +30,7 @@ function useEnvio() {
 /** Contraseña con ojo para verla. */
 function Clave({ id, auto, v, pon, mal }: { id: string; auto: string; v: string; pon: (v: string) => void; mal: boolean }) {
   const [vista, ponVista] = useState(false);
-  return <span className="ent-o"><input id={id} type={vista ? 'text' : 'password'} autoComplete={auto} value={v} aria-invalid={mal} onChange={(e) => pon(e.target.value)} /><button type="button" aria-label={vista ? 'Ocultar la contraseña' : 'Ver la contraseña'} onClick={() => ponVista(!vista)}><Ic n={vista ? 'noojo' : 'ojo'} /></button></span>;
+  return <span className="ent-o"><input id={id} type={vista ? 'text' : 'password'} autoComplete={auto} placeholder="••••••••" value={v} aria-invalid={mal} onChange={(e) => pon(e.target.value)} /><button type="button" aria-label={vista ? 'Ocultar la contraseña' : 'Ver la contraseña'} onClick={() => ponVista(!vista)}><Ic n={vista ? 'noojo' : 'ojo'} /></button></span>;
 }
 
 export function Teclado({ v, pon, fin, va }: { v: string; pon: (v: string) => void; fin: (pin: string) => void; va: boolean }) {
@@ -44,54 +47,118 @@ export function Teclado({ v, pon, fin, va }: { v: string; pon: (v: string) => vo
   );
 }
 
-function ConPin({ otro }: { otro: () => void }) {
-  const m = movil(), l = m?.personas ?? [], [uid, ponUid] = useState(l.length === 1 ? l[0]!.uid : ''), [pin, ponPin] = useState(''), { mal, ponMal, va, haz } = useEnvio();
-  if (!l.length) return <Marco t="Este móvil todavía no está autorizado" sub="Pide a la oficina tu invitación y ábrela aquí."><button type="button" className="b2" onClick={otro}>Entrar con correo</button></Marco>;
-  const yo = l.find((p) => p.uid === uid);
-  if (!yo) return (
-    <Marco t="¿Quién eres?"><div className="filas">{l.map((p) => <button type="button" key={p.uid} className="ent-p" onClick={() => ponUid(p.uid)}><Ava n={p.nombre} /><b className="una">{p.nombre}</b><Ic n="der" /></button>)}</div>
-      <button type="button" className="enl" onClick={otro}>Entrar con correo</button></Marco>
-  );
+type Ir = (m: 'entra' | 'olvido' | 'pedir' | 'tecnico') => void;
+function ConCorreo({ ir }: { ir: Ir }) {
+  const [correo, ponCorreo] = useState(''), [clave, ponClave] = useState(''), { de, suelto, ponMal, va, haz } = useEnvio();
+  const entra = (e: FormEvent) => { e.preventDefault(); if (!CORREO.test(correo.trim())) return ponMal('Escribe tu correo', 'correo'); if (!clave) return ponMal('Escribe tu contraseña', 'clave'); void haz(() => entraConCorreo(correo, clave), (t) => (t.startsWith('El correo') ? 'clave' : '')); };
   return (
-    <Marco t={`Hola, ${pila(yo.nombre)}`} sub={va ? 'Entrando…' : 'Escribe tu PIN'} mal={mal}>
-      <Teclado v={pin} pon={ponPin} va={va} fin={(p) => haz(async () => { try { await entraConPin(uid, p); } finally { ponPin(''); } })} />
-      <button type="button" className="enl" onClick={() => { ponPin(''); ponMal(''); if (l.length > 1) ponUid(''); else otro(); }}>{l.length > 1 ? 'No soy yo' : 'Entrar con correo'}</button>
-    </Marco>
-  );
-}
-function ConCorreo({ otro, pideAcceso }: { otro: () => void; pideAcceso: () => void }) {
-  const [correo, ponCorreo] = useState(''), [clave, ponClave] = useState(''), { de, suelto, ponMal, va, haz } = useEnvio(), vale = () => CORREO.test(correo.trim()) || (ponMal('Escribe antes tu correo', 'correo'), false);
-  const entra = (e: FormEvent) => { e.preventDefault(); if (!vale()) return; if (!clave) return ponMal('Escribe tu contraseña', 'clave'); void haz(() => entraConCorreo(correo, clave), (t) => (t.startsWith('El correo') ? 'clave' : '')); };
-  const olvido = () => { if (vale()) void recuerdaClave(correo).then(() => di('Si el correo es de una cuenta, llegará un mensaje para cambiar la contraseña', 'correo')); };
-  return (
-    <Marco t="Entrar en la oficina">
+    <Marco><h1 className="sr">Entrar</h1>
       <form noValidate onSubmit={entra}>
-        <Campo t="Correo" mal={de('correo')}>{(id) => <input id={id} type="email" autoComplete="username" value={correo} aria-invalid={!!de('correo')} onChange={(e) => ponCorreo(e.target.value)} />}</Campo>
+        <Campo t="Correo electrónico" mal={de('correo')}>{(id) => <input id={id} type="email" autoComplete="username" placeholder="correo@ejemplo.com" value={correo} aria-invalid={!!de('correo')} onChange={(e) => ponCorreo(e.target.value)} />}</Campo>
         <Campo t="Contraseña" mal={de('clave')}>{(id) => <Clave id={id} auto="current-password" v={clave} pon={ponClave} mal={!!de('clave')} />}</Campo>
         {suelto && <Mal t={suelto} />}
         <button className="b1" disabled={va} aria-busy={va}>{va ? 'Entrando' : 'Entrar'}</button>
       </form>
-      <button type="button" className="enl" onClick={olvido}>He olvidado la contraseña</button>
-      <div className="dos"><button type="button" className="b2" onClick={otro}>Soy técnico</button><button type="button" className="b2" onClick={pideAcceso}>Pedir acceso</button></div>
+      <div className="ent-l"><button type="button" onClick={() => ir('olvido')}>¿Olvidaste la contraseña?</button><button type="button" onClick={() => ir('pedir')}>Solicitar acceso<Ic n="der" /></button></div>
+      <button type="button" className="b2" onClick={() => ir('tecnico')}><Ic n="llave" />Acceso de técnicos</button>
     </Marco>
   );
 }
-function PedirAcceso({ otro }: { otro: () => void }) {
-  const [nombre, ponNombre] = useState(''), [correo, ponCorreo] = useState(''), [hecho, ponHecho] = useState(false), { de, suelto, ponMal, va, haz } = useEnvio();
-  if (hecho) return <Marco><Vacio i="ok" t="Solicitud enviada" b="Volver a la entrada" haz={otro}>La oficina la revisará. Cuando te den acceso recibirás una invitación.</Vacio></Marco>;
+function Olvido({ ir }: { ir: Ir }) {
+  const [correo, ponCorreo] = useState(''), [hecho, ponHecho] = useState(false), { de, ponMal, va, haz } = useEnvio();
+  const envia = (e: FormEvent) => { e.preventDefault(); if (!CORREO.test(correo.trim())) return ponMal('Escribe tu correo', 'correo'); void haz(async () => { await recuerdaClave(correo); ponHecho(true); }); };
+  return (
+    <Marco i="candado" t="Contraseña olvidada" sub="Te mandamos un enlace para poner otra." vuelve={() => ir('entra')}>
+      {hecho && <Nota i="correo" k="verde">Si ese correo tiene cuenta, le llega un mensaje. Mira también en el correo no deseado.</Nota>}
+      <form noValidate onSubmit={envia}>
+        <Campo t="Correo electrónico" mal={de('correo')}>{(id) => <input id={id} type="email" autoComplete="username" placeholder="correo@ejemplo.com" value={correo} aria-invalid={!!de('correo')} onChange={(e) => { ponHecho(false); ponCorreo(e.target.value); }} />}</Campo>
+        <button className="b1" disabled={va} aria-busy={va}>{va ? 'Enviando' : 'Enviar enlace'}</button></form></Marco>
+  );
+}
+function PedirAcceso({ ir }: { ir: Ir }) {
+  const [nombre, ponNombre] = useState(''), [correo, ponCorreo] = useState(''), [clave, ponClave] = useState(''), [hecho, ponHecho] = useState<{ ya: boolean; mandado: boolean } | null>(null), { de, suelto, ponMal, va, haz } = useEnvio();
+  if (hecho) return (
+    <Marco><Vacio i="ok" t="Solicitud enviada" b="Volver a la entrada" haz={() => ir('entra')}>{hecho.ya ? 'Ese correo ya tenía cuenta. Cuando la oficina te dé acceso, entra con la contraseña que ya usabas o pide otra en «¿Olvidaste la contraseña?».'
+      : `${hecho.mandado ? 'Te hemos mandado un correo: ábrelo y confirma que la dirección es tuya. ' : ''}Cuando la oficina te dé acceso, entra con tu correo y tu contraseña.`}</Vacio></Marco>
+  );
   const envia = (e: FormEvent) => {
     e.preventDefault();
     if (!nombre.trim()) return ponMal('Escribe tu nombre', 'nombre');
     if (!CORREO.test(correo.trim())) return ponMal(correo.trim() ? 'El correo no es válido' : 'Escribe tu correo', 'correo');
-    void haz(async () => { await pide('solicitud', { nombre: nombre.trim(), correo: correo.trim() }); ponHecho(true); });
+    if (clave.length < 10) return ponMal('Tiene que tener al menos 10 caracteres', 'clave');
+    void haz(async () => ponHecho(await pideConCorreo(nombre.trim(), correo.trim(), clave)));
   };
   return (
-    <Marco t="Pedir acceso" sub="La oficina lo mira y te manda una invitación."><form noValidate onSubmit={envia}>
+    <Marco i="persona" t="Solicitar acceso" sub="Cuando la oficina lo apruebe, entrarás con estos datos." vuelve={() => ir('entra')}><form noValidate onSubmit={envia}>
       <Campo t="Nombre y apellidos" mal={de('nombre')}>{(id) => <input id={id} maxLength={60} autoComplete="name" value={nombre} aria-invalid={!!de('nombre')} onChange={(e) => ponNombre(e.target.value)} />}</Campo>
-      <Campo t="Correo" mal={de('correo')}>{(id) => <input id={id} type="email" maxLength={120} autoComplete="email" value={correo} aria-invalid={!!de('correo')} onChange={(e) => ponCorreo(e.target.value)} />}</Campo>
-      {suelto && <Mal t={suelto} />}<button className="b1" disabled={va} aria-busy={va}>{va ? 'Enviando' : 'Enviar'}</button></form><button type="button" className="enl" onClick={otro}>Volver a la entrada</button></Marco>
+      <Campo t="Correo electrónico" mal={de('correo')}>{(id) => <input id={id} type="email" maxLength={120} autoComplete="username" placeholder="correo@ejemplo.com" value={correo} aria-invalid={!!de('correo')} onChange={(e) => ponCorreo(e.target.value)} />}</Campo>
+      <Campo t="Contraseña" mal={de('clave')} ayuda="Al menos 10 caracteres">{(id) => <Clave id={id} auto="new-password" v={clave} pon={ponClave} mal={!!de('clave')} />}</Campo>
+      {suelto && <Mal t={suelto} />}<button className="b1" disabled={va} aria-busy={va}>{va ? 'Enviando' : 'Enviar solicitud'}</button></form></Marco>
   );
 }
+
+/* ---------- Técnicos: el móvil, una vez aprobado, y su PIN ---------- */
+/** Elegir PIN: dos veces el mismo. */
+function dosVeces(uno: { current: string }, empieza: (n: number, p?: string) => void, paso: number, ponMal: (t: string) => void, fin: (p: string) => void) {
+  return (p: string) => {
+    if (paso === 1) { ponMal(''); return empieza(2, p); }
+    const igual = p === uno.current;
+    empieza(1);
+    if (!igual) return ponMal('No coinciden. Empieza otra vez');
+    fin(p);
+  };
+}
+function PedirMovil({ de = '', vuelve, fin }: { de?: string; vuelve: () => void; fin: () => void }) {
+  const [nombre, ponNombre] = useState(de), [paso, ponPaso] = useState(de ? 1 : 0), [pin, ponPin] = useState(''), uno = useRef(''), { mal, de: falla, ponMal, va, haz } = useEnvio();
+  if (!paso) return (
+    <Marco i="llave" t="Acceso de técnicos" sub="Pide acceso desde este móvil. La oficina lo aprueba." vuelve={vuelve}>
+      <form noValidate onSubmit={(e) => { e.preventDefault(); if (!nombre.trim()) return ponMal('Escribe tu nombre', 'nombre'); ponMal(''); ponPaso(1); }}>
+        <Campo t="Nombre y apellidos" mal={falla('nombre')}>{(id) => <input id={id} maxLength={60} autoComplete="name" value={nombre} aria-invalid={!!falla('nombre')} onChange={(e) => ponNombre(e.target.value)} />}</Campo>
+        <button className="b1">Elegir mi PIN</button></form></Marco>
+  );
+  return (
+    <Marco i="llave" t={`Hola, ${pila(nombre.trim())}`} sub={va ? 'Enviando…' : paso === 2 ? 'Repite el PIN' : `Elige ${de ? 'un PIN nuevo' : 'tu PIN'} de 6 cifras`} mal={mal} vuelve={vuelve}>
+      <Teclado v={pin} pon={ponPin} va={va} fin={(p) => { ponPin(''); dosVeces(uno, (n, x = '') => { uno.current = x; ponPaso(n); }, paso, ponMal, (x) => void haz(async () => { await pideConMovil(nombre.trim(), x); fin(); }))(p); }} /></Marco>
+  );
+}
+/** Pregunta sola cada poco mientras se mira, y no más de un cuarto de hora: después, con el botón. */
+function Espera({ vuelve, otros, otra, dada }: { vuelve: () => void; otros: (() => void) | undefined; otra: () => void; dada: (uid: string) => void }) {
+  const p = movil()?.pide, [no, ponNo] = useState(false), { mal, va, haz } = useEnvio(), veces = useRef(0);
+  const mira = async () => { const r = await miraSolicitud(); if (r.estado === 'dada') { di('Ya tienes acceso. Entra con tu PIN'); dada(r.uid); } else if (r.estado === 'no') ponNo(true); };
+  useEffect(() => {
+    if (no) return;
+    const pasa = () => { if (document.visibilityState === 'visible' && veces.current++ < 60) void mira().catch(() => {}); };
+    pasa();
+    const t = setInterval(pasa, 15_000);
+    document.addEventListener('visibilitychange', pasa);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', pasa); };
+  }, [no]);
+  if (no || !p) return <Marco vuelve={vuelve}><Vacio i="candado" t="No se ha aprobado" b="Pedirlo otra vez" haz={otra}>La oficina no ha dado acceso a este móvil. Habla con ella antes de volver a pedirlo.</Vacio></Marco>;
+  return (
+    <Marco i="hora" t="Esperando a la oficina" sub={`${p.nombre}, tu solicitud está enviada.`} vuelve={vuelve}>
+      <div className="ent-n"><span>Tu número</span><b>{p.codigo}</b><p>Díselo a la oficina: verán el mismo junto a tu nombre.</p></div>
+      {mal && <Mal t={mal} />}
+      <button type="button" className="b1" disabled={va} aria-busy={va} onClick={() => void haz(mira)}>{va ? 'Comprobando' : 'Comprobar ahora'}</button>
+      {otros && <button type="button" className="b2" onClick={otros}>Entrar con otra persona</button>}</Marco>
+  );
+}
+function Tecnico({ ir }: { ir: Ir }) {
+  const l = movil()?.personas ?? [], sola = l.length === 1 ? l[0]!.uid : '', [uid, ponUid] = useState(sola), [ver, ponVer] = useState<'espera' | 'lista' | 'pedir'>(movil()?.pide ? 'espera' : l.length ? 'lista' : 'pedir'), [olvido, ponOlvido] = useState(''), [pin, ponPin] = useState(''), { mal, ponMal, va, haz } = useEnvio();
+  const vuelve = () => ir('entra'), pideOtra = (de = '') => { ponPin(''); ponMal(''); ponOlvido(de); ponVer('pedir'); }, yo = l.find((p) => p.uid === uid);
+  if (ver === 'espera') return <Espera vuelve={vuelve} otros={l.length ? () => ponVer('lista') : undefined} otra={() => pideOtra()} dada={(u) => { ponUid(u); ponVer('lista'); }} />;
+  if (ver === 'pedir' || !l.length) return <PedirMovil key={olvido} de={olvido} vuelve={vuelve} fin={() => ponVer('espera')} />;
+  if (!yo) return (
+    <Marco i="llave" t="Acceso de técnicos" sub="¿Quién eres?" vuelve={vuelve}><div className="filas">{l.map((p) => <button type="button" key={p.uid} className="ent-p" onClick={() => ponUid(p.uid)}><Ava n={p.nombre} /><b className="una">{p.nombre}</b><Ic n="der" /></button>)}</div>
+      {movil()?.pide ? <button type="button" className="b2" onClick={() => ponVer('espera')}><Ic n="hora" />Ver mi solicitud</button> : <button type="button" className="b2" onClick={() => pideOtra()}><Ic n="mas" />No estoy en la lista</button>}</Marco>
+  );
+  return (
+    <Marco i="llave" t={`Hola, ${pila(yo.nombre)}`} sub={va ? 'Entrando…' : 'Escribe tu PIN'} mal={mal} vuelve={vuelve}>
+      <Teclado v={pin} pon={ponPin} va={va} fin={(p) => haz(async () => { try { await entraConPin(uid, p); } finally { ponPin(''); } })} />
+      <div className="ent-l"><button type="button" onClick={() => pideOtra(yo.nombre)}>¿Olvidaste el PIN?</button><button type="button" onClick={() => { ponPin(''); ponMal(''); ponUid(''); }}>No soy yo<Ic n="der" /></button></div>
+    </Marco>
+  );
+}
+/** Solo el primer jefe de proyecto, al montar la app: todavía no hay nadie que apruebe su solicitud. */
 function Invitacion({ codigo }: { codigo: string }) {
   const [i, ponI] = useState<{ nombre: string; acceso: string; correo?: string } | null>(null), [pin, ponPin] = useState(''), uno = useRef(''), [paso, ponPaso] = useState(1), [clave, ponClave] = useState(''), { mal, de, suelto, ponMal, va, haz } = useEnvio();
   useEffect(() => { void haz(async () => ponI(await pide('invitacion/ver', { codigo }))); }, [codigo]);
@@ -99,14 +166,7 @@ function Invitacion({ codigo }: { codigo: string }) {
   if (!i) return mal ? <Marco><Vacio mal i="alerta" t="No se puede abrir la invitación" b="Ir a la entrada" haz={fin}>{mal}</Vacio></Marco> : <Marco t="Abriendo la invitación"><Hueco altos={[52, 52, 56]} /></Marco>;
   if (i.acceso === 'pin') return (
     <Marco t={`Hola, ${pila(i.nombre)}`} sub={va ? 'Entrando…' : paso === 2 ? 'Repite el PIN' : 'Elige un PIN de 6 cifras'} mal={mal}>
-      <Teclado v={pin} pon={ponPin} va={va} fin={(p) => {
-        ponPin('');
-        if (paso === 1) { ponMal(''); return empieza(2, p); }
-        const igual = p === uno.current;
-        empieza(1);
-        if (!igual) return ponMal('No coinciden. Empieza otra vez');
-        void haz(async () => { await aceptaInvitacion(codigo, { pin: p }); fin(); });
-      }} /></Marco>
+      <Teclado v={pin} pon={ponPin} va={va} fin={(p) => { ponPin(''); dosVeces(uno, empieza, paso, ponMal, (x) => void haz(async () => { await aceptaInvitacion(codigo, { pin: x }); fin(); }))(p); }} /></Marco>
   );
   const entra = (e: FormEvent) => { e.preventDefault(); if (clave.length < 10) return ponMal('Tiene que tener al menos 10 caracteres', 'clave'); void haz(async () => { await aceptaInvitacion(codigo, { clave }); fin(); }, (t) => (/contraseña/i.test(t) ? 'clave' : '')); };
   return (
@@ -117,9 +177,13 @@ function Invitacion({ codigo }: { codigo: string }) {
   );
 }
 export function Entrar() {
-  const r = useRuta(), [modo, pon] = useState<'pin' | 'correo' | 'pedir'>(movil() ? 'pin' : matchMedia('(min-width:900px)').matches ? 'correo' : 'pin');
+  const r = useRuta(), [modo, ir] = useState<Parameters<Ir>[0]>('entra');
   if (r[0] === 'invitacion' && r[1]) return <Invitacion codigo={r[1]} />;
-  if (modo === 'pedir') return <PedirAcceso otro={() => pon('correo')} />;
-  return modo === 'pin' ? <ConPin otro={() => pon('correo')} /> : <ConCorreo otro={() => pon('pin')} pideAcceso={() => pon('pedir')} />;
+  return modo === 'olvido' ? <Olvido ir={ir} /> : modo === 'pedir' ? <PedirAcceso ir={ir} /> : modo === 'tecnico' ? <Tecnico ir={ir} /> : <ConCorreo ir={ir} />;
 }
-export const SinAcceso = ({ sal }: { sal: () => void }) => <Marco><Vacio i="candado" t="No tienes acceso" b="Salir" haz={sal}>Tu cuenta no está activa en ningún aeropuerto. Pídeselo a quien administra los permisos.</Vacio></Marco>;
+/** Dentro, pero sin permisos: o la solicitud sigue sin aprobar, o le han quitado el acceso. En cuanto se lo den, entra solo. */
+export const SinAcceso = ({ sal }: { sal: () => void }) => {
+  const s = useEstado();
+  return <Marco>{s.yo ? <Vacio i="candado" t="No tienes acceso" b="Salir" haz={sal}>Tu cuenta no está activa en ningún aeropuerto. Pídeselo a quien administra los permisos.</Vacio>
+    : <Vacio i="hora" t="Tu acceso está pendiente" b="Salir" haz={sal}>La oficina todavía no te lo ha dado. En cuanto lo apruebe, esta pantalla se abre sola.</Vacio>}</Marco>;
+};

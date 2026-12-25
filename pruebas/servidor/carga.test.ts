@@ -4,6 +4,7 @@ import api from '../../src/servidor/api.ts';
 import { base } from '../../src/servidor/base.ts';
 import { permitida } from '../../src/servidor/carga.ts';
 import { huella } from '../../src/servidor/claves.ts';
+import { autoriza, solicita } from '../../src/servidor/solicitudes.ts';
 
 const CLAVE = 'clave-de-carga-inventada-0123456789';
 const pide = async (d: object, clave = CLAVE) => { const r = await api(new Request('http://x/api/carga', { method: 'POST', body: JSON.stringify(d), headers: { 'x-clave-carga': clave } })); return { estado: r.status, d: await r.json() }; };
@@ -48,6 +49,15 @@ describe('la puerta de carga', () => {
       expect((await db.doc(r).get()).data()).toEqual({ a: 2 });
       expect((await pide({ que: 'fichas', l: [[r, { a: 4 }]], confirma: cfg.proyecto })).estado).toBe(200);
     } finally { cfg.entorno = antes; await i.delete(); }
+  });
+  it('en la definitiva, lo mismo en cuanto se aprueba un acceso; pedirlo no basta', async () => {
+    const { cfg } = base(), antes = cfg.entorno, sol = await solicita({ nombre: 'Iago Pena', pin: '805317' }) as { id: string };
+    try {
+      cfg.entorno = 'produccion';
+      expect((await pide({ que: 'vacia', ap: 'VGO' })).estado).toBe(200); // si no, cualquiera podría parar la carga
+      await autoriza(sol.id, 'iago');
+      expect((await pide({ que: 'vacia', ap: 'VGO' })).estado).not.toBe(200);
+    } finally { cfg.entorno = antes; await base().db.doc('invitaciones/acceso-iago').delete(); }
   });
   it('una vez cerrada, no se abre ni con la clave', async () => {
     expect((await pide({ que: 'cierra' })).estado).toBe(200);

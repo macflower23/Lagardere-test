@@ -1,11 +1,11 @@
 import { MODULOS, revisaMiembro, type Miembro, type Modulo } from '../comun/permisos.ts';
 import type { Aeropuerto } from '../comun/tipos.ts';
 import { base, ruta } from './base.ts';
-import { azar, huella } from './claves.ts';
+import { azar } from './claves.ts';
 import { Fallo } from './respuesta.ts';
-import { exige, invita, persona, type Sesion } from './sesion.ts';
+import { exige, persona, type Sesion } from './sesion.ts';
+import { autoriza, correoVale, deMovil, idDeCorreo, idVale, pendientes, quita, yaEntra } from './solicitudes.ts';
 
-const correoVale = (v: unknown): v is string => typeof v === 'string' && v.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 export const apVale = (v: unknown): string => (typeof v === 'string' && /^[A-Z]{3}$/.test(v) ? v : (() => { throw new Fallo('datos', 'Aeropuerto no válido'); })());
 const apunta = (ap: string, s: Sesion, que: string, sobre: string, detalle: unknown) =>
   base().db.doc(ruta.registro(ap, azar(12))).set({ que, sobre, detalle, por: s.uid, nombre: s.nombre, en: new Date().toISOString() });
@@ -15,15 +15,14 @@ export async function lista(s: Sesion, d: { ap?: unknown }) {
   await exige(s, ap, 'personas');
   const ms = (await db.collection(`aeropuertos/${ap}/miembros`).get()).docs;
   const ps = ms.length ? await db.getAll(...ms.map((m) => db.doc(ruta.persona(m.id)))) : [];
-  const sol = (await db.collection('solicitudes').orderBy('en').limit(50).get()).docs;
   return {
     personas: ms.map((m, i) => { const p = ps[i]!.data() ?? {}; return { uid: m.id, ...(m.data() as Miembro), acceso: p.acceso, correo: p.correo ?? '', segundo: !!p.segundo }; }),
-    solicitudes: sol.map((x) => ({ id: x.id, ...x.data() })),
+    solicitudes: await pendientes(),
   };
 }
 
 /** Alta o cambio de permisos en un aeropuerto. */
-export async function guarda(s: Sesion, d: { ap?: unknown; uid?: unknown; correo?: unknown; miembro?: Miembro; solicitud?: unknown }) {
+export async function guarda(s: Sesion, d: { ap?: unknown; uid?: unknown; correo?: unknown; miembro?: Miembro; solicitud?: unknown; aSabiendas?: unknown }) {
   const { db, auth } = base(), ap = apVale(d.ap);
   await exige(s, ap, 'personas');
   const x = d.miembro, m: Miembro = { nombre: String(x?.nombre ?? '').trim(), perfil: x?.perfil as Miembro['perfil'], activo: true, modulos: x?.modulos ?? [], permisos: x?.permisos ?? [] };
@@ -35,17 +34,26 @@ export async function guarda(s: Sesion, d: { ap?: unknown; uid?: unknown; correo
   let uid = typeof d.uid === 'string' ? d.uid : '';
   if (uid === s.uid) throw new Fallo('permiso', 'No puedes cambiar tus propios permisos. Que lo haga otra persona con ese permiso');
   if (uid && !(await db.doc(ruta.miembro(ap, uid)).get()).exists) throw new Fallo('noexiste', 'Esa persona no está en este aeropuerto');
-  let nueva = false;
+  const sol = idVale(d.solicitud) ? d.solicitud : '', movil = await deMovil(sol);
+  if (uid && movil) throw new Fallo('datos', 'Solicitud no válida');
+  let nueva = false, sinConfirmar = false;
   if (!uid) {
     const correo = d.correo ? String(d.correo).trim().toLowerCase() : '';
     if (correo && !correoVale(correo)) throw new Fallo('datos', 'El correo no es válido');
+    if (movil && correo) throw new Fallo('datos', 'Ha pedido entrar con PIN: déjalo sin correo');
     if (!correo && m.perfil !== 'tecnico') throw new Fallo('datos', 'La oficina entra con correo: escríbelo');
     const ya = correo ? await auth.getUserByEmail(correo).catch(() => null) : null;
-    if (ya) uid = ya.uid;
+    if (ya && (await db.doc(ruta.persona(ya.uid)).get()).exists) uid = ya.uid;
     else {
-      uid = (await auth.createUser({ displayName: m.nombre, ...(correo && { email: correo }) })).uid;
+      const pidio = !!ya && sol === idDeCorreo(correo);
+      sinConfirmar = pidio && !ya.emailVerified;
+      // Cualquiera puede pedir acceso con el correo de otro: sin confirmar, solo entra si quien aprueba dice que sabe quién es.
+      if (sinConfirmar && d.aSabiendas !== true) throw new Fallo('estado', 'Todavía no ha confirmado su correo. Comprueba antes que es quien dice ser');
+      // Alta sin solicitud: si alguien había abierto cuenta con ese correo sin confirmarlo, su contraseña deja de valer.
+      if (ya && !pidio && !ya.emailVerified) { await auth.updateUser(ya.uid, { password: azar(24) }); await auth.revokeRefreshTokens(ya.uid); }
+      uid = ya?.uid ?? (await auth.createUser({ displayName: m.nombre, ...(correo && { email: correo, password: azar(24) }) })).uid;
       await db.doc(ruta.persona(uid)).set({ nombre: m.nombre, activa: true, acceso: correo ? 'correo' : 'pin', correo, aeropuertos: [] });
-      nueva = true;
+      nueva = !pidio;
     }
   }
   const pr = db.doc(ruta.persona(uid));
@@ -54,18 +62,24 @@ export async function guarda(s: Sesion, d: { ap?: unknown; uid?: unknown; correo
     if (!p) throw new Fallo('noexiste', 'Esa persona no existe');
     tx.set(db.doc(ruta.miembro(ap, uid)), { ...m, ...(antes?.sinAviso && { sinAviso: antes.sinAviso }) });
     tx.update(pr, { nombre: m.nombre, activa: true, aeropuertos: [...new Set([...(p.aeropuertos ?? []), ap])].sort() });
-    tx.set(db.doc(ruta.registro(ap, azar(12))), { que: antes ? 'permisos' : 'alta', sobre: uid, detalle: { antes: antes ?? null, despues: m }, por: s.uid, nombre: s.nombre, en: new Date().toISOString() });
+    tx.set(db.doc(ruta.registro(ap, azar(12))), { que: antes ? 'permisos' : 'alta', sobre: uid, detalle: { antes: antes ?? null, despues: m, ...(sinConfirmar && { sinConfirmar }) }, por: s.uid, nombre: s.nombre, en: new Date().toISOString() });
+    if (!movil && (sol || (nueva && d.correo))) tx.set(...yaEntra(uid));
   });
   await auth.updateUser(uid, { disabled: false, displayName: m.nombre });
-  if (/^[a-f0-9]{32}$/.test(String(d.solicitud ?? ''))) await quitaSolicitud(String(d.solicitud));
-  return { uid, ...(nueva && { invitacion: await invita(uid, s.uid) }) };
+  if (movil) await autoriza(sol, uid); else if (sol) await quita(sol);
+  // `correo`: hay que mandarle el mensaje para que ponga su contraseña. `movil`: le falta pedir acceso desde el suyo.
+  return { uid, ...(nueva && !movil && { falta: d.correo ? 'correo' as const : 'movil' as const }) };
 }
-export async function reinvita(s: Sesion, d: { ap?: unknown; uid?: unknown }) {
+/** Móvil nuevo o PIN olvidado de alguien que ya está: vale el móvil desde el que lo pide, con el PIN que ha elegido. */
+export async function autorizaMovil(s: Sesion, d: { ap?: unknown; uid?: unknown; solicitud?: unknown }) {
   const { db } = base(), ap = apVale(d.ap), uid = String(d.uid ?? '');
   await exige(s, ap, 'personas');
-  if (!uid || !(await db.doc(ruta.miembro(ap, uid)).get()).data()?.activo) throw new Fallo('noexiste', 'Esa persona no tiene acceso en este aeropuerto');
-  await apunta(ap, s, 'invitacion', uid, null);
-  return { invitacion: await invita(uid, s.uid) };
+  if (!idVale(d.solicitud) || !(await deMovil(d.solicitud))) throw new Fallo('datos', 'Solicitud no válida');
+  if (!/^[\w-]+$/.test(uid) || !(await db.doc(ruta.miembro(ap, uid)).get()).data()?.activo) throw new Fallo('noexiste', 'Esa persona no tiene acceso en este aeropuerto');
+  if ((await persona(uid)).acceso !== 'pin') throw new Fallo('estado', 'Esa persona entra con su correo, no con PIN');
+  await autoriza(d.solicitud, uid);
+  await apunta(ap, s, 'movil', uid, null);
+  return { hecho: true };
 }
 /** Quita el acceso en un aeropuerto. Si no le queda ninguno, se cierra también su cuenta. */
 export async function baja(s: Sesion, d: { ap?: unknown; uid?: unknown }) {
@@ -96,22 +110,9 @@ export async function guardaAeropuerto(s: Sesion, d: { id?: unknown; nombre?: un
   return { id };
 }
 
-/* ---------- Pedir acceso: no abre sesión ni crea cuenta ---------- */
-export async function solicita(d: { nombre?: unknown; correo?: unknown }) {
-  const { db } = base(), nombre = String(d.nombre ?? '').trim();
-  if (!nombre || nombre.length > 60 || !correoVale(d.correo)) throw new Fallo('datos', 'Escribe tu nombre y un correo válido');
-  const correo = d.correo.toLowerCase(), ref = db.doc(ruta.solicitud(huella(correo).slice(0, 32)));
-  if (!(await ref.get()).exists && (await db.collection('solicitudes').count().get()).data().count >= 50) throw new Fallo('servicio', 'Ahora mismo no se admiten más solicitudes. Llama a la oficina');
-  await ref.set({ nombre, correo, en: new Date().toISOString() });
-  await cuentaSolicitudes();
-  return { hecho: true };
-}
-/** Cuántas esperan. Sin nombres ni correos: esos solo los da la lista, con permiso y código. */
-const cuentaSolicitudes = async () => { const { db } = base(); await db.doc('sistema/solicitudes').set({ n: (await db.collection('solicitudes').count().get()).data().count }); };
-const quitaSolicitud = async (id: string) => { await base().db.doc(ruta.solicitud(id)).delete(); await cuentaSolicitudes(); };
 export async function descartaSolicitud(s: Sesion, d: { ap?: unknown; id?: unknown }) {
   await exige(s, apVale(d.ap), 'personas');
-  if (!/^[a-f0-9]{32}$/.test(String(d.id))) throw new Fallo('datos', 'Solicitud no válida');
-  await quitaSolicitud(String(d.id));
+  if (!idVale(d.id)) throw new Fallo('datos', 'Solicitud no válida');
+  await quita(d.id);
   return { hecho: true };
 }

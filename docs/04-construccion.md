@@ -6,13 +6,13 @@ Estado de cada paso. Todo funciona con datos inventados en un ordenador de prueb
 
 | Qué | Cómo queda |
 |---|---|
-| Entrar | Técnico con su nombre y un PIN de 6 cifras, solo en un móvil autorizado por invitación. Oficina con correo y contraseña |
+| Entrar | Técnico con su nombre y un PIN de 6 cifras, solo en un móvil aprobado por la oficina. Oficina con correo y contraseña. Se pide desde la entrada, sin invitaciones |
 | Permisos | Por persona y aeropuerto: qué ve y qué puede hacer. Los comprueba el servidor, no solo la pantalla. Quitar el acceso echa a la persona al momento |
 | Operaciones delicadas | Piden el código de una app de claves, que vale para 12 horas |
 | Campo | Hoy, Semana, Buscar, Avisar y Más. Foto y trabajo completado en 3 toques |
 | Sin cobertura | La app se abre, deja trabajar y guarda fotos. Lo pendiente se conserva aunque se cierre y sale solo al volver la red |
 | Dos personas a la vez | Nadie pisa a nadie: se enseñan los dos valores y se elige |
-| Oficina | Trabajos con contadores, detalle, alta y edición; personas, permisos e invitaciones |
+| Oficina | Trabajos con contadores, detalle, alta y edición; personas, permisos y solicitudes de acceso |
 | Historial | Cada cambio queda con autor, fecha, valor anterior y nuevo. No se puede borrar |
 
 ### Probado
@@ -255,6 +255,7 @@ Cambia el aspecto y el orden de las pantallas, no lo que hace la app. El servido
 | Planificación | El día por apartados con el resumen al lado, elegir varios para repartir o mover, arrastrar en Semana y deshacer |
 | Ficha | Ventana con pestañas Datos, Económica y Ejecución. En móvil sube desde abajo |
 | Mis tareas y Notificaciones | Dos botones siempre arriba |
+| Entrada y accesos | Una portada para todos: correo y contraseña, solicitar acceso y acceso de técnicos. Ya no hay invitaciones: cada persona lo pide y la oficina lo aprueba |
 | Configuración | Todo lo que se ajusta, junto. La barra enseña sus apartados |
 | Lo de cada día | Una sola cuenta en `src/comun/plan.ts` para Resumen, Mis tareas, Planificación y el móvil |
 | Estilo | Un archivo rehecho, `src/app/estilo.css`, con un solo juego de colores, medidas y piezas |
@@ -284,6 +285,7 @@ Pendiente del repaso final. Se rellena antes de publicar.
 - La foto aérea real de fondo del plano. Aquí la red no llega a ella.
 - Un móvil de verdad: pellizcar en el plano, pintar con el dedo, guantes, sol y la letra grande del teléfono.
 - Lectores de pantalla. Se ha revisado el teclado, los nombres y los avisos, pero no con uno de verdad.
+- Los correos de confirmar la dirección y de cambiar la contraseña, con un buzón de verdad. Los manda Firebase.
 - Fotos en el almacén de la nube. En las pruebas se guardan en el ordenador.
 
 ### A tener en cuenta

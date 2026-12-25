@@ -58,7 +58,7 @@ export async function entrar(d: { uid?: unknown; pin?: unknown; dispositivo?: Pa
   if (!/^[\w-]+$/.test(uid) || !/^[\w-]+$/.test(id)) throw mal();
   const [dis, s, p] = await db.getAll(db.doc(ruta.dispositivo(id)), db.doc(ruta.secreto(uid)), db.doc(ruta.persona(uid)));
   if (!dis!.exists || !iguales(dis!.data()!.secreto, huella(sec)) || !dis!.data()!.personas.includes(uid))
-    throw new Fallo('permiso', 'Este móvil no está autorizado. Pide una invitación a la oficina');
+    throw new Fallo('permiso', 'Este móvil no está autorizado. Pide acceso desde la entrada');
   const libera = await gasta(`pin|${uid}|${id}`);
   if (!s!.data()?.pin || !(await compruebaPin(texto(d.pin, 6), s!.data() as { sal: string; pin: string }, cfg.clave))) throw mal();
   if (!p!.data()?.activa) throw new Fallo('permiso', 'Tu acceso está dado de baja');
@@ -66,7 +66,7 @@ export async function entrar(d: { uid?: unknown; pin?: unknown; dispositivo?: Pa
   return { token: await ficha(uid) };
 }
 
-/* ---------- Invitaciones de un solo uso ---------- */
+/* ---------- Invitación de un solo uso: solo para el primer jefe de proyecto, al montar la app ---------- */
 export async function invita(uid: string, por: string) {
   const { db } = base(), codigo = azar(18);
   await db.doc(ruta.invitacion(huella(codigo))).set({ uid, por, en: new Date().toISOString(), caduca: Date.now() + 7 * 86_400_000, usada: false });
@@ -74,7 +74,7 @@ export async function invita(uid: string, por: string) {
 }
 async function invitacion(codigo: unknown) {
   const { db } = base(), ref = db.doc(ruta.invitacion(huella(texto(codigo, 64)))), i = (await ref.get()).data();
-  if (!i || i.usada || i.caduca < Date.now()) throw new Fallo('noexiste', 'Esta invitación ya se ha usado o ha caducado. Pide otra a la oficina');
+  if (!i || i.usada || i.caduca < Date.now()) throw new Fallo('noexiste', 'Esta invitación ya se ha usado o ha caducado. Pide acceso desde la entrada');
   return { ref, uid: i.uid as string, p: await persona(i.uid) };
 }
 export async function veInvitacion(d: { codigo?: unknown }) {

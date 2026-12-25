@@ -80,7 +80,7 @@ describe('entrar', () => {
 describe('personas y permisos', () => {
   const alta = (c: object = {}) => ({ ap: 'VGO', miembro: { nombre: 'Uxía Rey', perfil: 'tecnico', modulos: ['incidencias'], permisos: ['trabajar'] }, ...c });
   it('solo quien da permisos, y confirmando el segundo paso', async () => {
-    for (const c of [iago, oficina, visor]) for (const q of ['persona/lista', 'persona/guardar', 'persona/invitar', 'persona/baja']) expect((await c.pide(q, alta({ uid: 'marta' }))).d.error, `${c.uid} ${q}`).toBe('permiso');
+    for (const c of [iago, oficina, visor]) for (const q of ['persona/lista', 'persona/guardar', 'persona/movil', 'solicitud/descartar', 'persona/baja']) expect((await c.pide(q, alta({ uid: 'marta' }))).d.error, `${c.uid} ${q}`).toBe('permiso');
     expect((await jefe.pide('persona/lista', { ap: 'VGO' })).d.error).toBe('segundo');
     expect((await jefe.pide('segundo/confirmar', { codigo: '000000' })).estado).toBe(400);
     const c = codigoAhora();
@@ -88,15 +88,29 @@ describe('personas y permisos', () => {
     expect((await jefe.pide('segundo/confirmar', { codigo: c })).estado).toBe(400); // el mismo código no vale dos veces
     expect((await jefe.pide('persona/lista', { ap: 'VGO' })).d.personas).toHaveLength(5);
   });
-  it('alta con invitación de un solo uso, entrada, y baja que corta al momento', async () => {
-    const a = await jefe.pide('persona/guardar', alta()), uid = a.d.uid, codigo = a.d.invitacion;
-    expect((await pide('invitacion/ver', { codigo })).d).toMatchObject({ nombre: 'Uxía Rey', acceso: 'pin' });
-    expect((await pide('invitacion/aceptar', { codigo, pin: '123456' })).estado).toBe(400);
-    const r = await pide('invitacion/aceptar', { codigo, pin: '805317' });
+  it('el técnico pide acceso desde su móvil, la oficina lo aprueba, entra, y la baja corta al momento', async () => {
+    expect((await pide('solicitud', { nombre: 'Uxía Rey', pin: '123456' })).estado).toBe(400);
+    const sol = (await pide('solicitud', { nombre: 'Uxía Rey', pin: '805317' })).d, dispositivo = sol.dispositivo, mira = async (x: object = {}) => (await pide('solicitud/estado', { id: sol.id, dispositivo, ...x })).d;
+    expect(sol.codigo).toMatch(/^\d{4}$/);
+    // Mientras espera, ni entra ni cuenta nada a quien no trae su llave.
+    expect((await pide('entrar', { uid: 'iago', pin: PIN, dispositivo })).estado).toBe(403);
+    expect(await mira()).toEqual({ estado: 'espera' });
+    expect(await mira({ dispositivo: { ...dispositivo, secreto: 'x' } })).toEqual({ estado: 'no' });
+    // A la oficina le llega el nombre y el código, y nada del PIN ni de la llave.
+    const vista = (await jefe.pide('persona/lista', { ap: 'VGO' })).d.solicitudes;
+    expect(vista).toEqual([{ id: sol.id, nombre: 'Uxía Rey', en: expect.any(String), codigo: sol.codigo }]);
+    expect(Object.keys((await base().db.doc(`solicitudes/${sol.id}`).get()).data()!).sort()).toEqual(['codigo', 'dispositivo', 'en', 'nombre']);
+    expect((await jefe.pide('persona/guardar', alta({ solicitud: sol.id, correo: 'u@ejemplo.test' }))).estado).toBe(400);
+    expect((await jefe.pide('persona/guardar', { ...alta({ solicitud: sol.id }), uid: 'iago' })).estado).toBe(400);
+
+    const a = await jefe.pide('persona/guardar', alta({ solicitud: sol.id })), uid = a.d.uid;
+    expect(a.d).toEqual({ uid });
+    expect(await mira()).toEqual({ estado: 'dada', uid, nombre: 'Uxía Rey' });
+    expect((await jefe.pide('persona/guardar', alta({ solicitud: sol.id }))).estado).toBe(404); // vale una vez
+    expect((await base().db.doc(`secretos/sol-${sol.id}`).get()).exists).toBe(false);
+    const r = await pide('entrar', { uid, pin: '805317', dispositivo });
     expect(r.d.token).toBeTruthy();
-    expect((await pide('invitacion/aceptar', { codigo, pin: '805317' })).estado).toBe(404);
-    expect((await pide('entrar', { uid, pin: '805317', dispositivo: r.d.dispositivo })).estado).toBe(200);
-    expect((await pide('entrar', { uid: 'iago', pin: PIN, dispositivo: r.d.dispositivo })).estado).toBe(403);
+    expect((await pide('entrar', { uid: 'iago', pin: PIN, dispositivo })).estado).toBe(403);
 
     const { conFicha } = await import('./sinsesion.ts'), u = await conFicha(r.d.token);
     expect((await pide('operacion', { op: { id: 'op-uxia-1', ap: 'VGO', trabajo: 't-luz', tipo: 'comentar', datos: { comentario: 'com-u1', texto: 'Voy' }, momento: new Date().toISOString() } }, u.token)).estado).toBe(200);
@@ -104,7 +118,7 @@ describe('personas y permisos', () => {
     // La sesión sigue abierta en su móvil, pero ya no sirve para nada.
     expect((await pide('operacion', { op: { id: 'op-uxia-2', ap: 'VGO', trabajo: 't-luz', tipo: 'comentar', datos: { comentario: 'com-u2', texto: 'Voy' }, momento: new Date().toISOString() } }, u.token)).estado).toBeOneOf([401, 403]);
     expect(await getDoc(doc(u.db, 'aeropuertos/VGO/trabajos/t-luz')).then(() => 'si', () => 'no')).toBe('no');
-    expect((await pide('entrar', { uid, pin: '805317', dispositivo: r.d.dispositivo })).estado).toBe(403);
+    expect((await pide('entrar', { uid, pin: '805317', dispositivo })).estado).toBe(403);
   });
   it('nadie se da permisos a sí mismo ni reparte los de otro aeropuerto', async () => {
     expect((await jefe.pide('persona/guardar', { ...alta(), uid: 'jefe' })).d.error).toBe('permiso');
@@ -118,17 +132,74 @@ describe('personas y permisos', () => {
     expect(await lista(marta, 'VGO', 'incidencias')).toBe('no');
     expect(await lista(marta, 'IBZ', 'vegetacion')).toBeGreaterThan(0);
   });
-  it('oficina elige contraseña con la invitación', async () => {
-    const a = await jefe.pide('persona/guardar', { ap: 'VGO', correo: 'Nueva@Ejemplo.test', miembro: { nombre: 'Nueva', perfil: 'oficina', modulos: ['incidencias'], permisos: ['trabajar', 'planificar'] } });
-    expect((await pide('invitacion/aceptar', { codigo: a.d.invitacion, clave: 'corta' })).estado).toBe(400);
-    expect((await pide('invitacion/aceptar', { codigo: a.d.invitacion, clave: 'larga-de-verdad' })).d.acceso).toBe('correo');
-    await signInWithEmailAndPassword(getAuth(visor.app), 'nueva@ejemplo.test', 'larga-de-verdad');
-    await signInWithEmailAndPassword(getAuth(visor.app), 'visor@ejemplo.test', CLAVE);
+  it('móvil nuevo o PIN olvidado: se aprueba para quien ya está, sin tocar sus permisos', async () => {
+    const antes = (await base().db.doc('aeropuertos/IBZ/miembros/neus').get()).data(), sol = (await pide('solicitud', { nombre: 'Neus', pin: '730915' })).d, dispositivo = sol.dispositivo;
+    expect((await jefe.pide('persona/movil', { ap: 'VGO', uid: 'neus', solicitud: sol.id })).estado).toBe(404); // no es de Vigo
+    expect((await jefe.pide('persona/movil', { ap: 'VGO', uid: 'oficina', solicitud: sol.id })).estado).toBe(409); // entra con correo
+    expect((await jefe.pide('persona/movil', { ap: 'IBZ', uid: 'neus', solicitud: 'x' })).estado).toBe(400);
+    expect((await jefe.pide('persona/movil', { ap: 'IBZ', uid: 'neus', solicitud: sol.id })).estado).toBe(200);
+    expect((await pide('entrar', { uid: 'neus', pin: '730915', dispositivo })).estado).toBe(200);
+    expect((await pide('entrar', { uid: 'neus', pin: PIN, dispositivo })).estado).toBe(401);
+    expect((await base().db.doc('aeropuertos/IBZ/miembros/neus').get()).data()).toEqual(antes);
+    // Otra persona en el mismo móvil: se suma, y la llave es la misma.
+    const otra = (await pide('solicitud', { nombre: 'Iago', pin: '730916', dispositivo })).d;
+    expect(otra.dispositivo).toEqual(dispositivo);
+    expect((await jefe.pide('persona/movil', { ap: 'VGO', uid: 'iago', solicitud: otra.id })).estado).toBe(200);
+    for (const [uid, pin] of [['neus', '730915'], ['iago', '730916']]) expect((await pide('entrar', { uid, pin, dispositivo })).estado, uid).toBe(200);
+  });
+  it('descartar la de un móvil no deja nada, y el móvil se entera', async () => {
+    const sol = (await pide('solicitud', { nombre: 'Nadie', pin: '730915' })).d;
+    expect((await jefe.pide('solicitud/descartar', { ap: 'VGO', id: sol.id })).estado).toBe(200);
+    expect((await pide('solicitud/estado', { id: sol.id, dispositivo: sol.dispositivo })).d).toEqual({ estado: 'no' });
+    for (const r of [`solicitudes/${sol.id}`, `secretos/sol-${sol.id}`, `dispositivos/${sol.dispositivo.id}`]) expect((await base().db.doc(r).get()).exists, r).toBe(false);
+  });
+  it('la oficina pide acceso con su contraseña y entra con ella cuando se aprueba', async () => {
+    const m = { nombre: 'Nueva', perfil: 'oficina', modulos: ['incidencias'], permisos: ['trabajar', 'planificar'] }, correo = 'nueva@ejemplo.test';
+    expect((await pide('solicitud', { nombre: 'Nueva', correo, clave: 'corta' })).estado).toBe(400);
+    expect((await pide('solicitud', { nombre: 'Nueva', correo: 'Nueva@Ejemplo.test', clave: 'larga-de-verdad' })).d).toEqual({ ya: false });
+    // Pedir no da nada: puede abrir su cuenta, pero no ve ningún aeropuerto.
+    const c = getAuth(visor.app);
+    await signInWithEmailAndPassword(c, correo, 'larga-de-verdad');
+    expect(await lista(visor, 'VGO', 'incidencias')).toBe('no');
+    expect((await pide('operacion', { op: { id: 'op-n-1', ap: 'VGO', trabajo: 't-luz', tipo: 'comentar', datos: { comentario: 'com-n1', texto: 'Voy' }, momento: new Date().toISOString() } }, await c.currentUser!.getIdToken())).estado).toBe(403);
+    const s = (await jefe.pide('persona/lista', { ap: 'VGO' })).d.solicitudes.find((x: { correo: string }) => x.correo === correo);
+    expect(s).toMatchObject({ nombre: 'Nueva', confirmado: false });
+    // Sin confirmar el correo, solo a sabiendas.
+    expect((await jefe.pide('persona/guardar', { ap: 'VGO', correo, miembro: m, solicitud: s.id })).estado).toBe(409);
+    const a = await jefe.pide('persona/guardar', { ap: 'VGO', correo, miembro: m, solicitud: s.id, aSabiendas: true });
+    expect(a.d).toEqual({ uid: c.currentUser!.uid });
+    expect(await lista(visor, 'VGO', 'incidencias')).toBeGreaterThan(3);
+    expect((await base().db.doc(`invitaciones/acceso-${a.d.uid}`).get()).data()).toMatchObject({ uid: a.d.uid, usada: true }); // la carga de datos ya no borra
+    // Volver a pedirlo con ese correo no le cambia la contraseña a su dueño.
+    expect((await pide('solicitud', { nombre: 'Otra', correo, clave: 'la-de-un-intruso' })).d).toEqual({ ya: true });
+    await expect(signInWithEmailAndPassword(c, correo, 'la-de-un-intruso')).rejects.toThrow();
+    await signInWithEmailAndPassword(c, correo, 'larga-de-verdad');
+    await jefe.pide('solicitud/descartar', { ap: 'VGO', id: s.id });
+    await signInWithEmailAndPassword(c, correo, 'larga-de-verdad'); // descartar no borra a quien ya está dentro
+    await signInWithEmailAndPassword(c, 'visor@ejemplo.test', CLAVE);
+  });
+  it('un alta directa no abre la puerta a quien se adelantó con el correo de otro', async () => {
+    const correo = 'futura@ejemplo.test', m = { nombre: 'Futura', perfil: 'oficina', modulos: ['incidencias'], permisos: ['trabajar'] };
+    await base().auth.createUser({ email: correo, password: 'la-de-un-intruso' });
+    const a = await jefe.pide('persona/guardar', { ap: 'VGO', correo, miembro: m });
+    expect(a.d.falta).toBe('correo');
+    expect((await base().db.doc(`invitaciones/acceso-${a.d.uid}`).get()).exists).toBe(true);
+    await expect(signInWithEmailAndPassword(getAuth(visor.app), correo, 'la-de-un-intruso')).rejects.toThrow();
+    expect((await jefe.pide('persona/guardar', alta())).d.falta).toBe('movil');
+  });
+  it('la invitación del primer jefe de proyecto sigue valiendo, una sola vez', async () => {
+    const { invita } = await import('../../src/servidor/sesion.ts'), codigo = await invita('oficina', 'carga');
+    expect((await pide('invitacion/aceptar', { codigo, clave: 'corta' })).estado).toBe(400);
+    expect((await pide('invitacion/aceptar', { codigo, clave: CLAVE })).d.acceso).toBe('correo');
+    expect((await pide('invitacion/aceptar', { codigo, clave: CLAVE })).estado).toBe(404);
   });
   it('pedir acceso no abre sesión ni admite cualquier cosa', async () => {
-    expect((await pide('solicitud', { nombre: 'Eva', correo: 'eva@ejemplo.test' })).d).toEqual({ hecho: true });
-    for (const c of [{ nombre: 'x'.repeat(99), correo: 'a@b.es' }, { nombre: 'Eva', correo: 'no' }, { nombre: { a: 1 } }, {}]) expect((await pide('solicitud', c)).estado).toBe(400);
+    expect((await pide('solicitud', { nombre: 'Eva', correo: 'eva@ejemplo.test', clave: 'larga-de-verdad' })).d).toEqual({ ya: false });
+    for (const c of [{ nombre: 'x'.repeat(99), correo: 'a@b.es' }, { nombre: 'Eva', correo: 'no' }, { nombre: { a: 1 } }, { nombre: 'Eva', correo: 'a@b.es' }, { nombre: 'Eva', pin: 730915 }, {}]) expect((await pide('solicitud', { clave: 'x', ...c })).estado).toBe(400);
     expect((await pide('solicitud', { nombre: 'x', correo: 'a@b.es', mas: 'x'.repeat(300_000) })).estado).toBe(400);
-    expect((await jefe.pide('persona/lista', { ap: 'VGO' })).d.solicitudes).toHaveLength(1);
+    const l = (await jefe.pide('persona/lista', { ap: 'VGO' })).d.solicitudes;
+    expect(l).toHaveLength(1);
+    await jefe.pide('solicitud/descartar', { ap: 'VGO', id: l[0].id });
+    await expect(base().auth.getUserByEmail('eva@ejemplo.test')).rejects.toThrow(); // y su cuenta se va con ella
   });
 });

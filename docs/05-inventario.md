@@ -89,7 +89,7 @@ Ninguna función se ha quitado. Estas han cambiado de sitio, y las direcciones g
 
 | Antes | Ahora |
 |---|---|
-| PIN corto que ponía la oficina | PIN de 6 cifras que elige cada persona, en un móvil autorizado por invitación. Si se olvida, otra invitación |
+| PIN corto que ponía la oficina | PIN de 6 cifras que elige cada persona, en un móvil que aprueba la oficina. Si se olvida, se pide otro desde la entrada |
 | Un técnico podía ser solo un nombre | Cada técnico tiene su acceso |
 | Ocho estados de incidencia | Cinco. Lo del presupuesto y lo del pedido de material van aparte |
 | Completar sin más | Pide foto, o el motivo de que no la haya |
