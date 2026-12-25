@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { Ic, type Icono } from '../../iconos.tsx';
 import { llevaFotos } from '../../Mapa.tsx';
 import { ficha, useEstado } from '../../nucleo.ts';
-import { Aeropuertos, Logo, sitRed } from '../../piezas.tsx';
+import { Aeropuertos, Logo, recuerda, sitRed } from '../../piezas.tsx';
 import { useRuta, ve } from '../../ruta.ts';
 import { llevaPlanos } from '../../vivo.ts';
 import { Revisiones } from '../actuaciones/Revisiones.tsx';
@@ -16,6 +16,7 @@ import { Buscar } from './Buscar.tsx';
 import { Hoy } from './Hoy.tsx';
 import { Mas } from './Mas.tsx';
 import { Semana } from './Semana.tsx';
+import { Titulo } from './Titulo.tsx';
 
 const sitios = new Map<string, number>();
 export function Tecnico() {
@@ -27,9 +28,9 @@ export function Tecnico() {
   const B: (readonly [string, string, Icono])[] = [['hoy', 'Hoy', 'lista'], ['semana', 'Semana', 'plan'], ...(mapa ? [['plano', 'Plano', 'mapa'], ['revisa', 'Revisiones', 'regla']] as const : []), ...(avisa ? [['avisar', 'Avisar', 'mas']] as const : []), ['buscar', 'Buscar', 'buscar'], ['mas', 'Más', 'menu']];
   return (
     <><div className="tec"><header className="cab"><Logo /><Prueba /><span className="hueco" /><Aeropuertos />
-        {(pend > 0 || !s.enLinea) && <button type="button" className={`bdeg mal${mal ? '' : ' suave'}`} aria-label={`Envíos: ${red.t.toLowerCase()}`} onClick={() => ve('mas')}><Ic n={red.i} />{pend > 0 && <span className={`globo${mal ? ' r' : ''}`}>{pend > 9 ? '9+' : pend}</span>}</button>}
+        {(pend > 0 || !s.enLinea) && <button type="button" className={`bdeg mal${mal ? '' : ' suave'}`} aria-label={`Envíos: ${red.t.toLowerCase()}`} onClick={() => { recuerda('mas-ventana', 'envios'); ve('mas'); }}><Ic n={red.i} />{pend > 0 && <span className={`globo${mal ? ' r' : ''}`}>{pend > 9 ? '9+' : pend}</span>}</button>}
         <button type="button" className="bdeg q" aria-label={`Notificaciones, ${nA || 'ninguna'} sin ver`} onClick={() => ponAvisos(true)}><Ic n="campana" />{nA > 0 && <span className="globo">{nA > 9 ? '9+' : nA}</span>}</button></header>
-      <main className={`lienzo${v === 'plano' ? ' con-mapa' : ''}`} key={sitio}>{v === 'plano' ? <PantallaMapa /> : v === 'revisa' ? <><h1 className="sr">Revisiones</h1><Revisiones tecnico /></> : v === 'semana' ? <Semana /> : v === 'buscar' ? <Buscar /> : v === 'mas' ? <Mas /> : <Hoy />}</main></div>
+      <main className={`lienzo${v === 'plano' ? ' con-mapa' : ''}`} key={sitio}><Prueba />{v === 'plano' ? <PantallaMapa /> : v === 'revisa' ? <><Titulo t="Revisiones" /><Revisiones tecnico /></> : v === 'semana' ? <Semana /> : v === 'buscar' ? <Buscar /> : v === 'mas' ? <Mas /> : <Hoy />}</main></div>
       <nav className="pegada" aria-label="Menú"><div className={B.length > 5 ? 'siete' : ''}>{B.map(([k, t, i]) => <button type="button" key={k} aria-current={v === k ? 'page' : undefined} onClick={() => (k === 'avisar' ? ponCrea(true) : ve(k))}><Ic n={i} />{t}{k === 'mas' && pend > 0 && <i className={`globo${mal ? ' r' : ''}`}>{pend > 9 ? '9+' : pend}</i>}</button>)}</div></nav>
       {avisos && <Notificaciones cierra={() => ponAvisos(false)} />}{crea && <FormTrabajo avisa cierra={() => ponCrea(false)} />}</>
   );

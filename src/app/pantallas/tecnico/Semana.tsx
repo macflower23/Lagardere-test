@@ -1,21 +1,40 @@
-// Técnico › Semana: siete días con lo hecho y lo previsto. Esta semana y la siguiente van en el móvil; las demás se piden.
-import { useState } from 'react';
-import { diaSemana, enLargo, lunesDe, sumaDias } from '../../../comun/fechas.ts';
+// Técnico › Semana: siete días con lo hecho y lo previsto; se toca uno y salen sus trabajos. Esta semana y la siguiente van en el móvil; las demás se piden.
+import { flushSync } from 'react-dom';
+import { enLargo, lunesDe, sumaDias } from '../../../comun/fechas.ts';
 import { enDia } from '../../../comun/plan.ts';
-import { ficha, useEstado } from '../../nucleo.ts';
-import { Fallida, Fecha, HuecoMovil, Nadie, Vacio } from '../../piezas.tsx';
+import { Ic } from '../../iconos.tsx';
+import { ficha, useEstado, type Vista } from '../../nucleo.ts';
+import { Fallida, Fecha, Hueco, Nadie, useRecuerdo, Vacio, vaTarde } from '../../piezas.tsx';
 import { usePrevistos } from '../../vivo.ts';
 import { Apartados } from './Tarjeta.tsx';
 import { esMio, useMios } from './mios.ts';
+import { Titulo, Red } from './Titulo.tsx';
 
+/** Cómo va un día, en tres palabras. Rojo solo lo que se quedó sin hacer. */
+function resumen(l: Vista[], x: string, hoy: string) {
+  const pend = l.filter((t) => t.abierto).length, tarde = l.filter((t) => vaTarde(t, hoy, false)).length;
+  if (!l.length) return <small>Nada previsto</small>;
+  if (tarde) return <small className="t-rojo"><Ic n="alerta" />{tarde} sin hacer</small>;
+  if (!pend) return <small className="t-verde"><Ic n="ok" />Todo hecho</small>;
+  return <small>{pend} {x > hoy ? (pend === 1 ? 'previsto' : 'previstos') : pend === 1 ? 'pendiente' : 'pendientes'}</small>;
+}
 export function Semana() {
-  const s = useEstado(), uid = s.yo!.uid, cerca = useMios(), act = lunesDe(s.hoy), [lunes, ponLunes] = useState(act), [dia, ponDia] = useState(''), fin = sumaDias(lunes, 6);
+  const s = useEstado(), uid = s.yo!.uid, cerca = useMios(), act = lunesDe(s.hoy), [puesta, ponLunes] = useRecuerdo('semana', ''), [dia, ponDia] = useRecuerdo('semana-dia', ''), lunes = puesta || act, fin = sumaDias(lunes, 6);
   const lejos = lunes < act || lunes > sumaDias(act, 7), v = usePrevistos(ficha(s)?.modulos ?? [], lejos ? lunes : null, fin, true), mios = lejos ? (v.d ?? []).filter((t) => esMio(t, uid)) : cerca;
-  const dias = Array.from({ length: 7 }, (_, i) => sumaDias(lunes, i)), d = dias.includes(dia) ? dia : dias.includes(s.hoy) ? s.hoy : dias[0]!;
-  const de = (x: string) => mios.filter((t) => enDia(t, x, s.hoy) === 'toca'), L = de(d);
+  // Al abrir un día se cierra el otro: lo que se ha tocado no se mueve del dedo.
+  const toca = (x: string, b: HTMLElement) => { const y = b.getBoundingClientRect().top; flushSync(() => ponDia(x === dia ? '' : x)); scrollBy(0, b.getBoundingClientRect().top - y); };
   return (
-    <><h1 className="sr">Semana</h1><Fecha p="s" v={lunes === act ? s.hoy : lunes} hoy={s.hoy} pon={(x) => ponLunes(lunesDe(x))} />
-      <div className="dias" role="group" aria-label="Día">{dias.map((x) => { const l = de(x), h = l.filter((t) => !t.abierto).length; return <button type="button" key={x} aria-pressed={x === d} aria-label={`${enLargo(x)}, ${h} hechos de ${l.length}`} className={x === s.hoy ? 'hoy' : ''} onClick={() => ponDia(x)}><span>{'LMXJVSD'[diaSemana(x) - 1]}</span><b>{Number(x.slice(8))}</b><i>{l.length ? (x <= s.hoy ? `${h}/${l.length}` : l.length) : ''}</i></button>; })}</div>
-      {lejos && v.mal ? <Vacio i="sinred" t="Esta semana no está en el móvil">Hace falta cobertura para verla. Esta y la siguiente sí van contigo.</Vacio> : (lejos ? !v.d : s.carga === 'cargando') ? <HuecoMovil /> : !lejos && s.carga === 'error' && !mios.length ? <Fallida /> : <><h2 className="tit">{enLargo(d)}</h2>{L.length ? <Apartados l={L} d={d} {...(d <= s.hoy && !lejos && { foto: true })} /> : <Nadie>Nada previsto este día</Nadie>}</>}</>
+    <><Titulo t="Semana" /><Red /><Fecha p="s" v={lunes === act ? s.hoy : lunes} hoy={s.hoy} pon={(x) => { const l = lunesDe(x); ponLunes(l === act ? '' : l); }} />
+      {lejos && v.mal ? <Vacio i="sinred" t="Esta semana no está en el móvil" b="Ver esta semana" haz={() => ponLunes('')}>Hace falta cobertura para verla. Esta y la siguiente sí van contigo.</Vacio>
+        : (lejos ? !v.d : s.carga === 'cargando') ? <Hueco altos={Array(7).fill(72)} />
+          : !lejos && s.carga === 'error' && !mios.length ? <Fallida t="No se han podido cargar los trabajos">No significa que no tengas ninguno. Comprueba la cobertura y vuelve a intentarlo.</Fallida>
+            : <div className="sem-t">{Array.from({ length: 7 }, (_, i) => sumaDias(lunes, i)).map((x) => {
+              const l = mios.filter((t) => enDia(t, x, s.hoy) === 'toca'), h = l.filter((t) => !t.abierto).length, ab = x === dia, [nom, num] = enLargo(x).split(' ');
+              return (
+                <section key={x} aria-label={enLargo(x)}><h2><button type="button" className={`dia-t${x === s.hoy ? ' hoy' : ''}`} aria-expanded={ab} onClick={(e) => toca(x, e.currentTarget)}>
+                  <span className="num-d">{num}</span><span><b>{nom}{x === s.hoy && <em>Hoy</em>}</b>{resumen(l, x, s.hoy)}</span><i>{l.length > 0 && x <= s.hoy && `${h} de ${l.length}`}</i><Ic n={ab ? 'arriba' : 'abajo'} /></button></h2>
+                  {ab && (l.length ? <Apartados l={l} d={x} {...(x <= s.hoy && !lejos && { foto: true })} /> : <Nadie>Nada previsto este día</Nadie>)}</section>
+              );
+            })}</div>}</>
   );
 }

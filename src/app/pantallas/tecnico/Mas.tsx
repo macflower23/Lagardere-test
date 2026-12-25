@@ -1,27 +1,35 @@
-// Técnico › Más: consultar lo de la oficina, los envíos y su cuenta.
-import { deCampo } from '../marco/estructura.ts';
-import { usaSalida } from '../marco/Salida.tsx';
+// Técnico › Más: consultar lo de la oficina, los envíos y su cuenta. Cada cosa se abre en su ventana.
+import type { ReactNode } from 'react';
+import type { Icono } from '../../iconos.tsx';
 import { ficha, puedo, useEstado } from '../../nucleo.ts';
-import { Apt, Opt } from '../../piezas.tsx';
+import { Franja, Hoja, Opt, sitRed, Subt, useRecuerdo } from '../../piezas.tsx';
 import { ve } from '../../ruta.ts';
-import { Tema3 } from '../config/Aspecto.tsx';
+import { Aspecto } from '../config/Aspecto.tsx';
 import { CopiasDeSeguridad } from '../config/Copias.tsx';
 import { Cuenta } from '../config/Cuenta.tsx';
-import { ListaEnvios } from '../config/Envios.tsx';
+import { Envios } from '../config/Envios.tsx';
 import { PreferenciasAvisos } from '../config/MisAvisos.tsx';
 import { UsoGratuito } from '../config/Uso.tsx';
+import { deCampo } from '../marco/estructura.ts';
+import { usaSalida } from '../marco/Salida.tsx';
+import { Titulo } from './Titulo.tsx';
 
+/** Lo que se abre encima. La clave se recuerda: desde la cabecera se llega a Envíos ya abierto. */
+const VENTANA: Record<string, [string, () => ReactNode]> = {
+  envios: ['Envíos', () => <Envios />], avisos: ['Notificaciones', () => <PreferenciasAvisos />], aspecto: ['Aspecto', () => <Aspecto />], cuenta: ['Cuenta', () => <Cuenta sinSalir />],
+  copias: ['Copias', () => <CopiasDeSeguridad />], uso: ['Uso gratuito', () => <UsoGratuito />],
+};
+const TEMA = { auto: 'Automático', claro: 'Claro', oscuro: 'Oscuro' };
+type Linea = readonly [k: string, i: Icono, s?: string, haz?: () => void];
 export function Mas() {
-  const s = useEstado(), plan = puedo('planificar', s), { boton, dialogo } = usaSalida();
+  const s = useEstado(), m = ficha(s), red = sitRed(s), n = s.envios.length, mal = red.c === 'rojo', [v, pon] = useRecuerdo('mas-ventana', ''), { pide, dialogo } = usaSalida(), x = VENTANA[v];
+  const grupo = (t: string, l: readonly Linea[]) => <section aria-label={t}><Subt t={t} /><div className="filas">{l.map(([k, i, sub, haz]) => <Opt key={k} i={i} t={VENTANA[k]?.[0] ?? k} {...(sub && { s: sub })} {...(k === 'envios' && mal && { k: 'rojo' })} haz={haz ?? (() => pon(k))}>{k === 'envios' && n > 0 && <span className={`cuantos${mal ? ' rojo' : ''}`}>{n}</span>}</Opt>)}</div></section>;
   return (
-    <><div className="hoyt"><div><h1>Más</h1><p>{s.aeropuertos[s.ap]?.nombre}</p></div></div>
-      {plan ? <Opt i="lista" t="Ir a la oficina" haz={() => ve('')} />
-        : <Apt i="libro" t="Consultar" c="suelto"><div className="filas"><Opt i="libro" t="Histórico" haz={() => ve('historico')} /><Opt i="barras" t="Análisis" haz={() => ve('estadisticas')} />{deCampo(ficha(s)) && <Opt i="sello" t="Partes" haz={() => ve('partes')} />}</div></Apt>}
-      <Apt i="env" t="Envíos" c="suelto"><ListaEnvios /></Apt>
-      <Apt i="campana" t="Notificaciones" c="suelto"><PreferenciasAvisos /></Apt>
-      <Apt i="sol" t="Aspecto" c="suelto"><Tema3 /></Apt>
-      <Apt i="persona" t="Tu cuenta" c="suelto"><Cuenta sinSalir /></Apt>
-      {puedo('personas', s) && <><CopiasDeSeguridad /><UsoGratuito /></>}
-      <div className="fin">{boton}</div>{dialogo}</>
+    <><Titulo t="Más" />{mal && <Franja i="alerta" k="rojo" t="Hay algo que no se ha enviado" haz={() => pon('envios')} />}
+      <div className="grupos">
+        {puedo('planificar', s) ? grupo('Oficina', [['Ir a la oficina', 'lista', '', () => ve('')]]) : grupo('Consultar', [['Histórico', 'hora', '', () => ve('historico')], ['Análisis', 'barras', '', () => ve('estadisticas')], ...(deCampo(m) ? [['Partes', 'sello', '', () => ve('partes')] as const] : [])])}
+        {puedo('personas', s) && grupo('Administración', [['copias', 'nube'], ['uso', 'grafico']])}
+        {grupo('Tu cuenta', [['envios', red.i, red.t], ['avisos', 'campana', 'De qué quieres enterarte'], ['aspecto', 'sol', TEMA[s.tema]], ['cuenta', 'persona', m?.nombre], ['Cerrar sesión', 'salir', '', pide]])}</div>
+      {x && <Hoja t={x[0]} c="auto" cierra={() => pon('')}><div className="conf">{x[1]()}</div></Hoja>}{dialogo}</>
   );
 }

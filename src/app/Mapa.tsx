@@ -24,6 +24,7 @@ export interface Dibujo { puntos: Puntos; cerrado: boolean; pon?: (p: Puntos) =>
 export interface PropsMapa {
   zonas: Zona[]; por?: Por; sel?: string | null; marcadas?: ReadonlySet<string>; pines?: Pin[]; nombres?: boolean; pinta?: Pinta; dibujo?: Dibujo; yo?: { sitio: Sitio; precision: number } | null;
   toca?: (z: Zona | null, s: Sitio) => void; /** Al abrirse o al cambiar, encuadra esto */ encuadra?: { k: string; puntos: Puntos } | null; recuerda?: boolean; children?: ReactNode; quieto?: boolean; nombre?: string;
+  /** Las que no coinciden con el filtro: se ven apagadas y no se tocan */ tenues?: ReadonlySet<string>; /** «Dónde estoy», con los demás mandos */ mira?: { on: boolean; toca: () => void };
 }
 
 /* ---------- Foto aérea del Instituto Geográfico Nacional ---------- */
@@ -46,16 +47,16 @@ export async function llevaFotos(Z: Zona[]) {
 /* ---------- Dibujo de las zonas ---------- */
 const traza = (p: Puntos, o: XY, cierra: boolean) => pares(p).map((s, i) => { const [x, y] = mundo(s); return `${i ? 'L' : 'M'}${(x - o[0]).toFixed(1)} ${(y - o[1]).toFixed(1)}`; }).join('') + (cierra ? 'Z' : '');
 const Trama = ({ id, t, c, k }: { id: string; t: Zona['trama']; c: string; k: number }) => <pattern id={id} width="10" height="10" patternUnits="userSpaceOnUse" patternTransform={`scale(${1 / k})`}>{t === 'rayas' ? <path d="M-2 12 12-2M-2 2 2-2M8 12l4-4" stroke={c} strokeWidth="2" /> : t === 'puntos' ? <circle cx="5" cy="5" r="1.8" fill={c} /> : <path d="M0 5h10M5 0v10" stroke={c} strokeWidth="1.5" />}</pattern>;
-const Formas = memo(function Formas({ zonas, por, sel, marcadas, o, hoy, cuadros, kt, apaga }: { zonas: Zona[]; por: Por; sel: string | null; marcadas: ReadonlySet<string> | undefined; o: XY; hoy: string; cuadros: boolean; kt: number; apaga: boolean }) {
+const Formas = memo(function Formas({ zonas, por, sel, marcadas, o, hoy, cuadros, kt, apaga, tenues }: { zonas: Zona[]; por: Por; sel: string | null; marcadas: ReadonlySet<string> | undefined; o: XY; hoy: string; cuadros: boolean; kt: number; apaga: boolean; tenues: ReadonlySet<string> | undefined }) {
   const cfg = useEstado().cfgVeg;
   return <>{zonas.map((z) => {
     if (z.clase === 'senal') return null;
     const n = situa(z, hoy, cfg).nivel, c = por === 'estado' ? COLOR_N[n] : COLOR_C[z.categoria], v = z.clase === 'vallado', d = traza(z.puntos, o, !v), s = sel === z.id, m = !!marcadas?.has(z.id), tr = z.trama !== 'liso' && !v;
-    return <g key={z.id} opacity={apaga && !s ? 0.35 : 1}>
+    return <g key={z.id} opacity={tenues?.has(z.id) ? 0.2 : apaga && !s ? 0.35 : 1}>
       {tr && <defs><Trama id={`tr-${z.id}`} t={z.trama} c={c} k={kt} /></defs>}
       {!v && <path d={d} fill={tr ? `url(#tr-${z.id})` : c} fillOpacity={m ? 0.62 : tr ? Math.min(1, (z.fuerza / 100) * 2) : z.fuerza / 100} />}
-      {!v && cuadros && <Hechos z={z} o={o} hoy={hoy} />}
-      <path className="hal" d={d} strokeWidth={s || m ? 9 : v ? 7 : 5} /><path className="lin" d={d} stroke={s ? '#fff' : c} strokeWidth={s || m ? 5 : v ? 4 : 2.5} strokeDasharray={v && n !== 'bien' ? '10 7' : undefined} />
+      {!v && (cuadros || (s && !apaga)) && <Hechos z={z} o={o} hoy={hoy} />}
+      <path className="hal" d={d} strokeWidth={s || m ? 9 : v ? 7 : 5} /><path className="lin" d={d} stroke={s ? '#fff' : c} strokeWidth={s || m ? 5 : v ? 4 : 2.5} strokeDasharray={(v ? n !== 'bien' : n === 'pronto' && por === 'estado') ? '10 7' : undefined} />
     </g>;
   })}</>;
 });
@@ -64,12 +65,14 @@ function Hechos({ z, o, hoy }: { z: Zona; o: XY; hoy: string }) {
   const cfg = useEstado().cfgVeg, l = useMemo(() => { const C = porCuadro(z), F = separa(z.fuera), r = ['', '', '']; if (C.size) for (const q of malla(z.puntos).cuadros) { const h = C.get(q.k); if (!h || F.has(q.k)) continue; const e = diasEntre(h.dia, hoy) / cfg.caduca; if (e < 1) r[Math.min(2, Math.max(0, Math.floor(e * 3)))] += traza(q.puntos, o, true); } return r; }, [z, o, hoy, cfg.caduca]);
   return <>{l.map((d, i) => d && <path key={i} d={d} fill="#4FE01F" fillOpacity={[0.55, 0.38, 0.22][i]} stroke="#103A00" strokeOpacity=".35" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}</>;
 }
-function Pintado({ p, o, n }: { p: Pinta; o: XY; n: number }) {
+function Pintado({ p, o, n }: { p: Pinta; o: XY; n: string }) {
   const { zona: z, S, bloq } = p, l = useMemo(() => { const F = separa(z.fuera), r = { si: '', no: '', ya: '' }; for (const q of malla(z.puntos).cuadros) if (!F.has(q.k)) r[S.has(q.k) ? 'si' : bloq.has(q.k) ? 'ya' : 'no'] += traza(q.puntos, o, true); return r; }, [z, o, n, bloq]);
   return <><path d={l.no} fill="#fff" fillOpacity=".1" stroke="#fff" strokeOpacity=".7" strokeWidth="1" vectorEffect="non-scaling-stroke" /><path d={l.ya} fill="#62A0FF" fillOpacity=".45" stroke="#fff" strokeWidth="1" vectorEffect="non-scaling-stroke" /><path d={l.si} fill="#4FE01F" fillOpacity=".7" stroke="#0E3300" strokeWidth="1.2" vectorEffect="non-scaling-stroke" /></>;
 }
 
-export function Mapa({ zonas, por = 'estado', sel = null, marcadas, pines = [], nombres = true, pinta, dibujo, yo, toca, encuadra, recuerda, children, quieto = false, nombre = 'Plano' }: PropsMapa) {
+/** Por dónde se corre un rótulo que no cabe en su sitio, de más cerca a más lejos. */
+const SITIOS: XY[] = [0, -44, 44, -88, 88, -150, 150].flatMap((x) => [0, -18, 18, -34, 34].map((y): XY => [x, y])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+export function Mapa({ zonas, por = 'estado', sel = null, marcadas, pines = [], nombres = true, pinta, dibujo, yo, toca, encuadra, recuerda, children, quieto = false, nombre = 'Plano', tenues, mira }: PropsMapa) {
   const s = useEstado(), caja = useRef<HTMLDivElement>(null), [tam, ponTam] = useState<XY>([0, 0]), cfg = s.cfgVeg.mapa, giro = (cfg.giro * Math.PI) / 180, cos = Math.cos(giro), sin = Math.sin(giro);
   const o = useMemo<XY>(() => mundo(cfg), [cfg.lat, cfg.lng]), [v0, ponV] = useState<VistaM | null>(null), pide = useRef(''), dedos = useRef(new Map<number, { x: number; y: number }>()), arr = useRef<{ x: number; y: number; t: number; movido: boolean; punto: number | null }>({ x: 0, y: 0, t: 0, movido: false, punto: null }), ult = useRef(0), ultK = useRef<string | null>(null), [trazo, ponTrazo] = useState(0);
   // La vista se guarda respecto al origen de la configuración: si llega después o cambia, se encuadra otra vez.
@@ -77,10 +80,12 @@ export function Mapa({ zonas, por = 'estado', sel = null, marcadas, pines = [], 
   vv.current = v;
   const pon = useCallback((f: (a: VistaM) => VistaM) => ponV((a) => { const n = f(a ?? { x: 0, y: 0, z: cfg.z }), z = Math.min(MAX, Math.max(MIN, n.z)), L = 40_000, r = { x: Math.min(L, Math.max(-L, n.x)), y: Math.min(L, Math.max(-L, n.y)), z }; if (recuerda) guardadas.set(clave, r); return r; }), [clave, recuerda, cfg.z]);
   useLayoutEffect(() => { const c = caja.current!, m = () => ponTam([c.clientWidth, c.clientHeight]), r = new ResizeObserver(m); m(); r.observe(c); return () => r.disconnect(); }, []);
-  const cabe = useCallback((p: Puntos): VistaM => {
+  const cabe = useCallback((p: Puntos, ancho = 0.82, alto = 0.74): VistaM => {
     const l = pares(p).map((q) => { const [x, y] = mundo(q), a = x - o[0], b = y - o[1]; return [a * cos - b * sin, a * sin + b * cos] as XY; }), xs = l.map((q) => q[0]), ys = l.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    return { x: cx * cos + cy * sin, y: -cx * sin + cy * cos, z: Math.min(18.6, Z0 + Math.log2(Math.min((W * 0.82) / Math.max(40, x1 - x0), (A * 0.74) / Math.max(40, y1 - y0)))) };
+    return { x: cx * cos + cy * sin, y: -cx * sin + cy * cos, z: Math.min(18.6, Z0 + Math.log2(Math.min((W * ancho) / Math.max(40, x1 - x0), (A * alto) / Math.max(40, y1 - y0)))) };
   }, [W, A, o, cos, sin]);
+  /** Al abrir: el aeropuerto entero. En un móvil los nombres se pisarían, así que se empieza por la pista, de cerca. */
+  const entrada = (P: Puntos): VistaM => { const todo = cabe(P, 0.9, 0.86), pista = zonas.filter((z) => z.categoria === 'pista').flatMap((z) => z.puntos); if (W > 700) return todo; const c = pista.length ? cabe(pista) : todo; return { x: c.x * 0.6 + todo.x * 0.4, y: c.y * 0.6 + todo.y * 0.4, z: Math.min(17, todo.z + 1.55) }; };
   useEffect(() => {
     if (!W || !A) return;
     const q = `${clave}|${encuadra?.k ?? 'todo'}`;
@@ -88,7 +93,7 @@ export function Mapa({ zonas, por = 'estado', sel = null, marcadas, pines = [], 
     if (encuadra) { pide.current = q; return pon(() => cabe(encuadra.puntos)); }
     if (pide.current.startsWith(clave)) return;
     const g = recuerda ? guardadas.get(clave) : undefined, P = zonas.flatMap((z) => z.puntos);
-    if (g) { pide.current = q; ponV(g); } else if (P.length) { pide.current = q; pon(() => cabe(P)); }
+    if (g) { pide.current = q; ponV(g); } else if (P.length) { pide.current = q; pon(() => entrada(P)); } else ponV((a) => a ?? { x: 0, y: 0, z: cfg.z });
   }, [W, A, encuadra?.k, zonas.length, clave]);
   const aPant = (q: Sitio): XY => { const [x, y] = mundo(q), a = (x - o[0] - v.x) * k, b = (y - o[1] - v.y) * k; return [W / 2 + a * cos - b * sin, A / 2 + a * sin + b * cos]; };
   const aLocal = (px: number, py: number): XY => { const w = vv.current, kk = 2 ** (w.z - Z0), a = (px - W / 2) / kk, b = (py - A / 2) / kk; return [a * cos + b * sin + w.x, -a * sin + b * cos + w.y]; };
@@ -101,9 +106,12 @@ export function Mapa({ zonas, por = 'estado', sel = null, marcadas, pines = [], 
 
   /** La zona más pequeña que hay debajo del dedo; los vallados, con margen. */
   const debajo = (px: number, py: number): Zona | null => {
-    const q = aSitio(px, py), hay = zonas.filter((z) => z.clase === 'area' && dentro(q, z.puntos)).sort((a, b) => superficie(a.puntos) - superficie(b.puntos))[0];
+    const q = aSitio(px, py), Z = zonas.filter((z) => !tenues?.has(z.id)), hay = Z.filter((z) => z.clase === 'area' && dentro(q, z.puntos)).sort((a, b) => superficie(a.puntos) - superficie(b.puntos))[0];
+    // Una señal es un punto: se toca antes que lo que tiene debajo.
+    const senal = Z.find((z) => { const [x, y] = aPant(nombreEn(z)); return z.clase === 'senal' && Math.hypot(x - px, y - py) < 20; });
+    if (senal) return senal;
     let mejor: Zona | null = null, d = 18;
-    for (const z of zonas) if (z.clase === 'vallado') { const l = pares(z.puntos).map(aPant); for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1]!, l[i]!], x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((px - a[0]) * x + (py - a[1]) * y) / (x * x + y * y || 1))), m = Math.hypot(px - a[0] - t * x, py - a[1] - t * y); if (m < d) { d = m; mejor = z; } } }
+    for (const z of Z) if (z.clase === 'vallado') { const l = pares(z.puntos).map(aPant); for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1]!, l[i]!], x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((px - a[0]) * x + (py - a[1]) * y) / (x * x + y * y || 1))), m = Math.hypot(px - a[0] - t * x, py - a[1] - t * y); if (m < d) { d = m; mejor = z; } } }
     return mejor ?? hay ?? null;
   };
   const brocha = (px: number, py: number) => { const c = malla(pinta!.zona.puntos).en(aSitio(px, py)); if (!c || c === ultK.current) return; ultK.current = c; pinta!.cambia([c], pinta!.con === 'pinta'); ponTrazo((n) => n + 1); };
@@ -154,18 +162,21 @@ export function Mapa({ zonas, por = 'estado', sel = null, marcadas, pines = [], 
   }, [W, A, v0, o]);
   const kt = 2 ** (Math.round(v.z) - Z0), cerca = v.z >= 16.2;
   const chin = pines.map((p) => aPant(p.sitio));
-  const rotulos = pinta || dibujo ? [] : zonas.flatMap((z) => {
-    if (!nombres && z.clase !== 'senal') return [];
-    const q = z.etiqueta ? leeSitio(z.etiqueta)! : nombreEn(z), [x, y] = aPant(q);
-    if (x < -40 || y < -20 || x > W + 40 || y > A + 20) return [];
-    const u = z.clase === 'senal' ? 99 : z.clase === 'vallado' ? z.medida * 0.62 * k * 2 : Math.sqrt(z.medida) * 2.2 * k;
-    // Una chincheta no tapa el nombre: el rótulo baja justo debajo de ella.
-    const p = chin.find(([a, b]) => Math.abs(a - x) < 52 && b > y - 16 && b - 44 < y + 14);
-    return [{ z, x, y: p ? p[1] + 17 : y, grande: u > 90, cabe: u > 26 || sel === z.id || !!marcadas?.has(z.id) }];
-  }).filter((r) => r.cabe);
-  // Dos rótulos no se pisan: manda la zona elegida y luego la más urgente.
-  const pinta2: typeof rotulos = [];
-  for (const r of [...rotulos].sort((a, b) => Number(b.z.id === sel) - Number(a.z.id === sel) || situa(b.z, s.hoy, s.cfgVeg).peso - situa(a.z, s.hoy, s.cfgVeg).peso)) { const an = (q: typeof r) => (q.grande && cerca ? 78 : 36); if (!pinta2.some((q) => Math.abs(q.x - r.x) < an(q) + an(r) && Math.abs(q.y - r.y) < (cerca ? 44 : 27))) pinta2.push(r); }
+  const cands = pinta || dibujo ? [] : zonas.flatMap((z) => {
+    if ((!nombres && z.clase !== 'senal') || tenues?.has(z.id)) return [];
+    const [x, y] = aPant(z.etiqueta ? leeSitio(z.etiqueta)! : nombreEn(z)), u = z.clase === 'senal' ? 99 : z.clase === 'vallado' ? z.medida * 1.24 * k : Math.sqrt(z.medida) * 2.2 * k, m = z.clase === 'area' ? u * 2 : 0, grande = u > 120 && cerca;
+    if (x < -m || y < -m || x > W + m || y > A + m) return [];
+    return u > 16 || sel === z.id || marcadas?.has(z.id) ? [{ z, x, y, grande, an: grande ? 80 : 17 + z.codigo.length * 4.6, al: grande ? 25 : 15 }] : [];
+  });
+  // Dos rótulos no se pisan, ni tapan una chincheta o los mandos: se corren dentro de su zona y, si no caben, manda la elegida y luego la más urgente.
+  const ocupado: [number, number, number, number][] = [...chin.map(([x, y]): [number, number, number, number] => [x - 18, y - 48, x + 18, y]), ...(quieto ? [] : [[W - 66, 10, W, 18 + 48 * (mira ? 4 : 3)] as [number, number, number, number]]), [0, A - 38, 250, A]], rotulos: typeof cands = [];
+  for (const r of cands.sort((a, b) => Number(b.z.id === sel) - Number(a.z.id === sel) || situa(b.z, s.hoy, s.cfgVeg).peso - situa(a.z, s.hoy, s.cfgVeg).peso)) {
+    const x0 = Math.max(r.an + 5, Math.min(W - r.an - 5, r.x)), y0 = Math.max(r.al + 5, Math.min(A - r.al - 5, r.y)), suyo = (x: number, y: number) => (Math.abs(x - r.x) < 13 && Math.abs(y - r.y) < 13) || (r.z.clase === 'area' ? [0, -r.al, r.al].some((d) => dentro(aSitio(x, y + d), r.z.puntos)) : Math.abs(x - r.x) < r.an && Math.abs(y - r.y) < r.al + 8);
+    const q = SITIOS.map(([dx, dy]): XY => [x0 + dx, y0 + dy]).find(([x, y]) => x > r.an && x < W - r.an && y > r.al && y < A - r.al && !ocupado.some((o) => o[0] < x + r.an && o[2] > x - r.an && o[1] < y + r.al && o[3] > y - r.al) && suyo(x, y));
+    if (!q) continue;
+    ocupado.push([q[0] - r.an - 1, q[1] - r.al - 2, q[0] + r.an + 1, q[1] + r.al + 2]);
+    rotulos.push({ ...r, x: q[0], y: q[1] });
+  }
   // Al elegir una zona, o al abrirse el panel que le quita sitio al plano, la zona sigue a la vista.
   const aLaVista = (z: Zona) => { const [x, y] = aPant(z.etiqueta ? leeSitio(z.etiqueta)! : nombreEn(z)); if (x < 70 || y < 40 || x > W - 90 || y > A - 40) { const [a, b] = aLocal(x, y); pon((w) => ({ ...w, x: a, y: b })); } };
   useEffect(() => { const z = sel && W && v0 ? zonas.find((q) => q.id === sel) : null; if (z) aLaVista(z); }, [sel, W, !!v0]);
@@ -174,18 +185,19 @@ export function Mapa({ zonas, por = 'estado', sel = null, marcadas, pines = [], 
     <div className={`mapa ${pintando || (dibujo && !dibujo.mueve) ? 'cruz' : ''}`} ref={caja} role="group" aria-label={`${nombre}. Se mueve con las flechas y se acerca con más y menos`} tabIndex={quieto ? -1 : 0} onKeyDown={teclas} onPointerDown={baja} onPointerMove={muevete} onPointerUp={sube} onPointerCancel={sube}>
       <div className="fotos-m" style={{ transform: `translate(${W / 2}px,${A / 2}px) rotate(${cfg.giro}deg) scale(${k}) translate(${-v.x}px,${-v.y}px)` }}>{losetas.map((q) => <Loseta key={`${q.z}/${q.x}/${q.y}`} {...q} o={o} />)}</div>
       {v0 && <svg className="formas" aria-hidden="true"><g transform={`translate(${W / 2} ${A / 2}) rotate(${cfg.giro}) scale(${k}) translate(${-v.x} ${-v.y})`}>
-        <Formas zonas={zonas} por={por} sel={sel} marcadas={marcadas} o={o} hoy={s.hoy} cuadros={!pinta && (cerca || !!sel)} kt={kt} apaga={!!pinta || !!dibujo} />
-        {pinta && <Pintado p={pinta} o={o} n={trazo + pinta.S.size} />}
+        <Formas zonas={zonas} por={por} sel={sel} marcadas={marcadas} o={o} hoy={s.hoy} cuadros={!pinta && cerca} kt={kt} apaga={!!pinta || !!dibujo} tenues={tenues} />
+        {pinta && <Pintado p={pinta} o={o} n={`${trazo}|${pinta.S.size}`} />}
         {dibujo && dibujo.puntos.length > 2 && <><path d={traza(dibujo.puntos, o, dibujo.cerrado)} fill={dibujo.cerrado ? '#fff' : 'none'} fillOpacity=".22" /><path className="hal" d={traza(dibujo.puntos, o, dibujo.cerrado)} strokeWidth="7" /><path className="lin" d={traza(dibujo.puntos, o, dibujo.cerrado)} stroke="#fff" strokeWidth="3" /></>}
       </g>
+        {zonas.map((z) => { if (z.clase !== 'senal' || rotulos.some((q) => q.z.id === z.id)) return null; const [x, y] = aPant(nombreEn(z)); return <circle key={z.id} cx={x} cy={y} r="6" fill="#fff" stroke="#0E1716" strokeWidth="3" opacity={tenues?.has(z.id) || pinta || dibujo ? 0.35 : 1} />; })}
         {dibujo?.mueve && px.map((a, i) => { const b = px[(i + 1) % px.length]!; return (i < px.length - 1 || dibujo.cerrado) && <circle key={`m${i}`} cx={(a[0] + b[0]) / 2} cy={(a[1] + b[1]) / 2} r="7" fill="#fff" fillOpacity=".55" stroke="#142021" strokeWidth="1.5" />; })}
         {px.map((a, i) => <circle key={i} cx={a[0]} cy={a[1]} r={dibujo!.mueve ? 11 : 8} fill="#3C9000" stroke="#fff" strokeWidth="3" />)}
         {yoP && <><circle cx={yoP[0]} cy={yoP[1]} r={Math.max(14, Math.min(200, (yo.precision / 0.4634) * k))} fill="#2F6FD0" fillOpacity=".18" stroke="#fff" strokeOpacity=".7" /><circle cx={yoP[0]} cy={yoP[1]} r="8" fill="#2F6FD0" stroke="#fff" strokeWidth="3" /></>}
       </svg>}
-      {pinta2.map(({ z, x, y, grande }) => { const q = situa(z, s.hoy, s.cfgVeg), n = q.nivel, senal = z.clase === 'senal'; return <button key={z.id} className={`rotulo ${z.id === sel ? 'sel' : ''} ${marcadas?.has(z.id) ? 'puesta' : ''}`} tabIndex={quieto ? -1 : 0} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) aLaVista(z); }} style={{ transform: `translate(${x}px,${y}px) translate(-50%,-50%)`, ['--c' as string]: senal ? '#fff' : por === 'estado' ? COLOR_N[n] : COLOR_C[z.categoria] }} onClick={() => toca?.(z, { lat: z.puntos[0]!, lng: z.puntos[1]! })} aria-label={`${z.codigo} ${z.nombre}, ${senal ? 'señal' : `${CATEGORIA[z.categoria]}, ${NIVEL[n].nombre}`}`}>
-        <b>{marcadas?.has(z.id) ? <Ic n="ok" /> : senal ? <Ic n="nota" /> : por === 'estado' ? <Ic n={ICONO_N[n]} /> : null}{z.codigo}</b>{grande && cerca && <span>{z.nombre}</span>}</button>; })}
+      {rotulos.map(({ z, x, y, grande }) => { const q = situa(z, s.hoy, s.cfgVeg), n = q.nivel, senal = z.clase === 'senal'; return <button key={z.id} className={`rotulo ${z.id === sel ? 'sel' : ''} ${marcadas?.has(z.id) ? 'puesta' : ''}`} tabIndex={quieto ? -1 : 0} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) aLaVista(z); }} style={{ transform: `translate(${x}px,${y}px) translate(-50%,-50%)`, ['--c' as string]: senal ? '#fff' : por === 'estado' ? COLOR_N[n] : COLOR_C[z.categoria] }} onClick={() => toca?.(z, { lat: z.puntos[0]!, lng: z.puntos[1]! })} aria-label={`${z.codigo} ${z.nombre}, ${senal ? 'señal' : `${CATEGORIA[z.categoria]}, ${NIVEL[n].nombre}`}`}>
+        <b>{marcadas?.has(z.id) ? <Ic n="ok" /> : senal ? <Ic n="nota" /> : por === 'estado' ? <Ic n={ICONO_N[n]} /> : null}{z.codigo}</b>{grande && <span>{z.nombre}</span>}</button>; })}
       {pines.map((p) => { const [x, y] = aPant(p.sitio); return x < -30 || y < -30 || x > W + 30 || y > A + 30 ? null : <button key={p.id} className="chincheta" style={{ transform: `translate(${x}px,${y}px) translate(-50%,-100%)`, ['--c' as string]: p.c }} onClick={p.haz} aria-label={p.t} title={p.t}><i><Ic n={p.i} /></i></button>; })}
-      {!quieto && <div className="zum"><button type="button" aria-label="Acercar" disabled={v.z >= MAX} onClick={() => zoom(0.8)}><Ic n="mas" /></button><button type="button" aria-label="Alejar" disabled={v.z <= MIN} onClick={() => zoom(-0.8)}><Ic n="menos" /></button><button type="button" aria-label="Ver todo" onClick={() => pon(() => cabe(encuadra?.puntos ?? zonas.flatMap((z) => z.puntos)))}><Ic n="entero" /></button></div>}
+      {!quieto && <div className="mandos" role="group" aria-label="Mover el plano"><button type="button" aria-label="Acercar" disabled={v.z >= MAX} onClick={() => zoom(0.8)}><Ic n="mas" /></button><button type="button" aria-label="Alejar" disabled={v.z <= MIN} onClick={() => zoom(-0.8)}><Ic n="menos" /></button><button type="button" aria-label="Ver todo" disabled={!encuadra && !zonas.length} onClick={() => pon(() => (encuadra ? cabe(encuadra.puntos) : cabe(zonas.flatMap((z) => z.puntos), 0.9, 0.86)))}><Ic n="entero" /></button>{mira && <button type="button" aria-label="Dónde estoy" aria-pressed={mira.on} onClick={mira.toca}><Ic n="mira" /></button>}</div>}
       {children}<small className="credito">PNOA © Instituto Geográfico Nacional</small>
     </div>
   );

@@ -1104,9 +1104,47 @@ textarea.ent{display:block;resize:vertical}textarea.ent::placeholder{color:var(-
    I. Plano y zonas
    ------------------------------------------------------------------
    Aquí empieza I: plano y zonas. */
-
-
-
+/* El plano ocupa lo que queda de pantalla. Lo que no quepa, baja con la página */
+.lienzo:has(>.plano){display:flex;flex-direction:column;min-height:calc(100dvh - 65px);padding-bottom:28px}.lienzo:has(>.plano)>*{flex:none}.lienzo:has(>.plano)>b.test{align-self:flex-start}
+.lienzo>.plano{flex:1 0 auto;display:grid;grid-template-rows:auto minmax(320px,1fr) auto;gap:var(--sep);min-width:0}.plano.esq>:first-child{height:58px!important}.plano.esq>:nth-child(2){height:auto!important}
+.plano .p-herr,.plano .leyp,.plano .pes{margin:0}.p-herr.con2{grid-template-columns:minmax(0,1fr) auto auto}.p-herr.con1{grid-template-columns:minmax(0,1fr) auto}
+.plano :is(.mapa,.toca){height:auto;min-height:0}.solo-p,.conlista{min-width:0;min-height:0}.solo-p{display:grid}
+/* La lista rueda dentro de su caja y acaba siempre en una fila entera (66 y 8 de hueco) */
+.repartiendo{margin-bottom:80px}.toca{contain:size;overflow:hidden;grid-template-rows:auto minmax(0,1fr);padding-bottom:6px}.rueda{min-height:0;height:calc(round(down,100% + 8px,74px) - 8px);overflow:auto;scrollbar-width:none;scroll-snap-type:y proximity;border-radius:var(--r2)}.rueda .opt{height:66px;scroll-snap-align:start}.rueda .mas-l{margin:8px auto 0}
+/* Leyenda: filtra lo que se ve */
+.leyp{grid-template-columns:repeat(var(--cols,4),minmax(0,1fr))}.leyp button{min-width:0;color:var(--tx)}.leyp button:hover:not(:disabled){border-color:var(--bor2)}.leyp i{width:16px;height:16px;border-radius:5px;border:1px solid var(--bor2);flex:none}.leyp button>span:first-child{display:grid;flex:none}
+.leyp [aria-pressed=true]{background:var(--sel-f);border-color:var(--sel);color:var(--sel-tx);box-shadow:inset 0 0 0 1px var(--sel)}.leyp button:disabled{color:var(--mut)}
+/* Lo que va encima de la foto. Los colores del plano no cambian con el tema */
+.mapa{border:1px solid var(--bor3)}.mandos{z-index:4}.mandos button{color:var(--tx2)}.mandos button:hover:not(:disabled){background:var(--pri-s)}.mandos button:disabled{color:var(--bor2)}.mandos button[aria-pressed=true]:not(:disabled){background:var(--pri);color:var(--pri-tx)}.mandos button:focus-visible{outline-offset:-4px}
+.mapa .rotulo{padding:5px 7px;gap:0;line-height:18px}.mapa .rotulo b{font-size:14px;line-height:18px;gap:5px}.mapa .rotulo b .ic{width:15px;height:15px}.mapa .rotulo span{font-size:13px;line-height:17px;font-weight:500}.mapa .rotulo.sel{box-shadow:0 0 0 4px rgba(255,255,255,.45)}
+.mapa .rotulo:is(.sel,.puesta) span{color:#33463B}.mapa .rotulo:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.chincheta i{width:36px;height:36px;box-shadow:0 0 0 2px #fff,0 6px 12px rgba(0,0,0,.35)}.chincheta:focus-visible{outline:3px solid #fff;outline-offset:0;border-radius:12px}
+.credito{left:12px;bottom:12px;padding:0 9px;font-size:13px;line-height:24px;border-radius:7px;background:rgba(6,14,9,.78)}
+.clave-m{position:absolute;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:6px 14px;max-width:calc(100% - 92px);padding:0 12px;border-radius:9px;background:rgba(6,14,9,.82);color:#fff;font-size:14px;line-height:30px;pointer-events:none}.clave-m span{display:flex;align-items:center;gap:7px}.clave-m i{width:14px;height:14px;border-radius:4px;border:1.5px solid #fff}.clave-m .si{background:#4FE01F}.clave-m .ya{background:#62A0FF}
+/* Ficha de zona */
+.hazlo{margin:0}.zsit+.hazlo{margin-top:12px}.hazlo>:last-child:nth-child(odd){grid-column:1/-1}.desc-z{line-height:25px;padding:0 2px;overflow-wrap:anywhere;white-space:pre-wrap}
+.pasa-l{display:flex;align-items:center;gap:6px;color:var(--rojo);font-weight:600;font-size:16px}
+.hecho-z{text-align:center;color:var(--mut)}.hecho-z b{color:var(--tx)}.panel .dos.junto{margin:0;grid-template-columns:repeat(2,minmax(0,1fr))}.panel .dos.junto .b2{padding:0 8px}.filas-z button{min-height:56px;text-align:center}.uno-b .b2,.quita{width:100%}.quita{margin-top:var(--sep)}.form>.quita{margin-top:0}
+.capas{gap:0;padding:0 16px}.dias-z .opt{min-height:56px;grid-template-columns:minmax(0,1fr) auto 26px}.dias-z em{color:var(--mut);font-weight:600}.dias-z+.campo-f{margin-top:16px}
+/* Pintar y dibujar */
+.pinc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.pinc .pes{margin:0}.pinc .b2{height:58px}.cuanto{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,auto);gap:12px;align-items:center}.cuanto p{font:600 17px/24px Inter;font-variant-numeric:tabular-nums}.cuanto p b{font:800 20px/24px Sora}.cuanto .b1{height:56px}
+.plena>.tres-b{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.plena>.tres-b>:only-child{grid-column:1/-1}.tres-b>*{padding:0 6px}
+@media(min-width:900px){.plena>footer{align-items:center}.plena>.tres-b{grid-template-columns:repeat(3,200px)}.plena>.tres-b>:only-child{width:200px;justify-self:center}}
+@media(max-width:1023px){
+  .lienzo:has(>.plano){padding-bottom:92px}.leyp{grid-template-columns:repeat(var(--colsm,4),minmax(0,1fr))}.repartiendo{margin-bottom:20px}
+  html:has(.elegidos) .pie-m{display:none}
+}
+@media(max-width:700px){
+  .plano{grid-template-rows:auto minmax(300px,1fr) auto;gap:12px}.leyp{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .leyp button{text-align:left}.leyp button .una{white-space:normal;line-height:18px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  /* A lo estrecho, los mandos van tumbados para no tapar lo que se pinta */
+  .plena .mapa:not(:has(.rotulo)) .mandos{grid-auto-flow:column}.plena .mapa:not(:has(.rotulo)) .mandos button{border-bottom:0;border-right:1px solid var(--bor)}.plena .clave-m{max-width:calc(100% - 184px)}
+  .p-herr.con2{grid-template-columns:repeat(2,minmax(0,1fr))}.p-herr.con1{grid-template-columns:minmax(0,1fr) 58px}.p-herr.con1 .pes{grid-column:auto}.p-herr.con1 .b2{height:58px;padding:0}.p-herr.con1 .b2 span{display:none}
+  .repartiendo{grid-template-rows:auto auto;margin-bottom:64px}.repartiendo .conlista .mapa{height:300px}.toca{contain:none;padding-bottom:14px}.rueda{height:auto;overflow:visible}.credito{font-size:12px;line-height:20px;padding:0 8px;left:10px;bottom:10px}
+}
+@media(min-width:701px) and (max-width:1023px){.repartiendo~.elegidos>b{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px}.repartiendo~.elegidos .t-elig{margin:0;padding:0}}
+@media(max-width:430px){.plano .p-herr:not(.con1,.con2){grid-template-columns:minmax(0,9fr) minmax(0,9fr) minmax(0,12fr)}}
+@media(max-width:380px){.panel .dos.junto .ic{display:none}.plano .p-herr :is(.b1,.b2){padding:0 4px;gap:5px}}
 /* Aquí acaba I: plano y zonas.
    Deja estas líneas donde están: separan un apartado del siguiente
    para que los cambios de dos personas no se pisen al juntarlos.
@@ -1118,9 +1156,30 @@ textarea.ent{display:block;resize:vertical}textarea.ent::placeholder{color:var(-
    J. Técnico
    ------------------------------------------------------------------
    Aquí empieza J: técnico. */
-
-
-
+/* Tarjeta: el aire se reparte igual entre los cuatro renglones y nada se toca */
+.tar{grid-template-rows:28px 44px 26px 24px}.tar h3{line-height:22px}.tar .chip{height:26px}.tar .cat{height:24px}
+/* Parte de trabajos: sus fotos y, con alguna hecha, completarlo */
+.parte-t{display:grid;gap:10px}.parte-t .minis{grid-template-columns:repeat(3,minmax(0,1fr))}.parte-t .mete b{font:800 20px/24px Sora}
+.ancho-b{width:100%;margin-top:var(--sep)}
+/* Semana: siete renglones iguales. El abierto se queda arriba mientras se lee lo suyo */
+.sem-t{display:grid;gap:8px}.sem-t .apt{isolation:isolate}.sem-t>section>h2{position:sticky;top:65px;z-index:1;margin:-4px 0;padding:4px 0;background:var(--bg)}.sem-t section:has([aria-expanded=true]){padding-bottom:12px}
+.dia-t{height:72px;width:100%;border-radius:var(--r2);border:1px solid var(--bor);background:var(--pan);padding:0 14px 0 11px;display:grid;grid-template-columns:48px minmax(0,1fr) auto 18px;align-items:center;gap:12px;font:400 16px/22px Inter}
+.dia-t .num-d{height:48px;border-radius:var(--r1);display:grid;place-items:center;background:var(--suv);border:1px solid var(--suv-b);color:var(--pri2);font:800 19px/1 Sora}.dia-t.hoy .num-d{background:var(--degp);border:0;color:var(--deg-tx);box-shadow:var(--som-deg)}
+.dia-t b{font-weight:700;display:flex;align-items:center;gap:8px}.dia-t em{height:22px;padding:0 9px;border-radius:11px;background:var(--degp);color:var(--deg-tx);font:700 13px/22px Inter}
+.dia-t small{font-size:14px;line-height:19px;color:var(--mut);display:flex;align-items:center;gap:6px;white-space:nowrap}.dia-t small .ic{width:15px;height:15px}
+.dia-t>i{font:700 16px/22px Sora;color:var(--mut);white-space:nowrap}.dia-t>.ic{color:var(--mut)}
+.dia-t[aria-expanded=true]{background:var(--sel-f);border-color:var(--sel);box-shadow:inset 0 0 0 1px var(--sel)}.dia-t[aria-expanded=true] small:not([class]),.dia-t[aria-expanded=true]>i{color:var(--sel-tx)}
+/* La semana entera cabe en un renglón aunque salga «Hoy» */
+.tec .fecha b{font-size:16px;letter-spacing:-.02em}
+/* Dos aeropuertos y algo por enviar: en un móvil el aviso de pruebas baja, y la campana no se sale */
+.tec .lienzo>b.test{display:none}
+@media (max-width:429px){.tec:has(.cab .mal):has(.cab .aer button){.cab .test{display:none}.lienzo>b.test{display:inline-flex;margin-bottom:10px}}}
+/* Con siete, el globo de Más no puede tocar el borde */
+.pegada .siete .globo{margin-left:3px}
+/* Letra muy grande: el móvil da menos de 340 de ancho y todo sigue cabiendo */
+@media (max-width:339px){.tec .cab{padding:0 10px;gap:4px}.tec .cab .test{display:none}.tec .lienzo>b.test{display:inline-flex;margin-bottom:10px}.tec .cab .logo img{height:24px}.tec .cab .q{margin-left:0}.tec .lienzo{padding-inline:10px}.tec .fecha b{font-size:14px}.dia-t>i{align-self:start;margin-top:13px}.dia-t{gap:10px}.tar .pil{min-width:0;padding:0 8px}.tar .et{padding:0 7px}.tar>div{gap:5px}.tec .cab:has(.mal):has(.aer button) .logo{display:none}.pegada .siete{overflow-x:auto;grid-auto-columns:minmax(58px,1fr)}}
+/* Más: grupos de filas iguales */
+.grupos{display:grid;gap:18px}.franja+.grupos{margin-top:var(--sep)}
 /* Aquí acaba J: técnico.
    Deja estas líneas donde están: separan un apartado del siguiente
    para que los cambios de dos personas no se pisen al juntarlos.
