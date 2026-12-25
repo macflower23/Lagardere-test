@@ -15,6 +15,7 @@ createRoot(document.getElementById('raiz')!).render(<Red><App /></Red>);
 if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').then((r) => {
   const habia = !!navigator.serviceWorker.controller;
   const avisa = (w: ServiceWorker | null) => { if (w && habia) di('Hay una versión nueva', 'nube', { nombre: 'Actualizar', haz: () => { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); w.postMessage('actualiza'); } }, true); };
+  if (!r) return;
   if (r.waiting) avisa(r.waiting);
   r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => w.state === 'installed' && avisa(w)); });
 }, () => {});

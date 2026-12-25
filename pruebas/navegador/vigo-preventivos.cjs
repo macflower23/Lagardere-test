@@ -344,6 +344,9 @@ const R = {
     await f.getByRole('button', { name: 'Reintentar' }).click();
     ok(await hasta(async () => val(await L.fs('aeropuertos/VGO/trabajos/t-luz'), 'estado') === 'curso'), 'al reintentar llega al servidor');
     ok(await hasta(async () => !(await franja.count()) && (await p.locator('section.ficha').count()) === 1 && p.url() === antes), 'y se queda en la ficha, ya sin aviso');
+    // El mensaje de antes espera mientras el puntero esté encima: se aparta y se deja ir
+    await p.mouse.move(2, 2);
+    await hasta(async () => !(await p.locator('.toast').count()), 12000);
     const v = val(await L.fs('aeropuertos/VGO/trabajos/t-luz'), 'version');
     await f.getByRole('radio', { name: 'En curso' }).click();
     await p.waitForTimeout(2500);

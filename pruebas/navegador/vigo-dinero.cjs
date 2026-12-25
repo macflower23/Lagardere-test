@@ -127,7 +127,7 @@ const R = {
       tot = async () => (await p.locator('#tot').getAttribute('aria-label')) ?? '',
       suma = (x) => hasta(async () => (await tot()).startsWith(x)),
       carta = (t) => p.locator('.fact', { hasText: t }),
-      campo = (n) => p.getByRole('textbox', { name: n, exact: true });
+      campo = (n) => p.getByRole('textbox', { name: n, exact: true }).or(p.getByRole('combobox', { name: n, exact: true }));
     ok('el total del mes', await suma('6.461,30'), await tot());
     await B('Emitir · quedan 2').click({ force: true });
     ok('no deja emitir con dudas', (await p.locator('.cierre').getAttribute('aria-expanded')) === 'true' && !(await p.getByRole('dialog').count()));
@@ -188,7 +188,7 @@ const R = {
   async precios(b) {
     const [c, p] = await of(b, 'precios'),
       B = (n) => p.getByRole('button', { name: n, exact: true }),
-      campo = (n) => p.getByRole('textbox', { name: n, exact: true }),
+      campo = (n) => p.getByRole('textbox', { name: n, exact: true }).or(p.getByRole('combobox', { name: n, exact: true })),
       fila = (t) => p.locator('.precio', { hasText: t });
     await L.mas(p, 'Nuevo material');
     await campo('Material').fill('Aaa junta de prueba');
@@ -227,7 +227,7 @@ const R = {
   async albaran(b) {
     const [c, p] = await of(b, 'albaranes'),
       B = (n) => p.getByRole('button', { name: n, exact: true }),
-      campo = (n) => p.getByRole('textbox', { name: n, exact: true }),
+      campo = (n) => p.getByRole('textbox', { name: n, exact: true }).or(p.getByRole('combobox', { name: n, exact: true })),
       carta = p.locator('.fact', { hasText: 'Tornillería' }),
       F = ficha(p);
     await L.mas(p, 'Albarán');
@@ -309,7 +309,7 @@ const R = {
     await c.setOffline(true);
     await p.waitForFunction(() => !navigator.onLine);
     await F.getByRole('button', { name: 'Añadir material' }).click();
-    await F.getByRole('textbox', { name: 'Material', exact: true }).fill('memb');
+    await F.getByRole('combobox', { name: 'Material', exact: true }).fill('memb');
     await F.locator('.sugiere li button').first().click();
     await F.getByRole('textbox', { name: 'Cantidad', exact: true }).fill('1,5');
     await F.getByRole('button', { name: 'Apuntar' }).scrollIntoViewIfNeeded();
