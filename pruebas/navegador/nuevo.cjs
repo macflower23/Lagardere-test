@@ -908,9 +908,10 @@ const R = {
     await c.setOffline(true);
     const mira = async (nombre, x) => {
       ok(`Sin red, ${nombre}: se dice que puede faltar algo`, await si(parte, 20000));
-      // Lo que lleva cada tarjeta es suyo y se sabe: no cuenta
-      const t = await p.evaluate(() => { const x = document.querySelector('.lienzo').cloneNode(true); for (const y of x.querySelectorAll('article')) y.remove(); return x.textContent; }), cifras = await p.locator('.lienzo :is(.total,.cel b)').count();
+      // Lo que lleva cada tarjeta es suyo y se sabe: no cuenta. Tampoco los días de 7 atrás a 14 adelante, que el aparato tiene siempre enteros
+      const [t, cifras, cerca] = await p.evaluate((hoy) => { const x = document.querySelector('.lienzo').cloneNode(true), dista = (d) => (Date.parse(d) - Date.parse(hoy)) / 864e5; let cerca = 0, lejos = 0; for (const y of x.querySelectorAll('article,[data-dia]')) if (!y.dataset.dia || (dista(y.dataset.dia) >= -7 && dista(y.dataset.dia) <= 14)) { cerca += /\d+\/\d+/.test(y.textContent); y.remove(); } else lejos += /\d+\/\d+/.test(y.textContent); return [x.textContent, x.querySelectorAll('.total,.cel b').length + lejos, cerca]; }, HOY);
       ok(`Sin red, ${nombre}: sin totales ni «x de y» ni «Libre»`, !cifras && !/\d+ de \d+|\bLibre\b/.test(t), `${cifras} ${/\d+ de \d+|\bLibre\b/.exec(t)?.[0] ?? ''}`);
+      if (x !== 'prev') ok(`Sin red, ${nombre}: los días cercanos, que sí se tienen, se cuentan`, cerca > 0, cerca);
       await L.foto(p, `n-sinmes-${x}`);
     };
     const mes = () => p.locator('.lienzo').getByRole('button', { name: 'Mes', exact: true }).first();
