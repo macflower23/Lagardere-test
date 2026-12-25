@@ -14,16 +14,18 @@ const dia = (ms: number) => new Date(ms + 2 * 3_600_000).toISOString().slice(0, 
 
 export function cuadres(o: Origen, base: { VGO: Trabajo[]; IBZ: Trabajo[]; zonas: Zona[]; certs: Certificacion[] }, fijo: number, corte: string): Cuadre[] {
   const I = lista(o.incidencias.inc), P = lista(o.preventivos.preventivos), ti = base.VGO.filter((t) => t.modulo === 'incidencias'), tp = base.VGO.filter((t) => t.modulo === 'preventivos' && t.origen);
-  const A: Record<string, string> = { PENDIENTE: 'Pendiente', 'ESPERA DE CONDICIÓN': 'Pendiente', PRESUPUESTO: 'Con presupuesto, sin terminar', 'EN PROGRESO': 'En curso', 'ESPERA DE MATERIAL': 'Sin material', 'N/A': 'No aplica', COMPLETADO: 'Completada' };
+  const A: Record<string, string> = { PENDIENTE: 'Pendiente', 'ESPERA DE CONDICIÓN': 'Pendiente', 'ESPERA DE APROBACIÓN': 'Pendiente', PRESUPUESTO: 'Con presupuesto, sin terminar', 'EN PROGRESO': 'En curso', 'ESPERA DE MATERIAL': 'Sin material', 'N/A': 'No aplica', COMPLETADO: 'Completada' };
   const N: Record<Trabajo['estado'], string> = { previsto: 'Pendiente', curso: 'En curso', material: 'Sin material', noaplica: 'No aplica', completado: 'Completada' };
   // Un presupuesto abierto es un pendiente con presupuesto: se cuenta aparte en los dos lados.
-  const porEstado = junta(cuenta(I, (i) => (i.estado === 'ESPERA DE CONDICIÓN' && lista(i.pdfs).length ? 'Con presupuesto, sin terminar' : A[i.estado as string] ?? String(i.estado))), cuenta(ti, (t) => (t.estado === 'previsto' && t.presupuesto ? 'Con presupuesto, sin terminar' : N[t.estado])));
+  // En el origen se sabe por sus documentos, su aprobación o, en una obra, por el paso puesto a mano, aunque el estado sea otro.
+  const conPresupuesto = (i: J) => [i.pdfs, i.pdfsSaidres, i.pedidos].some((d) => lista(d).length > 0) || [i.aprobadoPM, i.rechazadoPM].some((v) => String(v) === 'true') || (!!i.esObraMenor && !!(limpio(i.estadoPresupManual) || limpio(i.importePresup)));
+  const porEstado = junta(cuenta(I, (i) => (A[i.estado as string] === 'Pendiente' && conPresupuesto(i) ? 'Con presupuesto, sin terminar' : A[i.estado as string] ?? String(i.estado))), cuenta(ti, (t) => (t.estado === 'previsto' && t.presupuesto ? 'Con presupuesto, sin terminar' : N[t.estado])));
   const mes = (l: J[], si: (p: J) => boolean) => cuenta(l.filter(si), (p) => String(p.fecha).slice(0, 7));
   const hechos = junta(mes(P, (p) => p.estado === 'COMPLETADO'), cuenta(tp.filter((t) => t.estado === 'completado'), (t) => t.previsto.slice(0, 7)));
   const abiertos = junta(mes(P, (p) => p.estado !== 'COMPLETADO' && p.fecha <= corte), cuenta(tp.filter((t) => t.estado !== 'completado' && t.previsto <= corte), (t) => t.previsto.slice(0, 7)));
   const cierre = junta(cuenta(P.filter((p) => p.estado === 'COMPLETADO'), (p) => (p.completadoAt ? dia(Date.parse(p.completadoAt)) : String(p.fecha)).slice(0, 7)), cuenta(tp.filter((t) => t.completado), (t) => t.completado!.dia.slice(0, 7)));
   // La misma suma que hacía la pantalla de certificación.
-  const c = (o.incidencias.certif ?? {}) as J, meses = base.certs.map((x) => x.id).sort(), num = (v: unknown) => Number(limpio(v).replace(',', '.')) || 0;
+  const c = (o.incidencias.certif ?? {}) as J, meses = base.certs.filter((x) => x.emision).map((x) => x.id).sort(), num = (v: unknown) => Number(limpio(v).replace(',', '.')) || 0;
   const partes = (m: string) => { const f = I.filter((i) => i.certifFacturada && limpio(i.certifMesFac).startsWith(m)), s = (l: J[]) => l.reduce((a, i) => a + num(i.certifImporte), 0); return { material: s(f.filter((i) => limpio(i.material) && !i.esObraMenor)) + lista(c.matPrevPorMes?.[m]).reduce((a, l) => a + num(l.cantidad) * num(l.precioUnit), 0), obras: s(f.filter((i) => i.esObraMenor)) }; };
   const cert = meses.flatMap((m) => { const p = partes(m), e = base.certs.find((x) => x.id === m)!.emision!.cuenta.totales; return [{ que: `${m}, materiales`, antes: Math.round(p.material * 100), despues: e.material }, { que: `${m}, obras`, antes: Math.round(p.obras * 100), despues: e.obras }, { que: `${m}, total`, antes: Math.round(p.material * 100) + Math.round(p.obras * 100) + fijo, despues: e.total }]; });
   const zv = lista(o.vegetacion.zonas), des = base.IBZ.filter((t) => t.labor === 'desbroce' && t.pasada);

@@ -35,10 +35,10 @@ export const ultimaActividad = (o: Origen): string => diaDe(Math.max(...lista(o.
 /** Si la copia es reciente, la app se estaba usando: todo lo anterior a hoy es trabajo de verdad. Si es vieja, solo hasta la última actividad. */
 export const corteDe = (ultima: string, inicio: string): string => (diasEntre(ultima, inicio) <= 7 ? sumaDias(inicio, -1) : ultima);
 export function transforma(o: Origen, inicio = hoy()): { D: Destino; series: SerieNueva[]; fijo: number; corte: string } {
-  const D = new Destino(new Personas({ VGO: [...lista<string>(o.incidencias.tecs), ...lista<string>(o.preventivos.tecs)], IBZ: lista<string>(o.vegetacion.tecs) })), fijo = fijoDe(o.js['js/06-certificacion.js']!), corte = corteDe(ultimaActividad(o), inicio);
+  const D = new Destino(new Personas({ VGO: [...lista<string>(o.incidencias.tecs), ...lista<string>(o.preventivos.tecs)], IBZ: lista<string>(o.vegetacion.tecs) })), fijo = fijoDe(o.js['js/06-certificacion.js']!), corte = process.env.ORIGEN === 'produccion' ? sumaDias(inicio, -1) : corteDe(ultimaActividad(o), inicio);
   for (const x of D.personas.iguales) D.libro.mira('Dos nombres que parecen la misma persona', x.corto, `Se ha tomado como ${x.largo}`);
   for (const [ap, a] of Object.entries(MODULOS)) D.pon(ruta.aeropuerto(ap), { id: ap, ...a });
-  incidencias(o, D, { fijo, desde: '2026-04' });
+  incidencias(o, D, { fijo, desde: '2026-04', enMarcha: inicio.slice(0, 7) });
   // Lo que quedó pendiente antes de junio es de cuando la app aún no se usaba.
   const s = [...preventivos(o, D, { corte, inicio, vivo: '2026-06-01' }), ...vegetacion(o, D, { corte, inicio })];
   for (const [r] of D.fichas) if (r.split('/').some((x) => !x)) throw new Error(`Ruta no válida: ${r}`);

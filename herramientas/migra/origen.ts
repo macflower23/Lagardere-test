@@ -5,11 +5,13 @@ import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import type { J } from './util.ts';
 
+/** Con `ORIGEN=produccion` se leen los repositorios de las apps en uso. Nunca se escribe en ninguno. */
+const SUFIJO = process.env.ORIGEN === 'produccion' ? '' : '-test';
 /** Qué se copia de cada repositorio. Una carpeta: el archivo más reciente que contenga. */
 const PIEZAS: Record<string, { repo: string; copia: string; mas: string[] }> = {
-  incidencias: { repo: 'incidencias-vgo-test', copia: 'backups', mas: ['js/06-certificacion.js'] },
-  preventivos: { repo: 'preventivos-vgo-test', copia: 'backups', mas: ['js/00-config.js', 'js/05-ficha.js', 'plano-vegetacion.jpg'] },
-  vegetacion: { repo: 'vegetacion-ibz-test', copia: 'backup', mas: ['js/17-hoy.js', 'js/18-rgs03.js', 'js/19-rgs01.js', 'aena-logo.png'] },
+  incidencias: { repo: `incidencias-vgo${SUFIJO}`, copia: 'backups', mas: ['js/06-certificacion.js'] },
+  preventivos: { repo: `preventivos-vgo${SUFIJO}`, copia: 'backups', mas: ['js/00-config.js', 'js/05-ficha.js', 'plano-vegetacion.jpg'] },
+  vegetacion: { repo: `vegetacion-ibz${SUFIJO}`, copia: 'backup', mas: ['js/17-hoy.js', 'js/18-rgs03.js', 'js/19-rgs01.js', 'aena-logo.png'] },
 };
 export interface FotoFija { carpeta: string; en: string; huella: string; piezas: { app: string; archivo: string; bytes: number; sha256: string }[] }
 const sha = (b: Uint8Array | string) => createHash('sha256').update(b).digest('hex');

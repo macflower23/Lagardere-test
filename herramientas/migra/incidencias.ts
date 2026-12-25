@@ -2,7 +2,7 @@
 import type { Albaran } from '../../src/comun/albaranes.ts';
 import type { Catalogo, Certificacion, Contrato, Cuenta, Empresa, Linea, Obra, Precios } from '../../src/comun/certificacion.ts';
 import { lineasDe, mesMas, refDe } from '../../src/comun/certificacion.ts';
-import { leeImporte, porCantidad, type Centimos } from '../../src/comun/dinero.ts';
+import { leeImporte, porCantidad, redondea, type Centimos } from '../../src/comun/dinero.ts';
 import { diaDe, esDia, esHora, ultimoDia, type Dia } from '../../src/comun/fechas.ts';
 import { pasoDe, type Documento, type Importe, type Presupuesto } from '../../src/comun/importes.ts';
 import { esObra, hayQueCobrar } from '../../src/comun/operaciones.ts';
@@ -12,7 +12,7 @@ import type { Origen } from './origen.ts';
 import { dMA, enFrase, idCorto, iso, limpio, lista, mediodia, NADIE, trabajoVacio, type Destino, type J } from './util.ts';
 
 const AP = 'VGO', MOD = 'incidencias' as const;
-const ESTADO: Record<string, Estado> = { PENDIENTE: 'previsto', PRESUPUESTO: 'previsto', 'ESPERA DE CONDICIÓN': 'previsto', 'EN PROGRESO': 'curso', 'ESPERA DE MATERIAL': 'material', 'N/A': 'noaplica', COMPLETADO: 'completado' };
+const ESTADO: Record<string, Estado> = { PENDIENTE: 'previsto', PRESUPUESTO: 'previsto', 'ESPERA DE CONDICIÓN': 'previsto', 'ESPERA DE APROBACIÓN': 'previsto', 'EN PROGRESO': 'curso', 'ESPERA DE MATERIAL': 'material', 'N/A': 'noaplica', COMPLETADO: 'completado' };
 /** Cada campo del historial con el nombre que tiene ahora. Los marcados solo los ve quien ve importes. */
 const CAMPO: Record<string, [string, boolean?]> = {
   incidencia: ['Título'], categoria: ['Categoría'], comentarioTecnico: ['Comentario del técnico'], detalle: ['Detalle'], descripcion: ['Qué hacer'], estado: ['Estado'], fechaIncidencia: ['Fecha de apertura'], fechaResuelto: ['Fecha de cierre'], horaInicio: ['Hora de inicio'], horaFin: ['Hora de fin'], material: ['Material'], observaciones: ['Nota para el informe'], tecnico: ['Técnico'], ubicacion: ['Lugar'], numRef: ['Nº de aviso'], esMaximo: ['MÁXIMO'], esObraMenor: ['Obra menor'], fotos: ['Fotos'], estadoMaterial: ['Pedido de material'],
@@ -43,7 +43,7 @@ export function cambiosDe(historial: J[]): { en: string; quien: string; campos: 
     }),
   }));
 }
-export interface OpcionesInc { fijo: Centimos; desde: string }
+export interface OpcionesInc { fijo: Centimos; desde: string; /** El mes en que se hace el cambio, que aún no se ha certificado */ enMarcha: string }
 
 export function incidencias(o: Origen, D: Destino, op: OpcionesInc): void {
   const L = D.libro, P = D.personas, I = lista(o.incidencias.inc), T = new Map<number, Trabajo>(), IM = new Map<number, Importe>(), facturada = new Map<number, string>();
@@ -62,7 +62,8 @@ export function incidencias(o: Origen, D: Destino, op: OpcionesInc): void {
     }
     const notaTec = limpio(i.comentarioTecnico), comentarios: Record<string, Comentario> = {};
     if (notaTec) comentarios['c-tecnico'] = { ...suyo, texto: notaTec.slice(0, 2000) };
-    if (i.estado === 'ESPERA DE CONDICIÓN') { comentarios['c-condicion'] = { por: 'origen', nombre: NADIE, en: fin, texto: 'Estaba en «Espera de condición».' }; L.mira('Estaba en «Espera de condición»', n, 'La app nueva no tiene ese estado: queda como pendiente, con un comentario'); }
+    const espera = ({ 'ESPERA DE CONDICIÓN': 'Espera de condición', 'ESPERA DE APROBACIÓN': 'Espera de aprobación' } as Record<string, string>)[i.estado];
+    if (espera) { comentarios['c-condicion'] = { por: 'origen', nombre: NADIE, en: fin, texto: `Estaba en «${espera}».` }; L.mira(`Estaba en «${espera}»`, n, 'La app nueva no tiene ese estado: queda como pendiente, con un comentario'); }
     for (const [k, c] of lista(i.comentarios).entries()) {
       L.lee('Comentarios de incidencias', `${n}/${k + 1}`);
       comentarios[`c-${String(k + 1).padStart(4, '0')}`] = { ...P.busca(c.autor), en: iso(c.fecha) || a0, texto: limpio(c.texto).slice(0, 2000) };
@@ -86,8 +87,9 @@ export function incidencias(o: Origen, D: Destino, op: OpcionesInc): void {
     if (im) { IM.set(n, im); const p = pasoDe(im); if (p) t.presupuesto = p; }
     if (verdad(i.certifFacturada)) {
       const mes = limpio(i.certifMesFac).slice(0, 7) || dia.slice(0, 7);
-      facturada.set(n, mes);
-      t.certificado = mes;
+      // El mes en marcha no se ha cerrado: se certifica en la app nueva, con todo lo que se haga hasta fin de mes.
+      if (mes >= op.enMarcha) { if (im) delete im.certificada; L.mira('Marcada como certificada en el mes en marcha', n, `En ${mes}. Queda sin certificar hasta que se emita el mes`); }
+      else { facturada.set(n, mes); t.certificado = mes; }
     }
     t.porCobrar = hayQueCobrar(t);
     T.set(n, t);
@@ -177,12 +179,14 @@ function certificaciones(o: Origen, D: Destino, op: OpcionesInc, T: Map<number, 
   for (let m = op.desde; m < meses.at(-1)!; m = mesMas(m, 1)) if (!meses.includes(m)) meses.push(m);
   for (const mes of meses.sort()) {
     const lineas: Certificacion['lineas'] = {}, material: Linea[] = [], obras: Obra[] = [], trabajos: string[] = [];
+    let exacto = 0;
     for (const [k, l] of lista(prev[mes]).entries()) {
       const id = `${mes}/${k + 1}`, nombre = limpio(l.nombre), cantidad = Number(limpio(l.cantidad).replace(',', '.')), precio = punto(l.precioUnit);
       L.lee('Líneas de material del mes', id);
       if (!nombre || !(cantidad > 0)) { L.descarta('Líneas de material del mes', id, nombre ? `«${nombre}» sin cantidad: no sumaba nada` : 'Línea en blanco'); continue; }
       const kl = `l-${String(k + 1).padStart(4, '0')}`;
       lineas[kl] = { nombre: nombre.slice(0, 160), cantidad, precio };
+      exacto += cantidad * (Number(limpio(l.precioUnit).replace(',', '.')) || 0) * 100;
       material.push({ id: kl, ref: 'Preventivos', nombre, cantidad, precio, importe: precio === null ? 0 : porCantidad(cantidad, precio) });
       L.migra('Líneas de material del mes', id, `Certificación ${mes}`);
     }
@@ -192,11 +196,16 @@ function certificaciones(o: Origen, D: Destino, op: OpcionesInc, T: Map<number, 
       if (esObra(t)) { obras.push({ trabajo: t.id, ref: refDe(t), nombre: t.titulo, importe: im?.venta ?? 0, aprobada: !!im?.presupuesto?.aena, excepcion: im?.excepcion?.motivo ?? '' }); if (im?.venta === null || !im) L.mira('Obra certificada sin importe', n); continue; }
       const l = lineasDe(t, im, {});
       material.push(...l);
+      exacto += l.reduce((a, x) => a + x.importe, 0);
       if (!l.length) L.mira('Certificada sin material ni importe', n, `En ${mes}`);
       else if (l.some((x) => x.precio === null)) L.mira('Certificada sin importe', n, `En ${mes}`);
     }
     const s = (l: { importe: number }[]) => l.reduce((a, x) => a + x.importe, 0), en = mediodia(ultimoDia(mes)), f = { por: 'origen', nombre: NADIE, en };
-    const cuenta: Cuenta = { mes, fijo: op.fijo, ajustes: [], material, obras, trabajos, totales: { fijo: op.fijo, ajustes: 0, neto: op.fijo, material: s(material), obras: s(obras), total: op.fijo + s(material) + s(obras) } };
+    // Se conserva el total que se dio, que sumaba antes de redondear. Con medios céntimos, puede no ser la suma de las líneas.
+    const mat = redondea(exacto);
+    if (mat !== s(material)) L.mira('Certificación con medio céntimo', mes, `Las líneas suman ${s(material) / 100} € y el total que se dio es ${mat / 100} €. Se conserva el que se dio`);
+    if (mes >= op.enMarcha) { D.pon(ruta.certificacion(AP, mes), { id: mes, estado: 'borrador', numero: '', ajustes: {}, lineas, reaperturas: [], cambiado: f, version: 1 } satisfies Certificacion); continue; }
+    const cuenta: Cuenta = { mes, fijo: op.fijo, ajustes: [], material, obras, trabajos, totales: { fijo: op.fijo, ajustes: 0, neto: op.fijo, material: mat, obras: s(obras), total: op.fijo + mat + s(obras) } };
     // El número solo está anotado en la última. Las anteriores se cuentan hacia atrás.
     const numero = Number(limpio(c.doc?.numCertif)) - (Number(ultimo.slice(0, 4)) * 12 + Number(ultimo.slice(5)) - Number(mes.slice(0, 4)) * 12 - Number(mes.slice(5)));
     D.pon(ruta.certificacion(AP, mes), { id: mes, estado: 'emitida', numero: numero > 0 ? String(numero) : '', ajustes: {}, lineas, emision: { ...f, cuenta, expediente, empresa: emp, cliente: cli }, reaperturas: [], cambiado: f, version: 1 } satisfies Certificacion);
