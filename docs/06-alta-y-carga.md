@@ -15,7 +15,7 @@ Para hacerlo desde el ordenador, abre `docs/alta/alta.html` en el navegador. Lle
 3. **Firestore Database → Crear base de datos.** Ubicación `europe-southwest1 (Madrid)`, modo producción. La ubicación no se puede cambiar después.
 4. **Configuración del proyecto → Tus apps → Web.** Registra una app sin Hosting. Copia el trozo `firebaseConfig` tal como sale: va en `VITE_FIREBASE`.
 5. **Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada.** Se descarga un archivo: su contenido entero va en `CREDENCIAL_FIREBASE`. Esa clave abre toda la base: cuando esté en Netlify, borra el archivo.
-6. **Para que la app avise antes de llegar al tope gratuito:** en la consola de Google Cloud del mismo proyecto, **IAM → la cuenta `firebase-adminsdk-…` → Editar → Añadir otro rol → Lector de Monitoring**. Si no lo pones, todo lo demás funciona y en Ajustes sale «Falta el permiso».
+6. **Para que la app avise antes de llegar al tope gratuito:** en la consola de Google Cloud del mismo proyecto, **IAM → la cuenta `firebase-adminsdk-…` → Editar → Añadir otro rol → Visualizador de Monitoring**. Si no lo pones, todo lo demás funciona y en Ajustes sale «Falta el permiso».
 
 ## 2. Cloudinary: las fotos
 
@@ -29,7 +29,7 @@ saidres/vegetacion/IBZ
 
 Limpieza va con vegetación. No borra ni sustituye nada, ni dentro ni fuera de su carpeta.
 
-1. En **Settings → API Keys**, pulsa **Generate New API Key** y llámala `saidres`. No uses la clave que ya tienen las apps actuales: así se puede anular esta sin tocarlas.
+1. En **Settings → API Keys**, pulsa **Generate New API Key** y llámala `saidres`. No uses la clave que ya tienen las apps actuales: así se puede anular esta sin tocarlas. Las claves nuevas nacen sin permisos: en **Roles**, asígnale **Master Admin**.
 2. Apunta el nombre de la nube, la clave nueva y su secreto.
 3. Mira en el panel cuánto lleváis gastado del tramo gratuito. Es compartido con las apps que usáis a diario: si pasa de la mitad, avísame antes de copiar las fotos.
 4. En **Settings → Security**, comprueba que **Allow delivery of PDF and ZIP files** está activado. Si los presupuestos en PDF ya se abren en la app actual, lo está. No cambies nada más.

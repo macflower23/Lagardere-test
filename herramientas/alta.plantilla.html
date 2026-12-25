@@ -28,12 +28,12 @@ a.b.no{opacity:.5;pointer-events:none}button:disabled{opacity:.5;cursor:default}
 <div class="c"><label for="web">Pega aquí <code>firebaseConfig</code></label><textarea id="web" autocomplete="off" spellcheck="false"></textarea></div></li>
 <li><label><input type="checkbox"><span>En <b>Cuentas de servicio</b>, pulsa <b>Generar nueva clave privada</b>. Se descarga un archivo. Elígelo aquí y bórralo de Descargas al terminar: abre toda la base.</span></label><a class="b no" data-u="https://console.firebase.google.com/project/ID/settings/serviceaccounts/adminsdk" target="_blank" rel="noopener noreferrer">Abrir cuentas de servicio</a>
 <div class="c"><label for="cred">Archivo de la clave</label><input type="file" id="cred" accept=".json,application/json"></div></li>
-<li><label><input type="checkbox"><span>Para que la app avise antes de llegar al tope gratuito: en la fila <code>firebase-adminsdk-…</code>, pulsa el lápiz, <b>Añadir otro rol → Lector de Monitoring</b> (en inglés, Monitoring Viewer). Guarda.</span></label><a class="b no" data-u="https://console.cloud.google.com/iam-admin/iam?project=ID" target="_blank" rel="noopener noreferrer">Abrir permisos</a></li>
+<li><label><input type="checkbox"><span>Para que la app avise antes de llegar al tope gratuito: en la fila <code>firebase-adminsdk-…</code>, pulsa el lápiz, <b>Añadir otro rol → Visualizador de Monitoring</b> (en inglés, Monitoring Viewer). Guarda.</span></label><a class="b no" data-u="https://console.cloud.google.com/iam-admin/iam?project=ID" target="_blank" rel="noopener noreferrer">Abrir permisos</a></li>
 </ol></section>
 
 <section><h2><b>2</b>Cloudinary, las fotos</h2><ol>
 <li><label><input type="checkbox"><span>Entra en la cuenta que ya usáis. En el panel, mira el gasto: <b>si pasa de la mitad, dímelo antes de copiar las fotos</b>.</span></label><a class="b" target="_blank" rel="noopener noreferrer" href="https://console.cloudinary.com/">Abrir Cloudinary</a></li>
-<li><label><input type="checkbox"><span><b>Settings → API Keys → Generate New API Key</b>. Llámala <code>saidres</code>. No toques ni borres las que ya hay: las usan las apps actuales.</span></label>
+<li><label><input type="checkbox"><span><b>Settings → API Keys → Generate New API Key</b>. Llámala <code>saidres</code>. No toques ni borres las que ya hay: las usan las apps actuales. En <b>Roles</b>, dale <b>Master Admin</b>: sin eso la clave no funciona.</span></label>
 <div class="c"><label for="nube">Cloud name</label><input type="text" id="nube" autocomplete="off" spellcheck="false"></div><div class="c"><label for="fk">API Key nueva</label><input type="text" id="fk" autocomplete="off" spellcheck="false"></div><div class="c"><label for="fs">API Secret nuevo</label><input type="password" id="fs" autocomplete="off"></div></li>
 </ol></section>
 

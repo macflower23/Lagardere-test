@@ -21,7 +21,7 @@ export async function deLaBase(que: keyof typeof TOPES, proyecto: string, token:
     'aggregation.alignmentPeriod': '86400s', 'aggregation.perSeriesAligner': 'ALIGN_SUM', 'aggregation.crossSeriesReducer': 'REDUCE_SUM',
   });
   const r = await pide(`https://monitoring.googleapis.com/v3/projects/${proyecto}/timeSeries?${q}`, { authorization: `Bearer ${token}` });
-  if (!r.ok) throw new Error(r.status === 403 ? 'Falta el permiso «Lector de Monitoring»' : `Google respondió ${r.status}`);
+  if (!r.ok) throw new Error(r.status === 403 ? 'Falta el permiso «Visualizador de Monitoring»' : `Google respondió ${r.status}`);
   const d = (await r.json()) as { timeSeries?: { points?: { value?: { int64Value?: string; doubleValue?: number } }[] }[] };
   return (d.timeSeries ?? []).flatMap((s) => s.points ?? []).reduce((a, p) => a + Number(p.value?.int64Value ?? p.value?.doubleValue ?? 0), 0);
 }
