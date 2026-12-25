@@ -94,7 +94,7 @@ export function Partes() {
       <section className="caja sec an-sec an-doc6"><Celdas nombre="Documento" m={docs.length > 3 ? 3 : docs.length} on={(k) => k === doc} pon={ponDoc} l={docs.map((d) => ({ k: d, n: CELDA[d][0], t: CELDA[d][1] }))} /></section>
       {plan && veg && listo && !mal && dato > 0 && doc !== 'limpieza' && doc !== 'diario' && <Franja i="alerta" k="ambar" t={dato === 1 ? 'Falta un dato' : `Faltan ${dato} datos`} s="Saldrán en blanco en el documento" haz={() => ponAjusta(true)} />}
       {mal ? <Vacio mal i="sinred" t="No se ha podido cargar" b="Reintentar" haz={() => { otra(); vuelveACargar(); }}>Los documentos necesitan conexión: con datos a medias saldrían incompletos.</Vacio> : !listo ? <Hueco altos={[30, 76, 76, 76, 76]} /> : <>
-        <h2 className="tit an-tit">{DOCUMENTO[doc].que} <em>{F.length}</em></h2>
+        <Titulo t={DOCUMENTO[doc].que} n={F.length} />
         {F.length ? <div className="filas" role="group" aria-label={DOCUMENTO[doc].que} onKeyDown={flechas}>{F.map((f, i) => {
           const e = E.find((x) => x.periodo === f.periodo), [c, x] = sit(f, e), nada = !!f.vacio && !f.abierto && !e;
           return <button type="button" className="per an-parte" key={`${f.periodo}-${i}`} disabled={nada || !!va} aria-label={`${f.t}, ${f.sub}, ${f.n}. ${x}`} onClick={(y) => toca(f, e, y.currentTarget)}><span className="ava"><Ic n={ICONO[doc]} /></span><span className="una"><b>{f.t}</b><small>{f.sub}<span className="cor">{f.n}</span></small></span><span className="cu">{f.n}</span>{va === f.periodo ? <Pil c="gris">Preparando</Pil> : <Pil c={c}>{x}</Pil>}<Ic n="der" /></button>;
@@ -108,6 +108,8 @@ export function Partes() {
   );
 }
 const pdf = () => import('../../../comun/partesPdf.ts');
+/** Título largo con su cuenta: va atada a la última palabra y nunca cae sola al renglón siguiente. */
+const Titulo = ({ t, n }: { t: string; n: number }) => { const i = t.lastIndexOf(' ') + 1; return <h2 className="tit an-tit">{t.slice(0, i)}<span>{t.slice(i)} <em>{n}</em></span></h2>; };
 
 /** Lo que se escribe a mano. Si una semana se deja vacía, sale el texto de debajo, hecho con los trabajos. */
 function TextosInforme({ mes, inf, T }: { mes: string; inf: Informe | null; T: Trabajo[] }) {

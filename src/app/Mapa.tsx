@@ -1,7 +1,7 @@
 // El plano: foto aérea girada con la pista, zonas, vallados, avisos y lo desbrozado. Se mueve con un dedo, dos, rueda o teclado.
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { diasEntre } from '../comun/fechas.ts';
-import { dentro, malla, pares, separa, sitioNombre, superficie, leeSitio, type Puntos, type Sitio } from '../comun/geo.ts';
+import { dentro, LADO, malla, pares, separa, sitioNombre, superficie, leeSitio, type Puntos, type Sitio } from '../comun/geo.ts';
 import { CATEGORIA, NIVEL, porCuadro, situa, type CategoriaZ, type Nivel, type Zona } from '../comun/vegetacion.ts';
 import { Ic, type Icono } from './iconos.tsx';
 import { useEstado } from './nucleo.ts';
@@ -24,6 +24,7 @@ export interface Dibujo { puntos: Puntos; cerrado: boolean; pon?: (p: Puntos) =>
 export interface PropsMapa {
   zonas: Zona[]; por?: Por; sel?: string | null; marcadas?: ReadonlySet<string>; pines?: Pin[]; nombres?: boolean; pinta?: Pinta; dibujo?: Dibujo; yo?: { sitio: Sitio; precision: number } | null;
   toca?: (z: Zona | null, s: Sitio) => void; /** Al abrirse o al cambiar, encuadra esto */ encuadra?: { k: string; puntos: Puntos } | null; recuerda?: boolean; children?: ReactNode; quieto?: boolean; nombre?: string;
+  /** Tocar el plano dice un sitio, no una zona. Es lo que hace Intro en la cruz: «pone el nombre» */ aqui?: string;
   /** Las que no coinciden con el filtro: se ven apagadas y no se tocan */ tenues?: ReadonlySet<string>; /** «Dónde estoy», con los demás mandos */ mira?: { on: boolean; toca: () => void };
 }
 
@@ -72,9 +73,9 @@ function Pintado({ p, o, n }: { p: Pinta; o: XY; n: string }) {
 
 /** Por dónde se corre un rótulo que no cabe en su sitio, de más cerca a más lejos. */
 const SITIOS: XY[] = [0, -44, 44, -88, 88, -150, 150].flatMap((x) => [0, -18, 18, -34, 34].map((y): XY => [x, y])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
-export function Mapa({ zonas, por = 'estado', sel = null, marcadas, pines = [], nombres = true, pinta, dibujo, yo, toca, encuadra, recuerda, children, quieto = false, nombre = 'Plano', tenues, mira }: PropsMapa) {
+export function Mapa({ zonas, por = 'estado', sel = null, marcadas, pines = [], nombres = true, pinta, dibujo, yo, toca, encuadra, recuerda, children, quieto = false, nombre = 'Plano', tenues, mira, aqui }: PropsMapa) {
   const s = useEstado(), caja = useRef<HTMLDivElement>(null), [tam, ponTam] = useState<XY>([0, 0]), cfg = s.cfgVeg.mapa, giro = (cfg.giro * Math.PI) / 180, cos = Math.cos(giro), sin = Math.sin(giro);
-  const o = useMemo<XY>(() => mundo(cfg), [cfg.lat, cfg.lng]), [v0, ponV] = useState<VistaM | null>(null), pide = useRef(''), dedos = useRef(new Map<number, { x: number; y: number }>()), arr = useRef<{ x: number; y: number; t: number; movido: boolean; punto: number | null }>({ x: 0, y: 0, t: 0, movido: false, punto: null }), ult = useRef(0), ultK = useRef<string | null>(null), [trazo, ponTrazo] = useState(0);
+  const o = useMemo<XY>(() => mundo(cfg), [cfg.lat, cfg.lng]), [v0, ponV] = useState<VistaM | null>(null), pide = useRef(''), dedos = useRef(new Map<number, { x: number; y: number }>()), arr = useRef<{ x: number; y: number; t: number; movido: boolean; punto: number | null }>({ x: 0, y: 0, t: 0, movido: false, punto: null }), ult = useRef(0), ultK = useRef<string | null>(null), [trazo, ponTrazo] = useState(0), [conT, ponConT] = useState(false), [cogido, ponCogido] = useState<number | null>(null), idA = useId();
   // La vista se guarda respecto al origen de la configuración: si llega después o cambia, se encuadra otra vez.
   const clave = `${s.ap}|${cfg.lat}|${cfg.lng}|${cfg.giro}`, v = v0 ?? { x: 0, y: 0, z: cfg.z }, k = 2 ** (v.z - Z0), W = tam[0], A = tam[1], vv = useRef(v);
   vv.current = v;
@@ -116,19 +117,21 @@ export function Mapa({ zonas, por = 'estado', sel = null, marcadas, pines = [], 
   };
   const brocha = (px: number, py: number) => { const c = malla(pinta!.zona.puntos).en(aSitio(px, py)); if (!c || c === ultK.current) return; ultK.current = c; pinta!.cambia([c], pinta!.con === 'pinta'); ponTrazo((n) => n + 1); };
   const pintando = !!pinta && pinta.con !== 'mueve', l = dibujo ? pares(dibujo.puntos) : [];
+  const metros = (m: number) => (m / 0.4634) * k;
+  /** El punto más cercano a ese sitio, y el hueco entre dos: en qué lugar van y a cuánto quedan. */
+  const cercano = (q: XY, P: (XY | null)[]) => P.flatMap((a, i) => (a ? [[i, Math.hypot(a[0] - q[0], a[1] - q[1])] as const] : [])).sort((a, b) => a[1] - b[1])[0];
+  const punto = (q: XY) => cercano(q, l.map(aPant)), hueco = (q: XY) => cercano(q, l.map((p, i) => { if (i === l.length - 1 && !dibujo!.cerrado) return null; const a = aPant(p), b = aPant(l[(i + 1) % l.length]!); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }));
+  const parte = (i: number, q: XY) => { const n = aSitio(...q); dibujo!.pon?.([...dibujo!.puntos.slice(0, i * 2 + 2), n.lat, n.lng, ...dibujo!.puntos.slice(i * 2 + 2)]); return i + 1; };
+  /** `lejos`: si no hay nada cerca, el que menos lejos quede. En un hueco pone uno nuevo. */
+  const coge = (q: XY, lejos = false) => { const p = punto(q), h = p && p[1] >= 28 ? hueco(q) : undefined; return h && h[1] < 22 ? parte(h[0], q) : p && (lejos || p[1] < 28) ? p[0] : null; };
   const baja = (e: React.PointerEvent) => {
     if (quieto || (e.target as Element).closest('button')) return;
+    ponConT(false); ponCogido(null);
     e.currentTarget.setPointerCapture(e.pointerId);
     const q = en(e), D = dedos.current;
     D.set(e.pointerId, { x: q[0], y: q[1] });
     if (D.size > 1) { arr.current.movido = true; arr.current.punto = null; return; }
-    let punto: number | null = null;
-    if (dibujo?.mueve) {
-      const c = l.map((p, i) => [i, Math.hypot(...(aPant(p).map((x, j) => x - q[j]!) as XY))] as const).sort((a, b) => a[1] - b[1])[0];
-      if (c && c[1] < 28) punto = c[0];
-      else { const M = l.flatMap((p, i) => { const s2 = l[(i + 1) % l.length]!; if (i === l.length - 1 && !dibujo.cerrado) return []; const a = aPant(p), b = aPant(s2); return [[i, Math.hypot((a[0] + b[0]) / 2 - q[0], (a[1] + b[1]) / 2 - q[1])] as const]; }).sort((a, b) => a[1] - b[1])[0]; if (M && M[1] < 22) { const n = aSitio(q[0], q[1]); punto = M[0] + 1; dibujo.pon?.([...dibujo.puntos.slice(0, punto * 2), n.lat, n.lng, ...dibujo.puntos.slice(punto * 2)]); } }
-    }
-    arr.current = { x: q[0], y: q[1], t: e.timeStamp, movido: false, punto };
+    arr.current = { x: q[0], y: q[1], t: e.timeStamp, movido: false, punto: dibujo?.mueve ? coge(q) : null };
     ultK.current = null;
     if (pintando) brocha(q[0], q[1]);
   };
@@ -152,7 +155,33 @@ export function Mapa({ zonas, por = 'estado', sel = null, marcadas, pines = [], 
     ult.current = e.timeStamp;
     toca?.(debajo(px, py), q);
   };
-  const teclas = (e: React.KeyboardEvent) => { if (e.target !== caja.current || quieto) return; const f: Record<string, () => void> = { '+': () => zoom(0.7), '-': () => zoom(-0.7), ArrowLeft: () => corre(80, 0), ArrowRight: () => corre(-80, 0), ArrowUp: () => corre(0, 80), ArrowDown: () => corre(0, -80) }; if (f[e.key]) { e.preventDefault(); f[e.key]!(); } };
+  /** Con el teclado se señala con la cruz del centro: es el plano el que se mueve debajo. */
+  const modo = quieto ? '' : dibujo?.mueve ? 'coge' : dibujo ? 'punto' : pintando ? 'pinta' : aqui ? 'aqui' : '';
+  const pulsa = () => {
+    const c: XY = [W / 2, A / 2], q = aSitio(...c), u = l.at(-1);
+    if (modo === 'pinta') { ultK.current = null; brocha(...c); } else if (modo === 'aqui') toca?.(debajo(...c), q);
+    else if (modo === 'punto') { if (!u || Math.hypot(u.lat - q.lat, u.lng - q.lng) > 1e-7) dibujo!.pon?.([...dibujo!.puntos, q.lat, q.lng]); }
+    else ponCogido(cogido === null ? coge(c, true) : null);
+  };
+  // El punto cogido va con la cruz: primero se lleva la cruz a él y luego la sigue.
+  const llevado = useRef<number | null>(null);
+  useEffect(() => {
+    const p = cogido === null ? undefined : l[cogido];
+    if (!p) { llevado.current = null; return ponCogido(null); }
+    if (llevado.current !== cogido) { llevado.current = cogido; const [x, y] = mundo(p); return pon((w) => ({ ...w, x: x - o[0], y: y - o[1] })); }
+    const n = aSitio(W / 2, A / 2), i = cogido! * 2;
+    if (Math.hypot(n.lat - p.lat, n.lng - p.lng) > 1e-7) dibujo!.pon?.([...dibujo!.puntos.slice(0, i), n.lat, n.lng, ...dibujo!.puntos.slice(i + 2)]);
+  }, [cogido, v.x, v.y, v.z]);
+  const teclas = (e: React.KeyboardEvent) => {
+    if (e.target !== caja.current || quieto) return;
+    const n = modo === 'pinta' ? Math.max(12, metros(LADO)) : !modo ? 80 : e.shiftKey ? 8 : 40;
+    // Pintando, con Mayúsculas se pinta también por donde se pasa.
+    const va = (x: number, y: number) => { if (modo === 'pinta' && e.shiftKey) for (let i = 0, p = Math.ceil(n / 6); i <= p; i++) brocha(W / 2 - (x * n * i) / p, A / 2 - (y * n * i) / p); corre(x * n, y * n); };
+    const f: Record<string, () => void> = { '+': () => zoom(0.7), '-': () => zoom(-0.7), ArrowLeft: () => va(1, 0), ArrowRight: () => va(-1, 0), ArrowUp: () => va(0, 1), ArrowDown: () => va(0, -1), ...(modo && { Enter: () => !e.repeat && pulsa(), ' ': () => !e.repeat && pulsa() }), ...(modo === 'punto' && { Backspace: () => dibujo!.pon?.(dibujo!.puntos.slice(0, -2)) }) };
+    if (f[e.key]) { e.preventDefault(); ponConT(true); f[e.key]!(); }
+  };
+
+  const ayuda = modo === 'punto' ? 'Las flechas mueven el plano. Intro pone un punto en la cruz y Retroceso quita el último' : modo === 'pinta' ? `Las flechas mueven el plano. Intro ${pinta!.con} en la cruz y, con Mayúsculas, las flechas ${pinta!.con === 'pinta' ? 'pintan' : 'borran'} al pasar` : modo === 'aqui' ? `Las flechas mueven el plano. Intro ${aqui} en la cruz` : cogido === null ? 'Las flechas mueven el plano. Intro coge el punto más cercano a la cruz y, sobre uno claro, añade otro' : `Punto ${cogido + 1} de ${l.length}. Las flechas lo mueven e Intro lo suelta`;
 
   // La foto: el detalle que toca y, debajo, uno más basto que ya suele estar.
   const losetas = useMemo(() => {
@@ -182,7 +211,7 @@ export function Mapa({ zonas, por = 'estado', sel = null, marcadas, pines = [], 
   useEffect(() => { const z = sel && W && v0 ? zonas.find((q) => q.id === sel) : null; if (z) aLaVista(z); }, [sel, W, !!v0]);
   const px = l.map(aPant), yoP = yo && aPant(yo.sitio);
   return (
-    <div className={`mapa ${pintando || (dibujo && !dibujo.mueve) ? 'cruz' : ''}`} ref={caja} role="group" aria-label={`${nombre}. Se mueve con las flechas y se acerca con más y menos`} tabIndex={quieto ? -1 : 0} onKeyDown={teclas} onPointerDown={baja} onPointerMove={muevete} onPointerUp={sube} onPointerCancel={sube}>
+    <div className={`mapa ${modo && modo !== 'coge' ? 'cruz' : ''}${conT ? ' con-t' : ''}`} ref={caja} role={modo ? 'application' : 'group'} aria-label={`${nombre}. Se mueve con las flechas y se acerca con más y menos`} aria-describedby={modo ? idA : undefined} tabIndex={quieto ? -1 : 0} onKeyDown={teclas} onBlur={(e) => { if (e.target === caja.current) { ponConT(false); ponCogido(null); } }} onPointerDown={baja} onPointerMove={muevete} onPointerUp={sube} onPointerCancel={sube}>
       <div className="fotos-m" style={{ transform: `translate(${W / 2}px,${A / 2}px) rotate(${cfg.giro}deg) scale(${k}) translate(${-v.x}px,${-v.y}px)` }}>{losetas.map((q) => <Loseta key={`${q.z}/${q.x}/${q.y}`} {...q} o={o} />)}</div>
       {v0 && <svg className="formas" aria-hidden="true"><g transform={`translate(${W / 2} ${A / 2}) rotate(${cfg.giro}) scale(${k}) translate(${-v.x} ${-v.y})`}>
         <Formas zonas={zonas} por={por} sel={sel} marcadas={marcadas} o={o} hoy={s.hoy} cuadros={!pinta && cerca} kt={kt} apaga={!!pinta || !!dibujo} tenues={tenues} />
@@ -194,10 +223,12 @@ export function Mapa({ zonas, por = 'estado', sel = null, marcadas, pines = [], 
         {px.map((a, i) => <circle key={i} cx={a[0]} cy={a[1]} r={dibujo!.mueve ? 11 : 8} fill="#3C9000" stroke="#fff" strokeWidth="3" />)}
         {yoP && <><circle cx={yoP[0]} cy={yoP[1]} r={Math.max(14, Math.min(200, (yo.precision / 0.4634) * k))} fill="#2F6FD0" fillOpacity=".18" stroke="#fff" strokeOpacity=".7" /><circle cx={yoP[0]} cy={yoP[1]} r="8" fill="#2F6FD0" stroke="#fff" strokeWidth="3" /></>}
       </svg>}
-      {rotulos.map(({ z, x, y, grande }) => { const q = situa(z, s.hoy, s.cfgVeg), n = q.nivel, senal = z.clase === 'senal'; return <button key={z.id} className={`rotulo ${z.id === sel ? 'sel' : ''} ${marcadas?.has(z.id) ? 'puesta' : ''}`} tabIndex={quieto ? -1 : 0} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) aLaVista(z); }} style={{ transform: `translate(${x}px,${y}px) translate(-50%,-50%)`, ['--c' as string]: senal ? '#fff' : por === 'estado' ? COLOR_N[n] : COLOR_C[z.categoria] }} onClick={() => toca?.(z, { lat: z.puntos[0]!, lng: z.puntos[1]! })} aria-label={`${z.codigo} ${z.nombre}, ${senal ? 'señal' : `${CATEGORIA[z.categoria]}, ${NIVEL[n].nombre}`}`}>
+      {rotulos.map(({ z, x, y, grande }) => { const q = situa(z, s.hoy, s.cfgVeg), n = q.nivel, senal = z.clase === 'senal'; return <button key={z.id} className={`rotulo ${z.id === sel ? 'sel' : ''} ${marcadas?.has(z.id) ? 'puesta' : ''}`} tabIndex={quieto || aqui ? -1 : 0} aria-pressed={marcadas && !senal ? marcadas.has(z.id) : undefined} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) aLaVista(z); }} style={{ pointerEvents: aqui ? 'none' : undefined, transform: `translate(${x}px,${y}px) translate(-50%,-50%)`, ['--c' as string]: senal ? '#fff' : por === 'estado' ? COLOR_N[n] : COLOR_C[z.categoria] }} onClick={() => toca?.(z, { lat: z.puntos[0]!, lng: z.puntos[1]! })} aria-label={`${z.codigo} ${z.nombre}, ${senal ? 'señal' : `${CATEGORIA[z.categoria]}, ${NIVEL[n].nombre}`}`}>
         <b>{marcadas?.has(z.id) ? <Ic n="ok" /> : senal ? <Ic n="nota" /> : por === 'estado' ? <Ic n={ICONO_N[n]} /> : null}{z.codigo}</b>{grande && <span>{z.nombre}</span>}</button>; })}
       {pines.map((p) => { const [x, y] = aPant(p.sitio); return x < -30 || y < -30 || x > W + 30 || y > A + 30 ? null : <button key={p.id} className="chincheta" style={{ transform: `translate(${x}px,${y}px) translate(-50%,-100%)`, ['--c' as string]: p.c }} onClick={p.haz} aria-label={p.t} title={p.t}><i><Ic n={p.i} /></i></button>; })}
       {!quieto && <div className="mandos" role="group" aria-label="Mover el plano"><button type="button" aria-label="Acercar" disabled={v.z >= MAX} onClick={() => zoom(0.8)}><Ic n="mas" /></button><button type="button" aria-label="Alejar" disabled={v.z <= MIN} onClick={() => zoom(-0.8)}><Ic n="menos" /></button><button type="button" aria-label="Ver todo" disabled={!encuadra && !zonas.length} onClick={() => pon(() => (encuadra ? cabe(encuadra.puntos) : cabe(zonas.flatMap((z) => z.puntos), 0.9, 0.86)))}><Ic n="entero" /></button>{mira && <button type="button" aria-label="Dónde estoy" aria-pressed={mira.on} onClick={mira.toca}><Ic n="mira" /></button>}</div>}
+      {modo && <><svg className="cruz-t" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3v15M24 30v15M3 24h15M30 24h15" /><path d="M24 3v15M24 30v15M3 24h15M30 24h15" /><circle cx="24" cy="24" r="2.5" /></svg>
+        <p className="ayuda-t" id={idA} role="status">{ayuda}</p></>}
       {children}<small className="credito">PNOA © Instituto Geográfico Nacional</small>
     </div>
   );

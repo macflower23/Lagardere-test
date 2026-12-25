@@ -17,6 +17,8 @@ const porDia = (a: Trabajo, b: Trabajo) => a.completado!.dia.localeCompare(b.com
 const firma = (t: Trabajo) => { const c = t.completado!, m = c.movil ?? c.en; return `Cerrado en la aplicación${t.origen ? ' anterior' : ''} el ${enCorto(diaDe(m))}${conHora(m, ' a las ')}`; };
 export const tablaDe = (t: Trabajo, m: Modelo): Bloque | undefined => t.bloques.find((b) => b.clase === 'tabla' && b.modelo === m);
 const celda = (t: Trabajo, b: Bloque, f: Fila, c: string) => { const v = claveR(t.respuestas[`${b.id}.${f.id}.${c}`]); return v === null ? '' : typeof v === 'number' ? numero(v) : v; };
+/** Frases seguidas, con un punto entre una y otra. Si lo escrito ya acaba en punto, no se pone otro. */
+export const frases = (l: readonly (string | false | undefined)[]) => l.map((x) => x && x.trim()).filter(Boolean).reduce<string>((a, x) => (a ? `${a}${/[.!?…:]$/.test(a) ? '' : '.'} ${x}` : `${x}`), '');
 const nada = (que: string): never => { throw new Error(que); };
 
 /* ---------- Piezas ---------- */
@@ -106,7 +108,7 @@ export async function pdfRgs02(T: Trabajo[], Z: Zona[], m: MarcaP): Promise<Uint
     await cabecera(p, m, w, x);
     dato(p, x, 150, `${m.cfg.datos.codigo} RGS02`); dato(p, x + w - 200, 80, 'FECHA', 120, enCorto(t.completado!.dia)); p.y -= 25;
     barra(p, x, w, 'REGISTRO DE CONTROL DE VEGETACIÓN EN ZONAS NO PAVIMENTADAS DEL ÁREA DE MOVIMIENTOS'); p.y -= 6;
-    p.rejilla(x, [{ t: 'ZONA', w: 170, centro: true }, { t: 'ALTURA VEGETACIÓN (1)', w: 140, centro: true }, { t: 'ESTADO (2)', w: w - 310, centro: true }], F.map((f) => [`${f.a}${/se[ñn]ales/i.test(f.a) ? ' (3)' : ''}`, celda(t, b, f, num), [est && celda(t, b, f, est.id), obs && celda(t, b, f, obs.id)].filter(Boolean).join('. ')]), { alto, cab: 17, t: Math.min(8.5, alto - 3), prim: true });
+    p.rejilla(x, [{ t: 'ZONA', w: 170, centro: true }, { t: 'ALTURA VEGETACIÓN (1)', w: 140, centro: true }, { t: 'ESTADO (2)', w: w - 310, centro: true }], F.map((f) => [`${f.a}${/se[ñn]ales/i.test(f.a) ? ' (3)' : ''}`, celda(t, b, f, num), frases([est && celda(t, b, f, est.id), obs && celda(t, b, f, obs.id)])]), { alto, cab: 17, t: Math.min(8.5, alto - 3), prim: true });
     const sitio = Math.min(130, p.y - 32 - 78 - 48);
     if (sitio > 50) { esquema(p, Z, new Set(), { x, y: p.y - 6 - sitio, w, h: sitio }, m.giro); p.y -= sitio + 12; } else p.y -= 6;
     firmas(p, x, [{ t: 'REALIZADO POR RSO ADJUDICATARIO:', n: t.completado!.nombre, f: firma(t) }, { t: 'DIRECTOR DEL EXPEDIENTE:', n: m.cfg.datos.director, f: '' }], w, 36);
@@ -130,7 +132,7 @@ export async function pdfRgs03(T: Trabajo[], m: MarcaP): Promise<Uint8Array> {
     for (const f of F) {
       if (p.y - alto < 46) { p.pagina(); await cab(); }
       const r = t.respuestas[`${b.id}.${f.id}.${est.id}`], v = celda(t, b, f, est.id), y = p.y, c = f.colores ?? [];
-      p.rejilla(x, W.map((q, i) => ({ t: '', w: q, centro: i !== 3 && !(i === 1 && c.length > 0) })), [[f.a, c.length ? '' : (f.sub ?? f.grupo ?? ''), v, [obs && celda(t, b, f, obs.id), r && `Revisado ${enCorto(diaDe(r.movil ?? r.en)).slice(0, 5)}`].filter(Boolean).join('. ')]], { alto, t: 7.5, prim: true });
+      p.rejilla(x, W.map((q, i) => ({ t: '', w: q, centro: i !== 3 && !(i === 1 && c.length > 0) })), [[f.a, c.length ? '' : (f.sub ?? f.grupo ?? ''), v, frases([obs && celda(t, b, f, obs.id), r && `Revisado ${enCorto(diaDe(r.movil ?? r.en)).slice(0, 5)}`])]], { alto, t: 7.5, prim: true });
       if (c.length) { const cw = 12; c.forEach((q, i) => p.caja(x + W[0]! + 4 + i * cw, y - alto + 2.5, cw, alto - 5, TINTE[q.toLowerCase()] ?? [0.8, 0.8, 0.8], NEGRO)); p.texto(p.parte(f.sub ?? '', W[1]! - c.length * cw - 14, 7.5)[0]!, { x: x + W[0]! + 10 + c.length * cw, y: y - alto + 4, t: 7.5 }); }
     }
     if (p.y < 32 + 96) { p.pagina(); await cabecera(p, m, w, x); }
@@ -198,7 +200,7 @@ export async function pdfDiario(T: Trabajo[], Z: Zona[], dia: Dia, fotos: FotosD
   const p = await Pliego.crea({ logo: m.logo, titulo: 'Resumen de planificación diaria', sub: `Aeropuerto de ${m.aeropuerto} · ${enLargo(dia)} de ${dia.slice(0, 4)}`, en: m.en }), est = (t: Trabajo) => (hecho(t) ? `Hecho por ${t.completado!.nombre}` : t.estado === 'noaplica' ? `No aplica: ${t.motivo}` : 'Pendiente'), lista = (l: Trabajo[]) => p.tabla([{ t: 'Nº', w: 54 }, { t: 'Trabajo', w: 210 }, { t: 'Lugar', w: 120 }, { t: 'Situación', w: 140 }], l.map((t) => [t.numero ?? '', t.titulo, t.lugar, est(t)]));
   const extra = F(['extra']), av = F(['aviso', 'peligro']), ofi = del.filter((t) => t.tipo), des = H.filter((t) => t.labor === 'desbroce'), cor = H.filter((t) => t.labor === 'corte'), pun = F(['actuacion']), otras = del.filter((t) => !t.labor && !t.tipo);
   if (!del.length) p.parrafo('No hay nada previsto ni hecho ese día.', { c: GRIS });
-  if (extra.length) { p.titulo('Actuación extraordinaria'); for (const t of extra) p.parrafo([t.titulo, t.descripcion, est(t)].filter(Boolean).join('. ')); }
+  if (extra.length) { p.titulo('Actuación extraordinaria'); for (const t of extra) p.parrafo(frases([t.titulo, t.descripcion, est(t)])); }
   if (av.length) { p.titulo('Avisos y peligros', String(av.length)); lista(av); }
   if (ofi.length) { p.titulo('Partes y comprobaciones', `${ofi.filter(hecho).length} de ${ofi.length}`); lista(ofi); }
   if (des.length) {
@@ -253,7 +255,7 @@ export async function pdfInforme(mes: string, T0: Trabajo[], Z: Zona[], inf: Pic
     p.parrafo(`Semana ${q.n}, del ${enCorto(q.de)} al ${enCorto(q.a)}`, { t: 13, b: true, c: VERDE });
     p.parrafo(inf.semanas[q.lunes] || textoSemana(T, q.de, q.a));
     if (des.length + cor.length) p.tabla([{ t: 'Fecha', w: 70 }, { t: 'Zona o tramo', w: 220 }, { t: 'Categoría', w: 130 }, { t: 'Medida', w: 90, der: true }], [...des, ...cor].sort(porDia).map((t) => [enCorto(t.completado!.dia), t.zona, t.lugar, cifraZ({ clase: t.labor === 'corte' ? 'vallado' : 'area' }, t.pasada?.m2 ?? 0)]));
-    if (pun.length) { p.parrafo('Actuaciones puntuales', { b: true }); for (const t of pun) p.parrafo(`${enCorto(t.completado!.dia)}. ${t.titulo}${t.informe ? `. ${t.informe}` : ''}`); }
+    if (pun.length) { p.parrafo('Actuaciones puntuales', { b: true }); for (const t of pun) p.parrafo(frases([enCorto(t.completado!.dia), t.titulo, t.informe])); }
     await soloFotos(p, [...des, ...cor, ...pun, ...H.filter((t) => t.tipo && !tablaDe(t, 'limpieza') && !pap.includes(t))].filter((t) => fotosDe(t).length), fotos, 3);
     if (lim.length) { p.parrafo('Limpieza de plataforma', { b: true }); p.parrafo([tx.plataforma, `Partes cerrados: ${y(dias(lim).map((x) => enCorto(x).slice(0, 5)))}.`].filter(Boolean).join(' ')); }
     if (pap.length) { p.parrafo('Papeleras', { b: true }); p.parrafo(`Vaciado de papeleras los días ${y(dias(pap).map((x) => enCorto(x).slice(0, 5)))}.`); }

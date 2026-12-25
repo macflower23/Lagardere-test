@@ -35,7 +35,7 @@ const etiqueta = (t: Vista, entero?: boolean) => (entero || (t.categoria && t.ca
 /** `entero`: fuera de su apartado, «Z-05» a secas no dice si es desbroce o corte. `foto`: se puede trabajar desde aquí. */
 export function Tarjeta({ t, foto, entero, d }: { t: Vista; foto?: boolean; entero?: boolean; d?: string }) {
   const s = useEstado(), [i, k, e] = situacion(t, s.hoy), [di, lugar] = dato(t), abierta = { foto: () => conCamara(t.id) };
-  const cam = !t.abierto ? (t.estado === 'noaplica' ? 'no' : 'hecho') : foto && puedo('trabajar', s) && !t.bloques.some(responde) && (!falta(t) || falta(t)?.que === 'foto') ? abierta : 'abre';
+  const cam = !t.abierto ? (t.estado === 'noaplica' ? 'no' : 'hecho') : !puedo('trabajar', s) ? 'ver' : foto && !t.bloques.some(responde) && (!falta(t) || falta(t)?.que === 'foto') ? abierta : 'abre';
   return <Tar id={t.id} n={t.numero ?? 'Nuevo'} abre={() => abre(t.id, 'ejecucion')} k={k} ei={e === 'En curso' || e === 'Pendiente' ? undefined : i} est={e === 'Atrasado' ? 'Sin hacer' : e === 'Completado' ? 'Hecho' : e} {...((t.maximo || t.labor === 'extra') && { max: t.maximo ? 'MÁXIMO' : 'EXTRA' })} t={entero ? t.titulo : corto(t)} i={di} lugar={lugar} cat={etiqueta(t, entero)} hora={cuando(t, s.hoy, d ?? s.hoy)} mal={vaTarde(t, s.hoy, false)} cam={cam} />;
 }
 const HUECOS = 6;
@@ -56,7 +56,7 @@ export function Bloque({ i, t, l, foto, max = 99, n, parte, d, entero }: { i: Ic
 /** Lo mismo sin hacer varias veces: cuántos trabajos son, dónde y desde cuándo. */
 function Junta({ g, abre: va }: { g: Grupo<Vista>; abre: () => void }) {
   const { hoy } = useEstado(), t = g.l[0]!, L = [...new Set(g.l.map((x) => x.lugar || x.zona).filter(Boolean))];
-  return <Tar n={`${g.l.length} trabajos`} abre={va} k="rojo" ei="alerta" est="Sin hacer" t={g.t} lugar={L.length > 1 ? `${L.length} lugares` : L[0] || 'Sin lugar'} cat={claseDe(t)} hora={`Desde el ${dm(desdeCuando(g.l), hoy)}`} mal cam="abre" />;
+  return <Tar n={`${g.l.length} trabajos`} abre={va} k="rojo" ei="alerta" est="Sin hacer" t={g.t} lugar={L.length > 1 ? `${L.length} lugares` : L[0] || 'Sin lugar'} cat={claseDe(t)} hora={`Desde el ${dm(desdeCuando(g.l), hoy)}`} mal cam="ver" />;
 }
 /** Lo que se quedó sin hacer: una tarjeta por clase, no una por día. Al abrirla, las mismas tarjetas de siempre. */
 export function Tarde({ l }: { l: Vista[] }) {

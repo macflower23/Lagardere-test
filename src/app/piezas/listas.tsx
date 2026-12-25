@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 import { enCorto, enLargo, lunesDe, mesDe, primerDia, sumaDias, ultimoDia, type Dia } from '../../comun/fechas.ts';
 import { Ic, Tile, type Icono } from '../iconos.tsx';
 import { Campo, Casilla } from './campos.tsx';
+import { Trozos } from './trozos.tsx';
 import { Hoja } from './ventanas.tsx';
 
 /* ---------- Pestañas ---------- */
@@ -46,10 +47,12 @@ const nombreDe = (d: Dia, p: Periodo, corto = false) => {
 };
 /** Paso de día, semana o mes. Tocar la fecha abre el calendario del sistema; si no es la de hoy, sale además «Hoy». */
 export function Fecha({ v, pon, hoy, p = 'd', nota, max }: { v: Dia; pon: (d: Dia) => void; hoy: Dia; p?: Periodo; /** Segundo renglón: «Hoy · Navidad» */ nota?: string | undefined; max?: Dia }) {
-  const campo = useRef<HTMLInputElement>(null), mueve = (n: number) => pon(p === 'd' ? sumaDias(v, n) : p === 's' ? sumaDias(lunesDe(v), 7 * n) : mesMas(v, n)), aqui = p === 'd' ? v === hoy : p === 's' ? lunesDe(v) === lunesDe(hoy) : mesDe(v) === mesDe(hoy), [que, ya, Que] = { d: ['día', 'Hoy', 'Día'], s: ['semana', 'Esta semana', 'Semana'], m: ['mes', 'Este mes', 'Mes'] }[p] as [string, string, string], fin = p === 'm' ? ultimoDia(mesDe(v)) : v, sub = nota ?? (aqui ? ya : '');
+  const campo = useRef<HTMLInputElement>(null), mueve = (n: number) => pon(p === 'd' ? sumaDias(v, n) : p === 's' ? sumaDias(lunesDe(v), 7 * n) : mesMas(v, n)), aqui = p === 'd' ? v === hoy : p === 's' ? lunesDe(v) === lunesDe(hoy) : mesDe(v) === mesDe(hoy), [que, ya, Que] = { d: ['día', 'Hoy', 'Día'], s: ['semana', 'Esta semana', 'Semana'], m: ['mes', 'Este mes', 'Mes'] }[p] as [string, string, string], fin = p === 'm' ? ultimoDia(mesDe(v)) : v, de = (p === 's' ? lunesDe(v) : v).slice(0, 4), a = (p === 's' ? sumaDias(lunesDe(v), 6) : v).slice(0, 4), este = hoy.slice(0, 4),
+    // El mes ya lleva su año. En el día y la semana solo se dice si no es el de hoy.
+    ano = p === 'm' || (de === este && a === este) ? '' : de === a ? a : `${de} a ${a}`, sub = [ano, nota ?? (aqui ? ya : '')].filter(Boolean).join(' · ');
   return (
     <div className={`caja fecha${aqui ? '' : ' no'}`} role="group" aria-label={Que}><button type="button" aria-label={`${Que} anterior`} onClick={() => mueve(-1)}><Ic n="izq" /></button>
-      <span className="cen"><b aria-live="polite"><span className="largo">{nombreDe(v, p)}</span><span className="corto">{nombreDe(v, p, true)}</span></b>{sub && <small className="una">{sub}</small>}
+      <span className="cen"><b aria-live="polite"><span className="largo">{nombreDe(v, p)}</span><span className="corto">{nombreDe(v, p, true)}</span>{ano && <span className="sr">, {ano}</span>}</b>{sub && <small className="una">{sub}</small>}
         <input ref={campo} type="date" tabIndex={-1} aria-hidden="true" value={v} max={max} onChange={(e) => e.target.value && pon(e.target.value)} />
         <button type="button" className="toca-f" aria-label={`Elegir ${que}`} onClick={() => { try { campo.current?.showPicker(); } catch { campo.current?.focus(); } }} /></span>
       {!aqui && <button type="button" className="ahora" aria-label={`Ir a ${ya.toLowerCase()}`} onClick={() => pon(hoy)}>Hoy</button>}
@@ -135,11 +138,11 @@ export const Acceso = ({ i, t, s, haz }: { i: Icono; t: string; s?: string; haz:
 export const Nota = ({ i, k, children }: { i?: Icono; k?: string; children: ReactNode }) => <p className={`nota${i ? ' i' : ''}${k ? ` c p-${k}` : ''}`}>{i && <Ic n={i} />}{i ? <span>{children}</span> : children}</p>;
 /** Renglón que avisa y se toca: copia fallida, algo sin enviar. */
 export const Franja = ({ i, k, t, s, haz }: { i: Icono; k: string; t: ReactNode; s?: ReactNode; haz: () => void }) => <button type="button" className={`franja k-${k}`} onClick={haz}><span className={`t-${k} fl`}><Ic n={i} /></span><b className="una">{t}</b><span>{s}</span><Ic n="der" /></button>;
-/** Fila corta con punto de color: actividad, resultados, historial. */
-export const Fa = ({ id, k, t, s, haz }: { id?: string; k: string; t: ReactNode; s: ReactNode; haz: () => void }) => <button type="button" data-k={id} className={`fa k-${k}`} onClick={haz}><i /><span className="una"><b className="una">{t}</b><small className="una">{s}</small></span><Ic n="der" /></button>;
-/** Fila de menú o de cajón: icono, título, una línea y lo que lleve a la derecha. */
-export const Opt = ({ i, t, s, k, crece, nuevo, haz, children }: { i: Icono; t: ReactNode; s?: ReactNode; /** Color de la segunda línea */ k?: string | undefined; /** 76 de alto, con dos renglones */ crece?: boolean; /** Sin ver */ nuevo?: boolean; haz: () => void; children?: ReactNode }) => (
-  <button type="button" className={`opt${crece ? ' crece' : ''}${nuevo ? ' nuevo' : ''}`} onClick={haz}><Tile n={i} c="p" /><span className={crece ? '' : 'una'}><b className="una">{t}</b>{s && <small className={`${crece ? 'dosl' : 'una'}${k ? ` t-${k}` : ''}`}>{s}</small>}</span>{children || (nuevo ? <i role="img" aria-label="Sin ver" /> : <span className="fl"><Ic n="der" /></span>)}</button>
+/** Fila corta con punto de color: actividad, resultados, historial. `s`: una frase o una lista de datos (sale con `Trozos`). */
+export const Fa = ({ id, k, t, s, haz }: { id?: string; k: string; t: ReactNode; s: ReactNode | readonly ReactNode[]; haz: () => void }) => <button type="button" data-k={id} className={`fa k-${k}`} onClick={haz}><i /><span className="una"><b className="una">{t}</b>{Array.isArray(s) ? <Trozos l={s} /> : <small className="una">{s as ReactNode}</small>}</span><Ic n="der" /></button>;
+/** Fila de menú o de cajón: icono, título, una línea y lo que lleve a la derecha. `s`: una frase o una lista de datos (sale con `Trozos`). */
+export const Opt = ({ i, t, s, k, crece, nuevo, haz, children }: { i: Icono; t: ReactNode; s?: ReactNode | readonly ReactNode[]; /** Color de la segunda línea */ k?: string | undefined; /** 76 de alto, con dos renglones */ crece?: boolean; /** Sin ver */ nuevo?: boolean; haz: () => void; children?: ReactNode }) => (
+  <button type="button" className={`opt${crece ? ' crece' : ''}${nuevo ? ' nuevo' : ''}`} onClick={haz}><Tile n={i} c="p" /><span className={crece ? '' : 'una'}><b className="una">{t}</b>{Array.isArray(s) ? <Trozos l={s} c={k ? `t-${k}` : ''} /> : s && <small className={`${crece ? 'dosl' : 'una'}${k ? ` t-${k}` : ''}`}>{s as ReactNode}</small>}</span>{children || (nuevo ? <i role="img" aria-label="Sin ver" /> : <span className="fl"><Ic n="der" /></span>)}</button>
 );
 export const Subt = ({ t, n }: { t: string; n?: ReactNode }) => <p className="subt">{t}{n !== undefined && <b>{n}</b>}</p>;
 /** Los elegidos: sustituye a la pastilla y al «+» mientras se eligen varios. `cuantos` botones caben en móvil. */

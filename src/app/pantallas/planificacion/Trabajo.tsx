@@ -1,5 +1,5 @@
 // Un trabajo en la hoja del día: se marca de un toque, se abre tocando el nombre y lo demás va en «···».
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { diaDe, enCorto, horaDe, SIN_HORA, type Dia } from '../../../comun/fechas.ts';
 import { fotosDe } from '../../../comun/operaciones.ts';
 import { MODULO } from '../../../comun/permisos.ts';
@@ -7,11 +7,11 @@ import { corto, desdeCuando, llevaTabla, queHace, quienDe, seccionDe, TIPO_PARTE
 import { ALTURA, CATEGORIA, cifraZ, limiteDe, situa } from '../../../comun/vegetacion.ts';
 import { Ic, type Icono } from '../../iconos.tsx';
 import { conoce, lee, puedo, useEstado, zona, type Vista } from '../../nucleo.ts';
-import { claseDe, desdeEl, Marcada, Pil, situacion, vaTarde } from '../../piezas.tsx';
+import { claseDe, desdeEl, Marcada, Pil, situacion, Trozos, vaTarde } from '../../piezas.tsx';
 import { abre } from '../../ruta.ts';
 import { completa, puedeMover } from '../estados.tsx';
 import { Marca } from '../mantenimientos/Marca.tsx';
-import type { Mando } from './Mando.tsx';
+import { diaT, type Mando } from './Mando.tsx';
 
 /** Con varios elegidos: si está marcado y qué pasa al tocarlo. */
 export interface Elige { on: (id: string) => boolean; toca: (l: Vista[], seguidas?: boolean) => void }
@@ -45,7 +45,8 @@ export function dice(t: Vista, dia: Dia, hoy: Dia, enLinea: boolean): Sit | null
   if (c) return ['verde', 'ok', c.dia !== dia ? `Hecho el ${corta(c.dia)}` : en && !en.endsWith(SIN_HORA) && diaDe(en) === c.dia ? `Hecho ${horaDe(en)}` : 'Hecho'];
   if (!t.abierto) return ['gris', 'x', e[2]];
   if (vaTarde(t, hoy)) return ['rojo', 'alerta', dia === hoy ? `Era el ${corta(t.hasta || t.previsto)}` : 'Sin hacer'];
-  if (desdeEl(t, hoy) && t.previsto !== dia) return ['ambar', 'hora', desdeEl(t, hoy)];
+  // Respecto al día que se mira: en la hoja de mañana, el aviso de hoy también viene de antes.
+  if (desdeEl(t, dia)) return ['ambar', 'hora', desdeEl(t, dia)];
   if (t.estado === 'material') return ['gris', 'pausa', 'Sin material'];
   if (a) return ['azul', undefined, a];
   if (t.estado === 'curso') return ['azul', 'hora', 'En curso'];
@@ -57,8 +58,7 @@ export function datosDe(t: Vista): string[] {
   const l = [t.abierto && t.hora, vigo && (t.numero ?? 'Nuevo'), k === 'avisos' && (t.labor === 'peligro' ? ['Peligro', t.categoria] : [claseDe(t)]).filter(Boolean).join(': '), z ? CATEGORIA[z.categoria] : t.lugar, z && z.medida > 0 && t.labor !== 'altura' && (parte ? `${cifraZ(z, p.m2).replace(/\s*m²?$/, '')} de ${cifraZ(z, p.total)}` : cifraZ(z, z.medida)), k === 'mensual' && t.abierto && `Hasta el ${enCorto(t.hasta || t.previsto)}`, x && x.de > 0 && k !== 'mensual' && `${x.de} ${x.de === 1 ? x.que.replace(/s$/, '') : x.que}`, t.menor && 'Obra menor'].filter((d) => typeof d === 'string' && !!d) as string[];
   return l.length ? l : [MODULO[t.modulo].nombre];
 }
-/** Datos seguidos, con un punto entre uno y otro. Si no caben en un renglón se parten entre dato y dato, y el punto no queda suelto en ninguna punta. */
-export const Trozos = ({ l, c = '' }: { l: ReactNode[]; c?: string }) => { const L = l.filter(Boolean); return L.length > 0 && <small className={`trz ${c}`}><span>{L.map((x, i) => <Fragment key={i}><span>{x}</span>{' '}</Fragment>)}</span></small>; };
+export { Trozos };
 /** Mientras se envía con conexión no cambia de color: sería un parpadeo. */
 export const sinEnvio = (t: Vista, enLinea: boolean): Vista => (t.porEnviar && enLinea ? { ...t, porEnviar: 0 } : t);
 const colorDe = (t: Vista, hoy: Dia, d: Sit | null, enLinea: boolean) => (d && ['azul', 'rojo'].includes(d[0]) ? d[0] : situacion(sinEnvio(t, enLinea), hoy, true)[1]);
@@ -73,12 +73,14 @@ function Boton({ t, dia, mando, reabre, elige }: PropsT & { t: Vista }) {
   if (queHace(t) === 'abre') return <button type="button" className="hecho va" aria-label={`Rellenar: ${n}`} onClick={() => abre(t.id, 'ejecucion')}><i><Ic n="der" /></i></button>;
   // En un día pasado se apunta ese día. Un preventivo no lo admite: vale el de hoy.
   const suyo = dia < s.hoy && (t.modulo === 'vegetacion' || t.modulo === 'limpieza') ? dia : undefined;
-  return <button type="button" className="hecho" aria-label={`Marcar como hecho: ${n}`} onClick={() => { conoce(t); void completa(t, suyo); }}><i><Ic n="ok" /></i></button>;
+  // Si estaba para más adelante se dice, porque hoy cuenta hoy.
+  const mas = t.previsto > s.hoy ? ` hoy, ${diaT(s.hoy, s.hoy).toLowerCase()}. Estaba para el ${diaT(t.previsto, s.hoy).toLowerCase()}` : '';
+  return <button type="button" className="hecho" aria-label={`Marcar como hecho: ${n}`} onClick={() => { conoce(t); void completa(t, suyo, mas); }}><i><Ic n="ok" /></i></button>;
 }
 const Punt = ({ l, n, mando }: { l: Vista[]; n: string; mando: Mando }) => { const s = useEstado(); return puedo('planificar', s) || puedo('trabajar', s) ? <button type="button" className="punt" aria-haspopup="menu" aria-label={`Más opciones de ${n}`} onClick={(e) => mando.menu(l, e.currentTarget)}><Ic n="masp" /></button> : <span className="punt" />; };
-/** Con dos o más, solo los nombres: enteros no caben. */
+/** Con dos o más, solo los nombres: enteros no caben. Uno solo va en dos renglones antes que cortado. */
 const enCortoQ = (q: string) => (q.includes(', ') ? q.split(', ').map((x) => x.split(' ')[0]).join(', ') : q);
-const De = ({ q }: { q: string }) => (q ? <span className="te"><Ic n="persona" /><span className="una" title={q}>{enCortoQ(q)}</span></span> : <span className="te sin"><Ic n="persona" />Sin técnico</span>);
+const De = ({ q }: { q: string }) => (q ? <span className="te"><Ic n="persona" /><span className="dosl" title={q}>{enCortoQ(q)}</span></span> : <span className="te sin"><Ic n="persona" />Sin técnico</span>);
 /** El color del mantenimiento va pegado al primer dato. */
 const conMarca = (t: Vista, l: ReactNode[]) => { const [a, ...r] = l.filter(Boolean); return [t.color ? <><Marca c={t.color} />{a}</> : a, ...r]; };
 const Sin = <b className="t-ambar">Sin técnico</b>;

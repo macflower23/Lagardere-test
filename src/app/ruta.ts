@@ -28,9 +28,16 @@ export function quitaCapa(c: Capa) {
   capas.splice(i, 1);
   if (c.paso) haz(() => { if ((history.state as { capa?: number } | null)?.capa) atras(); });
 }
+/** De una vista a otra de la misma pantalla (del mes a un día): deja un paso y «atrás» hace `vuelve`. Uno como mucho. */
+let vista: (() => void) | null = null;
+export function dejaPaso(vuelve: () => void) { if (!vista) haz(() => history.pushState({ vista: 1 }, '')); vista = vuelve; }
+/** Volver a mano a esa vista es lo mismo que «atrás»: si no, quedaría un paso que no hace nada. */
+export const vuelvePaso = () => { if (vista) haz(() => history.back()); return !!vista; };
+export const sueltaPaso = () => { vista = null; };
 addEventListener('popstate', () => {
   if (espera) return sigue();
   const c = capas.at(-1);
+  if (location.hash === hash && !capas.length && vista && !(history.state as { vista?: number } | null)?.vista) { const f = vista; vista = null; return f(); }
   if (location.hash !== hash || !c?.paso) return;
   c.paso = false;
   c.cierra();

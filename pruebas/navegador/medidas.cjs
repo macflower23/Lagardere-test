@@ -61,7 +61,17 @@ const cierraTodo = async (p) => {
 const vista = (p, t) => p.locator('.vis button', { hasText: t }).click();
 /** Día, Semana o Mes */
 const plazo = (p, t) => p.locator('.herr').getByRole('button', { name: t, exact: true }).or(p.locator('.herr').getByRole('tab', { name: t, exact: true })).first().click();
-const prev = (p) => p.getByRole('group', { name: /^Qué se (ve|mide)$/ }).getByRole('button', { name: 'Preventivos' }).click();
+/** Solo los preventivos: con el conmutador y, donde no cabe, en «Filtros» */
+const prev = async (p) => {
+  await L.quieta(p);
+  const b = p.getByRole('group', { name: /^Qué se (ve|mide)$/ }).getByRole('button', { name: 'Preventivos' });
+  if (await b.isVisible()) return b.click();
+  await p.getByRole('button', { name: /^Filtros/ }).click();
+  const f = ficha(p);
+  await f.getByLabel('Qué se ve').selectOption({ label: 'Preventivos' });
+  await f.getByRole('button', { name: /^Ver \d+/ }).click();
+  await L.sinEl(p.locator('section.ficha'), 5000);
+};
 const ofi = async (b, w, h, ap, { mapa = false, correo } = {}) => {
   const c = await (mapa ? VG.nuevo : L.ctx)(b, { ancho: w, alto: h, extra: { deviceScaleFactor: 1 } }),
     p = await L.oficina(c, correo);

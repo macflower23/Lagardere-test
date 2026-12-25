@@ -27,7 +27,7 @@ const enVista = (x: HTMLElement) => {
   const arriba = c?.top ?? (suelto ? (document.querySelector('.cab')?.getBoundingClientRect().bottom ?? 0) : 0), abajo = Math.min(innerHeight, c?.bottom ?? innerHeight, ...barra);
   return r.top >= Math.max(0, arriba) - 1 && Math.min(r.bottom, r.top + 48) <= abajo + 1;
 };
-const deTarjeta = (k: string) => document.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"] .num,button[data-k="${CSS.escape(k)}"]`);
+const deTarjeta = (k: string) => document.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"] .num,button[data-k="${CSS.escape(k)}"],.tra[data-k="${CSS.escape(k)}"]>button:nth-child(2)`);
 /** Si nadie tiene el foco: a quien estaba, a su tarjeta, a la de al lado, a lo que haya cerca o a la ventana de encima; mejor a lo que se ve. Se repite un poco porque la lista puede cambiar al guardar. */
 export function vuelve(o: Origen | null, ya = true) {
   let puesto: Element | null = null;

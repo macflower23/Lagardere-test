@@ -83,6 +83,21 @@ describe('completar', () => {
     expect(falla(() => aplica(t, re('2026-12-25T10:00:00Z'), ANA, '2026-12-25T10:00:00Z')).codigo).toBe('permiso');
     expect(pasa(t, [re(), JEFE]).abierto).toBe(true);
   });
+  it('deshacer lo deja como estaba: sin día apuntado y sin técnico; lo de otra persona no se toca', () => {
+    const libre = { ...nuevo(), tecnicos: {} }, des = (hecho: string, l = true) => op('reabrir', { motivo: 'Deshacer', deshacer: { hecho, libre: l } }), t = pasa(libre, [foto(), ANA], [op('completar', {}), ANA]);
+    expect(Object.keys(t.tecnicos)).toEqual([ANA.uid]);
+    const r = pasa(t, [des(''), ANA]);
+    expect(r).toMatchObject({ estado: 'previsto', abierto: true, tecnicos: {} });
+    expect(r.hecho ?? r.completado ?? r.cerrado).toBeUndefined();
+    // Y al completarlo otro día vale ese día, no el del toque.
+    expect(aplica(r, op('completar', {}, '2026-12-29T09:00:00.000Z'), ANA, '2026-12-29T09:00:00.000Z').trabajo.completado!.dia).toBe('2026-12-29');
+    // El que ya llevaba día apuntado lo recupera; un técnico no puede poner otro.
+    expect(pasa(t, [des('2026-12-01'), JEFE]).hecho).toBe('2026-12-01');
+    expect(pasa(t, [des('2026-12-01'), ANA]).hecho).toBe(t.completado!.dia);
+    const dos = pasa({ ...nuevo(), tecnicos: { ana: 'Ana', blas: 'Blas' } }, [foto(), ANA], [op('completar', {}), ANA]);
+    expect(Object.keys(pasa(dos, [des(''), ANA]).tecnicos)).toEqual(['ana', 'blas']);
+    expect(Object.keys(pasa(t, [des('', false), ANA]).tecnicos)).toEqual([ANA.uid]);
+  });
   it('reabrir para corregir no le cambia la fecha, salvo que se diga', () => {
     const t = pasa(nuevo(), [foto(), ANA]), h = aplica(t, op('completar', {}, '2026-12-22T09:00:00.000Z'), ANA, EN).trabajo, r = pasa(h, [op('reabrir', { motivo: 'Faltaba un dato' }), JEFE]);
     expect(r.hecho).toBe('2026-12-22');

@@ -11,7 +11,7 @@ import { agrupa, enDia, quienDe, seccionDe } from '../../comun/plan.ts';
 import type { Trabajo } from '../../comun/tipos.ts';
 import { situa } from '../../comun/vegetacion.ts';
 import { Ic, type Icono } from '../iconos.tsx';
-import { conoce, ficha, puedo, trabajos, useEstado, zonas, type Estado, type Vista } from '../nucleo.ts';
+import { conoce, deAqui, ficha, puedo, sinLeer, trabajos, useEstado, zonas, type Estado, type Vista } from '../nucleo.ts';
 import { Act, Chip, claseDe, desdeEl, Et, Fallida, Hoja, Hueco, llano, Quien, recuerda, situacion, tecnicosDe, vaTarde, type Filtros, type PropsAct } from '../piezas.tsx';
 import { abre, ruta, ve } from '../ruta.ts';
 import { useDoc, useLista } from '../vivo.ts';
@@ -27,7 +27,7 @@ export function Actuacion({ t, menu, kan, k, chips }: { t: Vista; menu?: (t: Vis
   const s = useEstado(), e = t.baja ? (['borrar', 'gris', 'De baja'] as const) : situacion(t, s.hoy, true), desde = desdeEl(t, s.hoy);
   return (
     <Act id={t.id} n={t.numero ?? 'Nuevo'} abre={() => { if (t.baja) conoce(t); abre(t.id, t.presupuesto === 'aprobar' && kan ? 'economica' : null); }} k={k ?? e[1]} t={t.titulo} cat={claseDe(t)} fecha={t.abierto && t.sinFecha ? 'Sin fecha' : desde || enCorto(t.completado?.dia ?? t.previsto)} mal={vaTarde(t, s.hoy)}
-      est={{ t: e[2], c: e[1], menu: menu && !t.baja && puedeMover(t) ? (b) => menu(t, b) : undefined }} {...(kan && { kan })}
+      est={{ t: e[2], c: e[1], menu: menu && !t.baja && puedeMover(t) ? (b) => menu(t, b) : undefined }} {...(kan && { kan: puedo('trabajar', s) || (kan !== 'fija' && 'paso' in kan) ? kan : 'fija' })}
       ets={<>{t.maximo && <Et c="max">MÁXIMO</Et>}{t.menor && <Et c="obra">OBRA MENOR</Et>}{t.labor === 'extra' && <Et c="max">EXTRA</Et>}<Quien>{tecnicosDe(t) || quienDe(t)}</Quien></>}
       chips={chips ?? <>{t.lugar ? <Chip i="lugar">{t.lugar}</Chip> : <Chip i="lugar">Sin lugar</Chip>}{t.zona && <Chip i="capas">{t.zona}</Chip>}</>}
       cont={[['foto', fotosDe(t).length, 'fotos'], ['nota', comentariosDe(t).length, 'mensajes']]} />
@@ -88,9 +88,11 @@ function useVivos(): Importe[] | null {
   const s = useEstado(), si = !!ficha(s)?.modulos.includes('incidencias') && puedo('importes', s);
   return useLista<Importe>(si ? `impv-${s.ap}` : null, `aeropuertos/${s.ap}/importes`, where('vivo', '==', true)).d;
 }
+/** Los presupuestos por aprobar, de quien ve importes: los mismos en el Resumen, en Incidencias y en su lista. `null` mientras se leen. */
+export function usePorAprobar(): string[] | null { const im = useVivos(); return useMemo(() => im && im.filter((i) => i.presupuesto && pasoDe(i) === 'aprobar').map((i) => i.id), [im]); }
 /** Lo que pide atención, con los presupuestos por aprobar contados como en su lista. `aprobar`, si ya se sabe cuántos son. */
 export function useAtencion(): Atencion & { aprobar: boolean } {
-  const s = useEstado(), im = useVivos(), apr = useMemo(() => im && im.filter((i) => i.presupuesto && pasoDe(i) === 'aprobar').map((i) => i.id), [im]);
+  const s = useEstado(), apr = usePorAprobar();
   return { ...atencion(s, apr), aprobar: !!apr };
 }
 /** Meses ya pasados sin certificar. Mira todo lo que queda por cobrar, no solo el mes anterior: lo olvidado no se cobra. */
@@ -115,12 +117,17 @@ export function HojaRazon({ k, cierra }: { k: Razon; cierra: () => void }) {
 /** El orden de siempre: lo último que se ha abierto, primero. */
 export const masNuevo = (a: Trabajo, b: Trabajo) => aperturaDe(b).localeCompare(aperturaDe(a)) || (b.numero ?? '').localeCompare(a.numero ?? '');
 
-/** Qué no se ha podido cargar, por su nombre. */
-const FALTA: Record<string, string> = { incidencias: 'No se han podido cargar las incidencias', preventivos: 'No se han podido cargar los preventivos', desbroce: 'No se han podido cargar las zonas de desbroce', revisiones: 'No se han podido cargar las revisiones', avisos: 'No se han podido cargar los avisos', planificacion: 'No se ha podido cargar la planificación' };
-/** Lo que se enseña hasta tener todos los trabajos: el esqueleto (con la mitad, las cuentas saldrían mal) o, si han fallado y no hay ninguno, el aviso con Reintentar. Con datos, `null`. */
-export function sinCarga(s: Estado): ReactNode {
+/** Qué no se ha podido cargar, por su nombre, y de qué módulo depende. */
+const FALTA: Record<string, [string, Modulo?]> = { incidencias: ['No se han podido cargar las incidencias', 'incidencias'], preventivos: ['No se han podido cargar los preventivos', 'preventivos'], desbroce: ['No se han podido cargar las zonas de desbroce', 'vegetacion'], revisiones: ['No se han podido cargar las revisiones', 'vegetacion'], avisos: ['No se han podido cargar los avisos', 'vegetacion'], planificacion: ['No se ha podido cargar la planificación'] };
+/** Un aeropuerto que no se ha leído nunca en este aparato: se dice, con Reintentar y sin una sola cifra. Debajo, lo creado aquí, que es lo único que se sabe. `fila`: cómo sale cada uno. */
+export function NoLeido({ t = 'No se han podido cargar los trabajos', mod, fila }: { t?: string; mod?: Modulo | undefined; fila: (t: Vista) => ReactNode }) {
+  const s = useEstado(), l = deAqui(s, mod);
+  return <><Fallida t={t}>{s.enLinea ? 'Vuelve a intentarlo.' : 'La primera vez hace falta conexión.'} Puede que haya, aunque no se vean.</Fallida>{l.length > 0 && <section aria-label="Creado en este aparato"><h2 className="tit">Creado en este aparato</h2><div className="filas">{l.map(fila)}</div></section>}</>;
+}
+/** Lo que se enseña hasta tener todos los trabajos: el esqueleto (con la mitad, las cuentas saldrían mal) o, si no se han leído nunca, el aviso con Reintentar. Con datos, `null`. */
+export function sinCarga(s: Estado, x = FALTA[ruta()[0] ?? '']): ReactNode {
   if (s.carga === 'cargando') return <Hueco altos={[192, 64, 68, 58, 194, 194]} />;
-  return s.carga === 'error' && !trabajos(s).length ? <Fallida t={FALTA[ruta()[0] ?? ''] ?? 'No se han podido cargar los trabajos'}>Comprueba la conexión. Puede que haya, aunque no se vean.</Fallida> : null;
+  return sinLeer(s, x?.[1]) ? <NoLeido t={x?.[0]} mod={x?.[1]} fila={(t) => <Actuacion key={t.id} t={t} />} /> : null;
 }
 
 /* ---------- La lista desde la que se abre una ficha ---------- */

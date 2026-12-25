@@ -178,7 +178,7 @@ const R = {
     for (const n of ['Pilas', 'Secamanos']) await t(f.getByRole('button', { name: `${n}: Bien` }));
     await t(f.getByRole('button', { name: 'Cisternas: no aplica' }));
     await f.getByRole('button', { name: 'Añadir material' }).first().click();
-    await f.getByLabel('Ubicación').click();
+    await f.getByRole('combobox', { name: 'Ubicación' }).click();
     await f.locator('.sugiere li button').first().click();
     await f.getByRole('combobox', { name: 'Material', exact: true }).or(f.getByRole('textbox', { name: 'Material', exact: true })).first().click();
     await f.locator('.sugiere li button').first().click();
@@ -357,6 +357,59 @@ const R = {
     await c.setOffline(false);
     ok(await hasta(async () => val(await L.fs('aeropuertos/VGO/trabajos/t-luz'), 'estado') === 'previsto'), 'y sale al volver');
     c.errs.splice(0, c.errs.length, ...c.errs.filter((e) => !/status of 400/.test(e)));
+    return c;
+  },
+  async nuevaserie(b) {
+    const [c, p] = await oficina(b, 'series'),
+      f = ficha(p),
+      l = () => L.lista('aeropuertos/VGO/series');
+    await p.locator('.mt-ser').first().waitFor();
+    const antes = (await l()).length;
+    await L.mas(p);
+    ok((await f.locator('h1').innerText()) === 'Nueva serie' && (await pie(p).innerText()).trim() === 'Crear la serie', '«Nueva serie» abre una serie, no un mantenimiento');
+    ok((await f.locator('.mt-prox').count()) === 1 && !(await f.getByRole('switch').count()), 'con cada cuánto desde el principio');
+    await pie(p).click();
+    ok((await si(f.getByText('Elige qué ficha se repite'))) && (await hasta(() => p.evaluate(() => document.activeElement?.tagName === 'SELECT'), 4000)) && (await l()).length === antes, 'sin ficha no se crea, y lleva al campo');
+    await f.getByLabel('Ficha *').selectOption({ index: 1 });
+    await f.getByLabel('Nombre', { exact: true }).fill('Serie de prueba');
+    await pie(p).click();
+    ok(await hasta(async () => (await l()).some((x) => val(x, 'titulo') === 'Serie de prueba')), 'y queda creada');
+    ok(await si(p.locator('.mt-ser', { hasText: 'Serie de prueba' })), 'y sale en la lista');
+    return c;
+  },
+  async estrecho(b) {
+    let c;
+    for (const ancho of [360, 390]) {
+      c = await L.ctx(b, { ancho });
+      const p = await L.tecnico(c, 'Iago');
+      await L.va(p, 'buscar');
+      await p.locator('input[type=search]').fill('Temperatura del agua');
+      await p.locator('.tar .num').first().click();
+      await L.pes(p, 'Ejecución');
+      const i = ficha(p).locator('.con-pil input').first();
+      for (const [v, t] of [['41', 'Bajo el mínimo'], ['141,5', 'Dentro de límite'], ['1-2', 'No es un número']]) {
+        await i.fill(v);
+        await ficha(p).locator('.pil-m .pil', { hasText: t }).first().waitFor();
+        const r = await i.evaluate((x) => {
+          const c = (y) => y.getBoundingClientRect(),
+            caja = x.closest('.con-na'),
+            pil = c(caja.querySelector('.pil')),
+            na = c(caja.lastElementChild),
+            campo = c(x.closest('.ent')),
+            tapa = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+          return !tapa(pil, na) && pil.right <= campo.right && x.scrollWidth <= x.clientWidth;
+        });
+        ok(r, `a ${ancho}, «${t}» no pisa el N/A ni se sale`);
+      }
+      await i.fill('');
+      if (ancho === 360) continue;
+      // Del buscador al último año: en todo lo que lleva la persona, no solo en incidencias
+      await p.goto('about:blank');
+      await L.va(p, 'buscar');
+      await p.locator('input[type=search]').fill('Ruta de aseos');
+      await p.getByRole('button', { name: 'Buscar en el último año' }).click();
+      ok(await si(p.locator('.fa', { hasText: 'Ruta de aseos' }), 15000), 'el último año encuentra también preventivos');
+    }
     return c;
   },
   async limites(b) {

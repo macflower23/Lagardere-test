@@ -4,7 +4,7 @@ import { momentoCorto } from '../../../comun/fechas.ts';
 import { pide } from '../../api.ts';
 import { Ic, type Icono } from '../../iconos.tsx';
 import { lee, pon, trabajo, useEstado } from '../../nucleo.ts';
-import { Cajon, cierraHoja, ListaLarga, Opt, Subt, Vacio } from '../../piezas.tsx';
+import { Cajon, cierraHoja, ListaLarga, Opt, Subt, Trozos, Vacio } from '../../piezas.tsx';
 import { abreEn } from '../marco/estructura.ts';
 
 type Con = Aviso & { id: string };
@@ -26,17 +26,17 @@ function limpia(ids: string[]) {
 export const limpiaDe = (id: string) => limpia(lee().avisos.filter((a) => a.trabajo === id).map((a) => a.id));
 
 export function Notificaciones({ cierra }: { cierra: () => void }) {
-  const s = useEstado(), l = s.avisos, varios = (s.yo?.aeropuertos.length ?? 0) > 1, ya = vistas.filter((a) => !l.some((x) => x.id === a.id));
-  // Lo que pasa; dónde; y, debajo, cuándo y quién, que no se corta nunca.
+  const s = useEstado(), l = s.avisos, men = l.filter((a) => a.tipo === 'mencion'), varios = (s.yo?.aeropuertos.length ?? 0) > 1, ya = vistas.filter((a) => !l.some((x) => x.id === a.id));
+  // Qué pasa; lo que importa del aviso (la medida, lo que te dicen) y dónde; y, debajo, cuándo y quién, que no se corta nunca.
   const una = (a: Con, nuevo: boolean) => {
-    const n = a.ap === s.ap && trabajo(a.trabajo, s)?.numero, que = QUE[a.tipo](a, n), titulo = [a.tipo !== 'mencion' && a.tipo !== 'asignado' && n, a.titulo].filter(Boolean).join(' · '), otra = a.tipo === 'presupuesto' || a.texto === que ? '' : a.texto, dice = (a.tipo === 'mencion' ? [otra, titulo] : [titulo, otra]).filter(Boolean).join(' · ');
-    return <Opt key={a.id} i={ICONO[a.tipo]} t={que} s={<><span className="dosl" title={dice}>{dice}</span><span className="una">{[momentoCorto(a.en), varios && (s.aeropuertos[a.ap]?.nombre ?? a.ap), a.tipo !== 'mencion' && a.por].filter(Boolean).join(' · ')}</span></>} crece nuevo={nuevo} haz={() => { cierraHoja(); abreEn(a.ap, a.trabajo, a.tipo === 'presupuesto' ? 'economica' : 'ejecucion'); }} />;
+    const n = a.ap === s.ap && trabajo(a.trabajo, s)?.numero, que = QUE[a.tipo](a, n), men = a.tipo === 'mencion', suelto = men || a.tipo === 'limite', texto = a.tipo === 'presupuesto' || a.texto === que ? '' : a.texto, donde = [!men && a.tipo !== 'asignado' && n, a.titulo];
+    return <Opt key={a.id} i={ICONO[a.tipo]} t={que} s={<>{suelto && texto && <span className="dosl" title={texto}>{texto}</span>}<Trozos l={suelto ? donde : [...donde, texto]} /><Trozos l={[momentoCorto(a.en), varios && (s.aeropuertos[a.ap]?.nombre ?? a.ap), !men && a.por]} /></>} crece nuevo={nuevo} haz={() => { cierraHoja(); abreEn(a.ap, a.trabajo, a.tipo === 'presupuesto' ? 'economica' : 'ejecucion'); }} />;
   };
   const grupo = (t: string, x: Con[], nuevo = true) => x.length > 0 && <><Subt t={t} {...(nuevo && { n: x.length })} /><ListaLarga l={x} c="filas avs" nombre={t}>{(a) => una(a, nuevo)}</ListaLarga></>;
   return (
     <Cajon t="Notificaciones" c="avisos" i="campana" sub={l.length ? `${l.length} sin ver` : 'Todo visto'} cierra={cierra} {...(l.length && { pie: <button type="button" className="b2 ancho-t" onClick={(e) => { e.currentTarget.closest<HTMLElement>('.cajon')?.focus(); limpia(l.map((a) => a.id)); }}><Ic n="ok" />Marcar todo como visto</button> })}>
       {!l.length && <Vacio i="campana" t="Estás al día">Aquí sale cuando te nombran, te asignan algo o pasa algo que te toca.</Vacio>}
-      {grupo('Te han nombrado', l.filter((a) => a.tipo === 'mencion'))}{grupo('Lo demás', l.filter((a) => a.tipo !== 'mencion'))}{grupo('Vistas', ya, false)}
+      {grupo('Te han nombrado', men)}{grupo(men.length ? 'Lo demás' : 'Sin ver', l.filter((a) => a.tipo !== 'mencion'))}{grupo('Vistas', ya, false)}
     </Cajon>
   );
 }

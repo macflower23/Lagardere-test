@@ -1,6 +1,6 @@
 // Facturas › Certificación: lo de un mes, lo que falta para emitirla y su PDF. En qué grupo cae cada cosa se calcula: aquí no se mueve a mano.
 import { where } from 'firebase/firestore';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { calcula, mesMas, tituloCert, vigente, type Catalogo, type Certificacion, type Contrato, type Cuenta, type Linea, type Obra, type Precios, type Problema } from '../../../comun/certificacion.ts';
 import { eur, leeImporte, leeNumero, numero } from '../../../comun/dinero.ts';
 import { diaDe, enCorto, nombreMes } from '../../../comun/fechas.ts';
@@ -109,12 +109,12 @@ function Mes({ mes, pon, contrato, precios, catalogo }: { mes: string; pon: (m: 
     return [x.nombre, 'Obra sin aprobar por AENA', <>{o('Ver obra', () => abre(x.trabajo, 'economica'), x.nombre)}{edita && o(`Pasar a ${mesSolo(sig)}`, () => pasa(x.trabajo), x.nombre)}</>];
   };
   const [ci, ck, ct]: [Icono, string, string] = em ? ['ok', 'verde', `Emitida el ${enCorto(diaDe(em.en))} por ${em.nombre}`] : n ? ['alerta', 'ambar', n === 1 ? 'Queda 1 cosa para emitir' : `Quedan ${n} cosas para emitir`] : ['ok', 'verde', 'Todo listo para emitir'];
-  const emite = () => { if (va) return; if (!n) return ponEd({ que: 'emitir' }); ponVer(true); setTimeout(() => { franja.current?.scrollIntoView({ block: 'nearest' }); franja.current?.querySelector<HTMLElement>('.pasos button')?.focus({ preventScroll: true }); }, 0); };
+  const quedan = `${n === 1 ? 'queda' : 'quedan'} ${n}`, emite = () => { if (va) return; if (!n) return ponEd({ que: 'emitir' }); ponVer(true); setTimeout(() => { franja.current?.scrollIntoView({ block: 'nearest' }); franja.current?.querySelector<HTMLElement>('.pasos button')?.focus({ preventScroll: true }); }, 0); };
   return (
     <><Cabeza mes={mes} pon={pon} nota={[cert?.numero && `N.º ${cert.numero}`, em ? 'Emitida' : 'Borrador'].filter(Boolean).join(' · ')}>
       <button type="button" className="b2" aria-busy={va === 'pdf'} disabled={!!va && va !== 'pdf'} onClick={() => void pdf()}><Ic n="bajar" />{va === 'pdf' ? 'Creando…' : em ? 'PDF' : 'Borrador'}</button>
       {em ? puedo('reabrir', s) && <button type="button" className="b2" aria-busy={va === 'reabrir'} onClick={() => !va && ponEd({ que: 'reabrir' })}><Ic n="volver" />{va === 'reabrir' ? 'Reabriendo…' : 'Reabrir'}</button>
-        : puedo('emitir', s) && <button type="button" className="b1" aria-busy={va === 'emitir'} aria-disabled={n > 0} onClick={emite}><Ic n="sello" />{va === 'emitir' ? 'Emitiendo…' : n ? `Emitir · ${n === 1 ? 'queda' : 'quedan'} ${n}` : 'Emitir'}</button>}</Cabeza>
+        : puedo('emitir', s) && <button type="button" className="b1" aria-busy={va === 'emitir'} aria-disabled={n > 0} {...(n > 0 && !va && { 'aria-label': `Emitir · ${quedan}` })} onClick={emite}><Ic n="sello" />{va === 'emitir' ? 'Emitiendo…' : <span>Emitir{n > 0 && <span className="faltan"> · {quedan}</span>}</span>}</button>}</Cabeza>
       {mal && <div role="alert"><Nota i="alerta" k="rojo">{mal}</Nota></div>}
       <section className="caja total dinero" aria-label="Total sin IVA"><button type="button" className="n" aria-label={`${eur(t.total)} total sin IVA, quitar filtros`} onClick={limpia}><Suma v={t.total} /><span>Total sin IVA</span></button>
         <div className="g"><div><div className="celdas" role="group" aria-label="Filtrar" style={{ '--c': dif === null ? 3 : 4, '--m': 2 } as React.CSSProperties}>{celdas.map(([k, x, tt, col]) => <button type="button" className="cel" key={k} aria-pressed={e.celda === k} onClick={() => ponE({ ...e, celda: e.celda === k ? '' : k })}><b className={x ? `t-${col}` : ''}>{eur(x)}</b><span>{tt}</span></button>)}
@@ -158,7 +158,9 @@ function LineaMaterial({ id, cert, precios, catalogo, mes, cambia, cierra }: { i
 }
 
 export function Certificaciones() {
-  const s = useEstado(), R = `aeropuertos/${s.ap}`, act = s.hoy.slice(0, 7), [pedido] = useState(tomaPedido), [mes, ponMes] = useState(pedido ?? act);
+  const s = useEstado(), R = `aeropuertos/${s.ap}`, act = s.hoy.slice(0, 7), [mes, ponMes] = useRecuerdo('mes-certificacion', act);
+  // El mes elegido sigue ahí al volver de Precios o del contrato. Quien llega desde otra pantalla a por uno, ve ese.
+  useLayoutEffect(() => { const x = tomaPedido(); if (x) ponMes(x); }, []);
   const ct = useDoc<Contrato>(`${R}/reservado/contrato`), pr = useDoc<{ precios: Precios }>(`${R}/reservado/precios`), cat = useDoc<Catalogo>(`${R}/config/materiales`), listo = ct.d !== undefined && pr.d !== undefined && cat.d !== undefined;
   if (ct.mal || pr.mal || cat.mal) return <><Cabeza mes={mes} pon={ponMes} nota="Sin datos" /><Fallida t="No se ha podido cargar">Con datos a medias el total sería falso, así que no se enseña. Comprueba la conexión.</Fallida></>;
   return listo ? <Mes mes={mes} pon={ponMes} contrato={ct.d!} precios={pr.d?.precios ?? {}} catalogo={cat.d!} /> : <><Cabeza mes={mes} pon={ponMes}><DosHuecos /></Cabeza><Cargando /></>;

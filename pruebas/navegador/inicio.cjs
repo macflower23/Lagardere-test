@@ -60,7 +60,10 @@ const SITIO = { Vigo: 'VGO', Ibiza: 'IBZ' };
         tareas = p.locator('.cab').getByRole('button', { name: /^Mis tareas/ });
       ok((await tareas.getAttribute('aria-label')).includes(banda), `${ap}: ${banda} en la banda y en Mis tareas`);
       await tareas.click();
-      const razones = await p.locator('.cajon .filas').first().locator('.opt').count();
+      const filas = p.locator('.cajon .filas').first().locator('.opt');
+      // Los presupuestos llegan un momento después que los trabajos
+      await L.hasta(async () => (await filas.count()) >= lineas.length, 15000);
+      const razones = await filas.count();
       ok(razones >= lineas.length, `${ap}: Mis tareas tiene las mismas razones (${razones})`);
       await p.keyboard.press('Escape');
       await L.sinEl(p.locator('.cajon'));

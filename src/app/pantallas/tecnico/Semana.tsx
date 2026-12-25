@@ -3,10 +3,11 @@ import { flushSync } from 'react-dom';
 import { enLargo, lunesDe, sumaDias } from '../../../comun/fechas.ts';
 import { quedoMal, type Hoja } from '../../../comun/plan.ts';
 import { Ic } from '../../iconos.tsx';
-import { ficha, useEstado, type Vista } from '../../nucleo.ts';
-import { Fallida, Fecha, Hueco, Nadie, useRecuerdo, Vacio, vaTarde } from '../../piezas.tsx';
+import { ficha, sinLeer, useEstado, type Vista } from '../../nucleo.ts';
+import { Fecha, Hueco, Nadie, useRecuerdo, Vacio, vaTarde } from '../../piezas.tsx';
 import { usePrevistos } from '../../vivo.ts';
-import { Aparte, Apartados } from './Tarjeta.tsx';
+import { NoLeido } from '../comun.tsx';
+import { Aparte, Apartados, Tarjeta } from './Tarjeta.tsx';
 import { delDia, esMio, useMios } from './mios.ts';
 import { Titulo, Red } from './Titulo.tsx';
 
@@ -27,7 +28,7 @@ export function Semana() {
     <><Titulo t="Semana" /><Red /><Fecha p="s" v={lunes === act ? s.hoy : lunes} hoy={s.hoy} pon={(x) => { const l = lunesDe(x); ponLunes(l === act ? '' : l); }} />
       {lejos && v.mal ? <Vacio i="sinred" t="Esta semana no está en el móvil" b="Ver esta semana" haz={() => ponLunes('')}>Hace falta cobertura para verla. Esta y la siguiente sí van contigo.</Vacio>
         : (lejos ? !v.d : s.carga === 'cargando') ? <Hueco altos={Array(7).fill(72)} />
-          : !lejos && s.carga === 'error' && !mios.length ? <Fallida t="No se han podido cargar los trabajos">No significa que no tengas ninguno. Comprueba la cobertura y vuelve a intentarlo.</Fallida>
+          : !lejos && sinLeer(s) ? <NoLeido fila={(t) => <Tarjeta key={t.id} t={t} entero />} />
             : <div className="sem-t">{Array.from({ length: 7 }, (_, i) => sumaDias(lunes, i)).map((x) => {
               const { h, grupos } = delDia(mios, x, s.hoy, mods, uid), aparte = grupos.reduce((a, g) => a + g.l.length, 0), conFoto = x <= s.hoy && !lejos && { foto: true }, ab = x === dia, [nom, num] = enLargo(x).split(' ');
               return (

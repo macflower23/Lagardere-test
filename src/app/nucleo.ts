@@ -3,8 +3,8 @@ import { onAuthStateChanged, signInWithCustomToken, signInWithEmailAndPassword, 
 import { collection, disableNetwork, doc, enableNetwork, limit, onSnapshot, orderBy, query, where, type Query } from 'firebase/firestore';
 import { useSyncExternalStore } from 'react';
 import { hoy, sumaDias, type Dia } from '../comun/fechas.ts';
-import { aplica, conPendientes, ErrorOp, type Datos, type Operacion, type Quien, type TipoOp } from '../comun/operaciones.ts';
-import { puede, type Miembro, type Permiso } from '../comun/permisos.ts';
+import { aplica, conPendientes, ErrorOp, type Datos, type EstadoAMano, type Operacion, type Quien, type TipoOp } from '../comun/operaciones.ts';
+import { puede, type Miembro, type Modulo, type Permiso } from '../comun/permisos.ts';
 import type { Aviso } from '../comun/avisos.ts';
 import type { Aeropuerto, Trabajo } from '../comun/tipos.ts';
 import { CFG_VEG, conTrabajos, type CfgVeg, type Zona } from '../comun/vegetacion.ts';
@@ -26,6 +26,8 @@ export interface Estado {
   equipo: Compa[];
   crudos: Record<string, Trabajo>;
   carga: 'cargando' | 'lista' | 'error';
+  /** De qué módulos de este aeropuerto se tiene la lista entera, venga del servidor o de la memoria. Lo creado aquí o abierto suelto no cuenta */
+  leidos: Modulo[];
   /** El plano del aeropuerto: null mientras se lee o si no tiene vegetación */
   zonas: Zona[] | null;
   cfgVeg: CfgVeg;
@@ -49,7 +51,7 @@ export interface Estado {
 const guarda = { lee: (k: string) => { try { return localStorage.getItem(`saidres-${k}`); } catch { return null; } }, pon: (k: string, v: string) => { try { localStorage.setItem(`saidres-${k}`, v); } catch { /* sin sitio: no es grave */ } } };
 
 let e: Estado = {
-  fase: 'arranque', yo: null, ap: guarda.lee('ap') ?? '', aeropuertos: {}, fichas: {}, equipo: [], crudos: {}, carga: 'cargando', zonas: null, cfgVeg: CFG_VEG, faltan: [], avisos: [], envios: [], confirmados: [],
+  fase: 'arranque', yo: null, ap: guarda.lee('ap') ?? '', aeropuertos: {}, fichas: {}, equipo: [], crudos: {}, carga: 'cargando', leidos: [], zonas: null, cfgVeg: CFG_VEG, faltan: [], avisos: [], envios: [], confirmados: [],
   hoy: hoy(), enLinea: navigator.onLine, memoria: false, visto: '', tema: (guarda.lee('tema') as Tema) ?? 'auto', toast: null, segundo: null, vuelta: 0,
 };
 const oyen = new Set<() => void>();
@@ -113,6 +115,10 @@ export function zonas(s: Estado = e): Zona[] | null {
   if (!claves.every((c, i) => c === memoZ.claves[i])) memoZ = { claves, v: s.zonas && conTrabajos(s.zonas, T).filter((z) => !z.baja).sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true })) };
   return memoZ.v;
 }
+/** Este aeropuerto (o ese módulo) no se ha leído nunca en este aparato: no hay cifra que dar, ni siquiera un cero, aunque se haya creado algo aquí. */
+export const sinLeer = (s: Estado = e, mod?: Modulo) => { const M = ficha(s)?.modulos ?? []; return s.carga !== 'cargando' && (mod ? M.includes(mod) && !s.leidos.includes(mod) : M.length > 0 && !M.some((x) => s.leidos.includes(x))); };
+/** Lo creado en este aparato que aún no viene en ninguna lista leída. */
+export const deAqui = (s: Estado = e, mod?: Modulo) => trabajos(s).filter((t) => !s.crudos[t.id] && (!mod || t.modulo === mod));
 export const zona = (id: string, s: Estado = e) => zonas(s)?.find((z) => z.id === id);
 export const trabajo = (id: string, s: Estado = e) => trabajos(s).find((t) => t.id === id);
 /** Lo dado de baja no sale en ninguna lista, pero se puede ver y recuperar. */
@@ -135,10 +141,10 @@ export async function opera<T extends TipoOp>(tipo: T, idTrabajo: string, datos:
     return null;
   }
 }
-/** Quita lo de completar. Si ya había salido, lo reabre y lo deja como estaba (`era`). */
-export async function deshaz(idOp: string, idTrabajo: string, era?: Vista) {
+/** Quita lo de completar. Si ya había salido, lo reabre y lo deja como estaba (`era`): estado, motivo, técnicos y día apuntado. */
+export async function deshaz(idOp: string, idTrabajo: string, era: Vista) {
   if (await cola?.retira(idOp)) return;
-  if ((await opera('reabrir', idTrabajo, { motivo: 'Deshacer' })) && (era?.estado === 'curso' || era?.estado === 'material')) await opera('estado', idTrabajo, { estado: era.estado, antes: 'previsto', ...(era.motivo && { motivo: era.motivo }) });
+  if ((await opera('reabrir', idTrabajo, { motivo: 'Deshacer', deshacer: { hecho: era.hecho ?? '', libre: !Object.keys(era.tecnicos).length } })) && (era.motivo || era.estado !== 'previsto')) await opera('estado', idTrabajo, { estado: era.estado as EstadoAMano, antes: 'previsto', ...(era.motivo && { motivo: era.motivo }) });
 }
 /** Hay red y aun así algo no ha salido a la primera: no hay salida a Internet o el servidor no puede. */
 export const atascado = (s: Estado = e) => s.enLinea && s.envios.some((x) => x.estado === 'espera' && x.intentos > 0);
@@ -178,7 +184,7 @@ function escuchaAeropuerto() {
   corta(cortesAp);
   if (!s.yo || !m?.activo) return;
   const raiz = collection(db, `aeropuertos/${s.ap}/trabajos`), trozos: Record<string, Record<string, Trabajo>> = {}, faltan = new Set<string>();
-  if (!mismoAp) pon({ crudos: {}, equipo: [], confirmados: [], faltan: [], zonas: null, cfgVeg: CFG_VEG, visto: /^20/.exec(guarda.lee(`visto-${s.yo.uid}-${s.ap}`) ?? '')?.input ?? '' });
+  if (!mismoAp) pon({ crudos: {}, leidos: [], equipo: [], confirmados: [], faltan: [], zonas: null, cfgVeg: CFG_VEG, visto: /^20/.exec(guarda.lee(`visto-${s.yo.uid}-${s.ap}`) ?? '')?.input ?? '' });
   pon({ carga: m.modulos.length ? 'cargando' : 'lista', memoria: false });
   // Lo guardado sale primero y casi siempre dura un momento. Si pasa la espera y sigue ahí, se dice; en cuanto contesta el servidor, se quita.
   const guardados = new Set<string>();
@@ -190,7 +196,8 @@ function escuchaAeropuerto() {
     if (e.memoria) pon({ memoria: false });
   };
   cortesAp.push(() => clearTimeout(tarda));
-  const junta = () => pon({ crudos: Object.assign({}, ...Object.values(trozos)), ...(!faltan.size && { carga: 'lista' as const }) });
+  const leidos = () => { const l = m.modulos.filter((x) => e.leidos.includes(x) || ![`${x}-a`, `${x}-c`].some((k) => faltan.has(k) || !trozos[k])); return l.length === e.leidos.length ? e.leidos : l; };
+  const junta = () => pon({ leidos: leidos(), crudos: Object.assign({}, ...Object.values(trozos)), ...(!faltan.size && { carga: 'lista' as const }) });
   const oye = (k: string, q: Query) => {
     faltan.add(k);
     cortesAp.push(onSnapshot(q, { includeMetadataChanges: true }, (d) => {

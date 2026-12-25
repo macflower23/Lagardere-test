@@ -13,8 +13,8 @@ import { di, ESPERA, lee, nuevoId, pideSeguro, trabajoDeBaja, trabajos, useEstad
 /** `mal`: no ha llegado. `viejo`: lo que se ve es lo guardado en el aparato y el servidor no contesta. */
 export interface Vivo<T> { d: T | null; mal: boolean; viejo: boolean }
 const viejas = new Set<object>(), oyenV = new Set<() => void>(), avisaV = () => { for (const f of oyenV) f(); };
-/** ¿Hay algo a la vista que no está al día? El marco lo dice arriba, una sola vez. */
-export const useAlgoViejo = () => { const v = useSyncExternalStore((f) => { oyenV.add(f); return () => oyenV.delete(f); }, () => viejas.size > 0); return useEstado().memoria || v; };
+/** ¿Hay algo a la vista que no está al día? El marco lo dice arriba, una sola vez. Si de este aeropuerto no se ha leído nada, no hay nada a la vista: ya lo dice la pantalla. */
+export const useAlgoViejo = () => { const v = useSyncExternalStore((f) => { oyenV.add(f); return () => oyenV.delete(f); }, () => viejas.size > 0), s = useEstado(); return v || (s.leidos.length > 0 && (s.memoria || !s.enLinea || s.carga === 'error')); };
 /** Lo guardado sale primero y casi siempre dura un momento: solo cuenta sin red o si pasa la espera. */
 function useViejo(guardado: boolean): boolean {
   const { enLinea } = useEstado(), [tarda, pon] = useState(false), viejo = guardado && (tarda || !enLinea);

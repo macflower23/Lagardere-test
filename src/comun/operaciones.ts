@@ -19,7 +19,8 @@ export interface Datos {
   estado: { estado: EstadoAMano; motivo?: string; antes: Estado };
   /** `dia`: se hizo otro día y se apunta ahora. Solo en Vegetación y Limpieza. */
   completar: { dia?: Dia };
-  reabrir: { motivo: string };
+  /** `deshacer`: no se corrige nada, se quita un toque. Vuelve el día que tuviera apuntado (o ninguno) y, si `libre`, a no ser de nadie. */
+  reabrir: { motivo: string; deshacer?: { hecho: Dia | ''; libre: boolean } };
   /** Corregir el día en que se resolvió: decide el mes de cobro. */
   resuelto: { dia: Dia; antes: Dia };
   comentar: { comentario: string; texto: string; menciones?: string[] };
@@ -364,9 +365,12 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
     case 'reabrir': {
       if (v.abierto) return { trabajo: v, cambios: [] };
       cobrado();
-      const motivo = texto(op.datos.motivo, 500, 'Motivo', true);
+      const motivo = texto(op.datos.motivo, 500, 'Motivo', true), des = op.datos.deshacer, c = v.completado;
       Object.assign(n, { estado: 'previsto', motivo: '', abierto: true });
-      if (v.completado) n.hecho = v.completado.dia;
+      // Al corregir se queda el día en que se hizo. Al deshacer, el de antes; otro distinto solo lo pone quien planifica.
+      if (c && (!des || des.hecho)) n.hecho = des && esDia(des.hecho) && puede(quien.miembro, 'planificar') ? des.hecho : c.dia;
+      // Pasó a ser de quien lo completó: vuelve a no ser de nadie. A otra persona no se le quita.
+      if (c && des?.libre && Object.keys(v.tecnicos).join() === c.por) n.tecnicos = {};
       delete n.completado;
       delete n.cerrado;
       return fin({ campo: 'Reabierto', antes: ESTADO[v.estado], despues: motivo });

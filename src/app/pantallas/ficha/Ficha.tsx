@@ -71,6 +71,15 @@ export function Ficha({ id, camara = false, oficina = false }: { id: string; cam
   const trab = puedo('trabajar', s), plan = puedo('planificar', s), mio = trab && esSuyo(t, s.yo!.uid), ok = !t.abierto, fotos = fotosDe(t), fijo = ok || !trab, corrige = (plan || mio) && t.estado === 'completado' && !t.certificado, dia = otroDia ?? t.hecho ?? s.hoy;
   const pestanas = [['datos', 'Datos'], ...(eco ? [['economica', 'Económica']] : []), ['ejecucion', 'Ejecución']] as [PesFicha, string][];
   const lleno = conBorradores(t, borr), f = falta(lleno), i = oficina ? orden.indexOf(id) : -1, reabre = puedeReabrir(t);
+  // La foto recién hecha: se dice y, con el teclado, se va a ella. El botón de «Hacer foto» ya es otro.
+  const aLaNueva = () => {
+    const ya = new Set(fotos.map(([k]) => k)), voz = document.getElementById('voz');
+    flushSync(() => ponCam(false));
+    const l = fotosDe(trabajo(id) ?? t), n = l.findIndex(([k]) => !ya.has(k)), x = document.getElementById(`${pid}-ejecucion`)?.querySelector<HTMLElement>(`.foto[aria-label="Ver la foto ${n + 1}"]`);
+    if (voz) { voz.textContent = ''; setTimeout(() => { voz.textContent = 'Foto añadida'; }, 150); }
+    x?.focus({ preventScroll: true });
+    if (x?.matches(':focus-visible')) x.scrollIntoView({ block: 'nearest' });
+  };
   const comp = async () => {
     if (hecho) return;
     ponHecho(true);
@@ -81,7 +90,7 @@ export function Ficha({ id, camara = false, oficina = false }: { id: string; cam
     const op = await opera('completar', t.id, dia !== s.hoy || t.hecho ? { dia } : {});
     if (!op) return ponHecho(false);
     navigator.vibrate?.(25);
-    diHecho(hechoDe(t), 'ok', { nombre: 'Deshacer', haz: () => void deshaz(op, t.id, t) });
+    diHecho(hechoDe(t), 'ok', { nombre: 'Deshacer', id: t.id, haz: () => void deshaz(op, t.id, t) });
     ponBorr(NADA);
     cierraHoja();
   };
@@ -108,7 +117,7 @@ export function Ficha({ id, camara = false, oficina = false }: { id: string; cam
       <Panel key={`j${id}`} id={pid} k="ejecucion" v={v}><Ejecucion t={t} oficina={oficina} trab={trab} fijo={fijo} corrige={corrige} reabre={reabre} dia={dia} ponDia={ponDia} cambia={pasa} borr={borr} escribe={escribe} camara={ponCam} ver={ponVer} sinFoto={() => ponSinFoto(true)} /></Panel>
     </Hoja>{capa}
       {envios && t.rechazados > 0 && <Hoja t="Envíos" sub={queEs(t)} c="auto" cierra={() => ponEnvios(false)}><ListaEnvios de={id} /></Hoja>}
-      {cam && <Camara t={typeof cam === 'object' && cam.texto ? cam.texto : t.titulo} cierra={() => ponCam(false)} hecha={async (x) => { if (await guardaFoto(t.id, x, typeof cam === 'object' ? cam.id : undefined)) ponCam(false); }} />}
+      {cam && <Camara t={typeof cam === 'object' && cam.texto ? cam.texto : t.titulo} cierra={() => ponCam(false)} hecha={async (x) => { if (await guardaFoto(t.id, x, typeof cam === 'object' ? cam.id : undefined)) aLaNueva(); }} />}
       {ver !== null && fotos[ver] && <Visor t={t} fotos={fotos} i={ver} pon={ponVer} cierra={() => ponVer(null)} />}
       {sinFoto && <Pregunta t="¿Por qué no hay foto?" motivo="Motivo" b="Guardar" haz={(m) => opera('sinFoto', t.id, { motivo: m })} cierra={() => ponSinFoto(false)} />}</>
   );

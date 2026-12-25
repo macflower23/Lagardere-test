@@ -127,7 +127,7 @@ export function Analisis() {
     ];
     const horas: [Icono, string, ReactNode, string] = ['hora', 'Horas anotadas', min.length ? <>{numero(Math.round(min.reduce((a, b) => a + b, 0) / 6) / 10)}<small> h</small></> : '0', min.length ? `En ${min.length} de ${H.length} trabajos` : 'Nadie las ha anotado'], de = H.length ? `De ${H.length} ${hec.toLowerCase()}` : `${inc ? 'Ninguna completada' : 'Ninguno completado'}`;
     const rend: [Icono, string, ReactNode, string, string?][] = inc
-      ? [['plan', 'Hasta resolver', dias.length ? <>{numero(media(dias))}<small>{media(dias) === 1 ? ' día' : ' días'}</small></> : 'Sin datos', dias.length ? `De media en ${dias.length}` : de], horas, ['caja', 'Con material', n((t) => gastosDe(t).length), de], ['rayo', 'Máximo', n((t) => t.maximo), 'Resueltas este mes']]
+      ? [['plan', 'Hasta resolver', dias.length ? <>{numero(media(dias))}<small>{media(dias) === 1 ? ' día' : ' días'}</small></> : 'Sin datos', dias.length ? `De media en ${dias.length}` : de], horas, ['caja', 'Con material', n((t) => gastosDe(t).length), de], ['sello', 'MÁXIMO', n((t) => t.maximo), 'Resueltas este mes']]
       : [['ok', 'En su día', antes, H.length ? `O antes, de ${H.length}` : de], horas, ['alerta', 'Fuera de límite', fuera, de, fuera ? 't-rojo' : ''], ['plan', 'Previstos', d.serie.at(-1)!.abiertas, `En ${cual}`]];
     c = <div className="an-todo" aria-busy={d.mod !== mod || d.mes !== mes}>
       <section className="caja grande an-grande"><b>{H.length}</b><span>{QUE[d.mod][2]} en {cual}</span></section>

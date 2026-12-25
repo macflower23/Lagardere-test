@@ -248,6 +248,17 @@ const sinFoto = async (p, motivo) => {
       for (let i = 0; i < 3; i++) await p.getByRole('button', { name: 'Mes anterior' }).click();
       ok('otro mes no mueve nada de sitio', await hasta(async () => (await orden().catch(() => [])).map(Math.round).join() === o.map(Math.round).join(), 8000));
       ok('la lista tiene su título', (await p.locator('.lienzo h2').count()) > 0);
+      // Un presupuesto por aprobar cuenta igual en Incidencias que en su lista, aunque su trabajo se cerrara hace días
+      const cel = (t) => p.locator('.total .cel', { hasText: t }).locator('b').innerText();
+      await L.va(p, 'presupuestos');
+      const pend = await cel('Por aprobar');
+      await L.va(p, 'incidencias');
+      ok('por aprobar, los mismos en las dos listas', +pend > 0 && (await hasta(async () => (await cel('Por aprobar')) === pend, 15000)), `${pend} y ${await cel('Por aprobar')}`);
+      await p.setViewportSize({ width: 360, height: 740 });
+      await p.locator('.lienzo .vis').getByRole('button', { name: 'Kanban', exact: true }).click();
+      await p.locator('.act.kan').first().waitFor();
+      const mal = await p.evaluate(() => [...document.querySelectorAll('.act.kan')].filter((a) => { const f = a.querySelector('.flecha').getBoundingClientRect(); return [...a.children[1].children].some((e) => { const x = e.getBoundingClientRect(), u = e.querySelector('.una') ?? e; return u.scrollWidth > u.clientWidth + 1 || x.right > a.getBoundingClientRect().right - 8 || (x.right > f.left && x.bottom > f.top); }); }).map((a) => a.children[1].innerText));
+      ok('Kanban a 360: el técnico se lee entero y no pisa las flechas', !mal.length, mal.join(' / '));
       return c.errs;
     },
     async ibiza() {
@@ -270,6 +281,14 @@ const sinFoto = async (p, motivo) => {
         n = (x) => new RegExp(`([\\d.]+) m²\\s+${x}`, 'i').exec(T)?.[1];
       ok('sin repetir zona, trabajado y cubierto son lo mismo', !!n('trabajados') && n('trabajados') === n('cubiertos'), T.replace(/\s+/g, ' '));
       await L.va(p, 'partes');
+      for (const width of [360, 390, 412])
+        for (const d of ['RGS02', 'RGS01']) {
+          await p.setViewportSize({ width, height: 844 });
+          await p.locator('.an-doc6 .cel', { hasText: d }).click();
+          await p.locator('.an-tit').waitFor();
+          ok(`${d} a ${width}: la cuenta va con la última palabra`, await p.evaluate(() => { const s = document.querySelector('.an-tit span'), r = document.createRange(); r.selectNodeContents(s.firstChild); const a = r.getBoundingClientRect(), c = s.querySelector('em').getBoundingClientRect(); return c.left > a.right && Math.abs(a.top + a.bottom - c.top - c.bottom) < 12; }));
+        }
+      await p.setViewportSize({ width: 390, height: 844 });
       const f = p.locator('.an-parte', { hasText: 'Por entregar' }).first(),
         cual = (await f.locator('b').innerText()).trim(),
         F = p.locator('.an-parte', { hasText: cual });

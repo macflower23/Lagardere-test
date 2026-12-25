@@ -7,16 +7,16 @@ import { corto, enDia, hojaDe, quedoMal, quienDe, SECCION, SECCIONES, seccionDe,
 import { copiaVieja, gasto, nivelUso, USO, type Autoria } from '../../comun/tipos.ts';
 import { NIVEL, NIVELES, situa } from '../../comun/vegetacion.ts';
 import { Ic, type Icono } from '../iconos.tsx';
-import { ficha, puedo, trabajos, useEstado, vuelveACargar, zonas, type Vista } from '../nucleo.ts';
-import { Acceso, claseDe, Contadores, Fa, Fallida, Franja, ListaLarga, Nadie, Nota, Opt, useRecuerdo } from '../piezas.tsx';
+import { ficha, puedo, sinLeer, trabajos, useEstado, vuelveACargar, zonas, type Vista } from '../nucleo.ts';
+import { Acceso, claseDe, Contadores, Fa, Franja, ListaLarga, Nadie, Nota, Opt, useRecuerdo } from '../piezas.tsx';
 import { abre, ve } from '../ruta.ts';
 import { usePrevistos } from '../vivo.ts';
-import { HojaRazon, lleva, usaOrden, usePiden, type Razon } from './comun.tsx';
+import { Actuacion, HojaRazon, lleva, NoLeido, usaOrden, usePiden, type Razon } from './comun.tsx';
 import { cambiaAp } from './marco/estructura.ts';
 import { useCopias } from './config/Copias.tsx';
 import { useUso } from './config/Uso.tsx';
 import { useFestivos } from './mantenimientos/Repetir.tsx';
-import { sinDatos, usePendiente } from './paneles/MisTareas.tsx';
+import { usePendiente } from './paneles/MisTareas.tsx';
 import { alDia } from './planificacion/Planificacion.tsx';
 
 /** Lo que hay que mirar de la propia app: una copia que no se ha hecho, el uso alto o alguien que pide acceso. */
@@ -96,7 +96,7 @@ function Cuerpo() {
   const s = useEstado(), mods = ficha(s)?.modulos ?? [], T = trabajos(s), lunes = lunesDe(s.hoy), sem = usePrevistos(mods, lunes, sumaDias(lunes, 6), true), fest = useFestivos()?.dias ?? {}, [ve1, ponVe] = useRecuerdo('resumen-ve', 'semana'), [todo, ponTodo] = useRecuerdo('resumen-actividad', false);
   const A = actividad(T, s.hoy);
   usaOrden(A.map((x) => x.t.id));
-  if (sinDatos(s)) return <Fallida t="No se ha podido cargar el resumen">Comprueba la conexión.</Fallida>;
+  if (sinLeer(s)) return <NoLeido t="No se ha podido cargar el resumen" fila={(t) => <Actuacion key={t.id} t={t} />} />;
   if (s.carga === 'cargando') return <div className="esq aparece" role="status" aria-busy="true" aria-label="Cargando"><div className="hue" style={{ height: 88 }} /><div className="cas">{[1, 2, 3, 4, 5, 6].map((x) => <div key={x} className="hue cas-h" />)}</div>{[64, 224, 66, 66, 66].map((h, i) => <div key={i} className="hue" style={{ height: h }} />)}</div>;
   // Los mismos trabajos y la misma cuenta que la hoja de cada día.
   const juntos = sem.d && [...new Map([...T, ...sem.d].map((t) => [t.id, t])).values()], h = hojaDe(T, s.hoy, s.hoy, mods), dias = Array.from({ length: 7 }, (_, i) => sumaDias(lunes, i)).map((d) => ({ d, x: d === s.hoy ? h : juntos && hojaDe(juntos, d, s.hoy, mods) })), suma = (k: 'hechos' | 'total') => dias.reduce((a, { x }) => a + (x?.[k] ?? 0), 0);
@@ -112,6 +112,6 @@ function Cuerpo() {
           <button type="button" key={d} className={x?.total === 0 ? 'sinp' : ''} aria-current={d === s.hoy ? 'date' : undefined} aria-label={`${enLargo(d)}${fest[d] ? `, ${fest[d]}` : ''}: ${!x ? 'cargando' : x.total ? `${cuenta} hechos${mal ? ', quedó algo sin hacer' : ''}` : 'libre'}`} onClick={() => alDia(s.ap, d)}><Fila t={t} n={x?.hechos ?? 0} de={x?.total || 1} c={d === s.hoy ? 'nar' : 'verde'} cifra={<em className={mal ? 't-rojo' : ''}>{cuenta}</em>} /></button>); })}</div>}
       {!(v.k === 'semana' && sem.mal) && <Nota>{v.nota}</Nota>}
       <div className="tit tit-b"><h2>Actividad reciente · 7 días</h2>{A.length > 3 ? <button type="button" aria-expanded={todo} aria-label={todo ? 'Ver solo lo último' : `Ver los ${A.length} movimientos`} onClick={() => ponTodo(!todo)}><em>{A.length}</em><Ic n={todo ? 'arriba' : 'der'} /></button> : A.length > 0 && <em>{A.length}</em>}</div>
-      {A.length ? <ListaLarga l={todo ? A : A.slice(0, 3)} c="filas" nombre="Actividad reciente">{({ t, dia, k, que, por }) => <Fa key={t.id} id={t.id} k={k} t={`${que} · ${corto(t)}`} s={[t.lugar, enCorto(dia), por].filter(Boolean).join(' · ')} haz={() => abre(t.id)} />}</ListaLarga> : <Nadie>Sin movimientos en los últimos 7 días</Nadie>}</>
+      {A.length ? <ListaLarga l={todo ? A : A.slice(0, 3)} c="filas" nombre="Actividad reciente">{({ t, dia, k, que, por }) => <Fa key={t.id} id={t.id} k={k} t={`${que} · ${corto(t)}`} s={[t.lugar, enCorto(dia), por]} haz={() => abre(t.id)} />}</ListaLarga> : <Nadie>Sin movimientos en los últimos 7 días</Nadie>}</>
   );
 }

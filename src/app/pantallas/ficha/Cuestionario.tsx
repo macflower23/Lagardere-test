@@ -4,12 +4,12 @@ import { leeNumero, numero } from '../../../comun/dinero.ts';
 import { celda, claveR, conNa, lleva, vacias, malas, fueraDeLimite, type Bloque, type Columna, type Fila, type Respuesta } from '../../../comun/fichas.ts';
 import { fotosDe, gastosDe, visibles } from '../../../comun/operaciones.ts';
 import type { Foto as FotoT } from '../../../comun/tipos.ts';
-import { Ic } from '../../iconos.tsx';
+import { Ic, type Icono } from '../../iconos.tsx';
 import { ficha, nuevoId, opera, puedo, useEstado, type Vista } from '../../nucleo.ts';
 import { Apt, Campo, Datos, llano, Pil, Pregunta, Seg, Sugiere } from '../../piezas.tsx';
 import { diHecho } from '../estados.tsx';
 import { FormTrabajo } from './FormTrabajo.tsx';
-import { useBorrador } from './borrador.ts';
+import { useAnadir, useBorrador } from './borrador.ts';
 import { Mete } from './Fotos.tsx';
 import { Plano } from './VerPlano.tsx';
 
@@ -28,7 +28,7 @@ export const conBorradores = (t: Vista, borr: Borradores): Vista => {
 export const guardaR = (t: Vista, b: Bloque, valor: number | string | null, mas: { na?: boolean; motivo?: string; donde?: string } = {}) => opera('responder', t.id, { bloque: b.id, valor, antes: claveR(t.respuestas[b.id]), ...mas });
 
 interface P { t: Vista; b: Bloque; fijo: boolean; /** Lo que quedó a medias la última vez */ previo?: Borrador | undefined; escribe: (id: string, b: Borrador | null) => void }
-const NoAplica = ({ t, b, fijo, escribe }: P) => { const na = !!t.respuestas[b.id]?.na; return <button type="button" className={na ? 'on p-gris' : ''} disabled={fijo} aria-pressed={na} aria-label={`${b.texto}: no aplica`} onClick={() => { escribe(b.id, null); void guardaR(t, b, null, na ? {} : { na: true }); }}>N/A</button>; };
+const NoAplica = ({ t, b, escribe }: P) => { const na = !!t.respuestas[b.id]?.na; return <button type="button" className={na ? 'on p-gris' : ''} aria-pressed={na} aria-label={`${b.texto}: no aplica`} onClick={() => { escribe(b.id, null); void guardaR(t, b, null, na ? {} : { na: true }); }}>N/A</button>; };
 const limites = (b: Bloque) => (b.min !== undefined && b.max !== undefined ? `De ${numero(b.min)} a ${numero(b.max)} ${b.unidad ?? ''}` : b.min !== undefined ? `${numero(b.min)} ${b.unidad ?? ''} o más` : b.max !== undefined ? `Hasta ${numero(b.max)} ${b.unidad ?? ''}` : '').trim();
 /** Número o texto. Se guarda al salir del campo. */
 function Escrito({ t, b, fijo, previo, escribe }: P) {
@@ -41,52 +41,57 @@ function Escrito({ t, b, fijo, previo, escribe }: P) {
     toca.current = false;
     if (n !== claveR(r) || (f ? mot.trim() : '') !== (r?.motivo ?? '')) void guardaR(t, b, n, f ? { motivo: mot } : {}).then(() => escribe(b.id, null)); else escribe(b.id, null);
   };
-  const pon = (x: string) => { toca.current = true; ponV(x); }, dentro = lim && typeof n === 'number';
+  const pon = (x: string) => { toca.current = true; ponV(x); }, dentro = lim && typeof n === 'number', dice = raro ? 'raro' : f || (dentro ? 'bien' : ''), yo = useRef<HTMLDivElement>(null);
+  // Si la pastilla sale debajo del campo, que no quede tapada por el pie mientras se escribe.
+  useEffect(() => { if (dice && yo.current?.contains(document.activeElement)) yo.current.scrollIntoView({ block: 'nearest' }); }, [dice]);
   return (
     <div className="preg">
       {b.riesgo && <p className="riesgo"><Ic n="alerta" />NO ENTRAR · Revisar a distancia</p>}
       <label htmlFor={id}>{b.texto}{(lim || (b.ayuda && b.clase !== 'largo')) && <small>{[lim, b.clase !== 'largo' && b.ayuda].filter(Boolean).join(' · ')}</small>}</label>
       {b.clase === 'largo' ? <textarea id={id} className="ent alta" data-pto={b.id} placeholder={fijo ? 'Sin respuesta' : b.ayuda || 'Escríbelo aquí'} value={v} maxLength={2000} disabled={fijo} onChange={(e) => pon(e.target.value)} onBlur={guarda} />
-        : <div className={conNa(b) ? 'con-na' : ''}><span className={`ent med${raro || f ? ' mal' : ''}${esN ? '' : ' txt'}`}><input id={id} data-pto={b.id} size={1} inputMode={esN ? 'decimal' : undefined} autoComplete="off" placeholder={na ? 'No aplica' : fijo ? 'Sin respuesta' : esN ? 'Anota la lectura' : 'Escríbelo aquí'} value={v} maxLength={200} disabled={fijo} aria-invalid={raro || !!f} style={esN && v ? { width: `${v.length + 1}ch` } : undefined} onChange={(e) => pon(esN ? e.target.value.replace(/[^\d.,-]/g, '') : e.target.value)} onBlur={guarda} />
-          {b.unidad && <em>{b.unidad}</em>}<span aria-live="polite">{raro ? <Pil c="rojo" i="alerta">No es un número</Pil> : f ? <Pil c="rojo" i="alerta">{f === 'bajo' ? 'Bajo el mínimo' : 'Sobre el máximo'}</Pil> : dentro ? <Pil c="verde" i="ok">Dentro de límite</Pil> : null}</span></span>
-          {conNa(b) && <NoAplica {...{ t, b, fijo, escribe }} />}</div>}
+        : <div className={conNa(b) && !fijo ? 'con-na' : ''}><div className="con-pil" ref={yo}><span className={`ent med${raro || f ? ' mal' : ''}${esN ? '' : ' txt'}`}><input id={id} data-pto={b.id} size={1} inputMode={esN ? 'decimal' : undefined} autoComplete="off" placeholder={na ? 'No aplica' : fijo ? 'Sin respuesta' : esN ? 'Anota la lectura' : 'Escríbelo aquí'} value={v} maxLength={200} disabled={fijo} aria-invalid={raro || !!f} style={esN && v ? { width: `${v.length + 1}ch` } : undefined} onChange={(e) => pon(esN ? e.target.value.replace(/[^\d.,-]/g, '') : e.target.value)} onBlur={guarda} />
+          {b.unidad && <em>{b.unidad}</em>}</span><span className="pil-m" aria-live="polite">{raro ? <Pil c="rojo" i="alerta">No es un número</Pil> : f ? <Pil c="rojo" i="alerta">{f === 'bajo' ? 'Bajo el mínimo' : 'Sobre el máximo'}</Pil> : dentro ? <Pil c="verde" i="ok">Dentro de límite</Pil> : null}</span></div>
+          {conNa(b) && !fijo && <NoAplica {...{ t, b, fijo, escribe }} />}</div>}
       {f && <Campo t="Motivo">{(k) => <input id={k} data-mot={b.id} value={mot} placeholder="Qué ha pasado" maxLength={300} disabled={fijo} onChange={(e) => { toca.current = true; ponMot(e.target.value); }} onBlur={guarda} />}</Campo>}
     </div>
   );
 }
+/** Lo respondido cuando ya no se puede tocar: solo eso, sin las opciones que no se eligieron. */
+const Dicho = ({ b, r, c = 'gris', i, children }: { b: Bloque; r: Respuesta | undefined; c?: string; i?: Icono; children?: ReactNode }) => <div className="preg dicho"><p>{b.texto}{r?.donde && <small>{r.donde}</small>}</p>{r?.na ? <Pil c="gris">No aplica</Pil> : children ? <Pil c={c} {...(i && { i })}>{children}</Pil> : <span className="t-mut">Sin respuesta</span>}</div>;
 /** Sí o No, y Bien o Mal. Volver a tocar lo borra. */
 function Toca({ t, b, fijo, escribe }: P) {
   const r = t.respuestas[b.id], v = r?.na ? null : r?.valor, ops = b.clase === 'sino' ? ([['si', 'Sí', b.malo === 'si' ? 'rojo' : 'verde'], ['no', 'No', b.malo === 'no' ? 'rojo' : b.malo ? 'verde' : 'azul']] as const) : ([['bien', 'Bien', 'verde'], ['mal', 'Mal', 'rojo']] as const), [donde, ponDonde] = useState(r?.donde ?? '');
   useEffect(() => { ponDonde(r?.donde ?? ''); }, [r?.donde]);
+  if (fijo) { const o = ops.find(([k]) => k === v); return <Dicho b={b} r={r} {...(o && { c: o[2], i: o[2] === 'rojo' ? 'alerta' as const : 'ok' as const })}>{o?.[1]}</Dicho>; }
   return (
     <div className="preg"><p>{b.texto}</p><div className={`sn${conNa(b) ? ' tres' : ''}`} role="group" aria-label={b.texto}>
-      {ops.map(([k, n, c]) => <button type="button" key={k} data-pto={b.id} className={v === k ? `on p-${c}` : ''} disabled={fijo} aria-pressed={v === k} aria-label={`${b.texto}: ${n}`} onClick={() => void guardaR(t, b, v === k ? null : k)}>{v === k && <Ic n={c === 'rojo' ? 'alerta' : 'ok'} />}{n}</button>)}{conNa(b) && <NoAplica {...{ t, b, fijo, escribe }} />}</div>
-      {b.donde && v && (!fijo || donde) && <Campo t="¿Dónde?">{(id) => <input id={id} value={donde} maxLength={200} disabled={fijo} placeholder="Si hace falta" autoComplete="off" onChange={(e) => ponDonde(e.target.value)} onBlur={() => { if (donde.trim() !== (r?.donde ?? '')) void guardaR(t, b, v, { donde }); }} />}</Campo>}</div>
+      {ops.map(([k, n, c]) => <button type="button" key={k} data-pto={b.id} className={v === k ? `on p-${c}` : ''} aria-pressed={v === k} aria-label={`${b.texto}: ${n}`} onClick={() => void guardaR(t, b, v === k ? null : k)}>{v === k && <Ic n={c === 'rojo' ? 'alerta' : 'ok'} />}{n}</button>)}{conNa(b) && <NoAplica {...{ t, b, fijo, escribe }} />}</div>
+      {b.donde && v && <Campo t="¿Dónde?">{(id) => <input id={id} value={donde} maxLength={200} placeholder="Si hace falta" autoComplete="off" onChange={(e) => ponDonde(e.target.value)} onBlur={() => { if (donde.trim() !== (r?.donde ?? '')) void guardaR(t, b, v, { donde }); }} />}</Campo>}</div>
   );
 }
-const Elige = ({ t, b, fijo }: P) => { const v = t.respuestas[b.id]?.valor, o = b.opciones ?? []; return <div className="preg"><p>{b.texto}</p><div className={`elige e${o.some((x) => x.length > 20) ? 1 : o.length === 3 ? 3 : 2}`} role="group" aria-label={b.texto}>{o.map((x) => <button type="button" key={x} data-pto={b.id} disabled={fijo} aria-pressed={v === x} onClick={() => void guardaR(t, b, v === x ? null : x)}>{v === x && <Ic n="ok" />}{x}</button>)}</div></div>; };
+const Elige = ({ t, b, fijo }: P) => { const v = t.respuestas[b.id]?.valor, o = b.opciones ?? []; if (fijo) return <Dicho b={b} r={t.respuestas[b.id]} c="verde" i="ok">{v}</Dicho>; return <div className="preg"><p>{b.texto}</p><div className={`elige e${o.some((x) => x.length > 20) ? 1 : o.length === 3 ? 3 : 2}`} role="group" aria-label={b.texto}>{o.map((x) => <button type="button" key={x} data-pto={b.id} aria-pressed={v === x} onClick={() => void guardaR(t, b, v === x ? null : x)}>{v === x && <Ic n="ok" />}{x}</button>)}</div></div>; };
 
 const SITIO = { lugar: '', nombre: '', cantidad: '1' };
 /** Dónde, qué y cuánto se ha puesto: la ruta de aseos. */
 export function PorSitios({ t, b, fijo }: { t: Vista; b: Bloque; fijo: boolean }) {
-  const l = gastosDe(t), [d, pon] = useBorrador(`${t.id}|${b.id}`, SITIO), [abre, ponAbre] = useState(!!d.nombre), [mal, ponMal] = useState<['n' | 'c', string] | null>(null), [quita, ponQuita] = useState('');
+  const l = gastosDe(t), [d, pon] = useBorrador(`${t.id}|${b.id}`, SITIO), [mal, ponMal] = useState<['n' | 'c', string] | null>(null), [quita, ponQuita] = useState(''), { caja, abre, pasa, quitado } = useAnadir(l.length, !!d.nombre);
   const mete = async () => {
     const c = leeNumero(d.cantidad);
     if (!d.nombre.trim()) return ponMal(['n', 'Escribe qué material has puesto']);
     if (c === null || c <= 0) return ponMal(['c', 'La cantidad no es válida']);
-    if (await opera('gastar', t.id, { gasto: nuevoId(), nombre: d.nombre, cantidad: c, lugar: d.lugar })) { pon({ ...d, nombre: '', cantidad: '1' }); ponMal(null); ponAbre(false); }
+    if (await opera('gastar', t.id, { gasto: nuevoId(), nombre: d.nombre, cantidad: c, lugar: d.lugar })) { pon({ ...d, nombre: '', cantidad: '1' }); ponMal(null); pasa(false); }
   };
   const busca = (o: string[] | undefined, v: string) => (o ?? []).filter((x) => llano(x).includes(llano(v)) && x !== v), g = l.find(([k]) => k === quita)?.[1];
   return (
-    <div className="preg">
+    <div className="preg" ref={caja}>
       {b.texto && <p>{b.texto}</p>}
       {l.length > 0 && <Datos c="p plano" l={l.map(([k, x]) => [<>{x.nombre}<small>{x.lugar || 'Sin ubicación'}</small></>, <>{numero(x.cantidad)} ud{!fijo && <button type="button" className="quita-d" aria-label={`Quitar ${x.nombre}, ${x.lugar ?? ''}`} onClick={() => ponQuita(k)}><Ic n="x" /></button>}</>])} />}
       {!l.length && fijo && <p className="t-mut">Sin material.</p>}
       {!fijo && (abre ? <><Sugiere t="Ubicación" lista otros={{ placeholder: 'Elige una o escríbela' }} v={d.lugar} pon={(lugar) => pon({ ...d, lugar })} busca={(v) => busca(b.lugares, v)} elige={(lugar) => pon({ ...d, lugar })} texto={(x) => x} max={6} todas={b.lugares} />
         <Sugiere t="Material" lista otros={{ placeholder: 'Elige uno o escríbelo' }} mal={mal?.[0] === 'n' ? mal[1] : ''} v={d.nombre} pon={(nombre) => { ponMal(null); pon({ ...d, nombre }); }} busca={(v) => busca(b.opciones, v)} elige={(nombre) => { ponMal(null); pon({ ...d, nombre }); }} texto={(x) => x} todas={b.opciones} />
-        <Campo t="Unidades" mal={mal?.[0] === 'c' ? mal[1] : ''}>{(id) => <input id={id} inputMode="decimal" autoComplete="off" value={d.cantidad} onChange={(e) => { ponMal(null); pon({ ...d, cantidad: e.target.value }); }} />}</Campo><div className="dos"><button type="button" className="b2" onClick={() => { ponAbre(false); ponMal(null); pon({ ...SITIO, lugar: d.lugar }); }}>Cancelar</button><button type="button" className="b1" onClick={() => void mete()}>Apuntar</button></div></>
-        : <button type="button" className="b2" onClick={() => ponAbre(true)}><Ic n="mas" />Añadir material</button>)}
-      {g && <Pregunta t="¿Quitar el material?" texto={`${numero(g.cantidad)} × ${g.nombre}${g.lugar ? `, ${g.lugar}` : ''}`} b="Quitar" haz={() => opera('gastar', t.id, { gasto: quita, nombre: g.nombre, cantidad: null })} cierra={() => ponQuita('')} />}
+        <Campo t="Unidades" mal={mal?.[0] === 'c' ? mal[1] : ''}>{(id) => <input id={id} inputMode="decimal" autoComplete="off" value={d.cantidad} onChange={(e) => { ponMal(null); pon({ ...d, cantidad: e.target.value }); }} />}</Campo><div className="dos"><button type="button" className="b2" onClick={() => { ponMal(null); pon({ ...SITIO, lugar: d.lugar }); pasa(false); }}>Cancelar</button><button type="button" className="b1" onClick={() => void mete()}>Apuntar</button></div></>
+        : <button type="button" className="b2 mas-m" onClick={() => pasa(true)}><Ic n="mas" />Añadir material</button>)}
+      {g && <Pregunta t="¿Quitar el material?" texto={`${numero(g.cantidad)} × ${g.nombre}${g.lugar ? `, ${g.lugar}` : ''}`} b="Quitar" haz={() => { quitado.current = true; void opera('gastar', t.id, { gasto: quita, nombre: g.nombre, cantidad: null }); }} cierra={() => ponQuita('')} />}
     </div>
   );
 }
@@ -98,7 +103,7 @@ function CeldaN({ v, c, f, fijo, pon }: { v: number | string | null; c: Columna;
   return <span className={c.unidad ? 'unid' : 'solo'}><input aria-label={`${f.a}: ${c.texto}`} inputMode={c.clase === 'numero' ? 'decimal' : undefined} autoComplete="off" maxLength={200} value={x} placeholder={c.clase === 'numero' ? '0' : c.texto} disabled={fijo} aria-invalid={raro} onChange={(e) => { toca.current = true; ponX(c.clase === 'numero' ? e.target.value.replace(/[^\d.,]/g, '') : e.target.value); }} onBlur={() => { if (!toca.current || raro) return; toca.current = false; if (n !== v) pon(n); }} />{c.unidad && <b>{c.unidad}</b>}</span>;
 }
 function Opciones({ v, c, f, fijo, pon }: { v: number | string | null; c: Columna; f: Fila; fijo: boolean; pon: (v: string | null) => void }) {
-  return <span className="ops-t" role="group" aria-label={`${f.a}: ${c.texto}`}>{c.opciones!.map((o, i) => { const n = c.nombres?.[i] ?? o, icono = c.opciones!.length === 2 && c.opciones!.some((k) => k.length > 1); return <button type="button" key={o} className={o === c.malo ? 'mal' : i ? 'neutro' : 'bien'} disabled={fijo} aria-pressed={v === o} aria-label={`${f.a}, ${c.texto.toLowerCase()}: ${n}`} title={n} onClick={() => pon(v === o ? null : o)}>{icono ? <Ic n={o === c.malo ? 'x' : 'ok'} /> : o}</button>; })}</span>;
+  return <span className="ops-t" role="group" aria-label={`${f.a}: ${c.texto}`}>{c.opciones!.map((o, i) => { if (fijo && v !== o) return null; const n = c.nombres?.[i] ?? o, icono = c.opciones!.length === 2 && c.opciones!.some((k) => k.length > 1); return <button type="button" key={o} className={o === c.malo ? 'mal' : i ? 'neutro' : 'bien'} disabled={fijo} aria-pressed={v === o} aria-label={`${f.a}, ${c.texto.toLowerCase()}: ${n}`} title={n} onClick={() => pon(v === o ? null : o)}>{icono ? <Ic n={o === c.malo ? 'x' : 'ok'} /> : o}</button>; })}</span>;
 }
 /** Con pocas columnas se rellena en la misma línea. Con más, cada fila se abre al tocarla. */
 export function Tabla({ t, b, fijo }: { t: Vista; b: Bloque; fijo: boolean }) {

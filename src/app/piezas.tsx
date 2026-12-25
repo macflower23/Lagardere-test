@@ -1,5 +1,5 @@
 // Las piezas comunes, en un solo sitio: `import { Hoja, Act, Total } from '../../piezas.tsx'`.
-// Ventanas en piezas/ventanas.tsx · campos en campos.tsx · listas y filtros en listas.tsx · tarjetas en tarjetas.tsx · apartados y estados en bloques.tsx
+// Ventanas en piezas/ventanas.tsx · campos en campos.tsx · listas y filtros en listas.tsx · tarjetas en tarjetas.tsx · apartados y estados en bloques.tsx · datos seguidos en trozos.tsx
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { estaAtrasado, estaFuera } from '../comun/operaciones.ts';
 import { enCorto, enLargo, relativo, type Dia } from '../comun/fechas.ts';
@@ -20,6 +20,7 @@ export * from './piezas/campos.tsx';
 export * from './piezas/listas.tsx';
 export * from './piezas/tarjetas.tsx';
 export * from './piezas/bloques.tsx';
+export * from './piezas/trozos.tsx';
 
 export const Logo = ({ c = '' }: { c?: string }) => <span className={`logo ${c}`}><img src={logo} width="101" height="46" alt="Saidres de Trasdeza" /></span>;
 /** Selector de aeropuerto. Quien solo tiene uno ve su nombre fijo. */

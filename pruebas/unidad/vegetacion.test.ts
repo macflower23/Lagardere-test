@@ -1,5 +1,5 @@
 import { COLUMNAS, escribeFilas, leeFilas, type Fila } from '../../src/comun/fichas.ts';
-import { filasRgs01 } from '../../src/comun/partesPdf.ts';
+import { filasRgs01, frases } from '../../src/comun/partesPdf.ts';
 import type { CfgPartes } from '../../src/comun/partes.ts';
 import { describe, expect, it } from 'vitest';
 import { sumaDias } from '../../src/comun/fechas.ts';
@@ -117,6 +117,10 @@ describe('dos personas pintan la misma zona', () => {
   it('se suma lo de las dos', () => expect(mezcla('', '1:0-3', '4:0-3')).toBe('1:0-3;4:0-3'));
   it('borrar lo mío no borra lo suyo', () => expect(mezcla('1:0-3', '1:0-1', '1:0-3;4:2')).toBe('1:0-1;4:2'));
   it('sin cambios de nadie más, queda lo mío', () => expect(mezcla('1:0', '2:0', '1:0')).toBe('2:0'));
+});
+describe('frases de los documentos', () => {
+  it('no pone dos puntos si lo escrito ya acaba en uno', () => expect(frases(['Corte de agua', 'No hay agua hasta las 12:00.', 'Pendiente'])).toBe('Corte de agua. No hay agua hasta las 12:00. Pendiente'));
+  it('ni detrás de una pregunta, y se salta lo vacío', () => expect(frases([undefined, ' ¿Se puede? ', '', false, 'Hecho por Ana'])).toBe('¿Se puede? Hecho por Ana'));
 });
 describe('RGS01', () => {
   const t = (id: string, dia: string, zona: string, m2: number, total: number, mas = {}) => ({ id, labor: 'desbroce', zonaId: `z-${zona}`, zona, informe: '', numero: id, completado: { por: 'x', nombre: 'Ana', en: `${dia}T10:00:00Z`, dia }, pasada: { m2, total }, ...mas }) as unknown as Trabajo, cfg = { textos: { actuacion: 'Desbroce' } } as CfgPartes;

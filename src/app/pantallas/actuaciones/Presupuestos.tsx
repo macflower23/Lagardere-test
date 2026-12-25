@@ -51,7 +51,7 @@ export function Presupuestos() {
   const L = useMemo(() => (d ?? []).filter((i) => i.presupuesto), [d]), celda = e.celdas[0] ?? '', q = llano(e.q.trim()), T = new Map(L.map((i) => [i.id, trabajo(i.id, s)]));
   // El lugar, la categoría y el técnico están en el trabajo. Al buscar o filtrar hacen falta todos; si no, los que se ven.
   const todos = filtra || !!q || Object.values(e.f).some(Boolean);
-  useEffect(() => { for (const i of todos ? L : L.slice(0, 60)) if (!trabajo(i.id)) trae(i.id); }, [L, todos]);
+  useEffect(() => { for (const i of todos ? L : L.slice(0, 60)) if (!trabajo(i.id)) trae(i.id); }, [L, todos, s.carga]);
   const cumple = (t: Vista | undefined, f: Filtros) => (!f.categoria || t?.categoria === f.categoria) && (!f.sitio || t?.lugar === f.sitio || t?.zona === f.sitio) && (!f.tecnico || (f.tecnico === '-' ? !!t && !Object.keys(t.tecnicos).length : !!t && Object.values(t.tecnicos).includes(f.tecnico)));
   const pasa = (i: Importe, f = e.f) => { const t = T.get(i.id); return (!celda || (celda === 'sin' ? i.venta === null : faseDe(i) === celda)) && cumple(t, f) && llano([i.numero, i.titulo, t?.lugar, t?.zona, t?.categoria, t?.aviso, ...Object.values(t?.tecnicos ?? {})].join(' ')).includes(q); };
   const compara: Record<string, (a: Importe, b: Importe) => number> = { cambio: (a, b) => b.cambiado.en.localeCompare(a.cambiado.en), eur: (a, b) => (b.venta ?? -1) - (a.venta ?? -1), numero: porNumero, lugar: (a, b) => (T.get(a.id)?.lugar ?? '').localeCompare(T.get(b.id)?.lugar ?? '', 'es') };

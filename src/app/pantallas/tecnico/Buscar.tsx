@@ -14,7 +14,7 @@ const orden = (a: Vista, b: Vista) => Number(b.abierto) - Number(a.abierto) || a
 export function Buscar() {
   const s = useEstado(), [q, pon] = useRecuerdo('buscar', ''), mods = ficha(s)?.modulos ?? [], viejos = usePorNumero(q, mods), k = q.trim(), hay = k.length > 1;
   const L = hay ? [...new Map([...viejos.filter((t) => !t.baja), ...trabajos(s).filter((t) => coincide(t, k))].map((t) => [t.id, t])).values()].sort(orden) : [], n = L.length;
-  const mas = hay && mods[0] && s.enLinea && <button type="button" className="b2 ancho-b" onClick={() => { buscaEnHistorico(s.ap, mods[0]!, k, s.hoy); consulta('historico'); }}><Ic n="libro" />Buscar en el último año</button>;
+  const mas = hay && mods[0] && s.enLinea && <button type="button" className="b2 ancho-b" onClick={() => { buscaEnHistorico(s.ap, mods.length > 1 ? '' : mods[0]!, k, s.hoy); consulta('historico'); }}><Ic n="libro" />Buscar en el último año</button>;
   return (
     <><Titulo t="Buscar" {...(n && { s: n === 1 ? '1 trabajo' : `${n} trabajos` })} /><p className="sr" role="status">{hay ? (n ? `${n} ${n === 1 ? 'trabajo' : 'trabajos'}` : 'Ningún trabajo coincide') : ''}</p><Red />
       <Busca foco={!q} v={q} pon={pon} que="Número, trabajo o lugar" />

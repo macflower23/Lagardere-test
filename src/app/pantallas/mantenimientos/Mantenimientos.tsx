@@ -10,7 +10,7 @@ import { horizonte, nombreRegla, ubicacion, veces, type Serie } from '../../../c
 import type { Trabajo } from '../../../comun/tipos.ts';
 import { db } from '../../firebase.ts';
 import { Ic, type Icono } from '../../iconos.tsx';
-import { trabajos, useEstado, type Vista } from '../../nucleo.ts';
+import { sinLeer, trabajos, useEstado, type Vista } from '../../nucleo.ts';
 import { Apt, Busca, cuantos, Datos, enPuestos, Fallida, Fase, flechas, Hoja, Hueco, llano, Menu, Nadie, NoCoincide, NoEsta, Panel, Pes, Pil, Puestos, useRecuerdo, usePes, Vacio, VentanaFiltros, Vis, type FiltroF, type Filtros } from '../../piezas.tsx';
 import { abre, cierra, useRuta, ve } from '../../ruta.ts';
 import { usaOrden } from '../comun.tsx';
@@ -92,7 +92,7 @@ export function Mantenimientos() {
     <button type="button" className="man" key={m.t.id} data-k={m.t.id} onClick={() => { ponPes('datos'); abre(`m:${m.t.id}`); }}><span className="ar"><span className="gi"><Ic n={iconoDe(m.t.nombre)} /></span><Situacion m={m} hoy={s.hoy} /></span><h3 title={m.t.nombre}><span className="dosl">{m.t.nombre}</span></h3>
       <p className="cada"><Ic n="repite" /><span className="dosl">{cadencia(m.S)}</span></p><dl><div><dt>Última vez</dt><dd>{ultima(m)}</dd></div><div><dt>Próxima</dt><dd>{proxima(m, s.hoy)}</dd></div></dl></button>
   );
-  if (mal || (s.carga === 'error' && !trabajos(s).length)) return <Fallida t="No se han podido cargar los mantenimientos">Comprueba la conexión. No significa que no haya ninguno.</Fallida>;
+  if (mal || sinLeer(s)) return <Fallida t="No se han podido cargar los mantenimientos">Comprueba la conexión. No significa que no haya ninguno.</Fallida>;
   if (!listo || s.carga === 'cargando') return <><Hueco altos={[68, 58]} /><Hueco c="reja mt-hue" altos={Array(8).fill(236)} /></>;
   return (
     <><Busca v={q} pon={ponQ} que="Buscar mantenimiento…" n={cuantos(campos, f)} filtros={() => ponFiltra(true)} />
@@ -100,8 +100,8 @@ export function Mantenimientos() {
       <Vis v={vista} pon={ponVista} ops={[['reja', 'Cuadrícula', 'grid'], ['kanban', 'Kanban', 'kanban']]} />
       {!M.length ? <Vacio i="repite" t="Todavía no hay mantenimientos" b="Ir a Fichas" haz={() => ve('fichas')}>Cada uno sale de su ficha: qué mirar, qué medir y qué fotografiar. Crea la primera en Configuración.</Vacio>
         : !V.length ? <NoCoincide uno="Ninguno" quita={limpia} />
-          : vista === 'reja' ? <div className="reja" role="group" aria-label="Mantenimientos" onKeyDown={flechas}>{V.map(Carta)}</div>
-            : <div className="mt-kan">{GRUPOS.map((g, i) => { const l = V.filter((m) => grupo(m, s.hoy) === g), ab = !pleg.includes(g); return <section key={g} aria-label={GRUPO[g][0]}><Fase i={i + 1} t={GRUPO[g][0]} n={l.length} k={GRUPO[g][1]} abierta={ab} toca={() => ponPleg(ab ? [...pleg, g] : pleg.filter((y) => y !== g))} />{ab && (l.length ? <div className="reja" onKeyDown={flechas}>{l.map(Carta)}</div> : <Nadie>Ninguno en este grupo</Nadie>)}</section>; })}</div>}
+          : vista === 'reja' ? <><h2 className="sr">Lista de mantenimientos</h2><div className="reja" role="group" aria-label="Mantenimientos" onKeyDown={flechas}>{V.map(Carta)}</div></>
+            : <div className="mt-kan">{GRUPOS.map((g, i) => { const l = V.filter((m) => grupo(m, s.hoy) === g), ab = !pleg.includes(g); return <section key={g} aria-label={GRUPO[g][0]}><h2><Fase i={i + 1} t={GRUPO[g][0]} n={l.length} k={GRUPO[g][1]} abierta={ab} toca={() => ponPleg(ab ? [...pleg, g] : pleg.filter((y) => y !== g))} /></h2>{ab && (l.length ? <div className="reja" onKeyDown={flechas}>{l.map(Carta)}</div> : <Nadie>Ninguno en este grupo</Nadie>)}</section>; })}</div>}
       {filtra && <VentanaFiltros campos={campos} v={f} pon={ponF} vacio={vacio} cuenta={(v) => pasa(v).length} cierra={() => ponFiltra(false)} />}
       {x && <Detalle key={x.t.id} m={x} v={pes} pon={ponPes} edita={() => ponEd(x.t)} plan={ponSe} />}
       {id && !x && visto.current !== id && <Hoja conRuta c="auto" t="Mantenimiento" cierra={cierra}><NoEsta ruta={`tipos/${id}`} id={`m:${id}`}>Puede que se haya retirado. Las fichas retiradas están en Configuración › Fichas.</NoEsta></Hoja>}

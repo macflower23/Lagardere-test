@@ -55,14 +55,14 @@ export type Reparto = ReturnType<typeof usaReparto>;
 /** Lo mismo que tocar en el plano, por orden de urgencia. */
 export function LoQueToca({ Z, r }: { Z: Zona[]; r: Reparto }) {
   const s = useEstado(), l = useMemo(() => Z.filter((z) => z.clase !== 'senal').sort((a, b) => situa(b, s.hoy, s.cfgVeg).peso - situa(a, s.hoy, s.cfgVeg).peso || a.codigo.localeCompare(b.codigo, 'es', { numeric: true })), [Z, s.hoy, s.cfgVeg]);
-  return <aside className="caja toca" aria-label="Lo que toca antes"><h2>Lo que toca antes</h2><div className="rueda"><ListaLarga l={l} paso={12} mas={60} c="filas">{(z) => { const n = NIVEL[situa(z, s.hoy, s.cfgVeg).nivel], on = r.marcadas.has(z.id); return <button type="button" key={z.id} className="opt" role="checkbox" aria-checked={on} onClick={() => r.toca(z)}><Marcada on={on} /><span className="una"><b className="una">{z.codigo} {z.nombre}</b><small className={`una t-${n.c}`}>{n.nombre} · {cifraZ(z, z.medida)}</small></span></button>; }}</ListaLarga></div></aside>;
+  return <aside className="caja toca" aria-label="Lo que toca antes"><h2>Lo que toca antes</h2><div className="rueda"><ListaLarga l={l} paso={12} mas={60} c="filas">{(z) => { const n = NIVEL[situa(z, s.hoy, s.cfgVeg).nivel], on = r.marcadas.has(z.id); return <button type="button" key={z.id} className="opt" role="checkbox" aria-checked={on} onClick={() => r.toca(z)}><Marcada on={on} /><span><b className="dosl">{z.codigo} {z.nombre}</b><small className={`una t-${n.c}`}>{n.nombre} · {cifraZ(z, z.medida)}</small></span></button>; }}</ListaLarga></div></aside>;
 }
 /** Cuánto se lleva elegido, para qué día y con quién. */
 export function BarraReparto({ Z, r, cierra }: { Z: Zona[]; r: Reparto; cierra: () => void }) {
   const [ver, ponVer] = useState<'dia' | 'tec' | null>(null), P = Z.filter((z) => r.marcadas.has(z.id)), A = P.filter((z) => z.clase === 'area'), V = P.filter((z) => z.clase === 'vallado'), suma = (l: Zona[]) => (l[0] ? cifraZ(l[0], l.reduce((a, z) => a + z.medida, 0)).replace(' ', '\u00A0') : '');
   const cuantas = [A.length > 0 && `${A.length} ${A.length === 1 ? 'zona' : 'zonas'}`, V.length > 0 && `${V.length} ${V.length === 1 ? 'tramo' : 'tramos'}`].filter(Boolean).join(' y '), quien = r.tec && (Object.values(r.tec).map((n) => n.split(' ')[0]).join(', ') || 'Sin técnico');
   return (
-    <><Elegidos t={P.length ? `${cuantas} · ${[suma(A), suma(V)].filter(Boolean).join(' y ')}` : 'Toca las zonas'} fuera={() => { r.limpia(); cierra(); }} n={3}>
+    <><p className="sr" role="status">{P.length ? `${cuantas}, ${[suma(A), suma(V)].filter(Boolean).join(' y ')}` : 'Ninguna zona elegida'}</p><Elegidos t={P.length ? `${cuantas} · ${[suma(A), suma(V)].filter(Boolean).join(' y ')}` : 'Toca las zonas'} fuera={() => { r.limpia(); cierra(); }} n={3}>
       <button type="button" className="b2" aria-label={`Día: ${enLargo(r.dia)}`} onClick={() => ponVer('dia')}><Ic n="plan" />{diaCorto(r.dia)}</button>
       <button type="button" className="b2" aria-label={`Técnico: ${quien || 'sin elegir'}`} onClick={() => ponVer('tec')}><Ic n="persona" /><span className="una">{quien || 'Técnico'}</span></button>
       <button type="button" className="b1" disabled={!r.n || r.va} onClick={() => void r.asigna().then((ok) => ok && cierra())}><Ic n="ok" />Asignar</button></Elegidos>

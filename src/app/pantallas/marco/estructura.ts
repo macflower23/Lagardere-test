@@ -11,16 +11,15 @@ export interface GrupoC { t: string; l: Sub[] }
 
 /** Ibiza y los que trabajan en el campo: allí manda la planificación del día. */
 export const deCampo = (m: Miembro | null) => !!m?.modulos.some((x) => x === 'vegetacion' || x === 'limpieza');
-/** Un técnico sin `planificar` solo entra en la oficina a consultar. */
+/** Un técnico sin `planificar` no entra en la oficina: consulta desde «Más». */
 export const soloConsulta = (s: Estado) => !puedo('planificar', s) && ficha(s)?.perfil === 'tecnico';
 
 export function estructura(s: Estado): Zona[] {
-  const m = ficha(s), M = m?.modulos ?? [], campo = deCampo(m), inc = M.includes('incidencias'), prev = M.includes('preventivos'), veg = M.includes('vegetacion'), plan = puedo('planificar', s), dinero = inc && puedo('importes', s), consulta = soloConsulta(s);
+  const m = ficha(s), M = m?.modulos ?? [], campo = deCampo(m), inc = M.includes('incidencias'), prev = M.includes('preventivos'), veg = M.includes('vegetacion'), plan = puedo('planificar', s), dinero = inc && puedo('importes', s);
   if (!m) return [];
   const si = (x: unknown, ...l: Sub[]) => (x ? l : []), z = (k: string, t: string, i: Icono, subs: Sub[], en?: 'mas'): Zona => ({ k, t, i, subs, ...(en && { en }) });
-  const informes = z('informes', 'Informes', 'doc', [{ k: 'historico', t: 'Histórico', i: 'hora' }, ...si(!consulta, { k: 'documentos', t: 'Documentos', i: 'clip' }), ...si(campo, { k: 'partes', t: 'Partes', i: 'sello' })], 'mas');
+  const informes = z('informes', 'Informes', 'doc', [{ k: 'historico', t: 'Histórico', i: 'hora' }, { k: 'documentos', t: 'Documentos', i: 'clip' }, ...si(campo, { k: 'partes', t: 'Partes', i: 'sello' })], 'mas');
   const analisis = z('analisis', 'Análisis', 'barras', [{ k: 'estadisticas', t: 'Análisis', i: 'barras' }], 'mas');
-  if (consulta) return [informes, analisis];
   return [
     ...(campo ? [z('planificacion', 'Planificación', 'plan', [{ k: 'planificacion', t: 'Planificación', i: 'plan' }])] : []),
     z('resumen', 'Resumen', 'grafico', [{ k: 'inicio', t: 'Resumen', i: 'grafico' }], campo ? 'mas' : undefined),
@@ -52,12 +51,9 @@ export function sitioDe(s: Estado, r0: string): Sitio | null {
   const Z = estructura(s), k = r0 === 'trabajos' ? (TRABAJOS.find((x) => Z.some((z) => z.subs.some((y) => y.k === x))) ?? r0) : r0, zona = Z.find((z) => z.subs.some((x) => x.k === k));
   if (!Z.length) return null;
   if (zona) return { zona, k, conf: false, calendario: false };
-  if (!soloConsulta(s)) {
-    const c = OTRO[k] ?? k;
-    if (c !== 'hoy' && configuracion(s).some((g) => g.l.some((x) => x.k === c))) return { zona: null, k: c, conf: true, calendario: false };
-    const act = Z.find((z) => z.k === 'actuaciones'), conC = act?.subs.find((x) => x.k === 'incidencias' || x.k === 'preventivos');
-    if (DE[k] === 'planificacion' && conC && !Z.some((z) => z.k === 'planificacion')) return { zona: act!, k: conC.k, conf: false, calendario: true };
-  }
+  const c = OTRO[k] ?? k, act = Z.find((z) => z.k === 'actuaciones'), conC = act?.subs.find((x) => x.k === 'incidencias' || x.k === 'preventivos');
+  if (c !== 'hoy' && configuracion(s).some((g) => g.l.some((x) => x.k === c))) return { zona: null, k: c, conf: true, calendario: false };
+  if (DE[k] === 'planificacion' && conC && !Z.some((z) => z.k === 'planificacion')) return { zona: act!, k: conC.k, conf: false, calendario: true };
   const z = Z.find((x) => x.k === DE[k]) ?? Z[0]!;
   return { zona: z, k: z.subs[0]!.k, conf: false, calendario: false };
 }

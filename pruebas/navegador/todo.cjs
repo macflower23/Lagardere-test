@@ -36,6 +36,10 @@ const TANDAS = [
     ['vigo-preventivos', 'cuenta'],
     ['vigo-preventivos', 'rechazo'],
   ],
+  [
+    ['vigo-preventivos', 'nuevaserie'],
+    ['vigo-preventivos', 'estrecho'],
+  ],
   [['vigo-preventivos', 'limites']],
 ];
 // Cada grupo recorre todos sus tamaños, en claro y en oscuro. «p» pide el código: va con los que no lo usan.

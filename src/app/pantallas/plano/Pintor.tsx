@@ -32,10 +32,10 @@ export function Pintor({ t, z, dia, cierra: fin }: { t: Vista; z: Zona; dia: Dia
   const guarda = async () => { ponVa(true); const ya = t.pasada?.forma === z.forma ? t.pasada.celdas : ''; if (await pintaCeldas(t, z, separa(mezcla(inicio, junta(S), ya)))) fin(); else ponVa(false); };
   return (
     <Pantalla c="plena" t={`Marcar lo desbrozado en ${z.nombre}`} cierra={fin} sucia={junta(S) !== inicio && !va} aviso="Lo que has marcado se pierde.">{(fuera) => <>
-      <header><div><h1>{z.codigo} {z.nombre}</h1><p>{con === 'pinta' ? 'Pasa el dedo por lo desbrozado' : con === 'borra' ? 'Pasa el dedo por lo que sobra' : 'Arrastra para mover el plano'}</p></div><button type="button" className="cierra" aria-label="Cerrar" onClick={fuera}><Ic n="x" /></button></header>
+      <header><div><h1>{z.codigo} {z.nombre}</h1><p>{con === 'pinta' ? 'Pasa el dedo por lo desbrozado' : con === 'borra' ? 'Pasa el dedo por lo que sobra' : 'Arrastra para mover el plano'}{con !== 'mueve' && <span className="solo-o" aria-hidden="true">. Con teclado, flechas e Intro</span>}</p></div><button type="button" className="cierra" aria-label="Cerrar" onClick={fuera}><Ic n="x" /></button></header>
       <Mapa zonas={zonas(s) ?? []} sel={z.id} encuadra={{ k: z.id, puntos: z.puntos }} nombre={z.nombre} pinta={{ zona: z, S, bloq: B, con, cambia }}><p className="clave-m"><span><i className="si" />Marcado</span>{B.size > 0 && <span><i className="ya" />Hecho hace poco</span>}</p></Mapa>
       <footer><div className="pinc"><Seg nombre="Herramienta" v={con} pon={ponCon} ops={[['pinta', <><Ic n="pincel" />Pintar</>], ['borra', <><Ic n="goma" />Borrar</>], ['mueve', <><Ic n="mano" />Mover</>]]} /><button type="button" className="b2" onClick={() => (bloq.S.size ? ponPregunta(true) : toda(true))}>Toda la zona</button></div>
-        <div className="cuanto"><p aria-live="polite"><b>{parte(m.m2, m.total)} %</b> · {numero(m.m2)} m²</p><button type="button" className="b1" disabled={(!S.size && !t.pasada) || va} onClick={() => void guarda()}><Ic n="ok" />Guardar</button></div></footer>
+        <div className="cuanto"><p role="status"><b>{parte(m.m2, m.total)} %</b> · {numero(m.m2)} m²</p><button type="button" className="b1" disabled={(!S.size && !t.pasada) || va} onClick={() => void guarda()}><Ic n="ok" />Guardar</button></div></footer>
       {pregunta && <YaHecha z={z} r={bloq} haz={toda} cierra={() => ponPregunta(false)} />}</>}
     </Pantalla>
   );

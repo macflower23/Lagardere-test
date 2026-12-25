@@ -144,6 +144,8 @@ exports.val = (d, k) => {
 };
 /** Cambia campos de un documento del emulador, como si lo hubiera hecho el servidor */
 exports.pon = async (ruta, fields) => (await fetch(`${EMU}${ruta}?${Object.keys(fields).map((k) => 'updateMask.fieldPaths=' + k).join('&')}`, { method: 'PATCH', headers: AUT, body: JSON.stringify({ fields }) })).ok;
+/** Quita un documento del emulador: lo que un recorrido puso para probar */
+exports.quita = async (ruta) => (await fetch(EMU + ruta, { method: 'DELETE', headers: AUT })).ok;
 /** Repite hasta que se cumpla. Dice si ha llegado a cumplirse. */
 const hasta = (exports.hasta = async (f, ms = 30000) => {
   const t = Date.now();

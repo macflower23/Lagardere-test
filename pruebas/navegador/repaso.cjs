@@ -293,6 +293,70 @@ const mas = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
       await limpio();
       await L.aer(p, 'VGO');
     },
+    teclado: async () => {
+      const foco = () => p.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.labels?.[0]?.innerText || document.activeElement?.innerText || ''),
+        en = (r) => hasta(async () => r.test(await foco()), 4000),
+        pulsa = async (l) => {
+          await l.focus();
+          await p.keyboard.press('Enter');
+        },
+        anade = f.getByRole('button', { name: 'Añadir material' }),
+        quieto = async (r) => (await en(r)) && (await p.waitForTimeout(1800), r.test(await foco()));
+      await L.va(p, 'inicio');
+      await incidencias('');
+      await L.abreF(p, 't-grifo', 'Ejecución');
+      await pulsa(anade);
+      ok(await quieto(/^Material/i), 'Añadir material lleva al campo del material');
+      await p.keyboard.type('Junta de prueba');
+      await pulsa(f.getByRole('button', { name: 'Apuntar' }));
+      ok(await quieto(/Añadir material/), 'al apuntarlo se vuelve a Añadir material');
+      await pulsa(f.getByRole('button', { name: /^Quitar Junta de prueba/ }));
+      await pulsa(dlg.getByRole('button', { name: 'Quitar', exact: true }));
+      ok((await L.sinEl(f.getByText('Junta de prueba'))) && (await quieto(/Añadir material/)), 'y al quitarlo, también');
+      await pulsa(anade);
+      await pulsa(f.getByRole('button', { name: 'Cancelar' }));
+      ok(await quieto(/Añadir material/), 'y al cancelar');
+      // Nombrar a alguien sin ratón
+      const m = f.getByLabel('Mensaje', { exact: true }),
+        gente = f.getByRole('option'),
+        marcado = () => f.locator('[role=option][aria-selected=true]').innerText();
+      let sale = null;
+      await p.route('**/api/**', (r) => {
+        const x = r.request().postData() ?? '';
+        if (x.includes('comentar')) sale = x;
+        return r.continue();
+      });
+      await m.focus();
+      await p.keyboard.type('Prueba @a');
+      await gente.first().waitFor();
+      const uno = await marcado();
+      await p.keyboard.press('ArrowDown');
+      ok(uno !== (await marcado()) && (await m.getAttribute('aria-activedescendant')) === (await f.locator('[role=option][aria-selected=true]').getAttribute('id')), 'las flechas cambian a quién se nombra');
+      await p.keyboard.press('Escape');
+      ok(!(await gente.count()) && (await f.count()) === 1, 'Escape quita la lista y no la ficha');
+      await p.keyboard.press('Enter');
+      ok((await si(f.getByRole('alert').getByText('«@a» no avisa a nadie'))) && !sale, 'una @ de nadie se avisa antes de enviar');
+      await m.fill('Prueba @Mar');
+      await gente.first().waitFor();
+      await p.keyboard.press('Enter');
+      ok(/^Prueba @Marta \S+ $/.test(await m.inputValue()) && !sale, 'Intro pone el nombre sin enviar');
+      await p.keyboard.press('Enter');
+      ok(await hasta(async () => /"menciones":\["[^"]+"\]/.test(sale ?? '')), 'y al enviarlo sale con su aviso');
+      await p.unroute('**/api/**');
+      await limpia1();
+      // Quien solo mira ve en qué estado está, sin botones que no hacen nada
+      const c2 = await L.ctx(b, { ancho: 1440, alto: 900 }),
+        w = await L.oficina(c2, 'visor@ejemplo.test');
+      await L.va(w, 'incidencias');
+      await L.abreF(w, 't-grifo', 'Ejecución');
+      const E = w.locator('section.ficha .solo-e');
+      ok((await si(E)) && !!(await E.innerText()).trim() && !(await w.locator('section.ficha .estados, section.ficha [aria-disabled=true]').count()), 'el visor solo ve el estado: ' + (await E.innerText()));
+      await c2.close();
+    },
+  };
+  const limpia1 = async () => {
+    await f.locator('.cierra').last().click();
+    await limpio();
   };
   for (const [n, h] of Object.entries(PASOS))
     if (!solo.length || solo.includes(n))

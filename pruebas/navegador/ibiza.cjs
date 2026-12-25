@@ -206,6 +206,74 @@ const R = {
     await w.waitForTimeout(1500);
     ok((await w.locator('.plena').count()) === 1 && (await w.locator('.plena .cuanto').isVisible()), 'si otra persona cierra sin marcar, lo mío sigue abierto');
   },
+  async dibujo(b) {
+    const [p] = await of(b),
+      P = p.locator('.plena'),
+      M = P.locator('.mapa'),
+      n = (x) => hasta(async () => (await P.locator('header p').innerText()).startsWith(x), 4000),
+      k = async (...l) => {
+        for (const x of l) await p.keyboard.press(x);
+      },
+      /** Dónde está cada punto del contorno, respecto a la cruz del centro */
+      lejos = () =>
+        P.locator('.mapa').evaluate((m) => {
+          const r = m.getBoundingClientRect();
+          return Math.min(...[...m.querySelectorAll('.formas > circle')].map((c) => Math.hypot(+c.getAttribute('cx') - r.width / 2, +c.getAttribute('cy') - r.height / 2)));
+        });
+    await L.va(p, 'mapa');
+    await p.locator('.plano .mapa .rotulo').first().waitFor();
+    await p.getByRole('button', { name: 'Nuevo', exact: true }).first().click();
+    await p.locator('.menu').getByText('Zona', { exact: true }).click();
+    await M.focus();
+    await k('Enter');
+    ok(await n('1 punto'), 'Intro pone un punto en la cruz');
+    ok(await P.locator('.cruz-t').isVisible() && (await P.locator('.ayuda-t').isVisible()), 'se ven la cruz y qué hace cada tecla');
+    await k('ArrowRight', 'ArrowRight', 'Enter', 'ArrowDown', 'ArrowDown', ' ', 'ArrowLeft', 'Enter');
+    ok(await n('4 puntos'), 'las flechas mueven el plano y se dibuja sin ratón');
+    await k('Backspace');
+    ok(await n('3 puntos'), 'Retroceso quita el último');
+    await P.getByRole('button', { name: 'Seguir' }).focus();
+    await k('Enter');
+    await ficha(p).getByRole('button', { name: 'Contorno' }).focus();
+    await k('Enter');
+    await M.waitFor();
+    await L.quieta(p);
+    await M.focus();
+    await k('Enter');
+    // Si la cruz cae en el claro de en medio, añade uno y son cuatro.
+    ok(await si(P.locator('.ayuda-t', { hasText: /^Punto \d de [34]\./ })), 'Intro coge un punto y dice cuál: ' + (await P.locator('.ayuda-t').innerText()));
+    await k('ArrowRight', 'ArrowDown');
+    ok(await hasta(async () => (await lejos()) < 2, 4000), 'y el punto va con la cruz');
+    await k('Enter', 'ArrowRight', 'ArrowRight');
+    ok(await hasta(async () => (await lejos()) > 30, 4000), 'hasta soltarlo');
+    await P.getByRole('button', { name: 'Cancelar' }).focus();
+    await k('Enter');
+    if (await si(capa(p), 2500)) await capa(p).locator('.b1').click();
+    await ficha(p).getByRole('button', { name: 'Cancelar' }).click();
+    if (await si(capa(p), 2500)) await capa(p).locator('.b1').click();
+    ok(await cerrada(p), 'y se puede dejar sin guardar');
+    // Pintar lo desbrozado, igual
+    await zona(p, 'Z-14');
+    await ficha(p).getByRole('button', { name: 'Apuntar desbroce' }).click();
+    await marcaParte(p);
+    await M.focus();
+    await k('Enter');
+    ok(await hasta(async () => (await cm(p)) > 0, 4000), 'Intro pinta el cuadro de la cruz');
+    const uno = await cm(p);
+    await k('Shift+ArrowRight', 'Shift+ArrowRight');
+    ok(await hasta(async () => (await cm(p)) > uno, 4000), 'y con Mayúsculas se pinta al pasar');
+    // Elegir zonas para un día: el lector dice cuáles van y cuánto suman
+    await L.va(p, 'mapa');
+    await p.getByRole('button', { name: 'Planificar un día' }).click();
+    const z = p.locator('.rotulo[aria-pressed=false]').first(),
+      dicho = p.locator('p.sr[role=status]').filter({ hasText: /zona/ }),
+      ya = await dicho.innerText(),
+      cual = await z.getAttribute('aria-label');
+    await z.focus();
+    await k('Enter');
+    ok((await hasta(async () => (await dicho.innerText()) !== ya, 4000)) && /\d zonas?.*m²/.test(await dicho.innerText()), 'al elegir una zona se dice cuánto va: ' + (await dicho.innerText()));
+    ok((await p.locator(`.rotulo[aria-label="${cual}"]`).first().getAttribute('aria-pressed')) === 'true', 'y la zona consta como elegida');
+  },
   async permisos(b) {
     const [p] = await of(b, 'visor@ejemplo.test');
     for (const r of ['partes', 'mapa', 'revisiones']) {

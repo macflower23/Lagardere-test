@@ -3,25 +3,26 @@ import { useState, type ReactNode } from 'react';
 import { enLargo } from '../../../comun/fechas.ts';
 import { MODULO, type Modulo } from '../../../comun/permisos.ts';
 import { Ic } from '../../iconos.tsx';
-import { ficha, useEstado, type Vista } from '../../nucleo.ts';
-import { cuantos, enPuestos, Fallida, Hueco, NoCoincide, Puestos, Seg, Total, useRecuerdo, Vacio, VentanaFiltros, type Filtros, type FiltroF } from '../../piezas.tsx';
+import { ficha, sinLeer, useEstado, type Vista } from '../../nucleo.ts';
+import { cuantos, enPuestos, Hueco, NoCoincide, Puestos, Seg, Total, useRecuerdo, Vacio, VentanaFiltros, type Filtros, type FiltroF } from '../../piezas.tsx';
 import { ve } from '../../ruta.ts';
-import { Aparte, Apartados, Bloque, Tarde } from './Tarjeta.tsx';
+import { NoLeido } from '../comun.tsx';
+import { Aparte, Apartados, Bloque, Tarde, Tarjeta } from './Tarjeta.tsx';
 import { Red, Titulo } from './Titulo.tsx';
 import { delDia, useMios } from './mios.ts';
 
 type Cat = 'todo' | Modulo;
 type Celda = '' | 'tarde' | 'pend' | 'hechos';
-const NADA: Filtros = {}, opciones = (l: string[]) => [['', 'Todos'], ...[...new Set(l.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')).map((x) => [x, x] as const)] as const;
+const NADA: Filtros = {}, opciones = (l: string[], todo: string) => [['', todo], ...[...new Set(l.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')).map((x) => [x, x] as const)] as const;
 export function Hoy() {
   const s = useEstado(), uid = s.yo!.uid, mios = useMios(), mods = ficha(s)?.modulos ?? [], [cat0, ponCat] = useRecuerdo<Cat>('hoy-que', 'todo'), [f, ponF] = useRecuerdo<Celda>('hoy-celda', ''), [fi, ponFi] = useRecuerdo<Filtros>('hoy-filtros', NADA), [filtra, ponFiltra] = useState(false);
   // En vegetación y limpieza ya separan los apartados.
   const separa = mods.includes('incidencias') && mods.length > 1, cat = !separa || (cat0 !== 'todo' && !mods.includes(cat0)) ? 'todo' : cat0, pasa = (t: Vista, v: Filtros) => (cat === 'todo' || t.modulo === cat) && (!v.categoria || t.categoria === v.categoria) && (!v.lugar || t.lugar === v.lugar) && (!v.maximo || t.maximo);
   const reparte = (v: Filtros) => delDia(mios.filter((t) => pasa(t, v)), s.hoy, s.hoy, mods, uid), { h, grupos, otras, ve: hay } = reparte(fi), n = f === '' ? h.total : f === 'pend' ? h.faltan : f === 'hechos' ? h.hechos : h.tarde.length;
-  const campos: FiltroF[] = [{ k: 'categoria', t: 'Categoría', ops: opciones(mios.map((t) => t.categoria)) }, { k: 'lugar', t: 'Lugar', ops: opciones(mios.map((t) => t.lugar)) }, ...(mods.includes('incidencias') ? [{ k: 'maximo', t: 'Solo máximo' }] : [])], puestos = cuantos(campos, fi);
+  const campos: FiltroF[] = [{ k: 'categoria', t: 'Categoría', ops: opciones(mios.map((t) => t.categoria), 'Todas') }, { k: 'lugar', t: 'Lugar', ops: opciones(mios.map((t) => t.lugar), 'Todos') }, ...(mods.includes('incidencias') ? [{ k: 'maximo', t: 'Solo MÁXIMO' }] : [])], puestos = cuantos(campos, fi);
   let c: ReactNode;
   if (s.carga === 'cargando') c = <Hueco altos={[...(separa ? [58] : []), 82, 34, 168, 168, 168]} />;
-  else if (s.carga === 'error' && !mios.length) c = <Fallida t="No se han podido cargar los trabajos">No significa que no tengas ninguno. Comprueba la cobertura y vuelve a intentarlo.</Fallida>;
+  else if (sinLeer(s)) c = <NoLeido fila={(t) => <Tarjeta key={t.id} t={t} entero />} />;
   else c = <>
     <Red />
     {separa && <Seg nombre="Qué se ve" v={cat} pon={ponCat} ops={[['todo', 'Todo'], ...mods.map((m) => [m, MODULO[m].nombre] as const)]} />}

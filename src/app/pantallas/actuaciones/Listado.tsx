@@ -22,7 +22,7 @@ export interface PropsL {
   tipos: CeldaL[]; estados: CeldaL[]; /** Columnas del total en móvil */ m: number; grupos: GrupoL[]; /** Menor sale antes */ peso: (t: Vista) => number;
   flujo: { s: string; l: readonly PasoF[] }; vacio: { i: Icono; t: string; s: string; b?: string; haz?: () => void };
   /** Preventivos: de qué mes son, entre el flujo y el buscador */ mes?: ReactNode; /** Lo que va en lugar de la lista si aún no se sabe qué hay ese mes */ falta?: ReactNode;
-  /** Con vista Calendario, y con qué filtro se abre */ calendario?: Modulo; /** Los que llevan «Solo máximo» */ maximo?: boolean; /** Un aviso no se atrasa */ sinTarde?: boolean;
+  /** Con vista Calendario, y con qué filtro se abre */ calendario?: Modulo; /** Los que llevan «Solo MÁXIMO» */ maximo?: boolean; /** Un aviso no se atrasa */ sinTarde?: boolean;
   /** Lo que lleva la tarjeta en lugar del sitio y la zona */ chips?: (t: Vista) => ReactNode; /** En «Lo urgente», lo que se repite va en una sola tarjeta */ junta?: { si: (t: Vista) => boolean; pinta: (g: Grupo<Vista>) => ReactNode };
 }
 type VistaL = 'lista' | 'kanban' | 'calendario';
@@ -49,7 +49,7 @@ export function Listado({ clave, nombre, uno, ninguna, l, tipos, estados, m, gru
   // Cada grupo de más de uno sale donde iba el primero de los suyos.
   const G = junta && !por && vista === 'lista' ? agrupa(V.filter(junta.si)).filter((g) => g.l.length > 1) : [], de = new Map(G.flatMap((g) => g.l.map((t) => [t.id, g] as const))), F = V.filter((t) => !de.has(t.id) || de.get(t.id)!.l[0] === t);
   const campos: FiltroF[] = [{ k: 'categoria', t: 'Categoría', ops: opciones(l.map((t) => t.categoria), 'Todas') }, { k: 'sitio', t: 'Zona o lugar', ops: opciones(l.flatMap((t) => [t.zona, t.lugar]), 'Todos') }, { k: 'tecnico', t: 'Técnico', ops: [['', 'Todos'], ['-', 'Sin técnico'], ...opciones(l.flatMap((t) => [...Object.values(t.tecnicos), ...quienDe(t).split(', ')]), '').slice(1)] },
-    ...(maximo ? [{ k: 'maximo', t: 'Solo máximo' }] : []), ...(sinTarde ? [] : [{ k: 'tarde', t: ninguna === 'Ninguna' ? 'Solo atrasadas' : 'Solo atrasados' }]), { k: 'orden', t: 'Ordenar por', ops: ORDENES, par: true, orden: true }, { k: 'sentido', t: 'Sentido', ops: [['', 'Normal'], ['1', 'Al revés']], par: true, orden: true }];
+    ...(maximo ? [{ k: 'maximo', t: 'Solo MÁXIMO' }] : []), ...(sinTarde ? [] : [{ k: 'tarde', t: ninguna === 'Ninguna' ? 'Solo atrasadas' : 'Solo atrasados' }]), { k: 'orden', t: 'Ordenar por', ops: ORDENES, par: true, orden: true }, { k: 'sentido', t: 'Sentido', ops: [['', 'Normal'], ['1', 'Al revés']], par: true, orden: true }];
   const vistas = [['lista', 'Lista', 'lista'], ['kanban', 'Kanban', 'kanban'], ...(calendario ? [['calendario', 'Calendario', 'plan'] as const] : [])] as const, limpia = () => ponE({ ...LISTA, f: { orden: e.f.orden ?? '', sentido: e.f.sentido ?? '' } }), pulsa = (k: string) => { const de = [tipos, estados].find((x) => x.some((y) => y.k === k))!; ponE({ ...e, celdas: e.celdas.includes(k) ? e.celdas.filter((x) => x !== k) : [...e.celdas.filter((x) => !de.some((y) => y.k === x)), k] }); };
   const mueve = (t: Vista, a: EstadoT, hacia: 'sube' | 'baja' | '') => { movida.current = { id: t.id, de: K.find((x) => x.l.includes(t))?.g.k ?? '', en: Date.now(), a: hacia, tecla: !!document.activeElement?.matches(':focus-visible') }; cambia(t, a); };
   const flecha = (t: Vista, a: EstadoT | undefined, hacia: 'sube' | 'baja') => (a && puedeMover(t) ? { a: NOMBRE_E[a], haz: () => mueve(t, a, hacia) } : null), con = grupos.filter((g) => g.estado);

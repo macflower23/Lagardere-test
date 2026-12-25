@@ -15,12 +15,12 @@ export const diHecho = (texto: string, icono: Icono = 'ok', accion?: Parameters<
 /** «0242 completada» o «P-108 completado». En Ibiza el número no sale en las filas: «Papeleras: hecho». */
 export const hechoDe = (t: Vista) => t.modulo === 'vegetacion' || t.modulo === 'limpieza' ? `${corto(t)}: hecho` : `${t.numero ?? t.titulo} ${t.modulo === 'incidencias' ? 'completada' : 'completado'}`;
 /** Completar con un toque. Si falta la foto o una respuesta, abre la ficha justo ahí. */
-export async function completa(t: Vista, dia?: string): Promise<boolean> {
+export async function completa(t: Vista, dia?: string, /** Detrás de «hecho» */ mas = ''): Promise<boolean> {
   if (falta(t)) { abre(t.id, 'ejecucion'); di('Antes de completarlo falta algo. Está abajo, en el botón verde', 'info'); return false; }
   const op = await opera('completar', t.id, dia ? { dia } : {});
   if (!op) return false;
   navigator.vibrate?.(25);
-  diHecho(hechoDe(t), 'ok', { nombre: 'Deshacer', id: t.id, haz: () => void deshaz(op, t.id, t) });
+  diHecho(hechoDe(t) + mas, 'ok', { nombre: 'Deshacer', id: t.id, haz: () => void deshaz(op, t.id, t) });
   return true;
 }
 /** Quién ve «Reabrir»: la oficina y, en Ibiza, quien lo hizo por su cuenta. Quien lo completa en el campo solo tiene Deshacer, en el aviso. */

@@ -5,20 +5,21 @@ import { aperturaDe, estaFuera, gastosDe } from '../../../comun/operaciones.ts';
 import type { Modulo } from '../../../comun/permisos.ts';
 import { ANTERIOR, type Trabajo } from '../../../comun/tipos.ts';
 import { Ic } from '../../iconos.tsx';
-import { conoce, ficha, puedo, trabajoDeBaja, trabajos, useEstado, type Vista } from '../../nucleo.ts';
-import { Busca, Campo, Casilla, cierraHoja, Fa, Hoja, Hueco, ListaLarga, Menu, Meses, NoCoincide, Nota, Puestos, recuerda, Seg, situacion, tecnicosDe, useRecuerdo, Vacio } from '../../piezas.tsx';
+import { conoce, ficha, puedo, trabajoDeBaja, trabajos, useEstado, type Vista, vuelveACargar } from '../../nucleo.ts';
+import { Busca, Campo, Casilla, cierraHoja, Hoja, Hueco, ListaLarga, Menu, Meses, NoCoincide, Puestos, recuerda, Seg, situacion, tecnicosDe, useRecuerdo, Vacio } from '../../piezas.tsx';
 import { abre } from '../../ruta.ts';
 import { usePorNumero } from '../../vivo.ts';
 import { coincide, usaOrden } from '../comun.tsx';
 import { CATEGORIAS } from '../ficha/FormTrabajo.tsx';
+import { Trozos } from '../../piezas.tsx';
 import { bajaInforme, cae, cerradoEn, enMes, leeHistorico, QUE } from './historial.ts';
 
 type F = '' | 'hechos' | 'abiertos' | 'maximo' | 'menor' | 'material' | 'noaplica' | 'fuera';
 interface Mira { /** Vacío, todos */ mod: Modulo | ''; mes: string; /** Vacías, las del mes */ desde: Dia | ''; hasta: Dia | ''; f: F; baja: boolean; cat: string; q: string }
-const FI: Record<Exclude<F, ''>, [nombre: string, si: (t: Trabajo) => boolean]> = { hechos: ['Completados', (t) => t.estado === 'completado'], abiertos: ['Abiertos', (t) => t.abierto], maximo: ['Máximo', (t) => t.maximo], menor: ['Obra menor', (t) => t.menor], material: ['Con material', (t) => gastosDe(t).length > 0], noaplica: ['No aplica', (t) => t.estado === 'noaplica'], fuera: ['Fuera de límite', estaFuera] };
+const FI: Record<Exclude<F, ''>, [nombre: string, si: (t: Trabajo) => boolean]> = { hechos: ['Completados', (t) => t.estado === 'completado'], abiertos: ['Abiertos', (t) => t.abierto], maximo: ['MÁXIMO', (t) => t.maximo], menor: ['Obra menor', (t) => t.menor], material: ['Con material', (t) => gastosDe(t).length > 0], noaplica: ['No aplica', (t) => t.estado === 'noaplica'], fuera: ['Fuera de límite', estaFuera] };
 const DE_INC: F[] = ['maximo', 'menor', 'material'], DE_LO_DEMAS: F[] = ['noaplica', 'fuera'], LIMPIA = { desde: '', hasta: '', f: '', baja: false, cat: '', q: '' } as const, MALFECHAS = 'La de inicio tiene que ser anterior a la de fin, con un año como máximo';
-/** Abre el histórico con algo ya escrito en el buscador. */
-export const buscaEnHistorico = (ap: string, mod: Modulo, q: string, hoy: Dia) => recuerda('historico', { ...LIMPIA, mod, mes: mesDe(hoy), desde: sumaDias(hoy, -365), hasta: hoy, q } satisfies Mira, ap);
+/** Abre el histórico con algo ya escrito en el buscador. `mod` vacío, en todo lo que lleva la persona. */
+export const buscaEnHistorico = (ap: string, mod: Modulo | '', q: string, hoy: Dia) => recuerda('historico', { ...LIMPIA, mod, mes: mesDe(hoy), desde: sumaDias(hoy, -365), hasta: hoy, q } satisfies Mira, ap);
 /** Abre el histórico entre dos fechas y en un módulo. */
 export const enHistorico = (ap: string, mod: Modulo, desde: Dia, hasta: Dia) => recuerda('historico', { ...LIMPIA, mod, mes: mesDe(hasta), desde, hasta } satisfies Mira, ap);
 const delMes = (mes: string, hoy: Dia): [Dia, Dia] => [primerDia(mes), ultimoDia(mes) < hoy ? ultimoDia(mes) : hoy];
@@ -53,8 +54,8 @@ export function Historico() {
   const informe = async (mod: Modulo) => { if (va) return; ponVa(true); await bajaInforme(mod, V.map(({ t }) => t).filter((t) => mod !== 'incidencias' || pasa(t, 'hechos', x)), desde, hasta, x.cat); ponVa(false); };
   const linea = (t: Vista, g: string) => {
     const [, c, e] = situacion(t, s.hoy, true), hecho = t.estado === 'completado', despues = hecho && !!g && !cerradoEn(t, desde, hasta), quien = !t.completado ? tecnicosDe(t) : t.completado.nombre === ANTERIOR ? 'Sin firmar' : t.completado.nombre;
-    const r = t.baja ? [t.numero, `Lo dio de baja ${t.baja.nombre}`, t.baja.motivo] : t.estado === 'noaplica' ? [t.numero, t.motivo ? `No aplica: ${t.motivo}` : 'No aplica'] : [t.numero, estaFuera(t) && 'Fuera de límite', t.maximo && 'Máximo', e !== 'Completado' && e !== 'Fuera de límite' && e, t.lugar, despues ? `Completada el ${enCorto(t.completado!.dia)}` : `${quien}${hecho && diaDe(t.completado!.en) === t.completado!.dia ? conHora(t.completado!.en, ', ') : ''}`];
-    return <Fa id={t.id} k={t.baja ? 'gris' : c} t={t.titulo} s={<>{hecho && !despues && !t.baja && <span className="sr">Completado. </span>}{[!g && enCorto(t.cerrado ?? t.previsto), ...r].filter(Boolean).join(' · ')}</>} haz={() => { if (t.baja || fuera.has(t.id)) conoce(t); abre(t.id); }} />;
+    const r = t.baja ? [t.numero, `Lo dio de baja ${t.baja.nombre}`, t.baja.motivo] : t.estado === 'noaplica' ? [t.numero, t.motivo ? `No aplica: ${t.motivo}` : 'No aplica'] : [t.numero, estaFuera(t) && 'Fuera de límite', t.maximo && 'MÁXIMO', e !== 'Completado' && e !== 'Fuera de límite' && e, t.lugar, despues ? `Completada el ${enCorto(t.completado!.dia)}` : `${quien}${hecho && diaDe(t.completado!.en) === t.completado!.dia ? conHora(t.completado!.en, ', ') : ''}`];
+    return <button type="button" data-k={t.id} className={`fa k-${t.baja ? 'gris' : c}`} onClick={() => { if (t.baja || fuera.has(t.id)) conoce(t); abre(t.id); }}><i /><span className="una"><b className="una">{t.titulo}</b>{hecho && !despues && !t.baja && <span className="sr">Completado. </span>}<Trozos l={[!g && enCorto(t.cerrado ?? t.previsto), ...r]} /></span><Ic n="der" /></button>;
   };
   return (
     <><div className={`herr pla inf${mods.length > 1 ? '' : ' an-uno'}`}>{mods.length > 1 && <Seg nombre="Qué se ve" v={M.length > 1 ? '' : M[0]!} pon={(mod) => cambia({ mod, f: '', cat: '' })} ops={[['', 'Todo'], ...mods.map((m) => [m, QUE[m][0]] as [Modulo, string])] as [Modulo | '', string][]} />}
@@ -63,7 +64,7 @@ export function Historico() {
       <button type="button" ref={bInf} className="b2" aria-label="Informe" disabled={va || !l} onClick={() => (M.length > 1 ? ponMenu(bInf.current) : void informe(M[0]!))}><Ic n="bajar" /><span>{va ? 'Preparando' : 'Informe'}</span></button></div>
       <Busca v={x.q} pon={(q) => cambia({ q })} que="Buscar trabajo…" n={puestos.length} filtros={() => ponFiltra(true)} /><Puestos l={puestos} todo={() => cambia(quita)} />
       {listo?.l === 'mal' ? <Vacio mal i="sinred" t="No se ha podido cargar" b="Reintentar" haz={() => ponOtra(otra + 1)}>El histórico necesita conexión.</Vacio> : !l ? <Hueco altos={[30, 66, 66, 30, 66, 66, 66]} /> : <>
-        {listo?.parte && <Nota i="sinred" k="ambar">Sin conexión: solo sale lo que hay guardado en este aparato. Puede faltar algo.</Nota>}
+        {/* Con esto sobra la franja de arriba: un solo aviso */}{listo?.parte && <div className="sinred parte" role="status"><Ic n="sinred" /><span>Solo sale lo guardado en este aparato. Puede faltar algo</span>{s.enLinea && <button type="button" className="enl" onClick={() => { vuelveACargar(); ponOtra(otra + 1); }}>Actualizar</button>}</div>}
         {V.length ? <ListaLarga l={V} c="filas an-dias" nombre="Trabajos" clave={`${clave}|${x.f}|${x.cat}|${x.baja}|${x.q}`}>{({ t, g }, i) => <div key={t.id}>{(!i || V[i - 1]!.g !== g) && <h2 className="tit">{g ? `${enLargo(g)}${g.slice(0, 4) === s.hoy.slice(0, 4) ? '' : ` de ${g.slice(0, 4)}`}` : 'Fuera de estas fechas'}</h2>}{linea(t, g)}</div>}</ListaLarga>
           : puestos.length || x.q.trim() ? <NoCoincide uno="Ninguno" quita={() => cambia({ ...quita, q: '' })} /> : <Vacio i="hora" t={suyas ? 'Nada entre esas fechas' : `Nada en ${enMes(x.mes, s.hoy)}`}>Prueba con otro mes o elige las fechas en Filtros.</Vacio>}</>}
       {menu && <Menu t="Informe de" junto={menu} cierra={() => ponMenu(null)} l={mods.map((m) => ({ t: QUE[m][0], i: QUE[m][1], haz: () => void informe(m) }))} />}

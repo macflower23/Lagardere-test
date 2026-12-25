@@ -13,6 +13,6 @@ export function Titulo({ t, s, b, atras }: { t: string; s?: string; b?: ReactNod
 /** Sin conexión se sigue trabajando. Con ella y sin datos nuevos, se avisa y se puede actualizar. */
 export function Red() {
   const s = useEstado(), n = s.envios.length, viejo = useAlgoViejo();
-  if (s.enLinea && !atascado(s)) return (viejo || (s.carga === 'error' && Object.keys(s.crudos).length > 0)) && <Atrasada />;
+  if (s.enLinea && !atascado(s)) return viejo && <Atrasada />;
   return <p className="sinred" role="status"><Ic n="sinred" /><span>{n ? `Sin conexión. ${n === 1 ? '1 cosa saldrá sola' : `${n} cosas saldrán solas`}` : 'Sin conexión. Se enviará solo'}</span></p>;
 }

@@ -183,6 +183,23 @@ const R = {
     // El mes pasado ya está emitido
     await B('Mes anterior').click();
     ok('el mes emitido se mira, no se cambia', (await ve(p, 'Emitida el')) && !(await p.getByRole('button', { name: /^(Quitar:|Pasar a|Poner precio)/ }).count()));
+    // Ir a mirar un precio no cambia el mes
+    const nota = () => p.locator('.fac-h .cen').innerText(),
+      era = await nota();
+    await L.va(p, 'precios');
+    await p.locator('.precio').first().waitFor();
+    await L.va(p, 'certificacion');
+    ok('al volver de Precios sigue el mes elegido', await hasta(async () => (await nota()) === era, 8000), `${era} / ${await nota()}`.replace(/\n/g, ' '));
+    // En el móvil, sin mes anterior con el que comparar, no queda un hueco al lado del último sumando
+    await p.setViewportSize({ width: 360, height: 740 });
+    for (let i = 0; i < 9 && (await p.locator('.total .cel').count()) !== 3; i++) {
+      await B('Mes anterior').click();
+      await p.waitForTimeout(400);
+    }
+    const an = await p.locator('.total .cel').evaluateAll((l) => l.map((e) => e.getBoundingClientRect().width));
+    ok('tres sumandos llenan sus dos renglones', an.length === 3 && Math.abs(an[2] - an[0] - an[1]) < 8, an.map(Math.round).join());
+    const alto = await p.locator('.fac-h button.b1,.fac-h button.b2').evaluateAll((l) => l.map((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].filter((x) => x.width > 1 && x.height < 40).map((x) => Math.round((x.top + x.bottom) / 8))).size; }));
+    ok('«Borrador» y «Emitir», en un renglón', alto.length === 2 && alto.every((n) => n <= 1), alto.join());
     return c;
   },
   async precios(b) {

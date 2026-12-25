@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agrupa, cambiosDeDia, corto, cuentaEn, enDia, hojaDe, llevaTabla, porQueSale, quedoMal, queHace, quienDe, repartoDe, seccionDe, seccionesDe } from '../../src/comun/plan.ts';
+import { agrupa, cambiosDeDia, corto, cuentaEn, enDia, hojaDe, llevaTabla, porQueSale, quedoMal, queHace, quienDe, repartoDe, seccionDe, seccionesDe, sigueEn, tramosDe } from '../../src/comun/plan.ts';
 import { sumaDias } from '../../src/comun/fechas.ts';
 import type { Trabajo } from '../../src/comun/tipos.ts';
 
@@ -30,6 +30,33 @@ describe('qué día sale', () => {
   it('una incidencia sin fecha solo sale si está en marcha', () => { expect(enDia(t({ modulo: 'incidencias', sinFecha: true }), H, H)).toBeNull(); expect(enDia(t({ modulo: 'incidencias', sinFecha: true, estado: 'curso' }), H, H)).toBe('toca'); });
   it('un preventivo hecho tarde cuenta el día que tocaba y el día que se hizo', () => { const x = hecho(H, { modulo: 'preventivos', previsto: '2026-12-11' }); expect(enDia(x, '2026-12-11', H)).toBe('toca'); expect(enDia(x, H, H)).toBe('toca'); });
   it('un desbroce hecho otro día va en el día que se hizo', () => { const x = hecho('2026-12-15', { labor: 'desbroce', previsto: '2026-12-14' }); expect(enDia(x, '2026-12-15', H)).toBe('toca'); expect(enDia(x, '2026-12-14', H)).toBeNull(); });
+});
+describe('lo hecho antes de su día', () => {
+  const x = hecho(H, { previsto: '2026-12-21' });
+  it('en la oficina sigue a la vista ese día, sin sumar en él', () => {
+    expect([enDia(x, '2026-12-21', H), enDia(x, H, H), enDia(x, '2026-12-18', H)]).toEqual(['toca', 'toca', null]);
+    const h = hojaDe([x], '2026-12-21', H, ['vegetacion']); expect([h.total, h.otros.length, porQueSale(x, '2026-12-21'), hojaDe([x], H, H, ['vegetacion']).total]).toEqual([0, 1, 'ya', 1]);
+  });
+  it('al técnico no le sale lo que ya hizo', () => expect(enDia(x, '2026-12-21', H, false)).toBeNull());
+  it('los avisos de antes van del más antiguo al más nuevo', () => {
+    const l = ['2026-12-11', '2026-12-02', '2026-12-08'].map((previsto, i) => t({ labor: 'aviso', previsto, titulo: 'ABC'[i]! }));
+    expect(hojaDe(l, H, H, ['vegetacion']).secciones.find((s) => s.k === 'avisos')!.otros.map((y) => y.previsto)).toEqual(['2026-12-02', '2026-12-08', '2026-12-11']);
+  });
+});
+describe('lo de varios días', () => {
+  const D = (d: number) => `2026-12-${d}`, obra = (x: Partial<Trabajo> = {}) => t({ previsto: D(14), hasta: D(18), titulo: 'Obra', ...x }), mes = { bloques: [{ id: 'b', clase: 'tabla' as const, texto: '', modelo: 'rgs03' as const }] };
+  it('sigue del primero al penúltimo; el último ya cuenta en él', () => expect([13, 14, 16, 17, 18, 19].map((d) => sigueEn(obra(), D(d)))).toEqual([false, true, true, true, false, false]));
+  it('ni lo de un día, ni lo hecho, ni el control del mes, que tiene su sitio', () => expect([t({}), obra({ hasta: D(14) }), obra({ abierto: false, estado: 'completado' }), obra(mes), obra({ sinFecha: true })].map((x) => sigueEn(x, D(14)))).toEqual([false, false, false, false, false]));
+  it('la franja de la semana coge los que la pisan aunque empiecen o acaben fuera, por orden de llegada', () => {
+    const L = [obra({ titulo: 'Dentro', previsto: D(16) }), obra({ titulo: 'Entra', previsto: D(10), hasta: D(14) }), obra({ titulo: 'Sale', previsto: D(20), hasta: D(23) }), obra({ titulo: 'Antes', previsto: D(10), hasta: D(13) }), obra({ titulo: 'Después', previsto: D(21), hasta: D(23) }), obra(mes), t({})];
+    expect(tramosDe(L, D(14), D(20)).map((x) => x.titulo)).toEqual(['Entra', 'Dentro', 'Sale']);
+  });
+  it('a medias no suma en el avance, pero hay que cubrirlo: sale en lo que no tiene técnico', () => {
+    const h = hojaDe([obra(), obra({ tecnicos: { a: 'Ana' } }), t({ tecnicos: { a: 'Ana' } })], H, H, ['vegetacion']);
+    expect([h.total, h.duran.length, h.sinTecnico.length, h.sinOtros.length]).toEqual([1, 2, 1, 0]);
+    const u = hojaDe([obra()], D(18), H, ['vegetacion']); expect([u.total, u.duran.length, u.sinTecnico.length]).toEqual([1, 0, 1]);
+  });
+  it('y quien lo lleva no está libre: el reparto lo dice sin sumarlo', () => expect(repartoDe([t({ tecnicos: { a: 'Ana' } })], [obra({ tecnicos: { b: 'Bea' } }), obra({ tecnicos: { a: 'Ana' } }), obra()]).map((r) => [r.nombre, r.hechos, r.total, r.sigue])).toEqual([['Ana', 0, 1, 1], ['Bea', 0, 0, 1], ['Sin técnico', 0, 0, 1]]));
 });
 describe('la hoja', () => {
   const l = [t({ labor: 'desbroce', titulo: 'Desbroce Z-10' }), t({ labor: 'desbroce', titulo: 'Desbroce Z-9' }), hecho(H, { modulo: 'limpieza', titulo: 'A' }), t({ modulo: 'limpieza', titulo: 'B' }), t({ modulo: 'limpieza', previsto: '2026-12-14', tipo: 'x' })], h = hojaDe(l, H, H, ['vegetacion', 'limpieza']);

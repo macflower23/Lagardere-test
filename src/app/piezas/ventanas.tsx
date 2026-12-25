@@ -1,8 +1,9 @@
 // Lo que sale por encima de la pantalla: ficha, cajón, menú, preguntas y aviso breve.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { corto } from '../../comun/plan.ts';
 import { Ic, Tile, type Icono } from '../iconos.tsx';
-import { callaToast, paraToast, sigueToast, useEstado } from '../nucleo.ts';
+import { callaToast, di, lee, paraToast, sigueToast, trabajo, useEstado } from '../nucleo.ts';
 import { abreCapa, capas, quitaCapa, type Capa } from '../ruta.ts';
 import { Campo } from './campos.tsx';
 import { aTarjeta, origen, tocables, vuelve } from './foco.ts';
@@ -205,13 +206,21 @@ export function Formulario({ t, texto, b, campos, haz, cierra, otro, i = 'lapiz'
 /** Aviso breve abajo, con una acción como mucho. Se lanza con `di()` de nucleo.ts. Solo se para con el ratón si hay algo que pulsar; el que solo informa deja pasar los toques a lo de debajo. */
 export function Avisito() {
   const t = useEstado().toast, a = t?.accion, deshacer = a?.nombre === 'Deshacer';
+  // Al deshacer se dice, con lo que se ha deshecho: si no, el aviso se va y no se sabe si ha funcionado. Si falla, manda su aviso.
+  const haz = (tecla: boolean) => {
+    const x = a?.id && trabajo(a.id);
+    callaToast();
+    a!.haz();
+    if (deshacer && !lee().toast) di(x ? `Deshecho: ${x.modulo === 'vegetacion' || x.modulo === 'limpieza' ? corto(x) : (x.numero ?? x.titulo)}` : 'Deshecho', 'volver');
+    if (tecla && a!.id) aTarjeta(a!.id);
+  };
   // Seis segundos no dan para llegar con el tabulador: Ctrl Z hace lo mismo desde cualquier sitio. En un campo sigue siendo lo suyo.
   useEffect(() => {
     if (!deshacer) return;
-    const f = (e: KeyboardEvent) => { if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z' || (e.target as Element).closest?.('input:not([type=date]),textarea,select')) return; e.preventDefault(); callaToast(); a.haz(); if (a.id) aTarjeta(a.id); };
+    const f = (e: KeyboardEvent) => { if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z' || (e.target as Element).closest?.('input:not([type=date]),textarea,select')) return; e.preventDefault(); haz(true); };
     addEventListener('keydown', f);
     return () => removeEventListener('keydown', f);
   }, [t?.id]);
   const para = a && { onPointerEnter: paraToast, onPointerLeave: sigueToast, onFocus: paraToast, onBlur: sigueToast };
-  return <div role="status">{t && <div className={`toast${a ? '' : ' solo-dice'}`} key={t.id} {...para}><Ic n={t.icono} /><span>{t.texto}</span>{t.accion && <button type="button" {...(deshacer && { 'aria-keyshortcuts': 'Control+Z', title: 'Ctrl Z' })} onClick={(e) => { t.accion!.haz(); callaToast(); if (!e.detail && t.accion!.id) aTarjeta(t.accion!.id); }}>{t.accion.nombre}</button>}</div>}</div>;
+  return <div role="status">{t && <div className={`toast${a ? '' : ' solo-dice'}`} key={t.id} {...para}><Ic n={t.icono} /><span>{t.texto}</span>{t.accion && <button type="button" {...(deshacer && { 'aria-keyshortcuts': 'Control+Z', title: 'Ctrl Z' })} onClick={(e) => haz(!e.detail)}>{t.accion.nombre}</button>}</div>}</div>;
 }

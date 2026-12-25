@@ -23,9 +23,9 @@ export const CATEGORIAS = ['Albañilería', 'Carpintería', 'Cerrajería', 'Clim
 export type Clase = Exclude<Labor, 'desbroce' | 'corte' | 'altura'> | 'tipo';
 /** Nombre, cómo se titula lo nuevo y qué dice su botón. */
 const CLASES_V: Record<Clase, [string, string]> = { aviso: ['Aviso', 'Nuevo aviso'], peligro: ['Peligro', 'Nuevo peligro'], actuacion: ['Actuación', 'Nueva actuación'], extra: ['Extraordinaria', 'Nueva extraordinaria'], tipo: ['Con ficha', 'Nuevo mantenimiento'] };
-type Fallo = Partial<Record<'cat' | 'titulo' | 'todo', string>>;
+type Fallo = Partial<Record<'cat' | 'tipo' | 'titulo' | 'todo', string>>;
 
-export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false, avisa = false, hecho, cierra }: { t?: Trabajo; dia?: string; con?: Partial<Editable>; /** Desde qué apartado se crea */ mod?: Modulo; clase?: Clase; /** Para presupuestar: obra menor ya puesta */ obra?: boolean; /** El aviso corto del técnico */ avisa?: boolean; /** Ya creada: para abrirla */ hecho?: (id: string) => void; cierra: () => void }) {
+export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false, avisa = false, serie: deSerie = false, hecho, cierra }: { t?: Trabajo; dia?: string; con?: Partial<Editable>; /** Desde qué apartado se crea */ mod?: Modulo; clase?: Clase; /** Para presupuestar: obra menor ya puesta */ obra?: boolean; /** El aviso corto del técnico */ avisa?: boolean; /** Para que se repita: con ficha y cada cuánto, desde el principio */ serie?: boolean; /** Ya creada: para abrirla */ hecho?: (id: string) => void; cierra: () => void }) {
   const s = useEstado(), plan = puedo('planificar', s) && !avisa, suyos = ficha(s)?.modulos ?? [], mods = plan && !con ? suyos : suyos.filter((m) => m === 'incidencias' || m === 'vegetacion' || (m === 'limpieza' && !suyos.includes('vegetacion')));
   const [mod, ponMod] = useState<Modulo>(t?.modulo ?? (de && mods.includes(de) ? de : dia && mods.includes('preventivos') ? 'preventivos' : mods[0]) ?? 'incidencias'), [mal, ponMal] = useState<Fallo>({}), [mas, ponMas] = useState(false), [cam, ponCam] = useState(false), [fotos, ponFotos] = useState<{ f: FotoHecha; url: string }[]>([]);
   const [d, ponD] = useState<Editable>(() => ({ titulo: '', descripcion: '', lugar: '', zona: '', categoria: '', previsto: dia ?? s.hoy, hora: '', tecnicos: {}, aviso: '', maximo: false, menor: obra, pedido: '', hasta: '', punto: '', correctiva: false, apertura: '', ...con, ...(t && Object.fromEntries(EDITABLES.map((k) => [k, valorDe(t, k)]))) }));
@@ -36,7 +36,7 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
   const aqui = (s.yo?.aeropuertos.length ?? 0) > 1 ? (s.aeropuertos[s.ap]?.nombre ?? s.ap) : '';
   // Un tipo pone la ficha, el lugar y el nombre; aquí solo se escribe lo que cambie.
   const conTipo = !t && plan && mod !== 'incidencias' && (!ibz || clase === 'tipo'), tipos = (useLista<Tipo>(conTipo ? `${s.ap}-${mod}` : null, `aeropuertos/${s.ap}/tipos`, where('modulo', '==', mod)).d ?? []).filter((x) => x.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  const [idTipo, ponIdTipo] = useState(''), [rep, ponRep] = useState<Rep>({ f: '', semana: false }), [ya, ponYa] = useState(''), tipo = conTipo ? tipos.find((x) => x.id === idTipo) : undefined, lugarT = tipo ? (tipo.ciclo ? ubicacion(tipo.ciclo, d.previsto) : tipo.lugar) : '', serie = !!tipo && !!rep.f;
+  const [idTipo, ponIdTipo] = useState(''), [rep, ponRep] = useState<Rep>({ f: deSerie ? 'mensual' : '', semana: false }), [ya, ponYa] = useState(''), tipo = conTipo ? tipos.find((x) => x.id === idTipo) : undefined, lugarT = tipo ? (tipo.ciclo ? ubicacion(tipo.ciclo, d.previsto) : tipo.lugar) : '', serie = deSerie || (!!tipo && !!rep.f);
   // Si alguien cambia el trabajo mientras se edita: lo que no he tocado se pone al día solo; en lo que sí, elijo yo.
   const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const ajenos = t ? EDITABLES.filter((k) => !igual(valorDe(t, k), antes[k])) : [], choques = ajenos.filter((k) => !igual(d[k], antes[k]) && !igual(d[k], valorDe(t!, k)));
@@ -54,7 +54,7 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
   const ponQue = (k: Clase) => { ponClase(k); if (k !== 'tipo' && veg && mod !== 'vegetacion') cambiaMod('vegetacion'); else pon({ categoria: '' }); };
   const falla = (m: Fallo) => { ponMal(m); const k = Object.keys(m)[0]; setTimeout(() => { const x = caja.current?.querySelector<HTMLElement>(`[data-campo="${k}"]`); x?.scrollIntoView({ block: 'center' }); (x?.matches('input') ? x : x?.querySelector<HTMLElement>('input,textarea,select,button'))?.focus({ preventScroll: true }); }); };
   const guarda = async (aposta = false) => {
-    const m0: Fallo = { ...(cats.length && !cat && { cat: labor === 'peligro' ? 'Elige qué peligro es' : 'Elige de qué es el aviso' }), ...(sinTitulo && { titulo: 'Escribe qué pasa o qué hay que hacer' }) };
+    const m0: Fallo = { ...(cats.length && !cat && { cat: labor === 'peligro' ? 'Elige qué peligro es' : 'Elige de qué es el aviso' }), ...(deSerie && !tipo && { tipo: 'Elige qué ficha se repite' }), ...(sinTitulo && !deSerie && { titulo: 'Escribe qué pasa o qué hay que hacer' }) };
     if (Object.keys(m0).length) return falla(m0);
     if (va) return;
     if (choques.length) return caja.current?.querySelector('.choque')?.scrollIntoView({ block: 'center' });
@@ -64,7 +64,7 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
       if (Object.keys(cambios).length && !(await opera('editar', t.id, { cambios, antes: Object.fromEntries(Object.keys(cambios).map((k) => [k, antes[k as keyof Editable]])) }))) return ponVa(false);
       return cierraHoja();
     }
-    if (serie) {
+    if (serie && tipo) {
       const m = await creaSerie({ tipo: tipo.id, titulo: d.titulo, lugar: d.lugar, hora: d.hora, tecnicos: d.tecnicos, regla: reglaRep(rep, d.previsto)!, desde: d.previsto });
       if (m) { ponVa(false); return falla({ todo: m }); }
       return cierraHoja();
@@ -80,29 +80,34 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
     cierraHoja();
     hecho?.(id);
   };
-  const uno = MODULO[mod].uno, titulo = t ? `Editar ${(t.menor ? 'Obra menor' : t.labor ? LABOR[t.labor].nombre : uno).toLowerCase()}` : !plan ? 'Avisar de algo' : obra ? 'Nuevo presupuesto' : ibz ? CLASES_V[clase][1] : `${mod === 'incidencias' ? 'Nueva' : 'Nuevo'} ${uno.toLowerCase()}`;
+  const uno = MODULO[mod].uno, titulo = deSerie ? 'Nueva serie' : t ? `Editar ${(t.menor ? 'Obra menor' : t.labor ? LABOR[t.labor].nombre : uno).toLowerCase()}` : !plan ? 'Avisar de algo' : obra ? 'Nuevo presupuesto' : ibz ? CLASES_V[clase][1] : `${mod === 'incidencias' ? 'Nueva' : 'Nuevo'} ${uno.toLowerCase()}`;
   const boton = t ? 'Guardar cambios' : serie ? 'Crear la serie' : !plan ? 'Enviar aviso' : obra ? 'Crear presupuesto' : `Crear ${ibz ? (clase === 'tipo' ? 'mantenimiento' : CLASES_V[clase][0].toLowerCase()) : uno.toLowerCase()}`;
   // Los sitios donde ya se ha trabajado, los que más salen primero.
   const lugares = () => { const n = new Map<string, number>(); for (const x of trabajos(s)) if (x.lugar && (ibz || x.modulo === mod || !plan)) n.set(x.lugar, (n.get(x.lugar) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1]).map(([k]) => k); };
   const L = lugares(), fecha = (k: 'previsto' | 'hasta' | 'apertura', o: React.InputHTMLAttributes<HTMLInputElement> = {}) => (id: string) => <input id={id} type="date" value={d[k]} onChange={(e) => (k !== 'previsto' || e.target.value) && pon({ [k]: e.target.value })} {...o} />;
   const F = {
     fotos: !t && !conTipo && <div>{plan && <span className="rot">Fotos</span>}<div className="fotos" role="group" aria-label="Fotos">{fotos.length < 10 && <Mete haz={() => ponCam(true)} t={plan ? 'Añadir' : 'Hacer foto'} />}{fotos.map((x, i) => <button type="button" className="foto" key={x.url} aria-label={`Quitar la foto ${i + 1}`} onClick={() => ponFotos(fotos.filter((y) => y !== x))}><img src={x.url} alt="" /><i className="fuera"><Ic n="x" /></i></button>)}</div></div>,
-    titulo: !t?.zonaId && <div data-campo="titulo"><Campo t={`${!plan ? 'Qué has visto' : conTipo ? 'Trabajo' : 'Qué pasa'}${tipo || labor === 'peligro' ? '' : ' *'}`} mal={mal.titulo}>{(id) => (plan ? <input id={id} placeholder={tipo?.nombre ?? ((labor === 'peligro' && cat) || 'Escríbelo con pocas palabras')} value={d.titulo} maxLength={160} aria-invalid={!!mal.titulo} autoComplete="off" onChange={(e) => pon({ titulo: e.target.value })} /> : <textarea id={id} placeholder="Escríbelo con pocas palabras" value={d.titulo} maxLength={160} aria-invalid={!!mal.titulo} onChange={(e) => pon({ titulo: e.target.value.replace(/\n/g, ' ') })} />)}</Campo></div>,
-    lugar: !t?.zonaId && <div data-campo="lugar"><Sugiere t="Dónde" v={d.lugar} lista pon={(lugar) => pon({ lugar })} busca={(v) => L.filter((x) => llano(x).includes(llano(v)) && x !== v)} todas={L} elige={(lugar) => pon({ lugar })} texto={(x) => x} max={6} otros={{ placeholder: lugarT || 'Elige un lugar o escríbelo', disabled: serie && !!tipo.ciclo }} /></div>,
+    titulo: !t?.zonaId && <div data-campo="titulo"><Campo t={`${!plan ? 'Qué has visto' : deSerie ? 'Nombre' : conTipo ? 'Trabajo' : 'Qué pasa'}${tipo || deSerie || labor === 'peligro' ? '' : ' *'}`} mal={mal.titulo} ayuda={deSerie && !d.titulo ? 'Vacío: el nombre de la ficha' : undefined}>{(id) => (plan ? <input id={id} placeholder={deSerie ? tipo?.nombre : tipo?.nombre ?? ((labor === 'peligro' && cat) || 'Escríbelo con pocas palabras')} value={d.titulo} maxLength={160} aria-invalid={!!mal.titulo} autoComplete="off" onChange={(e) => pon({ titulo: e.target.value })} /> : <textarea id={id} placeholder="Escríbelo con pocas palabras" value={d.titulo} maxLength={160} aria-invalid={!!mal.titulo} onChange={(e) => pon({ titulo: e.target.value.replace(/\n/g, ' ') })} />)}</Campo></div>,
+    lugar: !t?.zonaId && <div data-campo="lugar"><Sugiere t="Dónde" v={d.lugar} lista pon={(lugar) => pon({ lugar })} busca={(v) => L.filter((x) => llano(x).includes(llano(v)) && x !== v)} todas={L} elige={(lugar) => pon({ lugar })} texto={(x) => x} max={6} otros={{ placeholder: lugarT || 'Elige un lugar o escríbelo', disabled: serie && !!tipo?.ciclo }} /></div>,
     punto: !t?.zonaId && ibz && !serie && suyos.includes('vegetacion') && <button type="button" className="b2" onClick={() => ponMarca(true)}><Ic n={d.punto ? 'ok' : 'mapa'} />{d.punto ? 'Marcado. Cambiar el sitio' : 'Marcar en el plano'}</button>,
     detalle: !serie && !t?.zonaId && <Campo t={plan && labor !== 'aviso' && labor !== 'peligro' ? 'Instrucciones' : 'Más detalle'}>{(id) => <textarea id={id} placeholder={tipo?.descripcion || 'Qué hay que saber antes de ir'} value={d.descripcion} maxLength={4000} onChange={(e) => pon({ descripcion: e.target.value })} />}</Campo>,
     zona: plan && !serie && !t?.zonaId && <Campo t="Zona">{(id) => <input id={id} placeholder="Planta, edificio o parte" value={d.zona} maxLength={120} autoComplete="off" onChange={(e) => pon({ zona: e.target.value })} />}</Campo>,
-    clase: !t && ibz && !con && (clases.length < 4 ? <Seg nombre="Qué es" v={clase} pon={ponQue} ops={clases.map((k) => [k, CLASES_V[k][0]] as const)} />
+    clase: !t && ibz && !con && !deSerie && (clases.length < 4 ? <Seg nombre="Qué es" v={clase} pon={ponQue} ops={clases.map((k) => [k, CLASES_V[k][0]] as const)} />
       : <div className={conTipo && mods.length > 1 ? 'par' : ''}><Campo t="Qué es">{(id) => <select id={id} value={clase} onChange={(e) => ponQue(e.target.value as Clase)}>{clases.map((k) => <option key={k} value={k}>{CLASES_V[k][0]}</option>)}</select>}</Campo>
         {conTipo && mods.length > 1 && <Campo t="Módulo">{(id) => <select id={id} value={mod} onChange={(e) => cambiaMod(e.target.value as Modulo)}>{mods.map((m) => <option key={m} value={m}>{MODULO[m].uno}</option>)}</select>}</Campo>}</div>),
     cats: cats.length > 4 ? <div data-campo="cat"><Campo t="Qué peligro *" mal={mal.cat}>{(id) => <select id={id} value={cat} aria-invalid={!!mal.cat} onChange={(e) => pon({ categoria: e.target.value })}><option value="">Elige uno</option>{cats.map((k) => <option key={k}>{k}</option>)}</select>}</Campo></div>
       : cats.length > 1 && <div data-campo="cat"><span className="rot">{labor === 'peligro' ? 'Qué peligro *' : 'De qué *'}</span><div className="elige e2" role="group" aria-label={labor === 'peligro' ? 'Qué peligro' : 'De qué es el aviso'}>{cats.map((k) => <button type="button" key={k} aria-pressed={cat === k} onClick={() => pon({ categoria: k })}>{cat === k && <Ic n="ok" />}{k}</button>)}</div>{mal.cat && <p className="falla" role="alert"><Ic n="alerta" />{mal.cat}</p>}</div>,
     categoria: mod === 'incidencias' && <Campo t="Categoría">{(id) => <select id={id} value={d.categoria} onChange={(e) => pon({ categoria: e.target.value })}><option value="">Sin categoría</option>{[...new Set([...CATEGORIAS, ...(d.categoria ? [d.categoria] : [])])].map((c) => <option key={c}>{c}</option>)}</select>}</Campo>,
     correctiva: labor && labor !== 'altura' && <div><span className="rot">Clase de actuación</span><Seg nombre="Clase de actuación" v={d.correctiva ? 'c' : 'p'} pon={(k) => pon({ correctiva: k === 'c' })} ops={[['p', 'Preventiva'], ['c', 'Correctiva']]} /></div>,
+    ficha: conTipo && <div data-campo="tipo"><Campo t={deSerie ? 'Ficha *' : 'Ficha'} mal={mal.tipo}>{(id) => <select id={id} value={idTipo} aria-invalid={!!mal.tipo} onChange={(e) => { ponMal({}); ponIdTipo(e.target.value); if (!e.target.value && !deSerie) ponRep({ ...rep, f: '' }); }}><option value="">{deSerie ? 'Elige una ficha' : 'Sin ficha: solo título y foto'}</option>{tipos.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>}</Campo></div>,
+    tecnicos: <Tecnicos mod={labor === 'aviso' && cat === 'Limpieza' ? 'limpieza' : mod} v={d.tecnicos} pon={(tecnicos) => pon({ tecnicos })} />,
+    dia: <div className="par"><Campo t={serie ? 'Primer día' : 'Día'}>{fecha('previsto', { required: true })}</Campo><Campo t="Hora">{(id) => <input id={id} type="time" value={d.hora} onChange={(e) => pon({ hora: e.target.value })} />}</Campo></div>,
+    repite: serie && <Repite v={rep} desde={d.previsto} pon={ponRep} />,
   };
   return (
-    <><Hoja t={titulo} sub={t ? `${t.numero ?? 'Sin número'}${t.serie ? ' · Solo cambia este día' : ''}` : !plan ? `Lo recibe la oficina${aqui && ` de ${aqui}`}` : obra ? 'Crea la obra y abre su pestaña Económica' : `${aqui && `${aqui} · `}Lo marcado con * hace falta`} cierra={cierra} {...(!plan && !ibz && { c: 'auto' })} sucia={fotos.length > 0 || EDITABLES.some((k) => !igual(d[k], antes[k]))}
+    <><Hoja t={titulo} sub={t ? `${t.numero ?? 'Sin número'}${t.serie ? ' · Solo cambia este día' : ''}` : !plan ? `Lo recibe la oficina${aqui && ` de ${aqui}`}` : obra ? 'Crea la obra y abre su pestaña Económica' : `${aqui && `${aqui} · `}Lo marcado con * hace falta`} cierra={cierra} {...(!plan && !ibz && { c: 'auto' })} sucia={fotos.length > 0 || !!idTipo || EDITABLES.some((k) => !igual(d[k], antes[k]))}
       pie={plan || t ? <><button type="button" className="b2" onClick={() => capaCierra()}>Cancelar</button><button type="button" className="b1" onClick={() => void guarda()} disabled={va}>{va ? 'Guardando' : boton}</button></> : <button type="button" className="b1" onClick={() => void guarda()} disabled={va}><Ic n="env" />{boton}</button>}><div className="form" ref={caja}>
+      {deSerie && mods.length > 1 && ibz && <Seg nombre="Módulo" v={mod} pon={cambiaMod} ops={mods.map((m) => [m, MODULO[m].nombre] as const)} />}
       {!t && !ibz && mods.length > 1 && !de && <Seg nombre="Módulo" v={mod} pon={cambiaMod} ops={mods.map((m) => [m, MODULO[m].uno] as const)} />}
       {mal.todo && <p className="nota i c p-rojo" role="alert" data-campo="todo"><Ic n="alerta" />{mal.todo}</p>}
       {choques.length > 0 && <Apt i="personas" t="Cambiado mientras editabas"><p role="alert">{t!.cambiado.nombre} acaba de cambiar lo mismo que tú. Elige qué se queda.</p>
@@ -110,17 +115,16 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
         <div className="dos"><button type="button" className="b2" onClick={() => decide(false)}>Dejar lo suyo</button><button type="button" className="b1" onClick={() => decide(true)}>Poner lo mío</button></div></Apt>}
       {!plan ? <>{F.clase}{F.fotos}{F.cats}{F.titulo}{F.lugar}{F.punto}
         {mas ? <>{F.detalle}{F.categoria}{F.correctiva}</> : <button type="button" className="enl" aria-expanded={false} onClick={() => ponMas(true)}>Más datos</button>}</>
-        : <>{F.clase}{F.cats}
-          {conTipo && <Campo t="Ficha">{(id) => <select id={id} value={idTipo} onChange={(e) => { ponMal({}); ponIdTipo(e.target.value); if (!e.target.value) ponRep({ ...rep, f: '' }); }}><option value="">Sin ficha: solo título y foto</option>{tipos.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>}</Campo>}
+        : deSerie ? <>{F.ficha}{F.dia}{F.repite}{F.tecnicos}{F.lugar}{F.titulo}</>
+        : <>{F.clase}{F.cats}{F.ficha}
           {F.titulo}{F.lugar}{F.punto}
           {mod === 'incidencias' ? <div className="par">{F.categoria}<Campo t="Tipo">{(id) => <select id={id} value={d.menor ? 'm' : ''} onChange={(e) => pon({ menor: !!e.target.value })}><option value="">Avería</option><option value="m">Obra menor</option></select>}</Campo></div> : F.zona}
-          <Tecnicos mod={labor === 'aviso' && cat === 'Limpieza' ? 'limpieza' : mod} v={d.tecnicos} pon={(tecnicos) => pon({ tecnicos })} />
-          <div className="par"><Campo t={serie ? 'Primer día' : 'Día'}>{fecha('previsto', { required: true })}</Campo><Campo t="Hora">{(id) => <input id={id} type="time" value={d.hora} onChange={(e) => pon({ hora: e.target.value })} />}</Campo></div>
+          {F.tecnicos}{F.dia}
           {ibz && !serie && <Campo t="Último día, si dura varios">{fecha('hasta', { min: d.previsto })}</Campo>}
           {conTipo && <Casilla t="Se repite" s={tipo ? 'Crea los de los próximos doce meses' : 'Elige antes una ficha'} on={!!rep.f} no={!tipo} pon={(x) => ponRep({ ...rep, f: x ? 'mensual' : '' })} />}
-          {serie && <Repite v={rep} desde={d.previsto} pon={ponRep} />}
+          {F.repite}
           {F.correctiva}
-          {mod === 'incidencias' && <Casilla t="Es máximo" s="Hay que atenderla cuanto antes" on={d.maximo} pon={(maximo) => pon({ maximo })} />}
+          {mod === 'incidencias' && <Casilla t="MÁXIMO" s="Se registra en MÁXIMO" on={d.maximo} pon={(maximo) => pon({ maximo })} />}
           {F.fotos}{F.detalle}{mod === 'incidencias' && F.zona}
           {mod === 'incidencias' && <><div className="par"><Campo t="Nº de aviso">{(id) => <input id={id} value={d.aviso} maxLength={20} inputMode="numeric" autoComplete="off" onChange={(e) => pon({ aviso: e.target.value })} />}</Campo><Campo t="Abierta el" ayuda={d.apertura ? undefined : t ? `Vacío: ${enCorto(aperturaDe(t))}` : 'Vacío: hoy'}>{fecha('apertura', { max: s.hoy })}</Campo></div>
             <div><span className="rot">Pedido de material</span><Seg nombre="Pedido de material" v={d.pedido} pon={(pedido) => pon({ pedido })} ops={Object.entries(PEDIDO) as [Editable['pedido'], string][]} /></div></>}</>}
