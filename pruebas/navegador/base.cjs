@@ -56,7 +56,7 @@ exports.tecnico = async (c, nombre, ap) => {
 exports.oficina = async (c, correo = 'jefe@ejemplo.test') => {
   const p = await c.newPage();
   await p.goto(URLB);
-  await p.waitForSelector('.entra h1');
+  await p.waitForSelector('.entra button');
   if (await p.getByRole('button', { name: 'Entrar con correo' }).count()) await p.getByRole('button', { name: 'Entrar con correo' }).click();
   await p.getByLabel('Correo').fill(correo);
   await p.getByLabel('Contraseña', { exact: true }).fill('prueba-local-1');

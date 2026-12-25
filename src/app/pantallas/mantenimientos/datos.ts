@@ -12,7 +12,7 @@ export const sin = <T extends object, K extends keyof T>(o: T, k: K): T => { con
 /** Las reglas de acceso van por módulo: se pide uno a uno y se junta. */
 function useDeModulos<T>(que: 'tipos' | 'series', mods: Modulo[]): Vivo<T[]> {
   const s = useEstado(), R = `aeropuertos/${s.ap}/${que}`, uno = (m: Modulo | undefined) => useLista<T>(m ? `${que}-${s.ap}-${m}` : null, R, where('modulo', '==', m ?? '')), l = [uno(mods[0]), uno(mods[1]), uno(mods[2])].slice(0, mods.length);
-  return { d: l.every((x) => x.d) ? l.flatMap((x) => x.d!) : null, mal: l.some((x) => x.mal) };
+  return { d: l.every((x) => x.d) ? l.flatMap((x) => x.d!) : null, mal: l.some((x) => x.mal), viejo: l.some((x) => x.viejo) };
 }
 export function useMantenimientos() {
   const s = useEstado(), mods: Modulo[] = (ficha(s)?.modulos ?? []).filter((m) => m !== 'incidencias'), tv = useDeModulos<Tipo>('tipos', mods), sv = useDeModulos<Serie>('series', mods);

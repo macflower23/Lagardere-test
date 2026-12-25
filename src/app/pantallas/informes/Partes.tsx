@@ -39,9 +39,11 @@ function useMes(ap: string, mods: string, de: Dia, a: Dia) {
 }
 const malas = (t: Trabajo, b: ReturnType<typeof tablaDe>) => b!.filas!.filter((f) => b!.columnas!.some((c) => c.clase === 'elige' && !!c.malo && t.respuestas[`${b!.id}.${f.id}.${c.id}`]?.valor === c.malo)).length;
 
+/** Con qué mes y qué documento se abre. Lo dejan puesto Planificación y Documentos: `recuerda('partes', { doc: 'diario', mes })`. */
+export interface EnPartes { doc?: Documento; mes?: string }
 export function Partes() {
   const s = useEstado(), mods = (ficha(s)?.modulos ?? []).filter((m) => m === 'vegetacion' || m === 'limpieza'), veg = mods.includes('vegetacion'), dos = mods.length === 2, R = `aeropuertos/${s.ap}`;
-  const [mes, ponMes] = useRecuerdo('partes-mes', mesDe(s.hoy)), docs = (Object.keys(DOCUMENTO) as Documento[]).filter((d) => (d === 'limpieza' ? mods.includes('limpieza') : d === 'diario' || d === 'informe' ? dos : veg)), [doc0, ponDoc] = useRecuerdo<Documento>('partes-doc', docs[0] ?? 'rgs01'), doc = docs.includes(doc0) ? doc0 : (docs[0] ?? 'rgs01');
+  const [x, ponX] = useRecuerdo<EnPartes>('partes', {}), mes = x.mes ?? mesDe(s.hoy), ponMes = (m: string) => ponX({ ...x, mes: m }), docs = (Object.keys(DOCUMENTO) as Documento[]).filter((d) => (d === 'limpieza' ? mods.includes('limpieza') : d === 'diario' || d === 'informe' ? dos : veg)), doc = x.doc && docs.includes(x.doc) ? x.doc : (docs[0] ?? 'rgs01'), ponDoc = (d: Documento) => ponX({ ...x, doc: d });
   const S = semanasDe(mes), plan = puedo('planificar', s), { l, otra } = useMes(s.ap, mods.join(), S[0]!.lunes, sumaDias(S.at(-1)!.lunes, 6)), cfgD = useDoc<CfgPartes>(veg ? `${R}/config/partes` : null), cfg = { ...CFG_PARTES, ...cfgD.d };
   // Una semana puede tocar dos meses: lo entregado se mira también en el de antes y el de después.
   const ent = useLista<Entrega>(`ent-${s.ap}-${doc}`, `${R}/entregas`, where('documento', '==', doc)), E = (ent.d ?? []).filter((e) => !e.baja).sort((a, b) => b.en.localeCompare(a.en));
@@ -52,7 +54,7 @@ export function Partes() {
     // Dos partes del mismo día van en el mismo documento.
     if (doc === 'rgs02' || doc === 'rgs03' || doc === 'limpieza') return junta(T.filter((t) => tablaDe(t, doc) && enMes(doc === 'rgs03' ? t.previsto : (t.completado?.dia ?? t.previsto)) && (t.completado || (t.abierto && t.previsto <= u))).sort((a, b) => (b.completado?.dia ?? b.previsto).localeCompare(a.completado?.dia ?? a.previsto)).map((t): Fila => {
       const b = tablaDe(t, doc)!, d = t.completado?.dia ?? t.previsto, n = malas(t, b);
-      return { periodo: doc === 'rgs03' ? t.previsto.slice(0, 7) : d, t: doc === 'rgs03' ? mesT(t.previsto) : diaT(d), sub: con(t) || Object.values(t.tecnicos).join(', ') || 'Sin asignar', n: t.completado ? (n ? cuantos(n, 'fila mal', 'filas mal') : 'Todo bien') : `Previsto el ${enCorto(t.previsto).slice(0, 5)}`, trabajos: [t], abierto: t.completado ? undefined : t, crea: async (m, l) => { const p = await pdf(); return doc === 'rgs02' ? p.pdfRgs02(l, Z, m) : doc === 'rgs03' ? p.pdfRgs03(l, m) : p.pdfLimpieza(l, T.filter((x) => x.labor === 'aviso' && x.modulo === 'limpieza'), fotosPdf, m); } };
+      return { periodo: doc === 'rgs03' ? t.previsto.slice(0, 7) : d, t: doc === 'rgs03' ? mesT(t.previsto) : diaT(d), sub: con(t) || Object.values(t.tecnicos).join(', ') || 'Sin técnico', n: t.completado ? (n ? cuantos(n, 'fila mal', 'filas mal') : 'Todo bien') : `Previsto el ${enCorto(t.previsto).slice(0, 5)}`, trabajos: [t], abierto: t.completado ? undefined : t, crea: async (m, l) => { const p = await pdf(); return doc === 'rgs02' ? p.pdfRgs02(l, Z, m) : doc === 'rgs03' ? p.pdfRgs03(l, m) : p.pdfLimpieza(l, T.filter((x) => x.labor === 'aviso' && x.modulo === 'limpieza'), fotosPdf, m); } };
     }));
     if (doc === 'diario') return Array.from({ length: Math.max(0, mesDe(u) === mes ? Number(u.slice(8)) : 0) }, (_, i) => sumaDias(u, -i)).map((d) => { const h = T.filter((t) => t.completado?.dia === d); return { periodo: d, t: diaT(d), sub: 'Uso interno, sin firma', n: cuantos(h.length, 'hecho', 'hechos'), trabajos: h, vacio: !h.length, crea: async (m) => (await pdf()).pdfDiario(T.filter((t) => mesDe(t.completado?.dia ?? t.previsto) === mes || (t.hasta ?? '') >= d), Z, d, fotosPdf, m) }; });
     const h = T.filter((t) => enMes(t.completado?.dia));
@@ -92,7 +94,7 @@ export function Partes() {
     <><div className="an-mes"><Meses mes={mes} pon={ponMes} max={mesDe(s.hoy)} hoy={s.hoy} /><button type="button" className="b2" disabled={!!va || !listo || mal} onClick={() => void juntos()}><Ic n="bajar" />{va === 'todo' ? 'Preparando' : 'Todo el mes'}</button></div>
       <section className="caja sec an-doc6"><Celdas nombre="Documento" m={docs.length > 3 ? 3 : docs.length} on={(k) => k === doc} pon={ponDoc} l={docs.map((d) => ({ k: d, n: CELDA[d][0], t: CELDA[d][1] }))} /></section>
       {plan && veg && listo && !mal && dato > 0 && doc !== 'limpieza' && doc !== 'diario' && <Franja i="alerta" k="ambar" t={dato === 1 ? 'Falta un dato' : `Faltan ${dato} datos`} s="Saldrán en blanco en el documento" haz={() => ponAjusta(true)} />}
-      {mal ? <Vacio mal i="sinred" t="No se ha podido cargar" b="Volver a intentar" haz={() => (l === 'mal' ? otra() : vuelveACargar())}>Los documentos necesitan conexión: con datos a medias saldrían incompletos.</Vacio> : !listo ? <Hueco altos={[30, 76, 76, 76, 76]} /> : <>
+      {mal ? <Vacio mal i="sinred" t="No se ha podido cargar" b="Reintentar" haz={() => { otra(); vuelveACargar(); }}>Los documentos necesitan conexión: con datos a medias saldrían incompletos.</Vacio> : !listo ? <Hueco altos={[30, 76, 76, 76, 76]} /> : <>
         <h2 className="tit">{DOCUMENTO[doc].que}<em>{F.length}</em></h2>
         {F.length ? <div className="filas" role="group" aria-label={DOCUMENTO[doc].que} onKeyDown={flechas}>{F.map((f, i) => {
           const e = E.find((x) => x.periodo === f.periodo), [c, x] = sit(f, e), nada = !!f.vacio && !f.abierto && !e;

@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import { leeNumero, numero } from '../../../comun/dinero.ts';
 import type { Bloque, Tipo } from '../../../comun/fichas.ts';
+import { Ic } from '../../iconos.tsx';
 import { di, ficha, useEstado } from '../../nucleo.ts';
 import { Acceso, Fallida, Hueco, Nota, useRecuerdo, Vacio } from '../../piezas.tsx';
 import { pideD } from '../../vivo.ts';
@@ -39,7 +40,7 @@ function Tabla({ T }: { T: Tipo[] }) {
       {L.map(({ t, b, k }) => { const x = de(b, k), f = fallo(b, k), u = b.unidad ?? ''; return (
         <div className={`fil-l${e[k] ? ' toca-l' : ''}`} role="row" key={k}><span role="cell"><b className="dosl">{b.texto}</b>{f && <small className="falla" role="alert">{f}</small>}</span><span className="de-l" role="cell"><span className="dosl">{t.nombre}</span></span>
           {(['min', 'max'] as const).map((q) => <span role="cell" key={q}><i aria-hidden="true">{q === 'min' ? 'Mínimo' : 'Máximo'}</i><span className="unid"><input inputMode="decimal" autoComplete="off" disabled={va} aria-label={`${q === 'min' ? 'Mínimo' : 'Máximo'} de ${b.texto}, ${t.nombre}${u && `, en ${u}`}`} placeholder="Sin límite" value={x[q]} aria-invalid={lee(x[q]) === null || (!!f && f.startsWith('El'))} onChange={(ev) => pon(b, k, q, ev.target.value)} />{u && <b>{u}</b>}</span></span>)}</div>); })}</div>
-      <div className={`mt-pie caja${n || mal ? '' : ' quieto'}`} role="group" aria-label="Guardar los límites">{mal ? <p className="falla" role="alert">Hay algo mal escrito</p> : <p role="status">{n ? cuenta(n, 'cambio sin guardar', 'cambios sin guardar') : 'Sin cambios'}</p>}{n > 0 && <button type="button" className="b2" disabled={va} onClick={() => { ponMal(false); ponE({}); }}>Descartar</button>}<button type="button" className="b1" disabled={!n || va} onClick={() => void guarda()}>{va ? 'Guardando' : n ? `Guardar ${cuenta(n, 'cambio')}` : 'Guardar'}</button></div></>
+      {n > 0 && <div className="caja guarda-c" role="group" aria-label="Cambios sin guardar">{mal ? <p className="t-rojo" role="alert"><Ic n="alerta" /><span>Hay algo mal escrito</span></p> : <p role="status"><Ic n="lapiz" /><span>{cuenta(n, 'cambio sin guardar', 'cambios sin guardar')}</span></p>}<button type="button" className="b2" disabled={va} onClick={() => { ponMal(false); ponE({}); }}>Descartar</button><button type="button" className="b1" aria-busy={va} disabled={va} onClick={() => void guarda()}>{va ? 'Guardando' : 'Guardar'}</button></div>}</>
   );
 }
 /** En Ibiza, además, las reglas de desbroce. */

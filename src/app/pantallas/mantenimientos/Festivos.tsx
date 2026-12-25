@@ -1,5 +1,5 @@
 // Configuración › Festivos: al añadir uno, lo que caía ese día se mueve al siguiente laborable.
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { diaSemana, enCorto, enLargo } from '../../../comun/fechas.ts';
 import { DIAS, type Festivos as Dias } from '../../../comun/series.ts';
 import { Ic } from '../../iconos.tsx';
@@ -9,9 +9,7 @@ import { pideD, useDoc } from '../../vivo.ts';
 import type { Cuentas } from './Repetir.tsx';
 
 export function Festivos() {
-  const s = useEstado(), { d: f, mal } = useDoc<{ dias: Dias; version: number }>(s.ap ? `aeropuertos/${s.ap}/config/festivos` : null), [d, pon] = useState({ dia: '', nombre: '' }), [falta, ponFalta] = useState<{ dia?: string; nombre?: string; todo?: string }>({}), [va, ponVa] = useState(false), [quita, ponQuita] = useState(''), caja = useRef<HTMLFormElement>(null), espera = f === undefined, [tarda, ponTarda] = useState(false);
-  // Como las listas: a los diez segundos se dice que no llega. Si llega después, sale.
-  useEffect(() => { ponTarda(false); if (!espera) return; const t = setTimeout(() => ponTarda(true), 10_000); return () => clearTimeout(t); }, [espera, s.enLinea]);
+  const s = useEstado(), { d: f, mal } = useDoc<{ dias: Dias; version: number }>(s.ap ? `aeropuertos/${s.ap}/config/festivos` : null), [d, pon] = useState({ dia: '', nombre: '' }), [falta, ponFalta] = useState<{ dia?: string; nombre?: string; todo?: string }>({}), [va, ponVa] = useState(false), [quita, ponQuita] = useState(''), caja = useRef<HTMLFormElement>(null), espera = f === undefined;
   const dias = f?.dias ?? {}, l = Object.entries(dias).filter(([k]) => k >= `${s.hoy.slice(0, 4)}-01-01`).sort(), anos = [...new Set(l.map(([k]) => k.slice(0, 4)))], escribe = (c: Partial<typeof d>) => { ponFalta({}); pon({ ...d, ...c }); };
   const guarda = async (n: Dias) => {
     ponVa(true);
@@ -31,7 +29,7 @@ export function Festivos() {
     pon({ dia: '', nombre: '' }); caja.current?.querySelector('input')?.focus();
   };
   const explica = <Nota i="info">Si un trabajo cae en festivo, pasa al siguiente día laborable.</Nota>;
-  if (mal || (espera && (tarda || !s.enLinea))) return <>{explica}<Fallida t="No se han podido cargar los festivos">Comprueba la conexión. No significa que no haya ninguno.</Fallida></>;
+  if (mal || (espera && !s.enLinea)) return <>{explica}<Fallida t="No se han podido cargar los festivos">Comprueba la conexión. No significa que no haya ninguno.</Fallida></>;
   if (espera) return <>{explica}<Hueco altos={[116, ...Array(8).fill(64)]} /></>;
   return (
     <>{explica}

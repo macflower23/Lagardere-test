@@ -117,7 +117,7 @@ const vistos = new Map<string, number>();
 export function ListaLarga<T>({ l, children, paso = 60, mas = paso, clave = '', nombre, c = 'lista', caja }: { l: readonly T[]; children: (x: T, i: number) => ReactNode; paso?: number; mas?: number; clave?: string; nombre?: string; c?: string; caja?: RefObject<HTMLDivElement | null> }) {
   const [v, pon] = useState({ clave, n: 0 }), n = Math.max(paso, v.clave === clave ? v.n : 0, (clave && vistos.get(clave)) || 0), yo = useRef<HTMLDivElement>(null), lista = caja ?? yo, foco = useRef(-1);
   // Quien va con teclado sigue por la primera de las nuevas, no por el principio.
-  useEffect(() => { if (foco.current < 0) return; lista.current?.children[foco.current]?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }); foco.current = -1; }, [n]);
+  useEffect(() => { if (foco.current < 0) return; const x = lista.current?.children[foco.current] as HTMLElement | undefined; (x?.matches('button') ? x : x?.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true }); foco.current = -1; }, [n]);
   return <><div className={c} ref={lista} {...(nombre && { role: 'group', 'aria-label': nombre })} onKeyDown={flechas}>{l.slice(0, n).map(children)}</div><VerMas n={Math.min(mas, l.length - n)} haz={() => { foco.current = n; if (clave) vistos.set(clave, n + mas); pon({ clave, n: n + mas }); }} /></>;
 }
 /** Flechas arriba y abajo para ir de tarjeta en tarjeta. */

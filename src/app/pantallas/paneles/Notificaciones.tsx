@@ -30,7 +30,7 @@ export function Notificaciones({ cierra }: { cierra: () => void }) {
   // Lo que pasa; dónde; y, debajo, cuándo y quién, que no se corta nunca.
   const una = (a: Con, nuevo: boolean) => {
     const n = a.ap === s.ap && trabajo(a.trabajo, s)?.numero, que = QUE[a.tipo](a, n), titulo = [a.tipo !== 'mencion' && a.tipo !== 'asignado' && n, a.titulo].filter(Boolean).join(' · '), otra = a.tipo === 'presupuesto' || a.texto === que ? '' : a.texto, dice = (a.tipo === 'mencion' ? [otra, titulo] : [titulo, otra]).filter(Boolean).join(' · ');
-    return <div className="fi" key={a.id}><Opt i={ICONO[a.tipo]} t={que} s={<><span className="dosl" title={dice}>{dice}</span><span className="una">{[momentoCorto(a.en), varios && (s.aeropuertos[a.ap]?.nombre ?? a.ap), a.tipo !== 'mencion' && a.por].filter(Boolean).join(' · ')}</span></>} crece nuevo={nuevo} haz={() => { cierraHoja(); if (a.ap !== s.ap) ponAp(a.ap); abre(a.trabajo, a.tipo === 'presupuesto' ? 'economica' : 'ejecucion'); }} /></div>;
+    return <Opt key={a.id} i={ICONO[a.tipo]} t={que} s={<><span className="dosl" title={dice}>{dice}</span><span className="una">{[momentoCorto(a.en), varios && (s.aeropuertos[a.ap]?.nombre ?? a.ap), a.tipo !== 'mencion' && a.por].filter(Boolean).join(' · ')}</span></>} crece nuevo={nuevo} haz={() => { cierraHoja(); if (a.ap !== s.ap) ponAp(a.ap); abre(a.trabajo, a.tipo === 'presupuesto' ? 'economica' : 'ejecucion'); }} />;
   };
   const grupo = (t: string, x: Con[], nuevo = true) => x.length > 0 && <><Subt t={t} {...(nuevo && { n: x.length })} /><ListaLarga l={x} c="filas avs" nombre={t}>{(a) => una(a, nuevo)}</ListaLarga></>;
   return (

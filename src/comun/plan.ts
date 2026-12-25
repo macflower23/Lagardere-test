@@ -86,7 +86,9 @@ export function agrupa<T extends Trabajo>(l: readonly T[]): Grupo<T>[] {
 }
 /** «Desbroce Z-47 EXPROPIADAS» dentro de Desbroces es «Z-47 EXPROPIADAS». */
 export const corto = (t: Pick<Trabajo, 'titulo' | 'zonaId'>): string => (t.zonaId ? t.titulo.replace(/^(Desbroce|Corte|Altura) /, '') : t.titulo);
+/** El nombre y el primer apellido, sin partir un «de la». */
+const breve = (n: string) => /^\S+(?: (?:de|del|la|las|los|y))* \S+/i.exec(n)?.[0] ?? n;
 /** Quién lo hizo o lo tiene, con nombre y primer apellido. Lo que venía sin firmar no se atribuye a nadie. */
-export const quienDe = (t: Pick<Trabajo, 'completado' | 'tecnicos'>): string => (t.completado ? (t.completado.por === 'origen' ? [] : [t.completado.nombre]) : Object.values(t.tecnicos)).map((n) => n.split(' ').slice(0, 2).join(' ')).join(', ');
+export const quienDe = (t: Pick<Trabajo, 'completado' | 'tecnicos'>): string => (t.completado ? (t.completado.por === 'origen' ? [] : [t.completado.nombre]) : Object.values(t.tecnicos)).map(breve).join(', ');
 /** Desde cuándo falta: «desde el 11/12». */
 export const desdeCuando = (l: readonly Trabajo[]): Dia => l.reduce((a, t) => (t.previsto < a ? t.previsto : a), l[0]?.previsto ?? diaDe(Date.now()));

@@ -66,6 +66,7 @@ it('nombres', () => {
   expect(corto({ titulo: 'Desbroce a mano' })).toBe('Desbroce a mano');
   expect(quienDe({ completado: { ...firma, dia: H }, tecnicos: {} })).toBe('Ana Prueba');
   expect(quienDe({ completado: { por: 'origen', nombre: 'App anterior', en: '', dia: H }, tecnicos: {} })).toBe('');
+  expect(quienDe({ tecnicos: { a: 'Ana Prueba Dos', b: 'Bea de la Prueba Dos', c: 'Leo' } })).toBe('Ana Prueba, Bea de la Prueba, Leo');
 });
 it('mover uno de tres días mantiene los tres', () => { expect(cambiosDeDia({ previsto: '2026-12-15', hasta: '2026-12-17' }, '2026-12-30')).toEqual({ previsto: '2026-12-30', hasta: '2027-01-01' }); expect(cambiosDeDia({ previsto: '2026-12-15' }, H)).toEqual({ previsto: H }); });
 it('una tabla avanza por filas acabadas, no por casillas', () => {

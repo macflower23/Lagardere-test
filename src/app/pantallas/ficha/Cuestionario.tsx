@@ -8,7 +8,7 @@ import { Ic } from '../../iconos.tsx';
 import { di, ficha, nuevoId, opera, puedo, useEstado, type Vista } from '../../nucleo.ts';
 import { Apt, Campo, Datos, llano, Pil, Pregunta, Seg, Sugiere } from '../../piezas.tsx';
 import { FormTrabajo } from './FormTrabajo.tsx';
-import { conLista, useBorrador } from './borrador.ts';
+import { useBorrador } from './borrador.ts';
 import { Mete } from './Fotos.tsx';
 import { Plano } from './VerPlano.tsx';
 
@@ -77,7 +77,7 @@ export function PorSitios({ t, b, fijo }: { t: Vista; b: Bloque; fijo: boolean }
   };
   const busca = (o: string[] | undefined, v: string) => (o ?? []).filter((x) => llano(x).includes(llano(v)) && x !== v), g = l.find(([k]) => k === quita)?.[1];
   return (
-    <div className="preg" {...conLista}>
+    <div className="preg">
       {b.texto && <p>{b.texto}</p>}
       {l.length > 0 && <Datos c="p plano" l={l.map(([k, x]) => [<>{x.nombre}<small>{x.lugar || 'Sin ubicación'}</small></>, <>{numero(x.cantidad)} ud{!fijo && <button type="button" className="quita-d" aria-label={`Quitar ${x.nombre}, ${x.lugar ?? ''}`} onClick={() => ponQuita(k)}><Ic n="x" /></button>}</>])} />}
       {!l.length && fijo && <p className="t-mut">Sin material.</p>}

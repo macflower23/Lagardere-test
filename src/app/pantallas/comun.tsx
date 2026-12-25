@@ -11,7 +11,7 @@ import { agrupa, enDia, quienDe, seccionDe } from '../../comun/plan.ts';
 import type { Trabajo } from '../../comun/tipos.ts';
 import { situa } from '../../comun/vegetacion.ts';
 import { Ic, type Icono } from '../iconos.tsx';
-import { conoce, ficha, trabajos, useEstado, zonas, type Estado, type Vista } from '../nucleo.ts';
+import { conoce, ficha, puedo, trabajos, useEstado, zonas, type Estado, type Vista } from '../nucleo.ts';
 import { Act, Chip, claseDe, desdeEl, Et, Fallida, Hoja, Hueco, llano, Quien, recuerda, situacion, tecnicosDe, vaTarde, type Filtros, type PropsAct } from '../piezas.tsx';
 import { abre, ve } from '../ruta.ts';
 import { useDoc, useLista } from '../vivo.ts';
@@ -62,11 +62,11 @@ export function lleva(pantalla: string, x: Partial<EnLista> = {}) {
 }
 
 /* ---------- Lo que pide atención ---------- */
-/** El número y la lista que abre salen del mismo sitio. */
+/** El número y la lista que abre salen del mismo sitio. «Por aprobar» es solo de quien ve importes. */
 export const RAZON = {
   extra: { t: 'Actuaciones extraordinarias', i: 'rayo', c: 'rojo', en: 'vegetacion', si: (t: Vista) => t.abierto && t.labor === 'extra' },
   tarde: { t: 'Quedó sin hacer', i: 'hora', c: 'rojo', en: null, si: (t: Vista, hoy: Dia) => enDia(t, hoy, hoy) === 'tarde' },
-  fuera: { t: 'Fuera de límite', i: 'calor', c: 'rojo', en: 'preventivos', si: (t: Vista) => estaFuera(t) },
+  fuera: { t: 'Fuera de límite', i: 'calor', c: 'rojo', en: null, si: (t: Vista) => estaFuera(t) },
   avisos: { t: 'Avisos sin resolver', i: 'campana', c: 'ambar', en: 'vegetacion', si: (t: Vista) => t.abierto && seccionDe(t) === 'avisos' },
   aprobar: { t: 'Por aprobar', i: 'sello', c: 'viola', en: 'incidencias', si: (t: Vista) => t.presupuesto === 'aprobar' },
   material: { t: 'Sin material', i: 'caja', c: 'ambar', en: 'incidencias', si: (t: Vista, hoy: Dia) => t.modulo === 'incidencias' && t.abierto && t.estado === 'material' && !vaTarde(t, hoy) && t.presupuesto !== 'aprobar' },
@@ -76,10 +76,10 @@ export type Razon = keyof typeof RAZON;
 export interface Atencion { R: { k: Razon; l: Vista[] }[]; /** Zonas sobre el límite y zonas que tocan ya */ sobre: number; toca: number; /** Trabajos distintos, más las zonas */ n: number }
 let memo: { claves: unknown[]; v: Atencion } | null = null;
 export function atencion(s: Estado): Atencion {
-  const T = trabajos(s), Z = zonas(s), claves = [T, Z, s.hoy, s.cfgVeg];
+  const T = trabajos(s), Z = zonas(s), mods = ficha(s)?.modulos ?? [], dinero = puedo('importes', s), claves = [T, Z, s.hoy, s.cfgVeg, mods, dinero];
   if (memo?.claves.every((x, i) => x === claves[i])) return memo.v;
-  const mods = ficha(s)?.modulos ?? [], nivel = (k: 'limite' | 'toca') => (mods.includes('vegetacion') ? (Z ?? []).filter((z) => z.clase !== 'senal' && situa(z, s.hoy, s.cfgVeg).nivel === k).length : 0);
-  const R = (Object.keys(RAZON) as Razon[]).map((k) => ({ k, l: T.filter((t) => RAZON[k].si(t, s.hoy)) })).filter(({ k, l }) => l.length && (!RAZON[k].en || mods.includes(RAZON[k].en))), sobre = nivel('limite'), toca = nivel('toca');
+  const nivel = (k: 'limite' | 'toca') => (mods.includes('vegetacion') ? (Z ?? []).filter((z) => z.clase !== 'senal' && situa(z, s.hoy, s.cfgVeg).nivel === k).length : 0);
+  const R = (Object.keys(RAZON) as Razon[]).map((k) => ({ k, l: T.filter((t) => RAZON[k].si(t, s.hoy)) })).filter(({ k, l }) => l.length && (!RAZON[k].en || mods.includes(RAZON[k].en)) && (k !== 'aprobar' || dinero)), sobre = nivel('limite'), toca = nivel('toca');
   memo = { claves, v: { R, sobre, toca, n: new Set(R.flatMap((x) => x.l.map((t) => t.id))).size + sobre + toca } };
   return memo.v;
 }
@@ -95,7 +95,7 @@ export const listaDe = (k: Razon): (() => void) | null => {
   if (k === 'aprobar') return () => lleva('presupuestos', { celdas: ['aprobar'] });
   if (k === 'material') return () => lleva('incidencias', { celdas: ['material'] });
   if (k === 'nadie') return () => lleva('incidencias', { f: { tecnico: '-' } });
-  return k === 'avisos' ? () => lleva('avisos') : null;
+  return k === 'avisos' ? () => lleva('avisos', { celdas: ['avisos'] }) : null;
 };
 /** Lo de una razón, en ventana. «Quedó sin hacer» va por mantenimiento: una fila por clase, no una por día. */
 export function HojaRazon({ k, cierra }: { k: Razon; cierra: () => void }) {
@@ -122,10 +122,10 @@ export function sinCarga(s: Estado): ReactNode {
 let orden: string[] = [];
 const oyenO = new Set<() => void>();
 const ponOrden = (l: string[]) => { orden = l; for (const f of oyenO) f(); };
-/** La lista que se está viendo. En la ficha, «‹ ›» van a la anterior y a la siguiente de aquí. Al salir de la pantalla se olvida: toda pantalla con lista llama a esto. */
-export function usaOrden(l: string[]) {
+/** La lista que se está viendo. En la ficha, «‹ ›» van a la anterior y a la siguiente de aquí. Al salir de la pantalla se olvida: toda pantalla con lista llama a esto. Con `null`, la dice otra: el calendario que lleva dentro. */
+export function usaOrden(l: string[] | null) {
   const mia = useRef(l);
-  useEffect(() => ponOrden((mia.current = l)), [l.join()]);
+  useEffect(() => { mia.current = l; if (l) ponOrden(l); }, [l && l.join()]);
   useEffect(() => () => { if (orden === mia.current) ponOrden([]); }, []);
 }
 export const useOrden = () => useSyncExternalStore((f) => { oyenO.add(f); return () => oyenO.delete(f); }, () => orden);

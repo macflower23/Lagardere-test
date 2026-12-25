@@ -1,15 +1,16 @@
 // Las zonas del plano por lo que les toca. La usan la oficina (Actuaciones › Revisiones) y el técnico, los dos con el botón de medir.
 import { useState } from 'react';
-import { leeNumero, numero } from '../../../comun/dinero.ts';
+import { numero } from '../../../comun/dinero.ts';
 import { enCorto } from '../../../comun/fechas.ts';
-import { ALTURA, CATEGORIA, CATEGORIAS_Z, cifraZ, LABOR, NIVEL, NIVELES, situa, tituloLabor, type Nivel, type Situa, type Zona } from '../../../comun/vegetacion.ts';
+import { CATEGORIA, CATEGORIAS_Z, cifraZ, NIVEL, NIVELES, situa, type Nivel, type Situa, type Zona } from '../../../comun/vegetacion.ts';
 import { ICONO_N } from '../../Mapa.tsx';
-import { di, nuevoId, opera, puedo, useEstado, vuelveACargar, zonas } from '../../nucleo.ts';
-import { Busca, Chip, cuantos, enPuestos, Fact, Formulario, Hueco, ListaLarga, llano, NoCoincide, Pil, Puestos, Total, useRecuerdo, Vacio, VentanaFiltros, Vis, type FiltroF, type Filtros } from '../../piezas.tsx';
+import { puedo, useEstado, vuelveACargar, zonas } from '../../nucleo.ts';
+import { Busca, Chip, cuantos, enPuestos, Fact, Hueco, ListaLarga, llano, NoCoincide, Pil, Puestos, Total, useRecuerdo, Vacio, VentanaFiltros, Vis, type FiltroF, type Filtros } from '../../piezas.tsx';
 import { LISTA, type EnLista } from '../comun.tsx';
 import { cuentaN } from '../plano/Plano.tsx';
 import { abreZona } from '../plano/Zonas.tsx';
 import { Flujo, type PasoF } from './Flujo.tsx';
+import { Medir } from './Medir.tsx';
 import { Caben, Cuando, Tablero, type GrupoT } from './Tablero.tsx';
 
 const G: readonly GrupoT<Nivel>[] = NIVELES.map((k) => [k, NIVEL[k].nombre, NIVEL[k].c]);
@@ -20,21 +21,6 @@ const FLUJO: readonly PasoF[] = [
 /** Por qué toca, en pocas palabras: la altura y su límite ya van a la derecha. */
 const porque = (x: Situa) => (x.nivel === 'limite' ? `Pasa ${numero(Math.round((x.altura!.cm - x.limite) * 10) / 10)} cm` : x.motivos[0] ?? 'Sin datos');
 
-/** Apuntar la altura media de una zona. Queda en su historial y en el RGS02. */
-export function Medir({ z, cierra }: { z: Zona; cierra: () => void }) {
-  const s = useEstado(), limite = situa(z, s.hoy, s.cfgVeg).limite;
-  const haz = async (v: Record<string, string>) => {
-    const cm = leeNumero(v.cm!), id = nuevoId();
-    if (cm === null || cm < 0 || cm > 500) return 'La altura no es válida';
-    if (v.dia! > s.hoy) return 'No puede ser una fecha futura';
-    if (!(await opera('crear', id, { modulo: 'vegetacion', titulo: tituloLabor('altura', z), descripcion: '', lugar: CATEGORIA[z.categoria], zona: z.nombre, categoria: LABOR.altura.nombre, previsto: v.dia!, hora: '', tecnicos: {}, labor: 'altura', zonaId: z.id }))) return 'No se ha podido guardar';
-    await opera('responder', id, { bloque: ALTURA, valor: cm, antes: null });
-    await opera('completar', id, v.dia === s.hoy ? {} : { dia: v.dia! });
-    di(`${z.codigo}: ${numero(cm)} cm`, 'ok', { nombre: 'Deshacer', haz: () => void opera('baja', id, { motivo: 'Deshacer' }) });
-    return '';
-  };
-  return <Formulario t="Altura de la vegetación" i="regla" texto={`${z.codigo} ${z.nombre}. Límite, ${limite} cm.`} b="Guardar" cierra={cierra} campos={[{ k: 'cm', t: 'Altura media, en cm', tipo: 'numero', max: 6 }, { k: 'dia', t: 'Día', tipo: 'fecha', v: s.hoy }]} haz={haz} />;
-}
 function Carta({ z, cat, mide }: { z: Zona; /** En el Kanban, la categoría va en la tarjeta */ cat?: boolean; mide: (z: Zona) => void }) {
   const s = useEstado(), x = situa(z, s.hoy, s.cfgVeg), va = z.clase === 'vallado', c = NIVEL[x.nivel].c, medir = !va && puedo('trabajar', s), motivo = porque(x);
   return (

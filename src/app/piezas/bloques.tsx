@@ -26,7 +26,7 @@ export const Fallida = ({ t = 'No se han podido cargar', children = 'Comprueba l
 export function Atrasada() {
   const s = useEstado();
   return s.enLinea ? <div className="sinred" role="status"><Ic n="sinred" /><span>Lo que ves puede no estar al día</span><button type="button" className="enl" onClick={vuelveACargar}>Actualizar</button></div>
-    : <p className="sinred" role="status"><Ic n="sinred" /><span>Sin conexión. Guardado a las {horaDe(s.visto)}</span></p>;
+    : <p className="sinred" role="status"><Ic n="sinred" /><span>Sin conexión. {s.visto ? `Guardado a las ${horaDe(s.visto)}` : 'Puede no estar al día'}</span></p>;
 }
 /** Huecos con la forma y el alto de verdad. Salen a los 200 ms: si llega antes, no parpadea. */
 export const Hueco = ({ altos, c = '' }: { altos: readonly number[]; c?: string }) => <div className={`esq aparece ${c}`} role="status" aria-busy="true" aria-label="Cargando">{altos.map((h, i) => <div key={i} className="hue" style={{ height: h }} />)}</div>;

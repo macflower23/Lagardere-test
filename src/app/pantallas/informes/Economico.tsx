@@ -13,7 +13,7 @@ import { enMes } from './historial.ts';
 export const Sec = ({ t, children, b }: { t: string; children: ReactNode; /** A la derecha del título */ b?: ReactNode }) => <section className="caja sec" aria-label={t}><h2 className={b ? 'an-cab' : ''}>{t}{b}</h2>{children}</section>;
 
 type T = Cuenta['totales'];
-const mas = (n: number) => (n === 0 ? 'Igual' : `${n < 0 ? '−' : '+'} ${eur(Math.abs(n))}`), LINEAS = [['fijo', 'Fijo', 'azul', 'g2'], ['material', 'Material', 'nar', 'g1'], ['obras', 'Obras menores', 'verde', 'g3']] as const;
+const mas = (n: number) => (n === 0 ? 'Igual' : `${n < 0 ? '−' : '+'} ${eur(Math.abs(n))}`), LINEAS = [['neto', 'Fijo', 'azul', 'g2'], ['material', 'Material', 'nar', 'g1'], ['obras', 'Obras menores', 'verde', 'g3']] as const;
 export function Economico({ mes }: { mes: string }) {
   const s = useEstado(), R = `aeropuertos/${s.ap}`, [v, pon] = useRecuerdo<'mes' | 'ano'>('analisis-euros', 'mes'), certs = useLista<Certificacion>(`certs-${s.ap}`, `${R}/certificaciones`), ts = useLista<Trabajo>(`cobrar-${s.ap}`, `${R}/trabajos`, where('modulo', '==', 'incidencias'), where('porCobrar', '==', true)), im = useLista<Importe>(`impv-${s.ap}`, `${R}/importes`, where('vivo', '==', true));
   const con = useDoc<Contrato>(`${R}/reservado/contrato`), pre = useDoc<{ precios: Precios }>(`${R}/reservado/precios`), mal = certs.mal || ts.mal || im.mal || con.mal || pre.mal, listo = !!certs.d && !!ts.d && !!im.d && con.d !== undefined && pre.d !== undefined;
@@ -26,7 +26,7 @@ export function Economico({ mes }: { mes: string }) {
       {mal ? <Vacio mal i="sinred" t="No se ha podido calcular">Con datos a medias el total sería falso, así que no se enseña. Comprueba la conexión.</Vacio> : !listo || !t ? <Hueco altos={[76, 148]} /> : v === 'ano' && !E.length ? <Nadie>Ninguna certificación emitida en {ano}.</Nadie> : <>
         <div className="total dinero an-dinero"><div className="n"><b>{eur(t.total)}</b><span>Total sin IVA</span></div><div className="celdas an-quieta" style={{ '--c': 4, '--m': 2 } as React.CSSProperties}>{LINEAS.map(([k, n, c]) => <div className="cel" key={k}><b className={t[k] ? `t-${c}` : ''}>{eur(t[k])}</b><span>{n}</span></div>)}<div className="cel"><b>{cuarta[0]}</b><span>{cuarta[1]}</span></div></div></div>
         <div className="eco" aria-hidden="true">{LINEAS.map(([k, n, , g]) => <div key={k}><span><i style={{ background: `var(--${g})` }} />{n}</span><u><i style={{ width: `${(Math.max(0, t[k]) / max) * 100}%`, background: `var(--${g})` }} /></u><b>{eur(t[k])}</b></div>)}</div>
-        {t.ajustes !== 0 && <p className="an-pie">El total incluye {eur(t.ajustes)} de penalizaciones y regularizaciones.</p>}
+        {t.ajustes !== 0 && <p className="an-pie">El fijo lleva {eur(t.ajustes)} de penalizaciones y regularizaciones.</p>}
         {v === 'ano' ? <p className="an-pie">Suma de {E.length === 1 ? 'un mes emitido' : `${E.length} meses emitidos`} de {ano}.</p> : faltan > 0 && <Nota i="info" k="ambar">{faltan === 1 ? 'Falta un importe' : `Faltan ${faltan} importes`} por poner: el total todavía puede cambiar.</Nota>}</>}</Sec>
   );
 }

@@ -34,7 +34,7 @@ export function Listado({ clave, nombre, uno, ninguna, l, tipos, estados, m, gru
   const cumple = (t: Vista, f: Filtros) => (!f.categoria || t.categoria === f.categoria) && (!f.sitio || t.lugar === f.sitio || t.zona === f.sitio) && (!f.tecnico || (f.tecnico === '-' ? !Object.keys(t.tecnicos).length : quienDe(t).split(', ').includes(f.tecnico) || Object.values(t.tecnicos).includes(f.tecnico))) && (!f.maximo || t.maximo) && (!f.tarde || vaTarde(t, s.hoy));
   const una = (de: CeldaL[]) => { const c = de.find((x) => e.celdas.includes(x.k)); return c ? c.si : () => true; }, enCelda = [una(tipos), una(estados)], pasa = (t: Vista, f = e.f) => enCelda.every((si) => si(t)) && cumple(t, f) && (!e.q.trim() || coincide(t, e.q));
   const sentido = e.f.sentido ? -1 : 1, por = compara[e.f.orden ?? ''], V = l.filter((t) => pasa(t)).sort((a, b) => sentido * (por ? por(a, b) : peso(a) - peso(b)) || masNuevo(a, b)), K = vista === 'kanban' ? grupos.map((g) => ({ g, l: V.filter(g.si) })) : [];
-  usaOrden(vista === 'kanban' ? K.flatMap((x) => x.l.map((t) => t.id)) : vista === 'lista' ? V.map((t) => t.id) : []);
+  usaOrden(vista === 'kanban' ? K.flatMap((x) => x.l.map((t) => t.id)) : vista === 'lista' ? V.map((t) => t.id) : null);
   // Con el teclado, el foco va con la tarjeta a su grupo nuevo y la lista la sigue: se puede volver a pulsar la misma flecha.
   useEffect(() => {
     const m = movida.current, g = m && K.find((x) => x.l.some((t) => t.id === m.id))?.g.k;
@@ -56,7 +56,7 @@ export function Listado({ clave, nombre, uno, ninguna, l, tipos, estados, m, gru
   const filtros = cuantos(campos, e.f), clavos = JSON.stringify([clave, e, s.ap]), sinDia = l.filter((t) => t.abierto && t.sinFecha).length;
   const nada = !V.length && (l.length ? <NoCoincide uno={ninguna} quita={limpia} /> : <Vacio i={vacio.i} t={vacio.t} {...(vacio.haz && { b: vacio.b, haz: vacio.haz })}>{vacio.s}</Vacio>);
   if (espera) return espera;
-  if (vista === 'calendario' && calendario) return <><Vis v={vista} pon={ponVista} ops={vistas} /><Planificacion de={calendario} />{sinDia > 0 && <button type="button" className="b2 mas-l" onClick={() => { ponE(LISTA); ponVista('lista'); }}>{sinDia === 1 ? 'Otra abierta sin día puesto' : `Otras ${sinDia} abiertas sin día puesto`}</button>}</>;
+  if (vista === 'calendario' && calendario) return <><Planificacion de={calendario} vis={<Vis v={vista} pon={ponVista} ops={vistas} />} />{sinDia > 0 && <button type="button" className="b2 mas-l" onClick={() => { ponE(LISTA); ponVista('lista'); }}>{sinDia === 1 ? 'Otra abierta sin día puesto' : `Otras ${sinDia} abiertas sin día puesto`}</button>}</>;
   return (
     <><Total n={l.length} t={nombre} m={m} on={(k) => e.celdas.includes(k)} pon={pulsa} limpia={() => ponE({ ...e, celdas: [] })} grupos={[{ t: 'Tipos', l: tipos.map((c) => ({ k: c.k, t: c.t, n: l.filter(c.si).length })) }, { t: 'Estados', l: estados.map((c) => ({ k: c.k, t: c.t, n: l.filter(c.si).length, ...(c.c && { c: c.c }) })) }]} />
       <Flujo {...flujo} />

@@ -7,7 +7,7 @@ import { agrupa, corto, cuentaDe, cuentaEn, desdeCuando, diaCerrado, quienDe, re
 import { DIAS } from '../../../comun/series.ts';
 import { cifraZ } from '../../../comun/vegetacion.ts';
 import { Ic, Tile, type Icono } from '../../iconos.tsx';
-import { ficha, puedo, trabajoDeBaja, trabajos, useEstado, type Vista } from '../../nucleo.ts';
+import { ficha, puedo, trabajos, useEstado, type Vista } from '../../nucleo.ts';
 import { Apt, Ava, desdeEl, Fa, Hoja, NoCoincide, QUIETO, recuerda, situacion, useMudanza, vaTarde, VerMas } from '../../piezas.tsx';
 import { abre, ve } from '../../ruta.ts';
 import { usePrevistos } from '../../vivo.ts';
@@ -44,7 +44,7 @@ export const HojaGrupo = ({ g, cierra }: { g: Grupo<Vista>; cierra: () => void }
 /** Los trabajos que cuentan ese día. Lo de hoy ya está en el móvil; lo demás se pide. */
 export function useDia(d: Dia): { l: Vista[] | null; mal: boolean } {
   const s = useEstado(), hoy = d === s.hoy, v = usePrevistos(ficha(s)?.modulos ?? [], hoy ? null : d, d, true), T = trabajos(s);
-  return useMemo(() => (hoy ? { l: s.carga === 'cargando' ? null : T, mal: s.carga === 'error' && !T.length } : { l: v.d && [...new Map([...T, ...v.d].map((t) => [t.id, t])).values()].filter((t) => !trabajoDeBaja(t.id)), mal: v.mal }), [hoy, T, v.d, v.mal, s.carga]);
+  return useMemo(() => (hoy ? { l: s.carga === 'cargando' ? null : T, mal: s.carga === 'error' && !T.length } : { l: v.d && [...new Map([...T, ...v.d].map((t) => [t.id, t])).values()], mal: v.mal }), [hoy, T, v.d, v.mal, s.carga]);
 }
 
 /* ---------- La hoja ---------- */
@@ -105,9 +105,3 @@ export function Tira({ dia, hoja, si, pon }: { dia: Dia; hoja: (d: Dia) => HojaD
     return <button type="button" key={d} aria-current={d === dia ? 'date' : undefined} aria-label={`${nom}${d === s.hoy ? ', hoy' : ''}${!h ? '' : h.total ? `, ${h.hechos} de ${h.total} hechos` : ', libre'}`} onClick={() => pon(d)}><span>{nom}</span><em className={mal ? 't-rojo' : ok ? 't-verde' : ''}>{mal ? <Ic n="alerta" /> : ok && <Ic n="ok" />}{h && (h.total ? `${h.hechos} de ${h.total}` : 'Libre')}</em><u><i style={{ width: `${h?.total ? (h.hechos / h.total) * 100 : 0}%`, ...(mal && { background: 'var(--rojo-f)' }) }} /></u></button>;
   })}</div>;
 }
-
-/* ---------- Solo para Resumen, hasta que deje de usarlas ---------- */
-export const Cuadro = ({ i, t, n, mas, haz, ancho, children }: { i: Icono; t: string; n?: ReactNode; mas?: string; haz?: () => void; ancho?: boolean; children: ReactNode }) => (
-  <section className={`caja aparta ${ancho ? 'ancho' : ''}`} aria-label={t}><header><Tile n={i} /><h2>{t}</h2>{n !== undefined && <b>{n}</b>}{haz && <button className="b2" onClick={haz} aria-label={`Añadir en ${t}: ${mas}`}><Ic n="mas" /><span>{mas}</span></button>}</header><div>{children}</div></section>
-);
-export const Avance = ({ n, de }: { n: number; de: number }) => <><i className="via" role="img" aria-label={`${n} de ${de} hechos`}><i style={{ width: `${de ? (n / de) * 100 : 0}%` }} /></i><b className="num">{n} de {de}</b></>;

@@ -7,8 +7,10 @@ import { di, ficha, puedo, useEstado } from '../../nucleo.ts';
 import { Campo, Meses, useRecuerdo } from '../../piezas.tsx';
 import { ve } from '../../ruta.ts';
 import { lleva } from '../comun.tsx';
+import { InformeAlbaranes } from '../dinero/Albaranes.tsx';
 import { bajaInforme, cerradoEn, leeHistorico, QUE } from './historial.ts';
 import { enHistorico } from './Historico.tsx';
+import type { EnPartes } from './Partes.tsx';
 
 const QUEHAY: Record<Modulo, string> = { incidencias: 'Las completadas entre dos fechas, con sus fotos', preventivos: 'La ficha de cada uno, con sus medidas y sus fotos', vegetacion: 'Cada trabajo entre dos fechas, con sus fotos', limpieza: 'Cada parte entre dos fechas, con sus fotos' };
 const Caja = ({ i, t, s, children }: { i: Icono; t: string; s: string; children: ReactNode }) => <section className="caja sec an-doc" aria-label={t}><header><Tile n={i} /><div><h2>{t}</h2><p>{s}</p></div></header>{children}</section>;
@@ -27,11 +29,12 @@ function DeModulo({ m }: { m: Modulo }) {
   );
 }
 export function Documentos() {
-  const s = useEstado(), M = ficha(s)?.modulos ?? [], inc = M.includes('incidencias'), dinero = inc && puedo('importes', s), act = mesDe(s.hoy), [mc, ponMc] = useRecuerdo('doc-cert', act), [mp, ponMp] = useRecuerdo('partes-mes', act), ir = (t: string, haz: () => void) => <div className="an-bts"><button type="button" className="b1" onClick={haz}><Ic n="der" />{t}</button></div>;
+  const s = useEstado(), M = ficha(s)?.modulos ?? [], inc = M.includes('incidencias'), dinero = inc && puedo('importes', s), act = mesDe(s.hoy), [mc, ponMc] = useRecuerdo('doc-cert', act), [pa, ponPa] = useRecuerdo<EnPartes>('partes', {}), mp = pa.mes ?? act, ponMp = (mes: string) => ponPa({ ...pa, mes }), [inf, ponInf] = useState(false), ir = (t: string, haz: () => void) => <div className="an-bts"><button type="button" className="b1" onClick={haz}><Ic n="der" />{t}</button></div>;
   return (
     <div className="an-docs">{M.map((m) => <DeModulo key={`${s.ap}${m}`} m={m} />)}
-      {(dinero || (inc && puedo('planificar', s))) && <Caja i="albaran" t="Albaranes" s="Una página por albarán, con sus archivos"><p className="an-pie">Las fechas se eligen allí, en «Informe».</p>{ir('Ir a Albaranes', () => ve('albaranes'))}</Caja>}
+      {(dinero || (inc && puedo('planificar', s))) && <Caja i="albaran" t="Albaranes" s="Una página por albarán, con sus archivos"><p className="an-pie">Las fechas se eligen al abrirlo.</p>{ir('Preparar el informe', () => ponInf(true))}</Caja>}
       {dinero && <Caja i="euro" t="Certificación" s="El borrador o la emitida de un mes"><Meses mes={mc} pon={ponMc} max={act} hoy={s.hoy} />{ir('Abrir la certificación', () => lleva('certificacion', { celdas: [mc] }))}</Caja>}
-      {M.some((m) => m === 'vegetacion' || m === 'limpieza') && <Caja i="sello" t="Partes" s="Los registros y el informe de un mes"><Meses mes={mp} pon={ponMp} max={act} hoy={s.hoy} />{ir('Ver los partes', () => ve('partes'))}</Caja>}</div>
+      {M.some((m) => m === 'vegetacion' || m === 'limpieza') && <Caja i="sello" t="Partes" s="Los registros y el informe de un mes"><Meses mes={mp} pon={ponMp} max={act} hoy={s.hoy} />{ir('Ver los partes', () => ve('partes'))}</Caja>}
+      {inf && <InformeAlbaranes cierra={() => ponInf(false)} />}</div>
   );
 }

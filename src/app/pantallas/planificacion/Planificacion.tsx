@@ -1,11 +1,11 @@
 // La planificación: la hoja de un día, la semana y el mes. En Vigo es la vista Calendario de Actuaciones.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { diaSemana, lunesDe, mesDe, nombreMes, primerDia, sumaDias, ultimoDia, type Dia } from '../../../comun/fechas.ts';
 import { estaFuera } from '../../../comun/operaciones.ts';
 import { MODULO, type Modulo } from '../../../comun/permisos.ts';
 import { cuentaEn, hojaDe, llevaTabla, repartoDe, SECCIONES, seccionDe, type Hoja } from '../../../comun/plan.ts';
 import { Ic } from '../../iconos.tsx';
-import { ficha, puedo, trabajoDeBaja, trabajos, useEstado, type Vista } from '../../nucleo.ts';
+import { ficha, puedo, trabajos, useEstado, type Vista } from '../../nucleo.ts';
 import { Busca, cuantos as cuantosF, Elegidos, enPuestos, Fallida, Fecha, Franja, Hueco, NoCoincide, Puestos, recuerda, Seg, Total, vaTarde, VentanaFiltros, type Filtros, type FiltroF } from '../../piezas.tsx';
 import { abre, capas, ve } from '../../ruta.ts';
 import { usePrevistos } from '../../vivo.ts';
@@ -32,7 +32,7 @@ const alfa = (a: readonly string[], b: readonly string[]) => a[1]!.localeCompare
 const orden = (l: Vista[]) => { const m = new Map<Dia, Vista[]>(); for (const t of l) { const d = cuentaEn(t); if (d) m.set(d, [...(m.get(d) ?? []), t]); } return m; };
 
 /** `de`: el filtro de la pestaña de la que se viene. */
-export function Planificacion({ de: desde }: { de?: Modulo } = {}) {
+export function Planificacion({ de: desde, vis }: { de?: Modulo; /** El cambio de vista de la pestaña: va debajo del buscador, como en la lista */ vis?: ReactNode } = {}) {
   const s = useEstado(), mods = ficha(s)?.modulos ?? [], plan = puedo('planificar', s), vigo = mods.includes('incidencias'), separa = vigo && mods.length > 1, veg = mods.includes('vegetacion');
   const [x, ponX] = useState<Previo>(() => (previo?.ap === s.ap ? { ...previo, ...(desde && previo.de !== '*' && previo.de !== desde && { ...LIBRE, mod: desde }), de: desde ?? '' } : { ap: s.ap, de: desde ?? '', modo: desde && innerWidth > 700 ? 's' : 'd', dia: s.hoy, ...LIBRE, mod: desde ?? 'todo' }));
   previo = x;
@@ -40,12 +40,9 @@ export function Planificacion({ de: desde }: { de?: Modulo } = {}) {
 
   /* ---------- Qué hay esos días ---------- */
   const [de, a] = x.modo === 'm' ? [primerDia(mes), ultimoDia(mes)] : [lunes, sumaDias(lunes, 6)], v = usePrevistos(mods, de, a, true), rgs = usePrevistos(veg ? ['vegetacion'] : [], primerDia(mes), primerDia(mes), true).d, T = trabajos(s);
-  // Lo de hoy ya está en el móvil: se ve sin esperar a la semana. Y lo quitado aquí no sigue saliendo hasta que lo sepa el servidor.
-  const todo = useMemo(() => [...new Map([...T, ...(v.d ?? []), ...(rgs ?? [])].map((t) => [t.id, t])).values()].filter((t) => suyos.includes(t.modulo) && !trabajoDeBaja(t.id)), [T, v.d, rgs, suyos]);
-  // Con solo una parte en el móvil y sin red, lo que falta puede no llegar nunca: a los diez segundos se dice.
-  const pide = [s.ap, de, a].join(), [tarda, ponTarda] = useState('');
-  useEffect(() => { if (v.d) return; const r = setTimeout(() => ponTarda(pide), 10_000); return () => clearTimeout(r); }, [pide, !v.d]);
-  const listo = (enDia && hoy) || !!v.d, mal = (v.mal || tarda === pide) && !listo, espera = s.carga === 'cargando' || (!listo && !mal), rota = mal || (s.carga === 'error' && !T.length && !v.d);
+  // Lo de hoy ya está en el móvil: se ve sin esperar a la semana.
+  const todo = useMemo(() => [...new Map([...T, ...(v.d ?? []), ...(rgs ?? [])].map((t) => [t.id, t])).values()].filter((t) => suyos.includes(t.modulo)), [T, v.d, rgs, suyos]);
+  const listo = (enDia && hoy) || !!v.d, mal = v.mal && !listo, espera = s.carga === 'cargando' || (!listo && !mal), rota = mal || (s.carga === 'error' && !T.length && !v.d);
   const hojas = useMemo(() => new Map<Dia, Hoja<Vista>>(), [todo, s.hoy, suyos]), hoja = (d: Dia) => { let h = hojas.get(d); if (!h) hojas.set(d, (h = hojaDe(todo, d, s.hoy, suyos))); return h; }, h = hoja(x.dia);
   const mensual = todo.filter((t) => seccionDe(t) === 'mensual' && mesDe(t.previsto) === mes), control = mensual.find((t) => t.abierto) ?? mensual[0];
 
@@ -84,19 +81,17 @@ export function Planificacion({ de: desde }: { de?: Modulo } = {}) {
 
   /* ---------- Lo que se crea y la lista desde la que se abre una ficha ---------- */
   // En semana y en mes, lo nuevo va al primer día de lo que se ve, si aún no ha llegado; si no, a hoy.
-  const nuevo = enDia ? x.dia : de > s.hoy ? de : s.hoy, [ya, ponYa] = useState(false);
+  const nuevo = enDia ? x.dia : de > s.hoy ? de : s.hoy;
   usaDia(nuevo);
   usaCrear(plan && veg ? [{ i: 'rayo', t: 'Extraordinaria', s: 'Lo que manda sobre el resto del día', haz: () => crea('extra', { dia: nuevo }) }] : []);
-  // La lista que envuelve al calendario de Vigo dice la suya al montarse; esta va detrás.
-  useEffect(() => ponYa(true), []);
-  usaOrden(!ya || x.modo === 'm' ? [] : enDia ? orde.map((t) => t.id) : dias.flatMap((d) => (pre!.ver.get(d) ?? []).map((t) => t.id)));
+  usaOrden(x.modo === 'm' ? [] : enDia ? orde.map((t) => t.id) : dias.flatMap((d) => (pre!.ver.get(d) ?? []).map((t) => t.id)));
 
   const dia = (d: Dia) => pon({ dia: d, modo: 'd' }), botF = <button type="button" className={`b2${puestos ? ' con' : ''}`} aria-haspopup="dialog" aria-label={puestos ? `Filtros, ${puestos} puestos` : 'Filtros'} onClick={() => ponVentana(true)}><Ic n="embudo" /><span className="t7">Filtros{puestos > 0 && ` · ${puestos}`}</span></button>;
   const periodo = <Seg nombre="Periodo" v={x.modo} pon={(modo) => pon({ modo })} ops={[['d', 'Día'], ['s', 'Semana'], ['m', 'Mes']]} />, fecha = <Fecha p={x.modo} v={x.dia} hoy={s.hoy} pon={(d) => pon({ dia: d })} nota={enDia ? [hoy && 'Hoy', fest[x.dia] || (diaSemana(x.dia) > 5 && 'Fin de semana')].filter(Boolean).join(' · ') : undefined} />;
   const viejos = x.modo === 's' && a >= s.hoy ? T.filter((t) => t.abierto && suyos.includes(t.modulo) && seccionDe(t) === 'avisos' && (cuentaEn(t) ?? a) < de).sort((p, r) => p.previsto.localeCompare(r.previsto)) : [], ll = control && llevaTabla(control);
   const sueltas = enDia && hoy && !filtra && vigo && desde !== 'incidencias' && mod !== 'preventivos' ? T.filter((t) => t.modulo === 'incidencias' && t.abierto && t.sinFecha && t.estado !== 'curso').length : 0;
   return (
-    <>{vigo ? <><Busca v={x.q} pon={(t) => pon({ q: t })} que="Buscar trabajo…" n={puestos} filtros={() => ponVentana(true)} /><div className={`herr cal${separa ? '' : ' dos-h'}`}>{periodo}{fecha}{separa && <Seg nombre="Qué se ve" v={mod} pon={(m) => pon({ mod: m, f: { ...x.f, tipo: '' } })} ops={[['todo', 'Todo'], ...mods.map((m) => [m, MODULO[m].nombre] as const)]} />}</div></>
+    <>{vigo ? <><Busca v={x.q} pon={(t) => pon({ q: t })} que="Buscar trabajo…" n={puestos} filtros={() => ponVentana(true)} />{vis}<div className={`herr cal${separa ? '' : ' dos-h'}`}>{periodo}{fecha}{separa && <Seg nombre="Qué se ve" v={mod} pon={(m) => pon({ mod: m, f: { ...x.f, tipo: '' } })} ops={[['todo', 'Todo'], ...mods.map((m) => [m, MODULO[m].nombre] as const)]} />}</div></>
       : <div className={`herr pla${enDia && !plan ? ' dos-h' : ''}`}>{periodo}{fecha}{!enDia ? botF : plan && <button type="button" className={`b2${el ? ' on' : ''}`} aria-label={el ? 'Terminar de elegir' : 'Seleccionar varios'} onClick={() => ponEl(el ? null : new Map())}><Ic n={el ? 'ok' : 'elige'} /><span className="t7">{el ? 'Terminar' : 'Seleccionar'}</span></button>}</div>}
       {rota ? <Fallida t="No se ha podido cargar">{s.enLinea ? 'Vuelve a intentarlo. No significa que no haya nada.' : 'Sin conexión solo se ve el día de hoy.'}</Fallida>
         : espera ? <Hueco altos={enDia ? [64, 60, 76, 76, 60, 76, 76, 76] : x.modo === 's' ? [92, 48, 420] : [92, 24, 92, 92, 92, 92, 92]} />

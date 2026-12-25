@@ -15,7 +15,6 @@ import { di, ficha, nuevoId, opera, puedo, trabajos, useEstado } from '../../nuc
 import { Apt, Campo, capaCierra, Casilla, cierraHoja, Hoja, llano, Pregunta, Seg, Sugiere, tecnicosDe } from '../../piezas.tsx';
 import { useLista } from '../../vivo.ts';
 import { creaSerie, reglaRep, Repite, Tecnicos, type Rep } from '../mantenimientos/Repetir.tsx';
-import { conLista } from './borrador.ts';
 import { Camara, type FotoHecha } from './Camara.tsx';
 import { Mete } from './Fotos.tsx';
 import { PonPunto } from './PonPunto.tsx';
@@ -87,7 +86,7 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
   const F = {
     fotos: !t && !conTipo && <div>{plan && <span className="rot">Fotos</span>}<div className="fotos" role="group" aria-label="Fotos">{fotos.length < 10 && <Mete haz={() => ponCam(true)} t={plan ? 'Añadir' : 'Hacer foto'} />}{fotos.map((x, i) => <button type="button" className="foto" key={x.url} aria-label={`Quitar la foto ${i + 1}`} onClick={() => ponFotos(fotos.filter((y) => y !== x))}><img src={x.url} alt="" /><i className="fuera"><Ic n="x" /></i></button>)}</div></div>,
     titulo: !t?.zonaId && <div data-campo="titulo"><Campo t={`${!plan ? 'Qué has visto' : conTipo ? 'Trabajo' : 'Qué pasa'}${tipo || labor === 'peligro' ? '' : ' *'}`} mal={mal.titulo}>{(id) => (plan ? <input id={id} placeholder={tipo?.nombre ?? ((labor === 'peligro' && cat) || 'Escríbelo con pocas palabras')} value={d.titulo} maxLength={160} aria-invalid={!!mal.titulo} autoComplete="off" onChange={(e) => pon({ titulo: e.target.value })} /> : <textarea id={id} placeholder="Escríbelo con pocas palabras" value={d.titulo} maxLength={160} aria-invalid={!!mal.titulo} onChange={(e) => pon({ titulo: e.target.value.replace(/\n/g, ' ') })} />)}</Campo></div>,
-    lugar: !t?.zonaId && <div data-campo="lugar" {...conLista}><Sugiere t="Dónde" v={d.lugar} lista pon={(lugar) => pon({ lugar })} busca={(v) => L.filter((x) => llano(x).includes(llano(v)) && x !== v)} todas={L} elige={(lugar) => pon({ lugar })} texto={(x) => x} max={6} otros={{ placeholder: lugarT || 'Elige un lugar o escríbelo', disabled: serie && !!tipo.ciclo }} /></div>,
+    lugar: !t?.zonaId && <div data-campo="lugar"><Sugiere t="Dónde" v={d.lugar} lista pon={(lugar) => pon({ lugar })} busca={(v) => L.filter((x) => llano(x).includes(llano(v)) && x !== v)} todas={L} elige={(lugar) => pon({ lugar })} texto={(x) => x} max={6} otros={{ placeholder: lugarT || 'Elige un lugar o escríbelo', disabled: serie && !!tipo.ciclo }} /></div>,
     punto: !t?.zonaId && ibz && !serie && suyos.includes('vegetacion') && <button type="button" className="b2" onClick={() => ponMarca(true)}><Ic n={d.punto ? 'ok' : 'mapa'} />{d.punto ? 'Marcado. Cambiar el sitio' : 'Marcar en el plano'}</button>,
     detalle: !serie && !t?.zonaId && <Campo t={plan && labor !== 'aviso' && labor !== 'peligro' ? 'Instrucciones' : 'Más detalle'}>{(id) => <textarea id={id} placeholder={tipo?.descripcion || 'Qué hay que saber antes de ir'} value={d.descripcion} maxLength={4000} onChange={(e) => pon({ descripcion: e.target.value })} />}</Campo>,
     zona: plan && !serie && !t?.zonaId && <Campo t="Zona">{(id) => <input id={id} placeholder="Planta, edificio o parte" value={d.zona} maxLength={120} autoComplete="off" onChange={(e) => pon({ zona: e.target.value })} />}</Campo>,

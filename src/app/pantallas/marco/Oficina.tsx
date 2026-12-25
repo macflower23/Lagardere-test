@@ -6,6 +6,7 @@ import { Ic, type Icono } from '../../iconos.tsx';
 import { ficha, puedo, trabajos, useEstado } from '../../nucleo.ts';
 import { Aeropuertos, Atrasada, Ava, Hueco, iniciales, Logo, Pes, recuerda, sitRed, usePes } from '../../piezas.tsx';
 import { useRuta, ve } from '../../ruta.ts';
+import { useAlgoViejo } from '../../vivo.ts';
 import { Actuaciones } from '../actuaciones/Actuaciones.tsx';
 import { usePiden } from '../comun.tsx';
 import { Configuracion } from '../config/Configuracion.tsx';
@@ -40,7 +41,7 @@ const sitios = new Map<string, number>();
 let deAntes = '';
 
 export function Oficina() {
-  const s = useEstado(), r = useRuta(), x = sitioDe(s, r[0] ?? ''), m = ficha(s), { boton, dialogo } = usaSalida('sale'), piden = usePiden(puedo('personas', s)), consulta = soloConsulta(s);
+  const s = useEstado(), r = useRuta(), x = sitioDe(s, r[0] ?? ''), m = ficha(s), { boton, dialogo } = usaSalida('sale'), piden = usePiden(puedo('personas', s)), consulta = soloConsulta(s), viejo = useAlgoViejo();
   const [panel, ponPanel] = useState<'' | 'tareas' | 'avisos' | 'busca' | 'mas'>(''), T = useTareas(), { c: color, i: icono, t: texto } = sitRed(s), quieto = color === 'verde', sitio = `${s.ap}|${x?.k}`;
   // Las direcciones de antes y las que aquí no existen pasan a la suya, sin perder la ficha abierta.
   useEffect(() => {
@@ -79,7 +80,7 @@ export function Oficina() {
           <button type="button" className={quieto ? 'bdeg q t7' : `bdeg mal ${color === 'rojo' ? '' : 'suave'}`} aria-label={`Envíos: ${texto.toLowerCase()}`} disabled={consulta} onClick={() => ve('envios')}><Ic n={icono} />{!quieto && <span className="solo-o">{texto}</span>}</button>
           {!consulta && <button type="button" className="ava yo solo-m t7" aria-label="Tu cuenta" onClick={() => ve('cuenta')}>{iniciales(m?.nombre ?? '')}</button>}
         </header>
-        <main className="lienzo" key={s.ap}><Prueba /><h1 className="sr">{titulo}</h1>{(!s.enLinea || s.carga === 'error') && trabajos(s).length > 0 && <Atrasada />}{x.conf ? <Configuracion k={x.k} lista={r[0] === 'configuracion'} /> : PANTALLA[act!]!(x.k)}</main>
+        <main className="lienzo" key={s.ap}><Prueba /><h1 className="sr">{titulo}</h1>{(viejo || ((!s.enLinea || s.carga === 'error') && trabajos(s).length > 0)) && <Atrasada />}{x.conf ? <Configuracion k={x.k} lista={r[0] === 'configuracion'} /> : PANTALLA[act!]!(x.k)}</main>
       </div></div>
       <div className="pie-m"><nav className="past" aria-label="Menú">{(consulta ? Z : pastilla).map((z) => <button type="button" key={z.k} aria-current={z.k === act ? 'page' : undefined} onClick={() => ir(z)}><Ic n={z.i} />{z.t}</button>)}
         {consulta ? <button type="button" onClick={() => ve('hoy')}><Ic n="izq" />Volver</button> : <button type="button" aria-current={x.conf || enMas.some((z) => z.k === act) ? 'page' : undefined} aria-haspopup="dialog" onClick={() => ponPanel('mas')}><Ic n="menu" />Más{piden > 0 && <em aria-label="Alguien pide acceso">{piden}</em>}</button>}</nav><BotonCrear en={x.k} conf={x.conf} /></div>

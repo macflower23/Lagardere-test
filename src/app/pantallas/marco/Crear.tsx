@@ -45,7 +45,7 @@ function comunes(s: ReturnType<typeof useEstado>): Que[] {
   if (soloConsulta(s) || !(plan || puedo('trabajar', s))) return [];
   return ([[inc, 'incidencia'], [inc && plan && puedo('importes', s), 'presupuesto'], [M.includes('preventivos') && plan, 'preventivo'], [inc && plan, 'albaran'], [veg && plan, 'desbroce'], [deCampo(m), 'aviso'], [veg && plan, 'actuacion'], [deCampo(m) && plan, 'mantenimiento']] as const).filter(([x]) => x).map(([, k]) => k);
 }
-/** `en`: la pestaña abierta. Lo suyo va primero. */
+/** `en`: la pestaña abierta. Lo suyo va primero. En Mantenimientos de Vigo, el preventivo. */
 const SUYO: Record<string, Que> = { incidencias: 'incidencia', presupuestos: 'presupuesto', preventivos: 'preventivo', albaranes: 'albaran', desbroce: 'desbroce', avisos: 'aviso', mantenimientos: 'mantenimiento' };
 /** Donde no se crea nada, salvo lo que la propia pantalla añada. */
 const SIN = ['estadisticas', 'mapa', 'historico', 'documentos', 'partes'];
@@ -53,7 +53,7 @@ const SIN = ['estadisticas', 'mapa', 'historico', 'documentos', 'partes'];
 export function BotonCrear({ en, conf }: { en: string; conf: boolean }) {
   const s = useEstado(), [ver, ponVer] = useState(false);
   useCosas();
-  const suyas = [...propias.values()].flatMap((x) => x.l), C = conf || SIN.includes(en) ? [] : comunes(s), k = SUYO[en], orden = k && C.includes(k) ? [k, ...C.filter((x) => x !== k)] : C;
+  const suyas = [...propias.values()].flatMap((x) => x.l), C = conf || SIN.includes(en) ? [] : comunes(s), k = en === 'mantenimientos' && !C.includes('mantenimiento') ? 'preventivo' : SUYO[en], orden = k && C.includes(k) ? [k, ...C.filter((x) => x !== k)] : C;
   const l: OpCrear[] = [...suyas, ...orden.map((q) => ({ i: TODAS[q][0], t: TODAS[q][1], s: TODAS[q][2], haz: () => crea(q, visto && visto !== s.hoy ? { dia: visto } : {}) }))];
   if (!l.length) return null;
   const uno = l.length === 1;

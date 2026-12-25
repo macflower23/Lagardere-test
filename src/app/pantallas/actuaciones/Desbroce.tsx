@@ -19,7 +19,7 @@ export function Desbroce() {
   // Aquí todo es de una zona: su código y su nombre van por delante. La clase ya está en la etiqueta de abajo.
   const l = trabajos(s).filter((t) => ['desbroce', 'vallado'].includes(seccionDe(t)) && (t.abierto || (t.cerrado ?? '') >= sumaDias(s.hoy, -7))).map((t) => ({ ...t, titulo: corto(t) })), espera = ['previsto', 'material'];
   return (
-    <Listado clave="desbroce" nombre="Trabajos" uno="zona o tramo" ninguna="Ninguno" l={l} m={2} {...{ chips }} peso={(t) => (!t.abierto ? 4 - porDia(t.cerrado ?? s.hoy) : (t.rechazados || tarde(t) ? 0 : t.estado === 'curso' ? 1 : 2) + porDia(t.previsto))}
+    <Listado clave="desbroce" nombre="Trabajos" uno="zona o tramo" ninguna="Ninguno" l={l} m={2} chips={chips} peso={(t) => (!t.abierto ? 4 - porDia(t.cerrado ?? s.hoy) : (t.rechazados || tarde(t) ? 0 : t.estado === 'curso' ? 1 : 2) + porDia(t.previsto))}
       tipos={[{ k: 'desbroce', t: 'Desbroce', si: (t) => seccionDe(t) === 'desbroce' }, { k: 'vallado', t: 'Vallado', si: (t) => seccionDe(t) === 'vallado' }]}
       estados={[{ k: 'tarde', t: 'Atrasados', c: 'rojo', si: tarde }, { k: 'pendiente', t: 'Por hacer', c: 'ambar', si: suya(espera) }, { k: 'curso', t: 'En curso', c: 'azul', si: suya(['curso']) }, { k: 'hoy', t: 'Hechos', c: 'verde', si: hecho }]}
       grupos={[{ k: 'pendiente', t: 'Por hacer', c: 'ambar', estado: 'previsto', si: en(espera) }, { k: 'curso', t: 'En curso', c: 'azul', estado: 'curso', si: en(['curso']) }, { k: 'hoy', t: 'Hechos', c: 'verde', estado: 'completado', si: hecho }]}

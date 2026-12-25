@@ -9,11 +9,11 @@ export function Campo({ t, children, ayuda, mal, id: fijo }: { t: string; childr
   useLayoutEffect(() => { const x = document.getElementById(id); if (hay) x?.setAttribute('aria-describedby', debajo); else x?.removeAttribute('aria-describedby'); if (pide) x?.setAttribute('aria-required', 'true'); });
   return <div className="campo-f"><label className="rot" htmlFor={id}>{t}</label>{children(id)}{mal ? <p className="falla" id={debajo} role="alert"><Ic n="alerta" />{mal}</p> : ayuda && <small id={debajo}>{ayuda}</small>}</div>;
 }
-/** Campo que propone mientras se escribe. Lo que se propone son botones: valen con teclado y con guantes. */
+/** Campo que propone mientras se escribe. Lo que se propone son botones: valen con teclado y con guantes. Al abrirse se ve la lista entera, y Escape cierra la lista y no la ventana. */
 export function Sugiere<T>({ t, v, pon, busca, elige, texto, max = 5, todas, mal, ayuda, otros, lista }: { /** Se nota que hay una lista donde elegir */ lista?: boolean; /** Lo que se enseña antes de escribir */ todas?: T[] | undefined; t: string; v: string; pon: (v: string) => void; busca: (v: string) => T[]; elige: (x: T) => void; texto: (x: T) => ReactNode; max?: number; mal?: string; ayuda?: string | undefined; otros?: React.InputHTMLAttributes<HTMLInputElement> }) {
   const [foco, ponFoco] = useState(false), l = !foco ? [] : (v.trim() ? busca(v) : (todas ?? [])).slice(0, max), caja = useRef<HTMLDivElement>(null);
   return (
-    <div className={`sugiere${lista ? ' con-l' : ''}`} ref={caja} onFocus={() => ponFoco(true)} onBlur={(e) => { if (!caja.current?.contains(e.relatedTarget as Node)) ponFoco(false); }}>
+    <div className={`sugiere${lista ? ' con-l' : ''}`} ref={caja} onFocus={() => { ponFoco(true); setTimeout(() => caja.current?.querySelector('ul')?.scrollIntoView({ block: 'nearest' })); }} onKeyDown={(e) => { if (e.key === 'Escape' && l.length) { e.stopPropagation(); e.preventDefault(); ponFoco(false); } }} onBlur={(e) => { if (!caja.current?.contains(e.relatedTarget as Node)) ponFoco(false); }}>
       <Campo t={t} mal={mal} ayuda={ayuda}>{(id) => <input id={id} autoComplete="off" maxLength={160} aria-invalid={!!mal} {...otros} value={v} onChange={(e) => { ponFoco(true); pon(e.target.value); }} />}</Campo>
       {l.length > 0 && <ul>{l.map((x, i) => <li key={i}><button type="button" onClick={() => { elige(x); ponFoco(false); }}>{texto(x)}</button></li>)}</ul>}
     </div>

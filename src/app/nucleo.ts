@@ -1,6 +1,6 @@
 // Estado de la app: quién ha entrado, qué ve y qué tiene pendiente de enviar.
 import { onAuthStateChanged, signInWithCustomToken, signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
-import { collection, doc, limit, onSnapshot, orderBy, query, where, type Query } from 'firebase/firestore';
+import { collection, disableNetwork, doc, enableNetwork, limit, onSnapshot, orderBy, query, where, type Query } from 'firebase/firestore';
 import { useSyncExternalStore } from 'react';
 import { hoy, sumaDias, type Dia } from '../comun/fechas.ts';
 import { aplica, conPendientes, ErrorOp, type Datos, type Operacion, type Quien, type TipoOp } from '../comun/operaciones.ts';
@@ -41,12 +41,14 @@ export interface Estado {
   tema: Tema;
   toast: Toast | null;
   segundo: { alta: boolean; fin: (ok: boolean) => void } | null;
+  /** Sube al pulsar «Reintentar»: lo que lee cada pantalla por su cuenta también se vuelve a pedir */
+  vuelta: number;
 }
 const guarda = { lee: (k: string) => { try { return localStorage.getItem(`saidres-${k}`); } catch { return null; } }, pon: (k: string, v: string) => { try { localStorage.setItem(`saidres-${k}`, v); } catch { /* sin sitio: no es grave */ } } };
 
 let e: Estado = {
   fase: 'arranque', yo: null, ap: guarda.lee('ap') ?? '', aeropuertos: {}, fichas: {}, equipo: [], crudos: {}, carga: 'cargando', zonas: null, cfgVeg: CFG_VEG, faltan: [], avisos: [], envios: [], confirmados: [],
-  hoy: hoy(), enLinea: navigator.onLine, visto: '', tema: (guarda.lee('tema') as Tema) ?? 'auto', toast: null, segundo: null,
+  hoy: hoy(), enLinea: navigator.onLine, visto: '', tema: (guarda.lee('tema') as Tema) ?? 'auto', toast: null, segundo: null, vuelta: 0,
 };
 const oyen = new Set<() => void>();
 export function pon(c: Partial<Estado>) { e = { ...e, ...c }; for (const f of oyen) f(); }
@@ -205,7 +207,8 @@ function escuchaAeropuerto() {
 }
 /** Cambia de aeropuerto. El «Deshacer» que estuviera a la vista es del otro: se quita con él. */
 export function ponAp(ap: string) { guarda.pon('ap', ap); if (ap !== e.ap && !e.toast?.fijo) callaToast(); pon({ ap }); escuchaAeropuerto(); }
-export function vuelveACargar() { claveAp = ''; escuchaAeropuerto(); void cola?.procesa(); }
+/** «Reintentar» y «Actualizar». Apagar y encender la red llama al servidor ya; por su cuenta, la base de datos puede esperar un minuto. */
+export function vuelveACargar() { void disableNetwork(db).then(() => enableNetwork(db)); claveAp = ''; escuchaAeropuerto(); pon({ vuelta: e.vuelta + 1 }); void cola?.procesa(); }
 
 function escuchaPersona(uid: string) {
   const vistos = new Set<string>();

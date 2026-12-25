@@ -8,7 +8,7 @@ import { cambiosDeDia, corto, cuentaEn, seccionDe } from '../../../comun/plan.ts
 import { DIAS } from '../../../comun/series.ts';
 import { guardaFoto } from '../../fotos.ts';
 import { Ic } from '../../iconos.tsx';
-import { conoce, di, ficha, lee, opera, puedo, trabajoDeBaja, trabajos, useEstado, type Vista } from '../../nucleo.ts';
+import { conoce, di, ficha, lee, opera, puedo, trabajos, useEstado, type Vista } from '../../nucleo.ts';
 import { Ava, capaCierra, cierraHoja, Hoja, Hueco, Marcada, Menu, Nota, vaTarde, type OpcionM } from '../../piezas.tsx';
 import { abre, alPlano, ve } from '../../ruta.ts';
 import { usePrevistos } from '../../vivo.ts';
@@ -102,7 +102,7 @@ function VentanaTecnico({ l, dia, lista, haz, cierra }: { l: Vista[]; dia: Dia; 
 /** A qué día pasa. Cada uno dice lo que ya tiene puesto, y el botón, adónde va. */
 function VentanaDia({ l, dia, haz, cierra }: { l: Vista[]; dia: Dia; haz: (d: Dia) => void; cierra: () => void }) {
   const s = useEstado(), mods = ficha(s)?.modulos ?? [], de = dia > sumaDias(s.hoy, 6) ? dia : s.hoy, dias = Array.from({ length: 7 }, (_, i) => sumaDias(de, i)), v = usePrevistos(mods, de, dias[6]!, true), ya = (d: Dia) => l.every((t) => t.previsto === d && !t.sinFecha);
-  const [d, pon] = useState<Dia>(() => { const m = sumaDias(dia > s.hoy ? dia : s.hoy, 1); return dias.includes(m) && !ya(m) ? m : dias.find((x) => !ya(x))!; }), campo = useRef<HTMLInputElement>(null), T = v.d && [...new Map([...trabajos(s), ...v.d].map((t) => [t.id, t])).values()].filter((t) => !trabajoDeBaja(t.id)), otro = !dias.includes(d);
+  const [d, pon] = useState<Dia>(() => { const m = sumaDias(dia > s.hoy ? dia : s.hoy, 1); return dias.includes(m) && !ya(m) ? m : dias.find((x) => !ya(x))!; }), campo = useRef<HTMLInputElement>(null), T = v.d && [...new Map([...trabajos(s), ...v.d].map((t) => [t.id, t])).values()], otro = !dias.includes(d);
   return (
     <Hoja t="Cambiar de día" c="auto" sub={deQue(l, dia)} cierra={cierra} pie={<Pie b={`Pasar ${d === s.hoy || d === sumaDias(s.hoy, 1) ? alDe(d, s.hoy) : `al ${diaT(d, s.hoy).toLowerCase()}`}`} no={ya(d)} haz={() => haz(d)} />}>
       <div className="filas dias-e" role="radiogroup" aria-label="Día">{dias.map((x) => { const n = T?.filter((t) => cuentaEn(t) === x).length, nom = diaT(x, s.hoy); return <button type="button" key={x} className="opt" role="radio" aria-checked={x === d} aria-disabled={ya(x)} onClick={() => !ya(x) && pon(x)}><b>{x === s.hoy ? `Hoy, ${nom.toLowerCase()}` : x === sumaDias(s.hoy, 1) ? `Mañana, ${nom.toLowerCase()}` : nom}</b><em>{ya(x) ? 'Ya está aquí' : n === undefined ? '' : n ? cuantos(n) : 'Libre'}</em><Marcada on={x === d} r /></button>; })}

@@ -111,7 +111,7 @@ export function Analisis() {
     }, () => vez.current === yo && pon('mal'));
   }, [s.ap, mod, mes, otra]);
   let c;
-  if (d === 'mal') c = <Vacio mal i="sinred" t="No se han podido calcular" b="Volver a intentar" haz={() => ponOtra(otra + 1)}>Las estadísticas necesitan conexión.</Vacio>;
+  if (d === 'mal') c = <Vacio mal i="sinred" t="No se han podido calcular" b="Reintentar" haz={() => ponOtra(otra + 1)}>Las estadísticas necesitan conexión.</Vacio>;
   else if (!d || d.ap !== s.ap) c = <Hueco altos={[112, 444, 268, 286, 330]} />;
   else {
     // Todo sale de lo que se leyó: mientras llega otro mes, los rótulos siguen diciendo de cuál es.
@@ -122,7 +122,7 @@ export function Analisis() {
     const graficos: Graf[] = [
       { t: `${inc ? 'Abiertas' : 'Abiertos'} hoy y ${hec.toLowerCase()} en ${cual}`, nada: inc ? 'Ninguna abierta ni completada.' : 'Ninguno abierto ni completado.', l: [[ESTADO.previsto, E.previsto, 'var(--g1)'], [ESTADO.curso, E.curso, 'var(--g2)'], [ESTADO.completado, H.length, 'var(--g3)'], [ESTADO.material, E.material, 'var(--g4)']] },
       { t: inc ? 'Cuánto llevan las abiertas hoy' : 'Abiertos hoy, según el día previsto', nada, l: (inc ? ['Hasta 3 días', 'De 4 a 7 días', 'De 8 a 30 días', 'Más de 30 días'] : ['De hace 3 días o menos', 'De hace 4 a 7 días', 'De hace 8 a 30 días', 'De hace más de 30 días']).map((t, i) => [t, tramo([-999, 4, 8, 31][i]!, [3, 7, 30, 99999][i]!), ORDINAL[i]!]) },
-      { t: `${inc ? 'Abiertas' : 'Abiertos'} hoy por técnico`, nada, n: A.length, l: cuatro(orden(cuenta(A.flatMap((t) => (Object.keys(t.tecnicos).length ? Object.values(t.tecnicos) : ['Sin asignar'])))), 'Los demás') },
+      { t: `${inc ? 'Abiertas' : 'Abiertos'} hoy por técnico`, nada, n: A.length, l: cuatro(orden(cuenta(A.flatMap((t) => (Object.keys(t.tecnicos).length ? Object.values(t.tecnicos) : ['Sin técnico'])))), 'Los demás') },
       { t: inc ? 'Abiertas hoy por categoría' : 'Abiertos hoy por tipo', nada, l: cuatro(orden(cuenta(A.map(clase))), inc ? 'Otras' : 'Otros') },
     ];
     const horas: [Icono, string, ReactNode, string] = ['hora', 'Horas anotadas', min.length ? <>{numero(Math.round(min.reduce((a, b) => a + b, 0) / 6) / 10)}<small> h</small></> : '0', min.length ? `En ${min.length} de ${H.length} trabajos` : 'Nadie las ha anotado'], de = H.length ? `De ${H.length} ${hec.toLowerCase()}` : `${inc ? 'Ninguna completada' : 'Ninguno completado'}`;
