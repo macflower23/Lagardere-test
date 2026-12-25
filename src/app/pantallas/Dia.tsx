@@ -26,7 +26,7 @@ export function detalle(t: Vista, hoy: Dia, conDia = false): string {
 /** `fecha`: en la lista de un mismo mantenimiento lo que distingue una fila de otra es el día, no el nombre. */
 export function Fila({ t, conDia, fecha }: { t: Vista; conDia?: boolean; fecha?: boolean }) {
   const s = useEstado(), e = situacion(t, s.hoy, true), dia = diaCerrado(t), d = fecha ? [t.lugar, quienDe(t)].filter(Boolean).join(' · ') : detalle(t, s.hoy, conDia);
-  return <button className={`fila b-${e[1]}`} data-k={t.id} onClick={() => abre(t.id)}><Tile n={t.abierto ? oficio(t) : t.estado === 'noaplica' ? 'x' : 'ok'} c="p" /><span><strong>{!fecha ? corto(t) : `${DIAS[diaSemana(dia) - 1]} ${enCorto(dia).slice(0, dia.slice(0, 4) === s.hoy.slice(0, 4) ? 5 : 10)}`}</strong>{d && <small>{d}</small>}</span><Est s={e} /></button>;
+  return <button className={`fila b-${e[1]}`} data-k={t.id} onClick={() => abre(t.id)}><Tile n={t.abierto ? oficio(t) : t.estado === 'noaplica' ? 'x' : 'ok'} c="p" /><span><strong>{!fecha ? (conDia ? t.titulo : corto(t)) : `${DIAS[diaSemana(dia) - 1]} ${enCorto(dia).slice(0, dia.slice(0, 4) === s.hoy.slice(0, 4) ? 5 : 10)}`}</strong>{d && <small>{d}</small>}</span><Est s={e} /></button>;
 }
 /** Lo que quedó sin hacer, junto por clase. Abre la lista de días. */
 export function FilaGrupo({ g, haz }: { g: Grupo<Vista>; haz: (g: Grupo<Vista>) => void }) {
@@ -37,7 +37,7 @@ export const HojaGrupo = ({ g, cierra }: { g: Grupo<Vista>; cierra: () => void }
 
 /** Cabeza y filas de un apartado. */
 export const Cuadro = ({ i, t, n, mas, haz, ancho, children }: { i: Icono; t: string; n?: ReactNode; mas?: string; haz?: () => void; ancho?: boolean; children: ReactNode }) => (
-  <section className={`tar cuadro ${ancho ? 'ancho' : ''}`} aria-label={t}><header><Tile n={i} /><h2>{t}</h2>{n !== undefined && <b>{n}</b>}{haz && <button className="b2" onClick={haz} aria-label={`Añadir en ${t}: ${mas}`}><Ic n="mas" />{mas}</button>}</header><div>{children}</div></section>
+  <section className={`tar aparta ${ancho ? 'ancho' : ''}`} aria-label={t}><header><Tile n={i} /><h2>{t}</h2>{n !== undefined && <b>{n}</b>}{haz && <button className="b2" onClick={haz} aria-label={`Añadir en ${t}: ${mas}`}><Ic n="mas" /><span>{mas}</span></button>}</header><div>{children}</div></section>
 );
 /** Los trabajos que cuentan ese día. Lo de hoy ya está en el móvil; lo demás se pide. */
 export function useDia(d: Dia): { l: Vista[] | null; mal: boolean } {

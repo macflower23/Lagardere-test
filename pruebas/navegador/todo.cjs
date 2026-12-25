@@ -52,7 +52,7 @@ const MEDIDAS = [
     if (s.codigo) throw new Error('No se han podido cargar los datos: ' + s.t.slice(0, 400));
     for (const [i, r] of (await Promise.all(l.map(([a, ...x]) => corre(`pruebas/navegador/${a}.cjs`, ...x)))).entries()) {
       const n = (r.t.match(/\bbien\b|BIEN/g) ?? []).length,
-        falla = r.codigo || /\bMAL\b|FALLO|ROTO|CONSOLA/.test(r.t) || (!n && l[i][0] !== 'medidas'); // sin comprobar nada no vale
+        falla = r.codigo || /\bMAL\b|FALLO|ROTO|CONSOLA|^ERROR/m.test(r.t) || (!n && l[i][0] !== 'medidas'); // sin comprobar nada no vale
       if (falla) mal++;
       console.log(falla ? 'MAL ' : 'bien', l[i].join(' '), n, 'comprobaciones');
       if (falla)

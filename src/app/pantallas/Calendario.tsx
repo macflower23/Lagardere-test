@@ -47,7 +47,7 @@ export function Planificacion() {
   };
   const Carta = ({ t }: { t: Vista }) => { const e = situacion(t, s.hoy, true), va = plan && t.abierto, tec = quienDe(t), falta = !tec && t.abierto && t.modulo === 'incidencias'; return (
     <button className={`carta b-${e[1]}`} data-k={t.id} draggable={va} title={t.titulo} aria-label={`${t.titulo}, ${e[2]}, ${tec || 'sin técnico'}`} onClick={() => abre(t.id)} onDragStart={(q) => { lleva.current = t; q.dataTransfer.effectAllowed = 'move'; q.dataTransfer.setData('text/plain', t.id); }} onDragEnd={() => { lleva.current = null; ponSobre(''); }}>
-      <strong>{corto(t)}</strong><span>{t.color && <Marca c={t.color} />}{[t.maximo && 'MÁXIMO', t.labor === 'extra' && 'Extraordinaria', t.menor && 'Obra menor', t.hora, tec || (falta && 'Sin técnico') || (t.modulo !== 'preventivos' && t.lugar)].filter(Boolean).join(' · ')}</span><i className={e[1]} title={e[2]}><Ic n={e[0]} /></i></button>); };
+      <strong>{corto(t)}</strong><span>{t.color && <Marca c={t.color} />}{[t.maximo && 'MÁXIMO', t.labor === 'extra' && 'Extraordinaria', t.menor && 'Obra menor', t.hora, tec.split(', ').map((x) => x.split(' ')[0]).join(', ') || (falta && 'Sin técnico') || (t.modulo !== 'preventivos' && t.lugar)].filter(Boolean).join(' · ')}</span><i className={e[1]} title={e[2]}><Ic n={e[0]} /></i></button>); };
   const suelta = (d: Dia) => (plan ? { onDragOver: (e: React.DragEvent) => { if (lleva.current) { e.preventDefault(); if (sobre !== d) ponSobre(d); } }, onDrop: (e: React.DragEvent) => { e.preventDefault(); const t = lleva.current; ponSobre(''); if (t) void mueve(t, d); } } : {});
   const pct = T.length ? Math.round((n('hechos') / T.length) * 100) : 0;
   return (

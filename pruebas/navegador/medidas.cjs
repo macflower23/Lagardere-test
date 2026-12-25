@@ -81,7 +81,7 @@ const totp = (k, d) => {
           await p.waitForTimeout(100);
           await p.waitForSelector('.it');
           await m(p, k + 'trab');
-          if (w > 1180) await p.getByRole('button', { name: 'Abrir trabajo' }).click();
+          if (w > 1180) await p.getByRole('button', { name: 'Abrir incidencia' }).click();
           else await p.locator('.it').first().click();
           await m(p, k + 'ficha');
           await p.getByRole('button', { name: 'Editar' }).click();
@@ -342,8 +342,14 @@ const totp = (k, d) => {
           await va('estadisticas', 'est', async () => {
             await p.locator('.sup[aria-expanded]').first().click();
           });
-          await va('calendario', 'cal');
-          await va('tipos', 'tipos');
+          await va('planificacion', 'cal');
+          await p.locator('.aparta', { hasText: 'Desbroces' }).first().locator('header .b2').click();
+          await m(p, k + 'ponzonas');
+          await cierra();
+          await va('avisos', 'avisos');
+          await va('mantenimientos', 'mant');
+          await p.getByRole('button', { name: 'Fichas', exact: true }).click();
+          await m(p, k + 'tipos');
           await p.getByText('Ayudas visuales RGS03').first().click();
           await p.locator('.nom-b').first().click();
           await p.locator('.edita-b').scrollIntoViewIfNeeded();

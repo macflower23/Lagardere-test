@@ -250,14 +250,14 @@ const hasta = async (f, ms = 15000) => {
       const c = await L.ctx(b, { ancho: 1440, alto: 900 }),
         p = await L.oficina(c, 'oficina@ejemplo.test');
       await p.locator('.it', { hasText: 'Puerta que no' }).click();
-      await p.getByRole('button', { name: 'Abrir trabajo' }).click();
+      await p.getByRole('button', { name: 'Abrir incidencia' }).click();
       await p.getByRole('button', { name: 'Editar' }).click();
       await p.getByRole('textbox', { name: 'Lugar', exact: true }).fill('Sala B');
       const o = await L.ctx(b, { ancho: 1440, alto: 900 }),
         q = await L.oficina(o);
       await q.locator('.seg button', { hasText: 'VGO' }).click();
       await q.locator('.it', { hasText: 'Puerta que no' }).click();
-      await q.getByRole('button', { name: 'Abrir trabajo' }).click();
+      await q.getByRole('button', { name: 'Abrir incidencia' }).click();
       await q.getByRole('button', { name: 'Editar' }).click();
       await q.getByRole('textbox', { name: 'Lugar', exact: true }).fill('Sala A');
       await q.getByRole('button', { name: 'Guardar cambios' }).click();

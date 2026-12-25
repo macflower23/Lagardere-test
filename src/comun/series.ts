@@ -79,7 +79,7 @@ export function frecuenciaDe(r: Regla): Frecuencia {
 export const enOrden = (d: Dia) => `El ${ORDEN[ordenDe(d)]} ${DIAS[diaSemana(d) - 1]}`;
 export function nombreRegla(r: Regla): string {
   if (r.cada === 'quincena') return 'Cada dos semanas';
-  if (r.cada === 'semana') return r.dias.length === 1 ? `Cada ${DIAS[r.dias[0]! - 1]}` : r.dias.join() === '1,2,3,4,5' ? FRECUENCIAS.diaria : r.dias.join() === '1,3,5' ? FRECUENCIAS.lxv : r.dias.map((d) => DIAS[d - 1]).join(', ');
+  if (r.cada === 'semana') return r.dias.length === 1 ? `Cada ${DIAS[r.dias[0]! - 1]}` : r.dias.join() === '1,2,3,4,5' ? FRECUENCIAS.diaria : r.dias.join() === '1,3,5' ? FRECUENCIAS.lxv : r.dias.length === 7 ? 'Todos los días' : r.dias.map((d, i) => `${i === 0 ? '' : i === r.dias.length - 1 ? ' y ' : ', '}${DIAS[d - 1]}`).join('').replace(/^./, (x) => x.toUpperCase());
   const c = r.meses === 1 ? 'cada mes' : r.meses === 12 ? 'cada año' : `cada ${r.meses} meses`;
   return 'dia' in r ? (r.dia === 31 ? `El último día, ${c}` : `El día ${r.dia}, ${c}`) : `El ${ORDEN[r.orden]} ${DIAS[r.diaSemana - 1]}, ${c}`;
 }

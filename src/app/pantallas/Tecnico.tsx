@@ -23,24 +23,25 @@ import { usaSalida } from './Salida.tsx';
 export const coincide = (t: Vista, q: string) => llano([t.numero, t.aviso, t.titulo, t.lugar, t.zona, t.categoria, t.descripcion, ...Object.values(t.tecnicos)].join(' ')).includes(llano(q.trim()));
 const orden = (a: Vista, b: Vista) => a.previsto.localeCompare(b.previsto) || (a.hora || '99').localeCompare(b.hora || '99') || a.titulo.localeCompare(b.titulo, 'es');
 
-export function Tarjeta({ t, foto }: { t: Vista; foto?: (id: string) => void }) {
+/** `entero`: fuera de su apartado, «Z-05» a secas no dice si es desbroce o corte. */
+export function Tarjeta({ t, foto, entero }: { t: Vista; foto?: (id: string) => void; entero?: boolean }) {
   const s = useEstado(), e = situacion(t, s.hoy), ok = !t.abierto;
   return (
     <article className={`tar b-${e[1]}`} data-k={t.id}>
-      <button className="abre" onClick={() => abre(t.id)}><span className="meta"><b className="num">{t.numero ?? 'Nuevo'}</b>{(t.maximo || t.labor === 'extra') && <b className="etq">{t.maximo ? 'MÁXIMO' : 'EXTRA'}</b>}<span>{t.sinFecha && t.abierto ? 'Sin fecha' : t.hasta && t.hasta > t.previsto && t.abierto && t.hasta >= s.hoy && t.previsto <= s.hoy ? `Hasta el ${enCorto(t.hasta).slice(0, 5)}` : t.previsto < s.hoy || t.previsto > s.hoy || !t.hora ? relativo(t.previsto, s.hoy) : t.hora}</span></span><strong>{corto(t)}</strong><span className="lug">{t.lugar || (t.categoria !== t.titulo && t.categoria) || MODULO[t.modulo].uno}</span></button>
+      <button className="abre" onClick={() => abre(t.id)}><span className="meta"><b className="num">{t.numero ?? 'Nuevo'}</b>{(t.maximo || t.labor === 'extra') && <b className="etq">{t.maximo ? 'MÁXIMO' : 'EXTRA'}</b>}<span>{t.sinFecha && t.abierto ? 'Sin fecha' : t.hasta && t.hasta > t.previsto && t.abierto && t.hasta >= s.hoy && t.previsto <= s.hoy ? `Hasta el ${enCorto(t.hasta).slice(0, 5)}` : t.previsto < s.hoy || t.previsto > s.hoy || !t.hora ? relativo(t.previsto, s.hoy) : t.hora}</span></span><strong>{entero ? t.titulo : corto(t)}</strong><span className="lug">{t.lugar || (t.categoria !== t.titulo && t.categoria) || MODULO[t.modulo].uno}</span></button>
       <Est s={e} />{ok ? <span className="cb"><Ic n={t.estado === 'noaplica' ? 'x' : 'ok'} /></span> : foto && puedo('trabajar', s) ? <button className="cb" onClick={() => foto(t.id)} aria-label={`Hacer foto: ${t.titulo}`}><Ic n="foto" /></button> : <span className="cb"><Ic n="der" /></span>}
     </article>
   );
 }
 /** Con muchos, enseña los primeros: lo de hoy no puede quedar enterrado debajo. */
-const Bloque = ({ i, t, l, foto, max = 99, n }: { i: Icono; t: string; l: Vista[]; foto?: (id: string) => void; max?: number; n?: ReactNode }) => {
+const Bloque = ({ i, t, l, foto, max = 99, n, entero }: { entero?: boolean; i: Icono; t: string; l: Vista[]; foto?: (id: string) => void; max?: number; n?: ReactNode }) => {
   const caja = useMudanza(l.map((x) => x.id).join()), [todo, ponTodo] = useState(false), V = todo || l.length <= max + 1 ? l : l.slice(0, max);
-  return <section className="apt" hidden={!l.length}><div className="sec"><span className="tile"><Ic n={i} /></span><h2>{t}</h2><b>{n ?? l.length}</b></div><div className="pila" ref={caja}>{V.map((x) => <Tarjeta key={x.id} t={x} {...(foto && { foto })} />)}</div>{V.length < l.length && <button className="b2 ver-mas" onClick={() => ponTodo(true)}><Ic n="abajo" />Ver los {l.length}</button>}</section>;
+  return <section className="apt" hidden={!l.length}><div className="sec"><span className="tile"><Ic n={i} /></span><h2>{t}</h2><b>{n ?? l.length}</b></div><div className="pila" ref={caja}>{V.map((x) => <Tarjeta key={x.id} t={x} entero={!!entero} {...(foto && { foto })} />)}</div>{V.length < l.length && <button className="b2 ver-mas" onClick={() => ponTodo(true)}><Ic n="abajo" />Ver los {l.length}</button>}</section>;
 };
 /** Lo que se quedó sin hacer: una tarjeta por clase, no una por día. */
 function Tarde({ l, foto }: { l: Vista[]; foto: (id: string) => void }) {
   const [k, pon] = useState<string | null>(null), G = agrupa(l), g = G.find((x) => x.k === k);
-  return <section className="apt" hidden={!l.length}><div className="sec"><span className="tile"><Ic n="alerta" /></span><h2>Quedó sin hacer</h2><b>{l.length}</b></div><div className="pila">{G.map((x) => (x.l.length > 1 ? <FilaGrupo key={x.k} g={x} haz={(y) => pon(y.k)} /> : <Tarjeta key={x.k} t={x.l[0]!} foto={foto} />))}</div>{g && <HojaGrupo g={g} cierra={() => pon(null)} />}</section>;
+  return <section className="apt" hidden={!l.length}><div className="sec"><span className="tile"><Ic n="alerta" /></span><h2>Quedó sin hacer</h2><b>{l.length}</b></div><div className="pila">{G.map((x) => (x.l.length > 1 ? <FilaGrupo key={x.k} g={x} haz={(y) => pon(y.k)} /> : <Tarjeta key={x.k} t={x.l[0]!} foto={foto} entero />))}</div>{g && <HojaGrupo g={g} cierra={() => pon(null)} />}</section>;
 }
 /** Los apartados del día, en el orden en que se leen. */
 const Apartados = ({ l, d, foto }: { l: Vista[]; d: string; foto?: (id: string) => void }) => { const s = useEstado(); return <>{hojaDe(l, d, s.hoy, ficha(s)?.modulos ?? []).secciones.map((x) => <Bloque key={x.k} i={ICONO_S[x.k]} t={SECCION[x.k]} l={x.l} n={d <= s.hoy ? `${x.hechos} de ${x.l.length}` : x.l.length} {...(foto && { foto })} />)}</>; };
@@ -95,7 +96,7 @@ function Buscar() {
   return (
     <><div className="tit"><h1>Buscar</h1><span>{s.aeropuertos[s.ap]?.nombre}</span></div>
       <label className="bus tar"><Ic n="buscar" /><input type="search" autoFocus placeholder="Número, trabajo o lugar" aria-label="Buscar trabajos" value={q} onChange={(e) => pon(e.target.value)} /></label>
-      {L.length ? <Bloque i="lista" t="Resultados" l={L} /> : <p className="nada">{q.trim().length < 2 ? 'Busca entre los abiertos y los cerrados esta semana.' : 'Ningún trabajo coincide.'}</p>}
+      {L.length ? <Bloque i="lista" t="Resultados" l={L} entero /> : <p className="nada">{q.trim().length < 2 ? 'Busca entre los abiertos y los cerrados esta semana.' : 'Ningún trabajo coincide.'}</p>}
       {q.trim().length > 1 && mods[0] && s.enLinea && <button className="b2" onClick={() => { buscaEnHistorico(s.ap, mods[0]!, q.trim(), s.hoy); ve('historico'); }}><Ic n="libro" />Buscar en el último año</button>}</>
   );
 }

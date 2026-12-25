@@ -12,7 +12,7 @@ const ok = (c, t) => {
     const p = await L.oficina(await V.nuevo(b, { ancho: 1440, alto: 900 }));
     p.setDefaultTimeout(8000);
     const de = { Vigo: 'VGO', Ibiza: 'IBZ' },
-      cuadro = (t) => p.locator(`.cuadro[aria-label="${t}"]`),
+      cuadro = (t) => p.locator(`.aparta[aria-label="${t}"]`),
       portada = async (ap) => {
         await p.goto(L.URLB + '#/inicio');
         await p.locator('.lado .seg button', { hasText: de[ap] }).click();

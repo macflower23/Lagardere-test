@@ -222,7 +222,7 @@ function escuchaPersona(uid: string) {
 }
 onAuthStateChanged(auth, async (u) => {
   corta(cortes); corta(cortesAp); claveAp = '';
-  if (!u) { cola = null; return pon({ fase: 'fuera', yo: null, envios: [], avisos: [], crudos: {}, fichas: {} }); }
+  if (!u) { cola = null; return pon({ fase: saliendo ? 'arranque' : 'fuera', yo: null, envios: [], avisos: [], crudos: {}, fichas: {} }); }
   const mia = new Cola(u.uid, enviar, async () => { const l = await mia.lista().catch(() => null); if (l && cola === mia) pon({ envios: l }); },
     (x, c) => pon({ confirmados: [...e.confirmados, { op: x.op, version: c.version }] }));
   cola = mia;
@@ -262,10 +262,13 @@ export async function aceptaInvitacion(codigo: string, d: { pin?: string; clave?
   guarda.pon('movil', JSON.stringify({ ...r.dispositivo, personas: [...otras, { uid: r.uid, nombre: r.nombre }] } satisfies Movil));
   await signInWithCustomToken(auth, r.token);
 }
+/** Hasta que la app se recarga no se enseña la entrada: se perderían las primeras cifras del PIN. */
+let saliendo = false;
 export async function sal() {
+  saliendo = true;
   corta(cortes); corta(cortesAp);
   await cola?.cierra().catch(() => {});
-  await olvida();
+  await olvida().catch(() => {});
   location.hash = '';
   location.reload();
 }
