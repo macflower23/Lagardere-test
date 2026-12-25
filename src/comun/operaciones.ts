@@ -231,7 +231,7 @@ const igual = (a: unknown, b: unknown): boolean => {
 export const enTexto = (campo: string, v: unknown): string => {
   if (v === undefined || v === null || v === '') return '';
   if ((campo === 'previsto' || campo === 'hasta' || campo === 'apertura') && v) return enCorto(String(v));
-  if (campo === 'tecnicos') return Object.values(v as Record<string, string>).join(', ') || 'Sin asignar';
+  if (campo === 'tecnicos') return Object.values(v as Record<string, string>).join(', ') || 'Sin técnico';
   if (campo === 'punto') return 'Marcado en el plano';
   if (campo === 'pedido') return PEDIDO[v as Trabajo['pedido']] ?? String(v);
   if (typeof v === 'boolean') return v ? 'Sí' : 'No';

@@ -62,7 +62,7 @@ const solo = process.argv.slice(2);
       await p.getByText('Copias de seguridad').scrollIntoViewIfNeeded();
       await foto(p, 'copias');
       await p.goto(L.URLB + '#/inicio');
-      await p.waitForSelector('.de-uno');
+      await p.waitForSelector('.dias-i');
       await p.waitForTimeout(500);
       ok(!(await p.getByText('copia de seguridad').count()), 'el aviso se va solo');
     },
@@ -80,7 +80,8 @@ const solo = process.argv.slice(2);
       ok(!(await p.getByText('Pide acceso').count()) && !(await p.locator('.piden').count()), 'al dar acceso, la solicitud se quita sola');
     },
     papelera: async () => {
-      await p.goto(L.URLB + '#/trabajos');
+      await p.locator('.seg button', { hasText: 'VGO' }).first().click();
+      await p.goto(L.URLB + '#/incidencias');
       await p.locator('.lista .it').nth(1).dblclick();
       const t = await p.locator('.ficha h1').innerText();
       await p.getByRole('button', { name: 'Dar de baja' }).click();
@@ -114,7 +115,8 @@ const solo = process.argv.slice(2);
       await p.waitForSelector('.ficha', { state: 'detached' });
     },
     noaplica: async () => {
-      await p.goto(L.URLB + '#/trabajos');
+      await p.locator('.seg button', { hasText: 'VGO' }).first().click();
+      await p.goto(L.URLB + '#/incidencias');
       await p.locator('.kpis button', { hasText: 'Pendientes' }).click();
       await p.locator('.lista .it').first().dblclick();
       await p.getByRole('button', { name: 'No aplica' }).click();
@@ -128,8 +130,8 @@ const solo = process.argv.slice(2);
     },
     formulario: async () => {
       await p.locator('.seg button', { hasText: 'VGO' }).first().click();
-      await p.goto(L.URLB + '#/trabajos');
-      await p.getByRole('button', { name: 'Nuevo trabajo' }).click();
+      await p.goto(L.URLB + '#/incidencias');
+      await p.getByRole('button', { name: 'Nueva incidencia' }).click();
       const seg = p.locator('.ficha .seg').first().getByText('Incidencia');
       if (await seg.count()) await seg.click();
       await p.getByLabel('Trabajo', { exact: true }).fill('Puerta con dos fotos');
@@ -163,7 +165,7 @@ const solo = process.argv.slice(2);
       await p.waitForSelector('.ficha', { state: 'detached' });
     },
     repite: async () => {
-      await p.goto(L.URLB + '#/calendario');
+      await p.goto(L.URLB + '#/calendario'); // la dirección de antes sigue llevando a Planificación
       await p.getByRole('button', { name: 'Nuevo trabajo' }).click();
       await p.getByLabel('Tipo', { exact: true }).last().selectOption({ index: 1 });
       const dia = await p.evaluate(() => new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10));
@@ -172,9 +174,11 @@ const solo = process.argv.slice(2);
       await foto(p, 'suelto');
       await p.getByRole('button', { name: 'Crear trabajo' }).click();
       await p.waitForSelector('.ficha', { state: 'detached' });
-      await p.goto(L.URLB + '#/trabajos');
-      await p.locator('.bus input').fill('Suelto que');
-      await p.locator('.lista .it', { hasText: 'Suelto' }).first().dblclick();
+      await p.getByRole('button', { name: 'Semana', exact: true }).click();
+      await p.waitForTimeout(700);
+      const carta = p.locator('.carta', { hasText: 'Suelto que' });
+      if (!(await carta.count())) await p.getByRole('button', { name: 'Semana siguiente' }).click();
+      await carta.first().click();
       await p.getByRole('button', { name: 'Repetir este trabajo' }).click();
       await p.getByLabel('Se repite', { exact: true }).selectOption({ index: 1 });
       await foto(p, 'repite');
@@ -182,12 +186,12 @@ const solo = process.argv.slice(2);
       await p.getByText('Serie creada').waitFor();
       await p.waitForTimeout(1500);
       const n = await p
-        .locator('.lista .it')
-        .evaluateAll((l, d) => l.filter((x) => x.querySelector('time').textContent.startsWith(d)).length, `${dia.slice(8)}/${dia.slice(5, 7)}`);
+        .locator('.semana .dia')
+        .evaluateAll((l, d) => l.filter((x) => +x.querySelector('.cab-d b').textContent === d).reduce((a, x) => a + [...x.querySelectorAll('.carta')].filter((y) => y.textContent.includes('Suelto que')).length, 0), +dia.slice(8));
       ok(n === 1, `ese día sale una sola vez (${n})`);
     },
     vistas: async () => {
-      for (const v of ['trabajos', 'calendario', 'estadisticas', 'historico', 'albaranes']) {
+      for (const v of ['incidencias', 'planificacion', 'mantenimientos', 'estadisticas', 'historico', 'albaranes']) {
         await p.goto(L.URLB + '#/' + v);
         await p.waitForTimeout(1400);
         await foto(p, 'v-' + v);

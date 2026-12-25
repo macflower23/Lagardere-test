@@ -44,7 +44,7 @@ Los apartados propios de vegetación (superficie, altura, corte de vallado) se d
 |---|---|
 | Borde izquierdo | Color del estado |
 | Primera línea | Número, trabajo y estado |
-| Segunda línea | Técnico y lugar; «Sin asignar» sale en rojo |
+| Segunda línea | Técnico y lugar; «Sin técnico» sale en gris y solo en incidencias |
 | A la derecha | Fotos, adjuntos, mensajes y fecha completa |
 
 - La lista y el detalle empiezan y acaban a la misma altura, sin tarjetas cortadas por abajo. Los botones para decidir están siempre en el mismo sitio.

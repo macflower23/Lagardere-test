@@ -7,10 +7,8 @@ import { db } from './firebase.ts';
 import { direccionTipo, reduce } from './fotos.ts';
 import type { Tipo } from '../comun/fichas.ts';
 import type { Modulo } from '../comun/permisos.ts';
-import { sumaDias } from '../comun/fechas.ts';
 import type { Trabajo } from '../comun/tipos.ts';
-import { CFG_VEG, type CfgVeg, type Zona } from '../comun/vegetacion.ts';
-import { di, lee, nuevoId, pideSeguro, trabajos, useEstado, zonas, type Vista } from './nucleo.ts';
+import { di, lee, nuevoId, pideSeguro, trabajos, useEstado, type Vista } from './nucleo.ts';
 
 export interface Vivo<T> { d: T | null; mal: boolean }
 /** `clave` cambia cuando cambia la consulta; null mientras no haya nada que leer. */
@@ -105,26 +103,4 @@ export async function llevaPlanos(ap: string, mods: Modulo[]) {
       for (const t of l) for (const b of t.bloques) if (b.archivo && !b.oculto) await direccionTipo(t.id, b.archivo);
     } catch { llevados.delete(ap + m); }
   }
-}
-
-export interface De { T: Vista[]; Z: Zona[] | null; cfg: CfgVeg; carga: 'cargando' | 'lista' | 'error' }
-/** Lo abierto y lo cerrado esta semana en cualquiera de sus aeropuertos, sin cambiar el que está activo. */
-export function useDe(ap: string): De {
-  const s = useEstado(), m = s.fichas[ap], mods = m?.activo ? m.modulos : [], veg = mods.includes('vegetacion'), clave = ap !== s.ap && mods.length ? [ap, mods.join(), s.hoy].join('|') : null;
-  const [v, pon] = useState<{ k: string | null; l: Record<string, Trabajo[]>; Z: Zona[] | null; cfg: CfgVeg; mal: boolean }>({ k: null, l: {}, Z: null, cfg: CFG_VEG, mal: false });
-  useEffect(() => {
-    if (!clave) return;
-    const mete = (c: (a: typeof v) => Partial<typeof v>) => pon((a) => { const b = a.k === clave ? a : { k: clave, l: {}, Z: null, cfg: CFG_VEG, mal: false }; return { ...b, ...c(b) }; });
-    const r = collection(db, `aeropuertos/${ap}/trabajos`), mal = () => mete(() => ({ mal: true }));
-    const cortes = mods.flatMap((x) => ([['a', where('abierto', '==', true), where('previsto', '<=', sumaDias(s.hoy, 14))], ['c', where('cerrado', '>=', sumaDias(s.hoy, -7))]] as [string, ...QueryConstraint[]][]).map(([k, ...f]) => onSnapshot(query(r, where('modulo', '==', x), ...f), { includeMetadataChanges: true }, (d) => { if (!d.metadata.fromCache || d.size) mete((b) => ({ l: { ...b.l, [x + k]: d.docs.map((y) => y.data() as Trabajo) } })); }, mal)));
-    if (veg) cortes.push(onSnapshot(collection(db, `aeropuertos/${ap}/zonas`), { includeMetadataChanges: true }, (d) => { if (!d.metadata.fromCache || d.size) mete(() => ({ Z: d.docs.map((x) => x.data() as Zona).filter((z) => !z.baja) })); }, mal), onSnapshot(doc(db, `aeropuertos/${ap}/config/vegetacion`), (d) => { if (d.exists()) mete(() => ({ cfg: { ...CFG_VEG, ...(d.data() as CfgVeg) } })); }, () => {}));
-    const t = setTimeout(() => mete((b) => ({ mal: Object.keys(b.l).length < mods.length * 2 })), 10_000);
-    return () => { clearTimeout(t); for (const f of cortes) f(); };
-  }, [clave]);
-  return useMemo((): De => {
-    if (ap === s.ap) return { T: trabajos(s), Z: zonas(s), cfg: s.cfgVeg, carga: s.carga };
-    if (v.k !== clave) return { T: [], Z: null, cfg: CFG_VEG, carga: 'cargando' };
-    const falta = Object.keys(v.l).length < mods.length * 2 || (veg && !v.Z);
-    return { T: Object.values(v.l).flat().filter((t) => !t.baja).map((t) => ({ ...t, porEnviar: 0, rechazados: 0 })), Z: v.Z, cfg: v.cfg, carga: v.mal ? 'error' : falta ? 'cargando' : 'lista' };
-  }, [ap, v, clave, s]);
 }

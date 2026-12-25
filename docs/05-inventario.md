@@ -56,7 +56,7 @@ Las 362 funciones de `01-auditoria.md`, comparadas una a una con la app nueva. E
 | El estado y la categoría se cambian en la ficha, no en la tarjeta | I-22, I-23 |
 | Se da acceso por módulo y por permiso, no pestaña a pestaña | I-11, V-10, V-25 |
 | Al cambiar de sección se pierden los filtros de Trabajos, Presupuestos y Albaranes | I-10 |
-| El filtro por categoría está en Histórico y Calendario | I-18 |
+| El filtro por categoría está en Histórico y Planificación | I-18 |
 | Los albaranes se buscan por texto. Las fechas son solo para el informe | I-72 |
 | Un material nuevo de una línea de certificación no pasa solo a la lista de precios | I-88 |
 | Las estadísticas van por meses, sin intervalo libre | I-77 |
@@ -64,7 +64,7 @@ Las 362 funciones de `01-auditoria.md`, comparadas una a una con la app nueva. E
 | Los `.xls` antiguos y los Word se descargan, no se ven dentro | I-52, I-53 |
 | Avisos y peligros se ocultan juntos en el plano | V-35 |
 | Las revisiones no se pliegan por grupo | V-130 |
-| Para crear un tipo hay que ir a Tipos y series | P-25 |
+| Para crear un tipo hay que ir a Mantenimientos | P-25 |
 
 ## De otra forma
 

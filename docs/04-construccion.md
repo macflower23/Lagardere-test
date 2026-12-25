@@ -73,13 +73,13 @@ Los importes están en fichas aparte. A quien no tiene ese permiso no le llegan,
 | Ficha del técnico | La que diseña la oficina para cada tipo: comprobaciones, medidas con límite, Sí o No, opciones, fotos concretas, plano y material por ubicación. El botón de abajo dice siempre qué falta |
 | Fuera de límite | Avisa al escribir y pide el motivo. Queda señalado en la oficina y en el PDF |
 | Plano | Se amplía con dos dedos, rueda, botones o teclado. Se guarda solo en el móvil para verlo sin cobertura |
-| Tipos | Editor con bloques que se añaden, ordenan, ocultan y quitan. Cambiar un tipo pone al día lo que nadie ha empezado; lo hecho no cambia |
+| Fichas | Editor con bloques que se añaden, ordenan, ocultan y quitan. Cambiar un tipo pone al día lo que nadie ha empezado; lo hecho no cambia |
 | Series | De lunes a viernes, L-X-V, cada semana, dos semanas, mes, tres o seis meses, o año. En las mensuales se elige «el día 15» o «el tercer martes». Enseña las próximas fechas antes de guardar |
 | Planificación | Siempre hay doce meses por delante. Un repaso nocturno añade los días nuevos |
 | Festivos | El trabajo pasa al siguiente laborable. Los diarios se saltan el festivo. Quitar un festivo devuelve los trabajos a su día |
 | Ubicaciones que rotan | Por día laborable o por mes. El técnico ve cuál toca y cuál viene después |
 | Límites | Todas las medidas en una sola tabla |
-| Calendario | Semana y mes, con hechos y total por día. Se arrastra un trabajo a otro día y se puede deshacer |
+| Planificación, vistas | Día, semana y mes, con hechos y total. Se arrastra un trabajo a otro día y se puede deshacer |
 | Semana del técnico | Puede ir a semanas anteriores y siguientes |
 | Histórico y estadísticas | Por tipo, técnico y fechas; material puesto y dónde se gasta más |
 | Documentos | Un preventivo, todos los de unas fechas o solo un tipo, con su material |
@@ -230,3 +230,16 @@ El resultado del repaso, función a función, está en `05-inventario.md`.
 - Nada se ha publicado ni cargado en la nube: faltan las cuentas.
 - Las fotos antiguas no se han copiado. En el ensayo hay una imagen de relleno en su lugar.
 - Un móvil de verdad.
+
+## Repaso de pantallas con datos de las apps en uso
+
+| Antes | Ahora |
+|---|---|
+| Inicio con los dos aeropuertos | Solo el elegido: lo de hoy por apartados, lo pendiente de actuar y la semana |
+| Trabajos, con todo mezclado | Incidencias en Vigo; Avisos en Ibiza (avisos, peligros, actuaciones y extraordinarias) |
+| Calendario | Planificación, con la hoja del día por apartados. En Ibiza: checklist, desbroces, avisos, vallado, controles RGS y actuaciones. Las zonas se eligen por urgencia o en el plano |
+| Tipos y series | Mantenimientos. La primera pestaña dice cada cuánto toca, la última vez, la próxima y los días sin hacer |
+| Diez filas iguales de lo atrasado | Una fila por mantenimiento, con los días que faltan |
+| Hoy del técnico en una lista | Por apartados; primero lo de hoy, después lo que quedó sin hacer y las incidencias sin día |
+
+El reparto por día y apartado está en `src/comun/plan.ts`, con sus pruebas. Un aviso sin resolver sale cada día y no cuenta como atrasado. Una incidencia en marcha sin día se enseña, pero no cuenta en el avance. Las direcciones anteriores (`trabajos`, `calendario`, `tipos`) siguen funcionando.

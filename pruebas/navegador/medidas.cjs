@@ -165,7 +165,22 @@ const totp = (k, d) => {
             await p.locator('.ficha .red[aria-label=Cerrar]').last().click();
             await p.waitForTimeout(400);
           };
-          await p.goto(L.URLB + '#/calendario');
+          for (const [v, z] of [
+            ['inicio', '.dias-i'],
+            ['planificacion', '.cuadros'],
+            ['incidencias', '.it'],
+            ['mantenimientos', 'button.fila-p'],
+          ]) {
+            await p.goto(L.URLB + '#/' + v);
+            await p.waitForSelector(z);
+            await m(p, k + v);
+          }
+          await p.locator('button.fila-p').first().click();
+          await p.waitForSelector('.ficha');
+          await m(p, k + 'programa');
+          await cierra();
+          await p.goto(L.URLB + '#/planificacion');
+          await p.getByRole('button', { name: 'Semana', exact: true }).click();
           await p.waitForSelector('.carta');
           await m(p, k + 'sem');
           await p.locator('.carta', { hasText: 'Altura' }).first().click();
@@ -183,7 +198,8 @@ const totp = (k, d) => {
           await p.locator('.ficha').getByLabel('Se repite').selectOption({ label: 'Cada mes' });
           await m(p, k + 'nuevo');
           await cierra();
-          await p.goto(L.URLB + '#/tipos');
+          await p.goto(L.URLB + '#/mantenimientos');
+          await p.getByRole('button', { name: 'Fichas', exact: true }).click();
           await p.waitForSelector('.tipo-l');
           await m(p, k + 'tipos');
           await p.locator('.tipo-l', { hasText: 'Ruta de aseos' }).click();

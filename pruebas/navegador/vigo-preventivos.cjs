@@ -15,8 +15,8 @@ const R = {
       p = await L.oficina(c);
     p.setDefaultTimeout(8000);
     await p.locator('.seg button', { hasText: 'VGO' }).first().click();
-    await p.goto(L.URLB + '#/tipos');
-    await p.getByRole('button', { name: 'Nuevo tipo' }).click();
+    await p.goto(L.URLB + '#/mantenimientos');
+    await p.getByRole('button', { name: 'Nueva ficha' }).click();
     const h = p.locator('.ficha');
     await h.getByLabel('Nombre', { exact: true }).fill('Prueba de extintores');
     await h.getByLabel('Qué hacer').fill('Mirar la presión y el precinto.');
@@ -52,11 +52,11 @@ const R = {
     await p.waitForTimeout(300);
     sal((await h.locator('.nom-b strong').allTextContents()).join());
     ok((await h.locator('.nom-b strong').allTextContents())[0] === 'Presión', 'se reordena arrastrando');
-    await h.getByRole('button', { name: 'Guardar tipo' }).click();
-    await p.locator('.toast', { hasText: 'Tipo guardado' }).waitFor();
-    await p.locator('.tipo-l', { hasText: 'Prueba de extintores' }).waitFor();
+    await h.getByRole('button', { name: 'Guardar ficha' }).click();
+    await p.locator('.toast', { hasText: 'Ficha guardada' }).waitFor();
+    await p.locator('.fila-p', { hasText: 'Prueba de extintores' }).waitFor();
     ok(true, 'tipo creado');
-    await p.goto(L.URLB + '#/calendario');
+    await p.goto(L.URLB + '#/planificacion');
     await p.waitForTimeout(500);
     await p.getByRole('button', { name: 'Nuevo trabajo' }).click();
     await h.getByLabel('Tipo', { exact: true }).selectOption({ label: 'Prueba de extintores' });
@@ -72,7 +72,7 @@ const R = {
     await h.getByRole('button', { name: 'Crear la serie' }).click();
     await p.locator('.toast', { hasText: 'Serie creada: 12 trabajos' }).waitFor();
     ok(true, '12 trabajos creados');
-    await p.goto(L.URLB + '#/tipos');
+    await p.goto(L.URLB + '#/mantenimientos');
     await p.getByRole('button', { name: 'Series', exact: true }).click();
     const fila = p.locator('.tipo-l', { hasText: 'Prueba de extintores' });
     await fila.click();
@@ -92,11 +92,11 @@ const R = {
     sal(await p.locator('.toast').innerText());
     await p.waitForTimeout(500);
     ok((await fila.count()) === 0, 'la serie desaparece');
-    await p.getByRole('button', { name: 'Tipos', exact: true }).click();
+    await p.getByRole('button', { name: 'Fichas', exact: true }).click();
     await fila.click();
-    await h.getByRole('button', { name: 'Retirar el tipo' }).click();
+    await h.getByRole('button', { name: 'Retirar la ficha' }).click();
     await q.getByRole('button', { name: 'Retirar' }).click();
-    await p.locator('.toast', { hasText: 'retirado' }).waitFor();
+    await p.locator('.toast', { hasText: 'retirada' }).waitFor();
     ok(true, 'tipo retirado');
     sal(c.errs);
   },
@@ -105,7 +105,8 @@ const R = {
       p = await L.oficina(c);
     p.setDefaultTimeout(8000);
     await p.locator('.seg button', { hasText: 'VGO' }).first().click();
-    await p.goto(L.URLB + '#/calendario');
+    await p.goto(L.URLB + '#/planificacion');
+    await p.getByRole('button', { name: 'Semana', exact: true }).click();
     await p.waitForSelector('.carta');
     for (let i = 0; i < 4; i++) {
       await p.getByRole('button', { name: 'Semana siguiente' }).click();
@@ -294,7 +295,7 @@ const R = {
       p = await L.oficina(c, 'oficina@ejemplo.test');
     p.setDefaultTimeout(8000);
     if (await p.locator('.seg button', { hasText: 'VGO' }).count()) await p.locator('.seg button', { hasText: 'VGO' }).first().click();
-    await p.goto(L.URLB + '#/tipos');
+    await p.goto(L.URLB + '#/mantenimientos');
     await p.getByRole('button', { name: 'Límites' }).click();
     await p.getByLabel('Máximo de Manómetro 1').fill(LM);
     await p.getByLabel('Mínimo de Manómetro 2').fill('0,' + (1 + (new Date().getSeconds() % 9)) + new Date().getMinutes());
@@ -302,7 +303,8 @@ const R = {
     await p.locator('.toast', { hasText: 'Límites guardados' }).waitFor();
     await p.waitForTimeout(800);
     ok((await p.getByLabel('Máximo de Manómetro 1').inputValue()) === LM, 'límite guardado');
-    await p.goto(L.URLB + '#/calendario');
+    await p.goto(L.URLB + '#/planificacion');
+    await p.getByRole('button', { name: 'Semana', exact: true }).click();
     await p.waitForSelector('.carta');
     await p.getByRole('button', { name: 'Semana siguiente' }).click();
     const k = p.locator('.carta', { hasText: 'Presión' }).first();
@@ -314,7 +316,7 @@ const R = {
     ok(true, 'el trabajo pendiente ya lo lleva');
     await p.keyboard.press('Escape');
     await p.waitForTimeout(400);
-    await p.goto(L.URLB + '#/tipos');
+    await p.goto(L.URLB + '#/mantenimientos');
     await p.getByRole('button', { name: 'Festivos' }).click();
     await p.getByLabel('Día', { exact: true }).fill('2027-02-02');
     await p.getByLabel('Nombre').fill('Prueba local');

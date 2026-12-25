@@ -197,9 +197,9 @@ const R = {
   },
   async tabla(b) {
     const p = await of(b);
-    await p.goto(L.URLB + '#/tipos');
+    await p.goto(L.URLB + '#/mantenimientos');
     await p
-      .getByRole('button', { name: /Nuevo tipo/ })
+      .getByRole('button', { name: /Nueva ficha/ })
       .first()
       .click();
     await p.waitForSelector('.ficha');
@@ -215,11 +215,11 @@ const R = {
       .fill('Puertas')
       .catch(() => {});
     await p.screenshot({ path: __dirname + '/capturas/r6_tabla.png' });
-    await p.getByRole('button', { name: /Guardar tipo|Crear tipo/ }).click();
+    await p.getByRole('button', { name: /Guardar ficha/ }).click();
     await p.waitForSelector('.ficha', { state: 'detached' });
     await p.screenshot({ path: __dirname + '/capturas/r6_tabla2.png' });
     await p.waitForTimeout(1500);
-    ok((await p.getByText('Repaso inventado').count()) > 0, 'tipo nuevo con tabla');
+    ok((await p.getByText('Repaso inventado').count()) > 0, 'ficha nueva con tabla');
   },
   async dia(b) {
     const p = await of(b);

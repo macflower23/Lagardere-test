@@ -20,7 +20,7 @@ import { Camara, type FotoHecha } from './Camara.tsx';
 
 export const CATEGORIAS = ['Albañilería', 'Carpintería', 'Cerrajería', 'Climatización', 'Electricidad', 'Fontanería', 'Limpieza', 'Pintura', 'Saneamiento', 'Otros'];
 /** Crear o editar. El técnico ve solo lo justo para avisar de algo. */
-type Clase = Exclude<Labor, 'desbroce' | 'corte' | 'altura'> | 'tipo';
+export type Clase = Exclude<Labor, 'desbroce' | 'corte' | 'altura'> | 'tipo';
 const CLASES_V: Record<Clase, [Icono, string]> = { aviso: ['campana', 'Aviso'], peligro: ['alerta', 'Peligro'], actuacion: ['verde', 'Actuación'], extra: ['sello', 'Extraordinaria'], tipo: ['doc', 'Con ficha'] };
 /** Tocar el plano para decir dónde está algo. */
 export function PonPunto({ v, pon, cierra }: { v: string; pon: (v: string) => void; cierra: () => void }) {
@@ -36,11 +36,11 @@ export function PonPunto({ v, pon, cierra }: { v: string; pon: (v: string) => vo
     </div>
   );
 }
-export function FormTrabajo({ t, dia, con, cierra }: { t?: Trabajo; dia?: string; con?: Partial<Editable>; cierra: () => void }) {
+export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, cierra }: { t?: Trabajo; dia?: string; con?: Partial<Editable>; /** Desde qué apartado se crea */ mod?: Modulo; clase?: Clase; cierra: () => void }) {
   const s = useEstado(), plan = puedo('planificar', s), suyos = ficha(s)?.modulos ?? [], mods = plan && !con ? suyos : suyos.filter((m) => m === 'incidencias' || m === 'vegetacion' || (m === 'limpieza' && !suyos.includes('vegetacion')));
-  const [mod, ponMod] = useState<Modulo>(t?.modulo ?? (dia && mods.includes('preventivos') ? 'preventivos' : mods[0]) ?? 'incidencias'), [mal, ponMal] = useState(''), [cam, ponCam] = useState(false), [fotos, ponFotos] = useState<{ f: FotoHecha; url: string }[]>([]);
+  const [mod, ponMod] = useState<Modulo>(t?.modulo ?? (de && mods.includes(de) ? de : dia && mods.includes('preventivos') ? 'preventivos' : mods[0]) ?? 'incidencias'), [mal, ponMal] = useState(''), [cam, ponCam] = useState(false), [fotos, ponFotos] = useState<{ f: FotoHecha; url: string }[]>([]);
   const [d, ponD] = useState<Editable>(() => ({ titulo: '', descripcion: '', lugar: '', zona: '', categoria: '', previsto: dia ?? s.hoy, hora: '', tecnicos: {}, aviso: '', maximo: false, menor: false, pedido: '', hasta: '', punto: '', correctiva: false, apertura: '', ...con, ...(t && Object.fromEntries(EDITABLES.map((k) => [k, valorDe(t, k)]))) }));
-  const [clase, ponClase] = useState<Clase>(plan && !con && dia ? 'tipo' : 'aviso'), [marca, ponMarca] = useState(false);
+  const [clase, ponClase] = useState<Clase>(deClase ?? (plan && !con && dia ? 'tipo' : 'aviso')), [marca, ponMarca] = useState(false);
   const ibz = mod === 'vegetacion' || mod === 'limpieza', labor: Labor | undefined = t ? t.labor : ibz && clase !== 'tipo' ? clase : undefined, clases = ((mod === 'limpieza' ? ['aviso'] : ['aviso', 'peligro', 'actuacion', ...(plan ? ['extra'] : [])]) as Clase[]).concat(plan ? ['tipo'] : []), cats: readonly string[] = labor === 'peligro' ? PELIGROS : labor === 'aviso' ? AVISOS.filter((k) => suyos.includes(k === 'Limpieza' ? 'limpieza' : 'vegetacion')) : [], cat = cats.includes(d.categoria) ? d.categoria : cats.length === 1 || (labor === 'aviso' && mod === 'limpieza') ? (cats.at(-1) ?? '') : '';
   const [antes, ponAntes] = useState(d), [va, ponVa] = useState(false);
   // Un tipo pone la ficha, el lugar y el nombre; aquí solo se escribe lo que cambie.

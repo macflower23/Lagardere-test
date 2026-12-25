@@ -67,7 +67,7 @@ describe('guardar', () => {
   it('el técnico ve el historial del trabajo', async () => {
     const h = await getDocs(query(collection(iago.db, 'aeropuertos/VGO/historial'), where('trabajo', '==', 't-techo'), where('modulo', '==', 'incidencias'), where('reservado', '==', false), orderBy('en', 'desc')));
     expect(h.docs.map((d) => d.data().cambios[0].campo)).toEqual(['Técnico', 'Trabajo creado']);
-    expect(h.docs[0]!.data().cambios[0]).toEqual({ campo: 'Técnico', antes: 'Sin asignar', despues: 'Iago Pena' });
+    expect(h.docs[0]!.data().cambios[0]).toEqual({ campo: 'Técnico', antes: 'Sin técnico', despues: 'Iago Pena' });
   });
 });
 describe('fotos', () => {

@@ -1,15 +1,20 @@
-import { where } from 'firebase/firestore';
-import { useRef, useState } from 'react';
+import { collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { leeNumero, numero } from '../../comun/dinero.ts';
-import { diaSemana, enCorto, enLargo } from '../../comun/fechas.ts';
+import { diaSemana, enCorto, enLargo, type Dia } from '../../comun/fechas.ts';
 import { COLUMNAS, escribeFilas, leeFilas, MODELO, CLASE, CLASES, COLORES, responde, type Bloque, type Clase, type ColorTipo, type Tipo } from '../../comun/fichas.ts';
 import { MODULO, type Modulo } from '../../comun/permisos.ts';
-import { DIAS, ubicacion, type Serie } from '../../comun/series.ts';
+import { estaAtrasado } from '../../comun/operaciones.ts';
+import { quienDe } from '../../comun/plan.ts';
+import { DIAS, horizonte, nombreRegla, ubicacion, veces, type Serie } from '../../comun/series.ts';
+import type { Trabajo } from '../../comun/tipos.ts';
+import { db } from '../firebase.ts';
 import { Ic, Tile } from '../iconos.tsx';
-import { di, ficha, nuevoId, useEstado } from '../nucleo.ts';
-import { Apt, Campo, Hoja, HuecoPc, Pil, Pregunta, Seg, Vacio } from '../piezas.tsx';
-import { pideD, subeArchivo, useLista } from '../vivo.ts';
+import { di, ficha, nuevoId, trabajos, useEstado, type Vista } from '../nucleo.ts';
+import { Apt, Campo, Datos, Hoja, HuecoPc, Kpis, Pil, Pregunta, Seg, Vacio } from '../piezas.tsx';
+import { pideD, subeArchivo, useLista, type Vivo } from '../vivo.ts';
+import { Fila } from './Dia.tsx';
 import { Barra, Chip } from './Oficina.tsx';
 import { HojaSerie, lineaSerie, useFestivos } from './Series.tsx';
 
@@ -35,7 +40,7 @@ function EditaTabla({ b, pon }: { b: Bloque; pon: (c: Partial<Bloque>) => void }
 }
 function EditaBloque({ b, pon, quita, tipo, modulo }: { b: Bloque; pon: (b: Bloque) => void; quita: () => void; tipo: string; modulo: Modulo }) {
   const [va, ponVa] = useState(false), c = (x: Partial<Bloque>) => pon({ ...b, ...x }), lim = (k: 'min' | 'max') => (v: number | undefined) => pon(v === undefined ? sin(b, k) : { ...b, [k]: v });
-  const sube = async (f: File | undefined) => { if (!f || va) return; ponVa(true); try { const r = await subeArchivo(tipo, f, modulo, 3200); c({ archivo: r.archivo }); di('Imagen subida. Guarda el tipo para usarla'); } catch (e) { di((e as Error).message, 'alerta'); } ponVa(false); };
+  const sube = async (f: File | undefined) => { if (!f || va) return; ponVa(true); try { const r = await subeArchivo(tipo, f, modulo, 3200); c({ archivo: r.archivo }); di('Imagen subida. Guarda la ficha para usarla'); } catch (e) { di((e as Error).message, 'alerta'); } ponVa(false); };
   const pre = { titulo: 'Título del apartado', subtitulo: 'Subtítulo', texto: 'Texto', imagen: 'Nombre de la imagen', foto: 'Qué hay que fotografiar', material: 'Título' }[b.clase as string] ?? 'Pregunta';
   return (
     <div className="edita-b">
@@ -79,12 +84,12 @@ function HojaTipo({ t, mods, series, cierra }: { t: Tipo | null; mods: Modulo[];
     const { ciclo, ...x } = d, r = await pideD<{ cambiados: number }>('tipo/guardar', { id, version: v0?.version ?? 0, tipo: { ...x, ...(ciclo?.lugares.length && { ciclo: { ...ciclo, empieza: Math.min(ciclo.empieza, ciclo.lugares.length) } }) } });
     ponVa(false);
     if (!r.d) { ponMal(r.mal); return document.querySelector('.ficha .cuerpo')?.scrollTo({ top: 0 }); }
-    di(r.d.cambiados ? `Guardado. ${r.d.cambiados} trabajos puestos al día` : 'Tipo guardado'); cierra();
+    di(r.d.cambiados ? `Guardado. ${r.d.cambiados} trabajos puestos al día` : 'Ficha guardada'); cierra();
   };
-  const activa = async (activo: boolean) => { const r = await pideD('tipo/baja', { id, version: v0!.version, activo }); if (!r.d) return ponMal(r.mal); di(activo ? 'Tipo recuperado' : 'Tipo retirado'); cierra(); };
+  const activa = async (activo: boolean) => { const r = await pideD('tipo/baja', { id, version: v0!.version, activo }); if (!r.d) return ponMal(r.mal); di(activo ? 'Ficha recuperada' : 'Ficha retirada'); cierra(); };
   const T = (k: 'nombre' | 'descripcion' | 'importante' | 'herramienta' | 'lugar', t: string, max: number, l = false) => <Campo t={t}>{(i) => (l ? <textarea id={i} value={d[k]} maxLength={max} onChange={(e) => pon({ [k]: e.target.value })} /> : <input id={i} value={d[k]} maxLength={max} autoComplete="off" onChange={(e) => pon({ [k]: e.target.value })} />)}</Campo>;
   return (
-    <Hoja t={t ? t.nombre : 'Nuevo tipo'} sub={t ? `Versión ${t.version}. ${series ? `Se usa en ${series} ${series === 1 ? 'serie' : 'series'}` : 'Sin series'}` : 'La ficha que rellenará el técnico'} cierra={cierra} pie={<button className="b1" disabled={va} onClick={() => void guarda()}><Ic n="ok" />Guardar tipo</button>}>
+    <Hoja t={t ? t.nombre : 'Nueva ficha'} sub={t ? `Versión ${t.version}. ${series ? `Se usa en ${series} ${series === 1 ? 'serie' : 'series'}` : 'Sin series'}` : 'La ficha que rellenará el técnico'} cierra={cierra} pie={<button className="b1" disabled={va} onClick={() => void guarda()}><Ic n="ok" />Guardar ficha</button>}>
       {mal && <p className="aviso rojo alto" role="alert"><Ic n="alerta" />{mal}</p>}
       {t && !t.activo && <p className="aviso ambar"><Ic n="pausa" />Retirado: no se puede usar en trabajos nuevos</p>}
       <Apt i="doc" t="Qué es">
@@ -102,8 +107,8 @@ function HojaTipo({ t, mods, series, cierra }: { t: Tipo | null; mods: Modulo[];
       </Apt>
       <Apt i="lista" t="Ficha del técnico" n={d.bloques.length || undefined}><Bloques l={d.bloques} pon={(bloques) => pon({ bloques })} tipo={id} modulo={d.modulo} /></Apt>
       <Apt i="foto" t="Foto" c="casillas"><Casilla t="Hace falta al menos una foto" v={!d.fotoOpcional} pon={(v) => pon({ fotoOpcional: !v })} /></Apt>
-      {t && <button className="b2 euros" onClick={() => (t.activo ? ponQuita(true) : void activa(true))}><Ic n={t.activo ? 'x' : 'ok'} />{t.activo ? 'Retirar el tipo' : 'Volver a usarlo'}</button>}
-      {quita && <Pregunta t="¿Retirar el tipo?" texto="No se podrá usar en trabajos nuevos. Lo ya hecho se queda igual y se puede recuperar." b="Retirar" haz={() => activa(false)} cierra={() => ponQuita(false)} />}
+      {t && <button className="b2 euros" onClick={() => (t.activo ? ponQuita(true) : void activa(true))}><Ic n={t.activo ? 'x' : 'ok'} />{t.activo ? 'Retirar la ficha' : 'Volver a usarlo'}</button>}
+      {quita && <Pregunta t="¿Retirar la ficha?" texto="No se podrá usar en trabajos nuevos. Lo ya hecho se queda igual y se puede recuperar." b="Retirar" haz={() => activa(false)} cierra={() => ponQuita(false)} />}
     </Hoja>
   );
 }
@@ -124,9 +129,9 @@ function Limites({ T }: { T: Tipo[] }) {
       for (const k of suyos) delete quedan[k];
       hechos++;
     }
-    ponE({}); ponVa(false); di(`Límites guardados en ${hechos} ${hechos === 1 ? 'tipo' : 'tipos'}`);
+    ponE({}); ponVa(false); di(`Límites guardados en ${hechos} ${hechos === 1 ? 'ficha' : 'fichas'}`);
   };
-  if (!L.length) return <Vacio i="calor" t="Ninguna medida">Cuando un tipo pida un número, aquí se le ponen los límites.</Vacio>;
+  if (!L.length) return <Vacio i="calor" t="Ninguna medida">Cuando una ficha pida un número, aquí se le ponen los límites.</Vacio>;
   return (
     <><div className="tar tab limites"><div className="desl"><table><thead><tr><th>Medida</th><th>Tipo</th><th>Mínimo</th><th>Máximo</th><th>Unidad</th></tr></thead>
       <tbody>{L.map(({ t, b }) => { const x = de(t, b); return <tr key={t.id + b.id + t.version} className={e[`${t.id}|${b.id}`] ? 'tocada' : ''}><td><b>{b.texto}</b></td><td>{t.nombre}</td>{(['min', 'max'] as const).map((k) => <td key={k} data-l={k === 'min' ? 'Mínimo' : 'Máximo'}><Num nombre={`${k === 'min' ? 'Mínimo' : 'Máximo'} de ${b.texto}`} v={x[k]} pon={(v) => pon(t, b, k, v)} /></td>)}<td>{b.unidad}</td></tr>; })}</tbody></table></div></div>
@@ -148,22 +153,57 @@ function FestivosV() {
       {quita && <Pregunta t="¿Quitar el festivo?" texto={`${dias[quita]}, ${enLargo(quita)}. Los trabajos que se habían movido vuelven a su día.`} b="Quitar" haz={() => { const { [quita]: _, ...r } = dias; void guarda(r); }} cierra={() => ponQuita('')} />}</div>
   );
 }
-type V = 'tipos' | 'series' | 'limites' | 'festivos';
-export function Tipos() {
-  const s = useEstado(), mods: Modulo[] = (ficha(s)?.modulos ?? []).filter((m) => m !== 'incidencias'), [mod0, ponMod] = useState<Modulo>(mods[0]!), mod = mods.includes(mod0) ? mod0 : mods[0]!, [v, pon] = useState<V>('tipos'), [ed, ponEd] = useState<Tipo | 'nuevo' | null>(null), [se, ponSe] = useState<Serie | null>(null), [ret, ponRet] = useState(false);
-  const tv = useLista<Tipo>(`t-${s.ap}-${mod}`, `aeropuertos/${s.ap}/tipos`, where('modulo', '==', mod)), sv = useLista<Serie>(`s-${s.ap}-${mod}`, `aeropuertos/${s.ap}/series`, where('modulo', '==', mod));
+/** Las reglas de acceso van por módulo: se pide uno a uno y se junta. */
+function useDeModulos<T>(que: 'tipos' | 'series', mods: Modulo[]): Vivo<T[]> {
+  const s = useEstado(), R = `aeropuertos/${s.ap}/${que}`, uno = (m: Modulo | undefined) => useLista<T>(m ? `${que}-${s.ap}-${m}` : null, R, where('modulo', '==', m ?? '')), l = [uno(mods[0]), uno(mods[1]), uno(mods[2])].slice(0, mods.length);
+  return { d: l.every((x) => x.d) ? l.flatMap((x) => x.d!) : null, mal: l.some((x) => x.mal) };
+}
+/** Las últimas veces que se hizo cada uno. Sin respuesta queda sin dato: «Nunca» sería mentira. */
+function useUltimos(ids: { id: string; modulo: Modulo }[]): Record<string, Trabajo[] | undefined> {
+  const s = useEstado(), k = `${s.ap}|${ids.map((x) => x.id).join()}`, [v, pon] = useState<{ k: string; l: Record<string, Trabajo[] | undefined> }>({ k: '', l: {} });
+  useEffect(() => {
+    let vive = true;
+    void Promise.all(ids.map(async (x) => [x.id, (await getDocs(query(collection(db, `aeropuertos/${s.ap}/trabajos`), where('modulo', '==', x.modulo), where('tipo', '==', x.id), where('estado', '==', 'completado'), orderBy('previsto', 'desc'), limit(4))).catch(() => null))?.docs.map((d) => d.data() as Trabajo).filter((t) => !t.baja)] as const)).then((l) => vive && pon({ k, l: Object.fromEntries(l) }));
+    return () => { vive = false; };
+  }, [k]);
+  return v.k === k ? v.l : {};
+}
+interface Mant { t: Tipo; S: Serie[]; falta: Vista[]; ultimos: Trabajo[] | undefined; proximo: Dia | null }
+/** El programa: cada cuánto toca cada mantenimiento, cuándo se hizo, cuándo vuelve a tocar y qué quedó sin hacer. */
+function Programa({ T, S, edita, editaSerie }: { T: Tipo[]; S: Serie[]; edita: (t: Tipo) => void; editaSerie: (x: Serie) => void }) {
+  const s = useEstado(), fest = useFestivos()?.dias ?? {}, A = trabajos(s), act = T.filter((t) => t.activo), ult = useUltimos(act), [sel, ponSel] = useState(''), [f, ponF] = useState<'todos' | 'falta' | 'hoy' | 'bien' | 'sin'>('todos');
+  const M = act.map((t): Mant => {
+    const suyas = S.filter((x) => x.tipo === t.id), mios = A.filter((x) => x.tipo === t.id), abiertos = mios.filter((x) => x.abierto && x.previsto >= s.hoy).map((x) => x.previsto), regla = suyas.map((x) => veces(x.regla, x.desde, horizonte(s.hoy), fest).find((v) => v.dia > s.hoy)?.dia).filter((x): x is Dia => !!x);
+    return { t, S: suyas, falta: mios.filter((x) => estaAtrasado(x, s.hoy)).sort((a, b) => a.previsto.localeCompare(b.previsto)), ultimos: ult[t.id], proximo: [...abiertos, ...regla].sort()[0] ?? null };
+  });
+  const grupo = (m: Mant) => (m.falta.length ? 'falta' : m.proximo === s.hoy ? 'hoy' : m.S.length || m.proximo ? 'bien' : 'sin'), PILL = { falta: 'rojo', hoy: 'ambar', bien: 'verde', sin: 'gris' }, n = (k: ReturnType<typeof grupo>) => M.filter((m) => grupo(m) === k).length;
+  const V = M.filter((m) => f === 'todos' || (f === 'hoy' ? m.proximo === s.hoy : grupo(m) === f)).sort((a, b) => b.falta.length - a.falta.length || (a.proximo ?? '9').localeCompare(b.proximo ?? '9') || a.t.nombre.localeCompare(b.t.nombre, 'es')), x = M.find((m) => m.t.id === sel), quien = x ? quienDe(x.ultimos?.[0] ?? { tecnicos: {} }) : '';
+  return (
+    <><section className="tar panel"><Kpis v={f} pon={ponF} l={[{ k: 'todos', n: M.length, t: 'Mantenimientos', c: 'sum' }, { k: 'falta', n: n('falta'), t: 'Con días sin hacer', c: 'k-rojo' }, { k: 'hoy', n: M.filter((m) => m.proximo === s.hoy).length, t: 'Tocan hoy', c: 'k-ambar' }, { k: 'bien', n: n('bien'), t: 'Al día', c: 'k-verde' }, { k: 'sin', n: n('sin'), t: 'No se repiten', c: 'k-gris' }]} /></section>
+      <section className="tar programa" aria-label="Mantenimientos"><div className="fila-p cab-p" aria-hidden="true"><span>Mantenimiento</span><span>Cada cuánto</span><span>Última vez</span><span>Próxima</span><span>Situación</span></div>
+        {V.map((m) => { const g = grupo(m), u = m.ultimos?.[0]; return <button key={m.t.id} className="fila-p" onClick={() => ponSel(m.t.id)}><strong><Marca c={m.t.color} /><span>{m.t.nombre}</span></strong><span data-l="Cada cuánto">{m.S.length ? m.S.map((y) => nombreRegla(y.regla)).join(' y ') : 'No se repite'}</span><span data-l="Última vez">{u ? enCorto(u.completado?.dia ?? u.previsto) : m.ultimos ? 'Nunca' : 'Sin dato'}</span><span data-l="Próxima">{m.proximo === s.hoy ? 'Hoy' : m.proximo ? enCorto(m.proximo) : 'Sin fecha'}</span><Pil c={PILL[g]}>{g === 'falta' ? `${m.falta.length} sin hacer` : g === 'hoy' ? 'Toca hoy' : g === 'bien' ? 'Al día' : 'Puntual'}</Pil></button>; })}
+        {!V.length && <p className="nadie vacio-p">{M.length ? 'Ninguno en este filtro' : 'Todavía no hay mantenimientos. Crea el primero con «Nueva ficha».'}</p>}</section>
+      {x && <Hoja t={x.t.nombre} sub={x.S.length ? x.S.map((y) => nombreRegla(y.regla)).join(' y ') : 'No se repite'} cierra={() => ponSel('')} pie={<div className="dos"><button className="b2" onClick={() => { ponSel(''); edita(x.t); }}><Ic n="doc" />Editar ficha</button>{x.S[0] && <button className="b1" onClick={() => { ponSel(''); editaSerie(x.S[0]!); }}><Ic n="repite" />Cuándo toca</button>}</div>}>
+        <Apt i="plan" t="Situación" c="filas"><Datos l={[['Última vez', x.ultimos?.[0] ? `${enLargo(x.ultimos[0].completado?.dia ?? x.ultimos[0].previsto)}${quien ? `, ${quien}` : ''}` : x.ultimos ? 'Nunca' : 'Sin dato'], ['Próxima', x.proximo ? enLargo(x.proximo) : 'Sin fecha'], x.t.lugar && ['Lugar', x.t.lugar], x.t.ciclo && ['Hoy toca', ubicacion(x.t.ciclo, s.hoy)]]} /></Apt>
+        {x.falta.length > 0 && <Apt i="alerta" t="Sin hacer" n={x.falta.length} c="sin-g"><div className="filas-h">{x.falta.map((t) => <Fila key={t.id} t={t} fecha />)}</div></Apt>}
+        {!!x.ultimos?.length && <Apt i="ok" t="Últimas veces" c="sin-g"><div className="filas-h">{x.ultimos.map((t) => <Fila key={t.id} t={{ ...t, porEnviar: 0, rechazados: 0 }} fecha />)}</div></Apt>}</Hoja>}</>
+  );
+}
+type V = 'programa' | 'tipos' | 'series' | 'limites' | 'festivos';
+export function Mantenimientos() {
+  const s = useEstado(), mods: Modulo[] = (ficha(s)?.modulos ?? []).filter((m) => m !== 'incidencias'), [v, pon] = useState<V>('programa'), [ed, ponEd] = useState<Tipo | 'nuevo' | null>(null), [se, ponSe] = useState<Serie | null>(null), [ret, ponRet] = useState(false);
+  const tv = useDeModulos<Tipo>('tipos', mods), sv = useDeModulos<Serie>('series', mods);
   const T = [...(tv.d ?? [])].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), S = (sv.d ?? []).filter((x) => x.activa), de = (id: string) => T.find((t) => t.id === id), VT = T.filter((t) => t.activo !== ret), nR = T.filter((t) => !t.activo).length;
   const nombreS = (x: Serie) => x.titulo || de(x.tipo)?.nombre || 'Sin nombre', vacias = tv.d !== null && sv.d !== null;
   return (
-    <main><Barra t="Tipos y series"><button className="b1" onClick={() => ponEd('nuevo')}><Ic n="mas" />Nuevo tipo</button></Barra>
-      <div className="lienzo">{mods.length > 1 && <Seg nombre="Módulo" v={mod} pon={ponMod} ops={mods.map((m) => [m, MODULO[m].nombre] as const)} />}
-        <Seg nombre="Apartado" v={v} pon={pon} ops={[['tipos', 'Tipos'], ['series', 'Series'], ['limites', 'Límites'], ['festivos', 'Festivos']]} />
-        {v === 'festivos' ? <FestivosV /> : tv.mal || sv.mal ? <Vacio i="sinred" t="No se han podido cargar">Comprueba la conexión. Se cargarán solos.</Vacio> : !tv.d ? <HuecoPc /> : v === 'limites' ? <Limites T={T} /> : <div className="gente suelta">
+    <main><Barra t="Mantenimientos"><button className="b1" onClick={() => ponEd('nuevo')}><Ic n="mas" />Nueva ficha</button></Barra>
+      <div className="lienzo"><Seg nombre="Apartado" v={v} pon={pon} ops={[['programa', 'Programa'], ['tipos', 'Fichas'], ['series', 'Series'], ['limites', 'Límites'], ['festivos', 'Festivos']]} />
+        {v === 'festivos' ? <FestivosV /> : tv.mal || sv.mal ? <Vacio i="sinred" t="No se han podido cargar">Comprueba la conexión. Se cargarán solos.</Vacio> : !tv.d ? <HuecoPc /> : v === 'programa' ? (sv.d ? <Programa T={T} S={S} edita={ponEd} editaSerie={ponSe} /> : <HuecoPc />) : v === 'limites' ? <Limites T={T} /> : <div className="gente suelta">
           {v === 'tipos' ? <>{VT.map((t) => { const n = S.filter((x) => x.tipo === t.id).length, m = t.bloques.reduce((a, b) => a + (b.clase === 'tabla' ? (b.filas?.length ?? 0) : responde(b) ? 1 : 0), 0); return <button className="tar it b-gris tipo-l" key={t.id} onClick={() => ponEd(t)}><Tile n="doc" c="p" /><span className="l1 sola"><strong><Marca c={t.color} />{t.nombre}</strong></span><Pil c={n ? 'verde' : 'gris'}>{n ? `${n} ${n === 1 ? 'serie' : 'series'}` : 'Sin series'}</Pil><span className="l2 una"><Chip i="lista">{m} {m === 1 ? 'dato' : 'datos'}</Chip><Chip i="lugar">{t.ciclo ? `Rota entre ${t.ciclo.lugares.length}` : t.lugar || 'Sin lugar'}</Chip></span><span className="l3 der">Versión {t.version}</span></button>; })}
-            {!VT.length && (ret ? <p className="tar nada">Ninguno retirado.</p> : <Vacio i="doc" t="Todavía no hay tipos" b="Crear el primero" haz={() => ponEd('nuevo')}>Un tipo dice qué tiene que mirar, medir y fotografiar el técnico.</Vacio>)}
+            {!VT.length && (ret ? <p className="tar nada">Ninguno retirado.</p> : <Vacio i="doc" t="Todavía no hay fichas" b="Crear el primero" haz={() => ponEd('nuevo')}>Una ficha dice qué tiene que mirar, medir y fotografiar el técnico.</Vacio>)}
             {(nR > 0 || ret) && <button className="enlace" onClick={() => ponRet(!ret)}>{ret ? 'Ver los que se usan' : `Ver los retirados (${nR})`}</button>}</>
             : <>{S.sort((a, b) => nombreS(a).localeCompare(nombreS(b), 'es')).map((x) => { const tec = Object.values(x.tecnicos).join(', '); return <button className="tar it b-gris tipo-l serie-l" key={x.id} onClick={() => ponSe(x)}><Tile n="repite" c="p" /><span className="l1 sola"><strong><Marca c={de(x.tipo)?.color} />{nombreS(x)}</strong></span><Pil c="azul">En marcha</Pil><span className="l2 una"><Chip i="persona" c={tec ? 'si' : 'no'}>{tec || 'Sin asignar'}</Chip><Chip i="repite">{lineaSerie(x)}</Chip></span><span className="l3 der">Desde {enCorto(x.desde)}</span></button>; })}
-              {!S.length && vacias && <Vacio i="repite" t="No hay series en marcha">Se crean con «Nuevo trabajo», eligiendo un tipo y cada cuánto se repite.</Vacio>}</>}</div>}</div>
+              {!S.length && vacias && <Vacio i="repite" t="No hay series en marcha">Se crean con «Nuevo trabajo», eligiendo un mantenimiento y cada cuánto se repite.</Vacio>}</>}</div>}</div>
       {ed && <HojaTipo t={ed === 'nuevo' ? null : ed} mods={mods} series={ed === 'nuevo' ? 0 : S.filter((x) => x.tipo === ed.id).length} cierra={() => ponEd(null)} />}
       {se && de(se.tipo) && <HojaSerie serie={se} tipo={de(se.tipo)!} cierra={() => ponSe(null)} />}</main>
   );

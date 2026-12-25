@@ -103,7 +103,7 @@ async function fichaPreventivo(p: Pliego, t: Trabajo, F: Record<string, Imagen>,
   // Un trabajo no se parte entre dos páginas si cabe entero en una.
   if (!entera) p.cabe(Math.min(560, 70 + (V.some(responde) ? 28 + V.length * 20 : 0) + (g.length ? 28 + g.length * 20 : 0) + (fotosDe(t).length ? 160 : 20)));
   p.titulo(entera ? t.titulo : `${enCorto(t.previsto)} · ${t.titulo}`, t.numero ?? '');
-  const datos: [string, string][] = [['Estado', estado], ['Técnico', c?.nombre ?? (Object.values(t.tecnicos).join(', ') || 'Sin asignar')], ['Lugar', t.lugar || 'Sin lugar'], ...(entera ? [['Previsto', `${enLargo(t.previsto)} de ${t.previsto.slice(0, 4)}`] as [string, string]] : []), ...(t.herramienta && entera ? [['Herramienta', t.herramienta] as [string, string]] : []), ...(t.horaInicio || t.horaFin ? [['Horas', [t.horaInicio, t.horaFin].filter(Boolean).join(' a ')] as [string, string]] : [])];
+  const datos: [string, string][] = [['Estado', estado], ['Técnico', c?.nombre ?? (Object.values(t.tecnicos).join(', ') || 'Sin técnico')], ['Lugar', t.lugar || 'Sin lugar'], ...(entera ? [['Previsto', `${enLargo(t.previsto)} de ${t.previsto.slice(0, 4)}`] as [string, string]] : []), ...(t.herramienta && entera ? [['Herramienta', t.herramienta] as [string, string]] : []), ...(t.horaInicio || t.horaFin ? [['Horas', [t.horaInicio, t.horaFin].filter(Boolean).join(' a ')] as [string, string]] : [])];
   if (entera) p.tabla([{ t: '', w: 120 }, { t: '', w: 400 }], datos.map(([a, b]) => [a, b]), { sinCab: true });
   else p.parrafo(datos.map(([a, b]) => (a === 'Horas' ? `De ${b}` : b)).join(' · '));
   if (entera && t.descripcion) p.parrafo(t.descripcion);
