@@ -12,7 +12,7 @@ const MOVIL = {
 exports.URLB = URLB;
 exports.abre = async () =>
   chromium.launch({
-    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+    args: ['--lang=es-ES', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
   });
 exports.ctx = async (b, { ancho = 390, alto = 844, oscuro = false, movil = ancho < 700, extra = {} } = {}) => {
   const c = await b.newContext({
@@ -36,26 +36,32 @@ exports.ctx = async (b, { ancho = 390, alto = 844, oscuro = false, movil = ancho
 };
 exports.tecnico = async (c, nombre, ap) => {
   await c.addInitScript((m) => {
-    if (!localStorage.getItem('saidres-movil')) localStorage.setItem('saidres-movil', JSON.stringify(m));
+    try {
+      if (!localStorage.getItem('saidres-movil')) localStorage.setItem('saidres-movil', JSON.stringify(m));
+    } catch {
+      /* Un marco sin almacén no es la app */
+    }
   }, MOVIL);
   const p = await c.newPage();
   await p.goto(URLB);
   await p.getByRole('button', { name: nombre }).click();
   for (const d of '274915') await p.getByRole('button', { name: d, exact: true }).click();
   await p.waitForSelector('.cab', { timeout: 15000 });
-  if (ap) await p.locator('.cab .seg button', { hasText: ap }).click();
-  await p.waitForSelector('.pila .tar[data-k]', { timeout: 15000 });
+  // Con un solo aeropuerto no hay nada que elegir.
+  const boton = p.locator('.cab .aer button', { hasText: ap || '-' });
+  if (await boton.count()) await boton.click();
+  await p.waitForSelector('.tar[data-k]', { timeout: 15000 });
   return p;
 };
 exports.oficina = async (c, correo = 'jefe@ejemplo.test') => {
   const p = await c.newPage();
   await p.goto(URLB);
-  await p.waitForSelector('.acceso h1');
+  await p.waitForSelector('.entra h1');
   if (await p.getByRole('button', { name: 'Entrar con correo' }).count()) await p.getByRole('button', { name: 'Entrar con correo' }).click();
   await p.getByLabel('Correo').fill(correo);
-  await p.getByLabel('Contraseña').fill('prueba-local-1');
+  await p.getByLabel('Contraseña', { exact: true }).fill('prueba-local-1');
   await p.getByRole('button', { name: 'Entrar', exact: true }).click();
-  await p.waitForSelector('.pc,.cab', { timeout: 15000 });
+  await p.waitForSelector('.app,.tec', { timeout: 15000 });
   await p.goto(URLB + '#/trabajos');
   return p;
 };

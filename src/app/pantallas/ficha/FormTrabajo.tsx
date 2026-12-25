@@ -1,0 +1,124 @@
+// Crear o editar una actuación. El técnico ve solo lo justo para avisar de algo.
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { useEffect, useRef, useState } from 'react';
+import type { Tipo } from '../../../comun/fichas.ts';
+import { enCorto } from '../../../comun/fechas.ts';
+import { aperturaDe, EDITABLES, enTexto, NOMBRE_CAMPO, PEDIDO, valorDe, type Editable } from '../../../comun/operaciones.ts';
+import { MODULO, type Modulo } from '../../../comun/permisos.ts';
+import { ubicacion } from '../../../comun/series.ts';
+import type { Trabajo } from '../../../comun/tipos.ts';
+import { AVISOS, LABOR, PELIGROS, type Labor } from '../../../comun/vegetacion.ts';
+import { db } from '../../firebase.ts';
+import { guardaFoto } from '../../fotos.ts';
+import { Ic } from '../../iconos.tsx';
+import { di, ficha, nuevoId, opera, puedo, trabajos, useEstado } from '../../nucleo.ts';
+import { Apt, Campo, capaCierra, Casilla, cierraHoja, Hoja, llano, Pregunta, Seg, Sugiere, tecnicosDe } from '../../piezas.tsx';
+import { useLista } from '../../vivo.ts';
+import { creaSerie, reglaRep, Repite, Tecnicos, type Rep } from '../mantenimientos/Repetir.tsx';
+import { Camara, type FotoHecha } from './Camara.tsx';
+import { Mete } from './Fotos.tsx';
+import { PonPunto } from './PonPunto.tsx';
+
+export const CATEGORIAS = ['Albañilería', 'Carpintería', 'Cerrajería', 'Climatización', 'Electricidad', 'Fontanería', 'Limpieza', 'Pintura', 'Saneamiento', 'Otros'];
+export type Clase = Exclude<Labor, 'desbroce' | 'corte' | 'altura'> | 'tipo';
+/** Nombre, cómo se titula lo nuevo y qué dice su botón. */
+const CLASES_V: Record<Clase, [string, string]> = { aviso: ['Aviso', 'Nuevo aviso'], peligro: ['Peligro', 'Nuevo peligro'], actuacion: ['Actuación', 'Nueva actuación'], extra: ['Extraordinaria', 'Nueva extraordinaria'], tipo: ['Con ficha', 'Nuevo mantenimiento'] };
+type Fallo = Partial<Record<'cat' | 'titulo' | 'todo', string>>;
+
+export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false, avisa = false, hecho, cierra }: { t?: Trabajo; dia?: string; con?: Partial<Editable>; /** Desde qué apartado se crea */ mod?: Modulo; clase?: Clase; /** Para presupuestar: obra menor ya puesta */ obra?: boolean; /** El aviso corto del técnico */ avisa?: boolean; /** Ya creada: para abrirla */ hecho?: (id: string) => void; cierra: () => void }) {
+  const s = useEstado(), plan = puedo('planificar', s) && !avisa, suyos = ficha(s)?.modulos ?? [], mods = plan && !con ? suyos : suyos.filter((m) => m === 'incidencias' || m === 'vegetacion' || (m === 'limpieza' && !suyos.includes('vegetacion')));
+  const [mod, ponMod] = useState<Modulo>(t?.modulo ?? (de && mods.includes(de) ? de : dia && mods.includes('preventivos') ? 'preventivos' : mods[0]) ?? 'incidencias'), [mal, ponMal] = useState<Fallo>({}), [mas, ponMas] = useState(false), [cam, ponCam] = useState(false), [fotos, ponFotos] = useState<{ f: FotoHecha; url: string }[]>([]);
+  const [d, ponD] = useState<Editable>(() => ({ titulo: '', descripcion: '', lugar: '', zona: '', categoria: '', previsto: dia ?? s.hoy, hora: '', tecnicos: {}, aviso: '', maximo: false, menor: obra, pedido: '', hasta: '', punto: '', correctiva: false, apertura: '', ...con, ...(t && Object.fromEntries(EDITABLES.map((k) => [k, valorDe(t, k)]))) }));
+  const [clase, ponClase] = useState<Clase>(deClase ?? (plan && !con && dia ? 'tipo' : 'aviso')), [marca, ponMarca] = useState(false);
+  const ibz = mod === 'vegetacion' || mod === 'limpieza', labor: Labor | undefined = t ? t.labor : ibz && clase !== 'tipo' ? clase : undefined, clases = ((mod === 'limpieza' ? ['aviso'] : ['aviso', 'peligro', 'actuacion', ...(plan ? ['extra'] : [])]) as Clase[]).concat(plan ? ['tipo'] : []), cats: readonly string[] = labor === 'peligro' ? PELIGROS : labor === 'aviso' ? AVISOS.filter((k) => suyos.includes(k === 'Limpieza' ? 'limpieza' : 'vegetacion')) : [], cat = cats.includes(d.categoria) ? d.categoria : cats.length === 1 || (labor === 'aviso' && mod === 'limpieza') ? (cats.at(-1) ?? '') : '';
+  const [antes, ponAntes] = useState(d), [va, ponVa] = useState(false);
+  // Un tipo pone la ficha, el lugar y el nombre; aquí solo se escribe lo que cambie.
+  const conTipo = !t && plan && mod !== 'incidencias' && (!ibz || clase === 'tipo'), tipos = (useLista<Tipo>(conTipo ? `${s.ap}-${mod}` : null, `aeropuertos/${s.ap}/tipos`, where('modulo', '==', mod)).d ?? []).filter((x) => x.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const [idTipo, ponIdTipo] = useState(''), [rep, ponRep] = useState<Rep>({ f: '', semana: false }), [ya, ponYa] = useState(''), tipo = conTipo ? tipos.find((x) => x.id === idTipo) : undefined, lugarT = tipo ? (tipo.ciclo ? ubicacion(tipo.ciclo, d.previsto) : tipo.lugar) : '', serie = !!tipo && !!rep.f;
+  // Si alguien cambia el trabajo mientras se edita: lo que no he tocado se pone al día solo; en lo que sí, elijo yo.
+  const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const ajenos = t ? EDITABLES.filter((k) => !igual(valorDe(t, k), antes[k])) : [], choques = ajenos.filter((k) => !igual(d[k], antes[k]) && !igual(d[k], valorDe(t!, k)));
+  const deT = (l: readonly (keyof Editable)[]) => Object.fromEntries(l.map((k) => [k, valorDe(t!, k)]));
+  useEffect(() => {
+    const l = ajenos.filter((k) => !choques.includes(k));
+    if (l.length) { ponD((x) => ({ ...x, ...deT(l) })); ponAntes((x) => ({ ...x, ...deT(l) })); }
+  }, [t?.version]);
+  const decide = (mio: boolean) => { if (!mio) ponD((x) => ({ ...x, ...deT(choques) })); ponAntes((x) => ({ ...x, ...deT(choques) })); };
+  const pon = (c: Partial<Editable>) => { ponMal({}); ponD({ ...d, ...c }); };
+  const nuevo = ibz && clase !== 'tipo' ? CLASES_V[clase][0] : obra ? 'Incidencia' : MODULO[mod].uno;
+  const sinTitulo = !d.titulo.trim() && !tipo && labor !== 'peligro', caja = useRef<HTMLDivElement>(null);
+  const falla = (m: Fallo) => { ponMal(m); const k = Object.keys(m)[0]; setTimeout(() => { const x = caja.current?.querySelector<HTMLElement>(`[data-campo="${k}"]`); x?.scrollIntoView({ block: 'center' }); (x?.matches('input') ? x : x?.querySelector<HTMLElement>('input,textarea,button'))?.focus({ preventScroll: true }); }); };
+  const guarda = async (aposta = false) => {
+    const m0: Fallo = { ...(cats.length && !cat && { cat: labor === 'peligro' ? 'Elige qué peligro es' : 'Elige de qué es el aviso' }), ...(sinTitulo && { titulo: 'Escribe qué pasa o qué hay que hacer' }) };
+    if (Object.keys(m0).length) return falla(m0);
+    if (va) return;
+    if (choques.length) return caja.current?.querySelector('.choque')?.scrollIntoView({ block: 'center' });
+    ponVa(true);
+    if (t) {
+      const cambios = Object.fromEntries(EDITABLES.filter((k) => JSON.stringify(d[k]) !== JSON.stringify(antes[k])).map((k) => [k, d[k]]));
+      if (Object.keys(cambios).length && !(await opera('editar', t.id, { cambios, antes: Object.fromEntries(Object.keys(cambios).map((k) => [k, antes[k as keyof Editable]])) }))) return ponVa(false);
+      return cierraHoja();
+    }
+    if (serie) {
+      const m = await creaSerie({ tipo: tipo.id, titulo: d.titulo, lugar: d.lugar, hora: d.hora, tecnicos: d.tecnicos, regla: reglaRep(rep, d.previsto)!, desde: d.previsto });
+      if (m) { ponVa(false); return falla({ todo: m }); }
+      return cierraHoja();
+    }
+    if (tipo && !aposta) {
+      const l = await getDocs(query(collection(db, `aeropuertos/${s.ap}/trabajos`), where('modulo', '==', mod), where('tipo', '==', tipo.id), where('previsto', '==', d.previsto))).catch(() => null), x = l?.docs.map((y) => y.data() as Trabajo).find((y) => !y.baja);
+      if (x) { ponVa(false); return ponYa(`${x.numero}, ${tecnicosDe(x) || 'sin asignar'}`); }
+    }
+    const id = nuevoId();
+    if (!(await opera('crear', id, { ...d, modulo: labor === 'aviso' ? (cat === 'Limpieza' ? 'limpieza' : 'vegetacion') : mod, ...(labor && { labor, categoria: cat || LABOR[labor].nombre, titulo: d.titulo.trim() || cat }), ...(tipo && { titulo: d.titulo.trim() || tipo.nombre, lugar: d.lugar.trim() || lugarT, descripcion: d.descripcion.trim() || tipo.descripcion, categoria: tipo.nombre, tipo: tipo.id, tipoVersion: tipo.version, aposta, ficha: { bloques: tipo.bloques, importante: tipo.importante, herramienta: tipo.herramienta, color: tipo.color, fotoOpcional: tipo.fotoOpcional } }) }))) return ponVa(false);
+    for (const x of fotos) await guardaFoto(id, x.f);
+    di(s.enLinea ? (!plan ? 'Aviso enviado' : `${nuevo} creada`.replace(/o creada/, 'o creado')) : 'Guardado en este aparato. Se enviará solo', s.enLinea ? 'ok' : 'nube');
+    cierraHoja();
+    hecho?.(id);
+  };
+  const uno = MODULO[mod].uno, titulo = t ? `Editar ${(t.menor ? 'Obra menor' : t.labor ? LABOR[t.labor].nombre : uno).toLowerCase()}` : !plan ? 'Avisar de algo' : obra ? 'Nuevo presupuesto' : ibz ? CLASES_V[clase][1] : `${mod === 'incidencias' ? 'Nueva' : 'Nuevo'} ${uno.toLowerCase()}`;
+  const boton = t ? 'Guardar cambios' : serie ? 'Crear la serie' : !plan ? 'Enviar aviso' : `Crear ${ibz ? (clase === 'tipo' ? 'mantenimiento' : CLASES_V[clase][0].toLowerCase()) : uno.toLowerCase()}`;
+  // Los sitios donde ya se ha trabajado, los que más salen primero.
+  const lugares = () => { const n = new Map<string, number>(); for (const x of trabajos(s)) if (x.lugar && (ibz || x.modulo === mod || !plan)) n.set(x.lugar, (n.get(x.lugar) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1]).map(([k]) => k); };
+  const L = lugares(), fecha = (k: 'previsto' | 'hasta' | 'apertura', o: React.InputHTMLAttributes<HTMLInputElement> = {}) => (id: string) => <input id={id} type="date" value={d[k]} onChange={(e) => (k !== 'previsto' || e.target.value) && pon({ [k]: e.target.value })} {...o} />;
+  const F = {
+    fotos: !t && !conTipo && <div>{plan && <span className="rot">Fotos</span>}<div className="fotos" role="group" aria-label="Fotos">{fotos.length < 10 && <Mete haz={() => ponCam(true)} t={plan ? 'Añadir' : 'Hacer foto'} />}{fotos.map((x, i) => <button type="button" className="foto" key={x.url} aria-label={`Quitar la foto ${i + 1}`} onClick={() => ponFotos(fotos.filter((y) => y !== x))}><img src={x.url} alt="" /><i className="fuera"><Ic n="x" /></i></button>)}</div></div>,
+    titulo: !t?.zonaId && <div data-campo="titulo"><Campo t={`${!plan ? 'Qué has visto' : conTipo ? 'Trabajo' : 'Qué pasa'}${tipo || labor === 'peligro' ? '' : ' *'}`} mal={mal.titulo}>{(id) => (plan ? <input id={id} placeholder={tipo?.nombre ?? (labor === 'peligro' ? cat : '')} value={d.titulo} maxLength={160} aria-invalid={!!mal.titulo} autoComplete="off" onChange={(e) => pon({ titulo: e.target.value })} /> : <textarea id={id} placeholder="Escríbelo con pocas palabras" value={d.titulo} maxLength={160} aria-invalid={!!mal.titulo} onChange={(e) => pon({ titulo: e.target.value.replace(/\n/g, ' ') })} />)}</Campo></div>,
+    lugar: !t?.zonaId && <div data-campo="lugar"><Sugiere t="Dónde" v={d.lugar} lista pon={(lugar) => pon({ lugar })} busca={(v) => L.filter((x) => llano(x).includes(llano(v)) && x !== v)} todas={L} elige={(lugar) => pon({ lugar })} texto={(x) => x} max={6} otros={{ placeholder: lugarT || 'Elige un lugar o escríbelo', disabled: serie && !!tipo.ciclo }} /></div>,
+    punto: !t?.zonaId && ibz && !serie && suyos.includes('vegetacion') && <button type="button" className="b2" onClick={() => ponMarca(true)}><Ic n={d.punto ? 'ok' : 'mapa'} />{d.punto ? 'Marcado. Cambiar el sitio' : 'Marcar en el plano'}</button>,
+    detalle: !serie && !t?.zonaId && <Campo t={plan && labor !== 'aviso' && labor !== 'peligro' ? 'Instrucciones' : 'Más detalle'}>{(id) => <textarea id={id} placeholder={tipo?.descripcion || 'Qué hay que saber antes de ir'} value={d.descripcion} maxLength={4000} onChange={(e) => pon({ descripcion: e.target.value })} />}</Campo>,
+    zona: plan && !serie && !t?.zonaId && <Campo t="Zona">{(id) => <input id={id} value={d.zona} maxLength={120} autoComplete="off" onChange={(e) => pon({ zona: e.target.value })} />}</Campo>,
+    clase: !t && ibz && !con && <Seg nombre="Qué es" v={clase} pon={(k) => { ponClase(k); pon({ categoria: '' }); }} ops={clases.map((k) => [k, CLASES_V[k][0]] as const)} />,
+    cats: cats.length > 1 && <div data-campo="cat"><span className="rot">{labor === 'peligro' ? 'Qué peligro *' : 'De qué *'}</span><div className="elige" role="group" aria-label={labor === 'peligro' ? 'Qué peligro' : 'De qué es el aviso'}>{cats.map((k) => <button type="button" key={k} aria-pressed={cat === k} onClick={() => pon({ categoria: k })}>{cat === k && <Ic n="ok" />}{k}</button>)}</div>{mal.cat && <p className="falla" role="alert"><Ic n="alerta" />{mal.cat}</p>}</div>,
+    categoria: mod === 'incidencias' && <Campo t="Categoría">{(id) => <select id={id} value={d.categoria} onChange={(e) => pon({ categoria: e.target.value })}><option value="">Sin categoría</option>{[...new Set([...CATEGORIAS, ...(d.categoria ? [d.categoria] : [])])].map((c) => <option key={c}>{c}</option>)}</select>}</Campo>,
+    correctiva: labor && labor !== 'altura' && <div><span className="rot">Clase de actuación</span><Seg nombre="Clase de actuación" v={d.correctiva ? 'c' : 'p'} pon={(k) => pon({ correctiva: k === 'c' })} ops={[['p', 'Preventiva'], ['c', 'Correctiva']]} /></div>,
+  };
+  return (
+    <><Hoja t={titulo} sub={t ? `${t.numero ?? 'Sin número'}${t.serie ? ' · Solo cambia este día' : ''}` : !plan ? 'Lo recibe la oficina' : 'Lo marcado con * hace falta'} cierra={cierra} {...(!plan && !ibz && { c: 'auto' })} sucia={fotos.length > 0 || EDITABLES.some((k) => !igual(d[k], antes[k]))}
+      pie={plan || t ? <><button type="button" className="b2" onClick={() => capaCierra()}>Cancelar</button><button type="button" className="b1" onClick={() => void guarda()} disabled={va}>{boton}</button></> : <button type="button" className="b1" onClick={() => void guarda()} disabled={va}><Ic n="env" />{boton}</button>}><div className="form" ref={caja}>
+      {!t && mods.length > 1 && (!de || ibz) && <Seg nombre="Módulo" v={mod} pon={(m) => { ponMod(m); ponIdTipo(''); if (m === 'limpieza' && clase !== 'tipo') ponClase('aviso'); pon({ tecnicos: {}, categoria: '' }); }} ops={mods.map((m) => [m, MODULO[m].uno] as const)} />}
+      {mal.todo && <p className="nota i c p-rojo" role="alert" data-campo="todo"><Ic n="alerta" />{mal.todo}</p>}
+      {choques.length > 0 && <Apt i="personas" t="Cambiado mientras editabas"><p role="alert">{t!.cambiado.nombre} acaba de cambiar lo mismo que tú. Elige qué se queda.</p>
+        <dl className="choque">{choques.map((k) => <div key={k}><dt>{NOMBRE_CAMPO[k]}, lo suyo</dt><dd>{enTexto(k, t![k]) || 'Vacío'}</dd><dt>{NOMBRE_CAMPO[k]}, lo tuyo</dt><dd>{enTexto(k, d[k]) || 'Vacío'}</dd></div>)}</dl>
+        <div className="dos"><button type="button" className="b2" onClick={() => decide(false)}>Dejar lo suyo</button><button type="button" className="b1" onClick={() => decide(true)}>Poner lo mío</button></div></Apt>}
+      {!plan ? <>{F.clase}{F.fotos}{F.cats}{F.titulo}{F.lugar}{F.punto}
+        {mas ? <>{F.detalle}{F.categoria}{F.correctiva}</> : <button type="button" className="enl" aria-expanded={false} onClick={() => ponMas(true)}>Más datos</button>}</>
+        : <>{F.clase}{F.cats}
+          {conTipo && <Campo t="Ficha">{(id) => <select id={id} value={idTipo} onChange={(e) => { ponMal({}); ponIdTipo(e.target.value); if (!e.target.value) ponRep({ ...rep, f: '' }); }}><option value="">Sin ficha: solo título y foto</option>{tipos.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>}</Campo>}
+          {F.titulo}{F.lugar}{F.punto}
+          {mod === 'incidencias' ? <div className="par">{F.categoria}<Campo t="Tipo">{(id) => <select id={id} value={d.menor ? 'm' : ''} onChange={(e) => pon({ menor: !!e.target.value })}><option value="">Avería</option><option value="m">Obra menor</option></select>}</Campo></div> : F.zona}
+          <Tecnicos mod={labor === 'aviso' && cat === 'Limpieza' ? 'limpieza' : mod} v={d.tecnicos} pon={(tecnicos) => pon({ tecnicos })} />
+          <div className="par"><Campo t={serie ? 'Primer día' : 'Día'}>{fecha('previsto', { required: true })}</Campo><Campo t="Hora">{(id) => <input id={id} type="time" value={d.hora} onChange={(e) => pon({ hora: e.target.value })} />}</Campo></div>
+          {ibz && !serie && <Campo t="Último día, si dura varios">{fecha('hasta', { min: d.previsto })}</Campo>}
+          {conTipo && <Casilla t="Se repite" s={tipo ? 'Se crean solos los de los próximos doce meses' : 'Elige antes una ficha'} on={!!rep.f} no={!tipo} pon={(x) => ponRep({ ...rep, f: x ? 'mensual' : '' })} />}
+          {serie && <Repite v={rep} desde={d.previsto} pon={ponRep} />}
+          {F.correctiva}
+          {mod === 'incidencias' && <Casilla t="Es máximo" s="Hay que atenderla cuanto antes" on={d.maximo} pon={(maximo) => pon({ maximo })} />}
+          {F.fotos}{F.detalle}{mod === 'incidencias' && F.zona}
+          {mod === 'incidencias' && <><div className="par"><Campo t="Nº de aviso">{(id) => <input id={id} value={d.aviso} maxLength={20} inputMode="numeric" autoComplete="off" onChange={(e) => pon({ aviso: e.target.value })} />}</Campo><Campo t="Abierta el" ayuda={d.apertura ? undefined : t ? `Vacío: ${enCorto(aperturaDe(t))}` : 'Vacío: hoy'}>{fecha('apertura', { max: s.hoy })}</Campo></div>
+            <div><span className="rot">Pedido de material</span><Seg nombre="Pedido de material" v={d.pedido} pon={(pedido) => pon({ pedido })} ops={Object.entries(PEDIDO) as [Editable['pedido'], string][]} /></div></>}</>}
+    </div></Hoja>
+      {ya && <Pregunta t="Ya hay uno ese día" texto={`${tipo?.nombre}: ${ya}. ¿Crear otro de todas formas?`} b="Crear otro" haz={() => void guarda(true)} cierra={() => ponYa('')} />}
+      {marca && <PonPunto v={d.punto ?? ''} pon={(punto) => pon({ punto })} cierra={() => ponMarca(false)} />}
+      {cam && <Camara t="Foto del trabajo" cierra={() => ponCam(false)} hecha={(f) => { ponFotos((l) => [...l, { f, url: URL.createObjectURL(new Blob([f.bytes], { type: 'image/jpeg' })) }].slice(0, 10)); ponCam(false); }} />}</>
+  );
+}

@@ -1,0 +1,48 @@
+// Adónde va el teclado: al cerrar una ventana, a quien la abrió; si un botón desaparece al tocarlo, a lo que quede a su lado.
+import { capas } from '../ruta.ts';
+
+/** Lo que se puede tocar con el teclado, en orden. */
+export const tocables = (x: HTMLElement) => [...x.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),a[href],[tabindex="0"]')].filter((y) => y.offsetParent && y.tabIndex >= 0);
+
+/** Quién tenía el foco, de qué tarjeta era y dónde estaba, por si ya no está al volver. */
+export interface Origen { el: HTMLElement; k: string | undefined; /** Las tarjetas de al lado, por si la suya sale de la lista */ cerca: string[]; padres: HTMLElement[] }
+// Un botón que se apaga mientras prepara algo suelta el foco antes de que se abra la ventana: se recuerda lo último pulsado.
+let ultimo: { o: Origen | null; en: number } = { o: null, en: 0 };
+export function origen(el: Element | null = document.activeElement): Origen | null {
+  if (!(el instanceof HTMLElement) || el === document.body) return Date.now() - ultimo.en < 15_000 ? ultimo.o : null;
+  const padres: HTMLElement[] = [];
+  for (let p = el.parentElement; p && p !== document.body && p.id !== 'root'; p = p.parentElement) padres.push(p);
+  const y = el.closest<HTMLElement>('[data-k]'), cerca: string[] = [];
+  for (let n = y?.nextElementSibling; n instanceof HTMLElement && cerca.length < 3; n = n.nextElementSibling) if (n.dataset.k) cerca.push(n.dataset.k);
+  const a = y?.previousElementSibling;
+  if (a instanceof HTMLElement && a.dataset.k) cerca.push(a.dataset.k);
+  return { el, k: y?.dataset.k, cerca, padres };
+}
+const saliendo = (x: Element) => !!x.closest('[data-sale]');
+const sirve = (x: HTMLElement | null | undefined): x is HTMLElement => !!x?.isConnected && x.offsetParent !== null && !x.matches(':disabled') && !saliendo(x);
+const enVista = (x: HTMLElement) => { const r = x.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
+const deTarjeta = (k: string) => document.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"] .num,button[data-k="${CSS.escape(k)}"]`);
+/** Si nadie tiene el foco: a quien estaba, a su tarjeta, a la de al lado, a lo que haya cerca o a la ventana de encima; mejor a lo que se ve. Se repite un poco porque la lista puede cambiar al guardar. */
+export function vuelve(o: Origen | null, ya = true) {
+  let puesto: Element | null = null;
+  const va = () => {
+    const a = document.activeElement as HTMLElement | null, v = capas.at(-1)?.el() ?? null;
+    if (a && a !== document.body && !saliendo(a) && (!v || v.contains(a)) && !(a === puesto && a !== v && !enVista(a))) return;
+    const l = o ? [o.el, ...[o.k, ...o.cerca].map((k) => k && deTarjeta(k)), ...o.padres.filter((p) => p.isConnected && !saliendo(p) && (!v || v.contains(p))).map((p) => tocables(p).find((y) => !y.matches('input,textarea,select') && (!v || v.contains(y))))].filter((x): x is HTMLElement => sirve(x || null) && (!v || v.contains(x as HTMLElement))) : [];
+    const x = l.find(enVista) ?? l[0] ?? v;
+    if (!x || x === a) return;
+    x.focus({ preventScroll: true });
+    puesto = x;
+    // Solo a quien va con el teclado se le mueve la lista: con el dedo, nada debe saltar.
+    if (x !== v && !enVista(x) && x.matches(':focus-visible')) x.scrollIntoView({ block: 'nearest' });
+  };
+  if (ya) va();
+  for (const ms of [60, 250, 700, 1500]) setTimeout(va, ms);
+}
+// Con el teclado (`detail` 0), lo que se acaba de pulsar puede haberse quitado: un filtro, «Hoy», «Quitar filtros».
+addEventListener('click', (e) => {
+  const b = e.isTrusted && (e.target as Element).closest('button,a,[role=button]');
+  if (!b) return;
+  ultimo = { o: origen(b), en: Date.now() };
+  if (!e.detail) vuelve(ultimo.o, false);
+}, true);

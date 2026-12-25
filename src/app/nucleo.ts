@@ -15,7 +15,7 @@ import type { Icono } from './iconos.tsx';
 
 export interface Yo { uid: string; nombre: string; acceso: 'pin' | 'correo'; aeropuertos: string[]; segundo?: boolean; direccion?: boolean }
 export interface Compa extends Miembro { uid: string }
-export interface Toast { id: number; texto: string; icono: Icono; accion?: { nombre: string; haz: () => void } }
+export interface Toast { id: number; texto: string; icono: Icono; accion?: { nombre: string; haz: () => void }; fijo?: boolean }
 export type Tema = 'auto' | 'claro' | 'oscuro';
 export interface Estado {
   fase: 'arranque' | 'fuera' | 'dentro' | 'sinacceso';
@@ -36,6 +36,8 @@ export interface Estado {
   confirmados: { op: Operacion; version: number }[];
   hoy: Dia;
   enLinea: boolean;
+  /** Última vez que el servidor ha dicho cómo están los trabajos */
+  visto: string;
   tema: Tema;
   toast: Toast | null;
   segundo: { alta: boolean; fin: (ok: boolean) => void } | null;
@@ -44,7 +46,7 @@ const guarda = { lee: (k: string) => { try { return localStorage.getItem(`saidre
 
 let e: Estado = {
   fase: 'arranque', yo: null, ap: guarda.lee('ap') ?? '', aeropuertos: {}, fichas: {}, equipo: [], crudos: {}, carga: 'cargando', zonas: null, cfgVeg: CFG_VEG, faltan: [], avisos: [], envios: [], confirmados: [],
-  hoy: hoy(), enLinea: navigator.onLine, tema: (guarda.lee('tema') as Tema) ?? 'auto', toast: null, segundo: null,
+  hoy: hoy(), enLinea: navigator.onLine, visto: '', tema: (guarda.lee('tema') as Tema) ?? 'auto', toast: null, segundo: null,
 };
 const oyen = new Set<() => void>();
 export function pon(c: Partial<Estado>) { e = { ...e, ...c }; for (const f of oyen) f(); }
@@ -52,13 +54,18 @@ export const lee = () => e;
 export const useEstado = () => useSyncExternalStore((f) => { oyen.add(f); return () => oyen.delete(f); }, lee);
 
 /* ---------- Avisos breves ---------- */
-let reloj: ReturnType<typeof setTimeout>;
-export function di(texto: string, icono: Icono = 'ok', accion?: Toast['accion']) {
+let reloj: ReturnType<typeof setTimeout>, cuenta = () => {};
+/** `fijo`: no se va solo, hasta que se toca o sale otro. */
+export function di(texto: string, icono: Icono = 'ok', accion?: Toast['accion'], fijo = false) {
   clearTimeout(reloj);
   const id = Date.now() + Math.random();
-  pon({ toast: { id, texto, icono, ...(accion && { accion }) } });
-  reloj = setTimeout(() => lee().toast?.id === id && pon({ toast: null }), accion ? 7000 : Math.max(icono === 'alerta' ? 6000 : 2800, texto.length * 70));
+  pon({ toast: { id, texto, icono, ...(accion && { accion }), ...(fijo && { fijo }) } });
+  cuenta = () => { clearTimeout(reloj); if (!fijo) reloj = setTimeout(() => lee().toast?.id === id && pon({ toast: null }), accion ? 6000 : Math.max(icono === 'alerta' ? 6000 : 2800, texto.length * 70)); };
+  cuenta();
 }
+/** Con el ratón o el foco encima el aviso espera; al quitarlo vuelve a contar. */
+export const paraToast = () => clearTimeout(reloj);
+export const sigueToast = () => cuenta();
 export const callaToast = () => pon({ toast: null });
 
 /* ---------- Tema ---------- */
@@ -66,7 +73,7 @@ const oscuro = matchMedia('(prefers-color-scheme:dark)');
 function pinta() {
   const t = e.tema === 'auto' ? (oscuro.matches ? 'oscuro' : 'claro') : e.tema;
   document.documentElement.dataset.tema = t;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'oscuro' ? '#19272A' : '#FFFFFF');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'oscuro' ? '#101D17' : '#FFFFFF');
 }
 oscuro.addEventListener('change', pinta);
 export function ponTema(tema: Tema) { guarda.pon('tema', tema); pon({ tema }); pinta(); }
@@ -124,9 +131,10 @@ export async function opera<T extends TipoOp>(tipo: T, idTrabajo: string, datos:
     return null;
   }
 }
-export async function deshaz(idOp: string, idTrabajo: string) {
+/** Quita lo de completar. Si ya había salido, lo reabre y lo deja como estaba (`era`). */
+export async function deshaz(idOp: string, idTrabajo: string, era?: Vista) {
   if (await cola?.retira(idOp)) return;
-  await opera('reabrir', idTrabajo, { motivo: 'Deshacer' });
+  if ((await opera('reabrir', idTrabajo, { motivo: 'Deshacer' })) && (era?.estado === 'curso' || era?.estado === 'material')) await opera('estado', idTrabajo, { estado: era.estado, antes: 'previsto', ...(era.motivo && { motivo: era.motivo }) });
 }
 export const reintenta = (idTrabajo?: string) => cola?.reintenta(idTrabajo);
 /** En un choque: poner lo mío, sabiendo ya lo que hay. */
@@ -162,7 +170,7 @@ function escuchaAeropuerto() {
   corta(cortesAp);
   if (!s.yo || !m?.activo) return;
   const raiz = collection(db, `aeropuertos/${s.ap}/trabajos`), trozos: Record<string, Record<string, Trabajo>> = {}, faltan = new Set<string>();
-  if (!mismoAp) pon({ crudos: {}, equipo: [], confirmados: [], faltan: [], zonas: null, cfgVeg: CFG_VEG });
+  if (!mismoAp) pon({ crudos: {}, equipo: [], confirmados: [], faltan: [], zonas: null, cfgVeg: CFG_VEG, visto: /^20/.exec(guarda.lee(`visto-${s.yo.uid}-${s.ap}`) ?? '')?.input ?? '' });
   pon({ carga: m.modulos.length ? 'cargando' : 'lista' });
   const junta = () => pon({ crudos: Object.assign({}, ...Object.values(trozos)), ...(!faltan.size && { carga: 'lista' as const }) });
   const oye = (k: string, q: Query) => {
@@ -171,7 +179,7 @@ function escuchaAeropuerto() {
       trozos[k] = Object.fromEntries(d.docs.map((x) => [x.id, x.data() as Trabajo]));
       // Una lista vacía que sale de la memoria del móvil no significa «no hay trabajos».
       if (!d.metadata.fromCache || d.size || guarda.lee(`visto-${s.yo!.uid}-${s.ap}`)) faltan.delete(k);
-      if (!d.metadata.fromCache && !faltan.size) guarda.pon(`visto-${s.yo!.uid}-${s.ap}`, '1');
+      if (!d.metadata.fromCache && !faltan.size) { e = { ...e, visto: new Date().toISOString() }; guarda.pon(`visto-${s.yo!.uid}-${s.ap}`, e.visto); }
       junta();
       const v = e.confirmados.filter((c) => (e.crudos[c.op.trabajo]?.version ?? 0) < c.version);
       if (v.length !== e.confirmados.length) pon({ confirmados: v });
@@ -195,7 +203,8 @@ function escuchaAeropuerto() {
   };
   cortesAp.push(onSnapshot(collection(db, `aeropuertos/${s.ap}/miembros`), (d) => pon({ equipo: d.docs.map((x) => ({ uid: x.id, ...(x.data() as Miembro) })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')) }), () => {}));
 }
-export function ponAp(ap: string) { guarda.pon('ap', ap); pon({ ap }); escuchaAeropuerto(); }
+/** Cambia de aeropuerto. El «Deshacer» que estuviera a la vista es del otro: se quita con él. */
+export function ponAp(ap: string) { guarda.pon('ap', ap); if (ap !== e.ap && !e.toast?.fijo) callaToast(); pon({ ap }); escuchaAeropuerto(); }
 export function vuelveACargar() { claveAp = ''; escuchaAeropuerto(); void cola?.procesa(); }
 
 function escuchaPersona(uid: string) {
@@ -233,7 +242,7 @@ onAuthStateChanged(auth, async (u) => {
 });
 
 /* ---------- Red y día ---------- */
-const red = () => { pon({ enLinea: navigator.onLine }); if (navigator.onLine) void cola?.procesa(); };
+const red = () => { pon({ enLinea: navigator.onLine, ...(!navigator.onLine && e.enLinea && e.visto && { visto: new Date().toISOString() }) }); if (navigator.onLine) void cola?.procesa(); };
 addEventListener('online', red);
 addEventListener('offline', red);
 const despierta = () => { if (document.visibilityState !== 'visible') return; if (hoy() !== e.hoy) { pon({ hoy: hoy() }); escuchaAeropuerto(); } void cola?.procesa(); };

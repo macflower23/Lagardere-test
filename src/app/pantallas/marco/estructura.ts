@@ -1,0 +1,67 @@
+// Qué hay en cada aeropuerto y quién lo ve. El menú, las pestañas, Configuración y las direcciones salen de aquí.
+import { AVISABLES } from '../../../comun/operaciones.ts';
+import type { Miembro } from '../../../comun/permisos.ts';
+import type { Icono } from '../../iconos.tsx';
+import { ficha, puedo, useEstado, type Estado } from '../../nucleo.ts';
+
+export interface Sub { /** La dirección: `#/<k>` */ k: string; t: string; i: Icono }
+export interface Zona { k: string; t: string; i: Icono; /** Sus pestañas. Con una sola, no se enseñan */ subs: Sub[]; /** En el móvil va dentro de «Más» */ en?: 'mas' }
+export interface GrupoC { t: string; l: Sub[] }
+
+/** Ibiza y los que trabajan en el campo: allí manda la planificación del día. */
+export const deCampo = (m: Miembro | null) => !!m?.modulos.some((x) => x === 'vegetacion' || x === 'limpieza');
+/** Un técnico sin `planificar` solo entra en la oficina a consultar. */
+export const soloConsulta = (s: Estado) => !puedo('planificar', s) && ficha(s)?.perfil === 'tecnico';
+
+export function estructura(s: Estado): Zona[] {
+  const m = ficha(s), M = m?.modulos ?? [], campo = deCampo(m), inc = M.includes('incidencias'), prev = M.includes('preventivos'), veg = M.includes('vegetacion'), plan = puedo('planificar', s), dinero = inc && puedo('importes', s), consulta = soloConsulta(s);
+  if (!m) return [];
+  const si = (x: unknown, ...l: Sub[]) => (x ? l : []), z = (k: string, t: string, i: Icono, subs: Sub[], en?: 'mas'): Zona => ({ k, t, i, subs, ...(en && { en }) });
+  const informes = z('informes', 'Informes', 'doc', [{ k: 'historico', t: 'Histórico', i: 'hora' }, ...si(!consulta, { k: 'documentos', t: 'Documentos', i: 'clip' }), ...si(campo, { k: 'partes', t: 'Partes', i: 'sello' })], 'mas');
+  const analisis = z('analisis', 'Análisis', 'barras', [{ k: 'estadisticas', t: 'Análisis', i: 'barras' }], 'mas');
+  if (consulta) return [informes, analisis];
+  return [
+    ...(campo ? [z('planificacion', 'Planificación', 'plan', [{ k: 'planificacion', t: 'Planificación', i: 'plan' }])] : []),
+    z('resumen', 'Resumen', 'grafico', [{ k: 'inicio', t: 'Resumen', i: 'grafico' }], campo ? 'mas' : undefined),
+    z('actuaciones', 'Actuaciones', 'alerta', [...si(inc, { k: 'incidencias', t: 'Incidencias', i: 'alerta' }), ...si(dinero, { k: 'presupuestos', t: 'Presupuestos', i: 'euro' }), ...si(prev, { k: 'preventivos', t: 'Preventivos', i: 'escudo' }), ...si(veg, { k: 'desbroce', t: 'Desbroce', i: 'verde' }, { k: 'revisiones', t: 'Revisiones', i: 'regla' }), ...si(veg, { k: 'avisos', t: 'Avisos', i: 'campana' })]),
+    z('plano', 'Plano', 'mapa', si(veg, { k: 'mapa', t: 'Plano', i: 'mapa' })),
+    z('mantenimientos', 'Mantenimientos', 'repite', si(plan && M.some((x) => x !== 'incidencias'), { k: 'mantenimientos', t: 'Mantenimientos', i: 'repite' }), 'mas'),
+    z('facturas', 'Facturas', 'albaran', [...si(dinero, { k: 'certificacion', t: 'Certificación', i: 'sello' }), ...si(dinero || (inc && plan), { k: 'albaranes', t: 'Albaranes', i: 'albaran' }), ...si(dinero, { k: 'precios', t: 'Precios', i: 'euro' })]),
+    analisis, informes,
+  ].filter((x) => x.subs.length);
+}
+/** Las secciones de Configuración. «Vista de técnico» no es una sección: lleva a `hoy`. */
+export function configuracion(s: Estado): GrupoC[] {
+  const m = ficha(s), M = m?.modulos ?? [], plan = puedo('planificar', s), dinero = M.includes('incidencias') && puedo('importes', s);
+  return [
+    { t: 'Tu cuenta', l: [{ k: 'cuenta', t: 'Cuenta', i: 'persona' }, { k: 'envios', t: 'Envíos', i: 'env' }, { k: 'mis-avisos', t: 'Notificaciones', i: 'campana' }, { k: 'aspecto', t: 'Aspecto', i: 'sol' }, { k: 'hoy', t: 'Vista de técnico', i: 'movil' }] },
+    ...(plan && M.some((x) => x !== 'incidencias') ? [{ t: 'Mantenimientos', l: [{ k: 'fichas', t: 'Fichas', i: 'doc' }, { k: 'series', t: 'Series', i: 'repite' }, { k: 'limites', t: 'Límites', i: 'calor' }, { k: 'festivos', t: 'Festivos', i: 'plan' }] satisfies Sub[] }] : []),
+    ...(dinero ? [{ t: 'Contrato', l: [{ k: 'contrato', t: 'Contrato', i: 'albaran' }] satisfies Sub[] }] : []),
+    ...(puedo('personas', s) ? [{ t: 'Administración', l: [{ k: 'personas', t: 'Personas', i: 'personas' }, { k: 'copias', t: 'Copias', i: 'nube' }, { k: 'uso', t: 'Uso gratuito', i: 'grafico' }] satisfies Sub[] }] : []),
+  ];
+}
+/** De qué zona es cada dirección, aunque aquí no exista: al cambiar de aeropuerto se sigue en la misma. */
+const DE: Record<string, string> = { inicio: 'resumen', resumen: 'resumen', planificacion: 'planificacion', calendario: 'planificacion', incidencias: 'actuaciones', presupuestos: 'actuaciones', preventivos: 'actuaciones', desbroce: 'actuaciones', revisiones: 'actuaciones', avisos: 'actuaciones', actuaciones: 'actuaciones', mapa: 'plano', mantenimientos: 'mantenimientos', tipos: 'mantenimientos', certificacion: 'facturas', albaranes: 'facturas', precios: 'facturas', facturas: 'facturas', estadisticas: 'analisis', analisis: 'analisis', historico: 'informes', documentos: 'informes', partes: 'informes', informes: 'informes' };
+const OTRO: Record<string, string> = { ajustes: 'cuenta', configuracion: 'cuenta' };
+/** `trabajos` es de antes: lleva a la lista principal de cada aeropuerto. */
+const TRABAJOS = ['incidencias', 'avisos', 'planificacion'];
+export interface Sitio { zona: Zona | null; /** Clave de la pestaña o de la sección de Configuración */ k: string; conf: boolean; /** Vigo: `planificacion` y `calendario` son la vista Calendario de Actuaciones */ calendario: boolean }
+/** Qué se enseña para una dirección. Una desconocida, la primera pantalla de esa persona. */
+export function sitioDe(s: Estado, r0: string): Sitio | null {
+  const Z = estructura(s), k = r0 === 'trabajos' ? (TRABAJOS.find((x) => Z.some((z) => z.subs.some((y) => y.k === x))) ?? r0) : r0, zona = Z.find((z) => z.subs.some((x) => x.k === k));
+  if (!Z.length) return null;
+  if (zona) return { zona, k, conf: false, calendario: false };
+  if (!soloConsulta(s)) {
+    const c = OTRO[k] ?? k;
+    if (c !== 'hoy' && configuracion(s).some((g) => g.l.some((x) => x.k === c))) return { zona: null, k: c, conf: true, calendario: false };
+    const act = Z.find((z) => z.k === 'actuaciones'), conC = act?.subs.find((x) => x.k === 'incidencias' || x.k === 'preventivos');
+    if (DE[k] === 'planificacion' && conC && !Z.some((z) => z.k === 'planificacion')) return { zona: act!, k: conC.k, conf: false, calendario: true };
+  }
+  const z = Z.find((x) => x.k === DE[k]) ?? Z[0]!;
+  return { zona: z, k: z.subs[0]!.k, conf: false, calendario: false };
+}
+/** La primera pantalla de la oficina en este aeropuerto. */
+export const primera = (s: Estado) => estructura(s)[0]?.subs[0]?.k ?? 'inicio';
+/** ¿Puede avisar de algo sin planificar? El técnico, sí. */
+export const puedeAvisar = (s: Estado) => puedo('trabajar', s) && (puedo('planificar', s) || !!ficha(s)?.modulos.some((x) => AVISABLES.includes(x)));
+export const useEstructura = () => estructura(useEstado());

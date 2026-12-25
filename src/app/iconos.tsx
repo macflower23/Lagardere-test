@@ -67,10 +67,26 @@ const TRAZO = {
   albaran: 'M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 8h6M9 12h6',
   libro: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3ZM5 17a3 3 0 0 1 3-3h11',
   correo: 'M3 6h18v12H3ZM3 7l9 7 9-7',
+  ajustes: 'M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4ZM19.2 14.6l1.5 1.2-1.9 3.3-1.8-.7a7.5 7.5 0 0 1-2.2 1.3l-.3 1.9h-3.8l-.3-1.9a7.5 7.5 0 0 1-2.2-1.3l-1.8.7-1.9-3.3L6 14.6a7.6 7.6 0 0 1 0-2.6l-1.5-1.2 1.9-3.3 1.8.7a7.5 7.5 0 0 1 2.2-1.3l.3-1.9h3.8l.3 1.9a7.5 7.5 0 0 1 2.2 1.3l1.8-.7 1.9 3.3L19.2 12a7.6 7.6 0 0 1 0 2.6Z',
+  barras: 'M4 20h16M6 20v-6h3v6M10.5 20V9h3v11M15 20V5h3v15',
+  embudo: 'M4 5h16l-6 8v5l-4 2v-7Z',
+  kanban: 'M4 4.5h4.5v15H4ZM10 4.5h4.5v10H10ZM16 4.5h4v7h-4Z',
+  grid: 'M4 4h7v7H4ZM13 4h7v7h-7ZM4 13h7v7H4ZM13 13h7v7h-7Z',
+  sube: 'M12 19V5M6 11l6-6 6 6',
+  baja: 'M12 5v14M6 13l6 6 6-6',
+  tarea: 'M20 11v8H4V5h11M8.5 11l3.5 3.5L20.5 6',
+  nubeok: 'M7 18.5a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9a4.8 4.8 0 0 1-.5 9.5ZM9.2 13l2.2 2.2 3.8-4',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5M12 7.8v.01',
+  llave: 'M14.5 6.5a4 4 0 0 1 5-1l-2.7 2.7 1 1.9 1.9 1 1-1.2a4.5 4.5 0 0 1-6 4.6L8.5 20.7a2 2 0 0 1-2.9-2.9l6.2-6.2a4.5 4.5 0 0 1 2.7-5.1Z',
+  masp: 'M6 12h.01M12 12h.01M18 12h.01',
+  retro: 'M9 6h11v12H9l-6-6ZM12.5 9.5l5 5M17.5 9.5l-5 5',
+  elige: 'M4 5h5v5H4ZM12.5 7.5H20M4 14h5v5H4ZM12.5 16.5H20',
+  escudo: 'M12 3l7.5 3v5.5c0 4.6-3 8-7.5 9.5-4.5-1.5-7.5-4.9-7.5-9.5V6ZM9 12l2.2 2.2L15.2 10',
 } as const;
 export type Icono = keyof typeof TRAZO;
 
 export const Ic = ({ n }: { n: Icono }) => (
   <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={TRAZO[n]} /></svg>
 );
-export const Tile = ({ n, c = '' }: { n: Icono; c?: string }) => <span className={`tile ${c}`}><Ic n={n} /></span>;
+/** Insignia de icono. Sin clase, la del apartado (verde a naranja); con `p`, la pequeña y suave de menús y filas. */
+export const Tile = ({ n, c = '' }: { n: Icono; c?: string }) => <span className={/\bp\b/.test(c) ? `caj ${c}` : `insig ${c}`}><Ic n={n} /></span>;

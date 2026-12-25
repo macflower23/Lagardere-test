@@ -1,0 +1,36 @@
+// El marco del técnico: cabecera, pantalla y barra pegada abajo. En Vigo, cinco huecos; en Ibiza, siete.
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { Ic, type Icono } from '../../iconos.tsx';
+import { llevaFotos } from '../../Mapa.tsx';
+import { ficha, useEstado } from '../../nucleo.ts';
+import { Aeropuertos, Logo, sitRed } from '../../piezas.tsx';
+import { useRuta, ve } from '../../ruta.ts';
+import { llevaPlanos } from '../../vivo.ts';
+import { Revisiones } from '../actuaciones/Revisiones.tsx';
+import { FormTrabajo } from '../ficha/FormTrabajo.tsx';
+import { Prueba } from '../marco/Oficina.tsx';
+import { puedeAvisar } from '../marco/estructura.ts';
+import { Notificaciones } from '../paneles/Notificaciones.tsx';
+import { PantallaMapa } from '../plano/Plano.tsx';
+import { Buscar } from './Buscar.tsx';
+import { Hoy } from './Hoy.tsx';
+import { Mas } from './Mas.tsx';
+import { Semana } from './Semana.tsx';
+
+const sitios = new Map<string, number>();
+export function Tecnico() {
+  const s = useEstado(), r = useRuta(), mapa = !!ficha(s)?.modulos.includes('vegetacion'), v0 = r[0] || 'hoy', v = ['semana', 'buscar', 'mas'].includes(v0) || (mapa && (v0 === 'plano' || v0 === 'revisa')) ? v0 : v0 === 'envios' ? 'mas' : 'hoy', [crea, ponCrea] = useState(false), [avisos, ponAvisos] = useState(false), avisa = puedeAvisar(s);
+  useEffect(() => { if (s.enLinea && s.zonas?.length) { const t = setTimeout(() => void llevaFotos(s.zonas!), 4000); return () => clearTimeout(t); } }, [s.ap, s.enLinea, !!s.zonas?.length]);
+  useEffect(() => { if (s.enLinea) void llevaPlanos(s.ap, ficha(s)?.modulos ?? []); }, [s.ap, s.enLinea, ficha(s)?.modulos.join()]);
+  const sitio = `${s.ap}|${v}`, pend = s.envios.length, mal = s.envios.some((x) => x.estado === 'rechazado'), red = sitRed(s), nA = s.avisos.length;
+  useLayoutEffect(() => { scrollTo(0, sitios.get(sitio) ?? 0); const f = () => sitios.set(sitio, scrollY); addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f); }, [sitio]);
+  const B: (readonly [string, string, Icono])[] = [['hoy', 'Hoy', 'lista'], ['semana', 'Semana', 'plan'], ...(mapa ? [['plano', 'Plano', 'mapa'], ['revisa', 'Revisiones', 'regla']] as const : []), ...(avisa ? [['avisar', 'Avisar', 'mas']] as const : []), ['buscar', 'Buscar', 'buscar'], ['mas', 'Más', 'menu']];
+  return (
+    <><div className="tec"><header className="cab"><Logo /><Prueba /><span className="hueco" /><Aeropuertos />
+        {(pend > 0 || !s.enLinea) && <button type="button" className={`bdeg mal${mal ? '' : ' suave'}`} aria-label={`Envíos: ${red.t.toLowerCase()}`} onClick={() => ve('mas')}><Ic n={red.i} />{pend > 0 && <span className={`globo${mal ? ' r' : ''}`}>{pend > 9 ? '9+' : pend}</span>}</button>}
+        <button type="button" className="bdeg q" aria-label={`Notificaciones, ${nA || 'ninguna'} sin ver`} onClick={() => ponAvisos(true)}><Ic n="campana" />{nA > 0 && <span className="globo">{nA > 9 ? '9+' : nA}</span>}</button></header>
+      <main className={`lienzo${v === 'plano' ? ' con-mapa' : ''}`} key={sitio}>{v === 'plano' ? <PantallaMapa /> : v === 'revisa' ? <><h1 className="sr">Revisiones</h1><Revisiones tecnico /></> : v === 'semana' ? <Semana /> : v === 'buscar' ? <Buscar /> : v === 'mas' ? <Mas /> : <Hoy />}</main></div>
+      <nav className="pegada" aria-label="Menú"><div className={B.length > 5 ? 'siete' : ''}>{B.map(([k, t, i]) => <button type="button" key={k} aria-current={v === k ? 'page' : undefined} onClick={() => (k === 'avisar' ? ponCrea(true) : ve(k))}><Ic n={i} />{t}{k === 'mas' && pend > 0 && <i className={`globo${mal ? ' r' : ''}`}>{pend > 9 ? '9+' : pend}</i>}</button>)}</div></nav>
+      {avisos && <Notificaciones cierra={() => ponAvisos(false)} />}{crea && <FormTrabajo avisa cierra={() => ponCrea(false)} />}</>
+  );
+}

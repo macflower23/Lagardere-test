@@ -1,0 +1,217 @@
+// Lo que sale por encima de la pantalla: ficha, cajón, menú, preguntas y aviso breve.
+import { useEffect, useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { Ic, type Icono } from '../iconos.tsx';
+import { callaToast, paraToast, sigueToast, useEstado } from '../nucleo.ts';
+import { abreCapa, capas, quitaCapa, type Capa } from '../ruta.ts';
+import { Campo } from './campos.tsx';
+import { origen, tocables, vuelve } from './foco.ts';
+
+export const QUIETO = matchMedia('(prefers-reduced-motion:reduce)');
+export const mueve = (el: Element | null | undefined, k: Keyframe[], o: KeyframeAnimationOptions = {}) =>
+  !el || QUIETO.matches ? null : el.animate(k, { easing: 'cubic-bezier(.3,0,.1,1)', duration: 240, ...o });
+const movil = () => matchMedia('(max-width:700px)').matches;
+
+// Escape cierra lo de encima, y el tabulador no se sale de ahí. Los <dialog> ya lo hacen solos.
+addEventListener('keydown', (e) => {
+  const c = capas.at(-1), x = c?.el();
+  if (!c || !x || c.dialogo || (e.key !== 'Escape' && e.key !== 'Tab')) return;
+  // De un menú se sale también con el tabulador.
+  if (e.key === 'Escape' || x.matches('[role=menu]')) { e.preventDefault(); return c.cierra(); }
+  const l = tocables(x), a = document.activeElement, dentro = x.contains(a), p = l[0], u = l.at(-1);
+  if (e.shiftKey && (!dentro || a === p || a === x)) { e.preventDefault(); u?.focus(); } else if (!e.shiftKey && (!dentro || a === u)) { e.preventDefault(); p?.focus(); }
+});
+
+let sinPreguntar = false;
+/** Cierra la ventana de delante después de guardar: ahí ya no hay nada que perder. */
+export const cierraHoja = () => { sinPreguntar = true; capas.findLast((c) => !c.dialogo)?.cierra(true); sinPreguntar = false; };
+
+/** Como tocar la «x»: si hay algo escrito, pregunta antes. */
+export const capaCierra = () => capas.findLast((c) => !c.dialogo)?.cierra();
+
+/** Lo común a toda ventana: foco, teclas, «atrás» y salida con movimiento. */
+function useVentana(yo: RefObject<HTMLElement | null>, velo: RefObject<HTMLElement | null> | null, cierra: () => void, sale: () => Keyframe, { sucia = false, aviso = 'Lo que has escrito se perderá.', conRuta = false, foco = true, de }: { sucia?: boolean; aviso?: string | undefined; conRuta?: boolean; foco?: boolean; /** Quien la abre, si no es quien tiene el foco */ de?: HTMLElement } = {}) {
+  // Se apunta al pintarla por primera vez: después, un campo con `autoFocus` ya se lo habría quedado.
+  const [antes] = useState(() => origen(de)), yendo = useRef(false), capa = useRef<Capa>(null), [pregunta, ponPregunta] = useState(false);
+  const vete = (ya?: unknown) => {
+    if (yendo.current) return;
+    if (sucia && !sinPreguntar && ya !== true) { if (yo.current) yo.current.style.transform = ''; return ponPregunta(true); }
+    yendo.current = true;
+    if (capa.current) quitaCapa(capa.current);
+    yo.current?.setAttribute('data-sale', '');
+    vuelve(antes);
+    mueve(velo?.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+    const k = mueve(yo.current, [{ transform: yo.current?.style.transform || 'none' }, sale()], { duration: 200, fill: 'forwards' });
+    if (k) k.onfinish = cierra; else cierra();
+  };
+  const ult = useRef(vete);
+  ult.current = vete;
+  useLayoutEffect(() => {
+    const c: Capa = { el: () => yo.current, cierra: (ya) => ult.current(ya), paso: !conRuta };
+    capa.current = c;
+    abreCapa(c);
+    if (foco && !yo.current?.contains(document.activeElement)) yo.current?.focus({ preventScroll: true });
+    return () => { quitaCapa(c); yo.current?.setAttribute('data-sale', ''); vuelve(antes); };
+  }, []);
+  return { vete, salir: pregunta && <Pregunta t="¿Salir sin guardar?" texto={aviso} b="Salir" haz={() => vete(true)} cierra={() => ponPregunta(false)} /> };
+}
+
+export interface PropsHoja {
+  t: string; sub?: ReactNode; cierra: () => void; children: ReactNode;
+  /** Botones del pie: `b1`, `b2` y, para pasar de una a otra, `Paso` */ pie?: ReactNode;
+  nombre?: string | undefined;
+  /** Hay algo escrito sin guardar */ sucia?: boolean;
+  /** `auto`: tan alta como lo que lleva · `ancha`: 640 */ c?: string;
+  /** Lo que se queda fijo bajo la cabecera: pestañas y franja de error */ fijo?: ReactNode;
+  /** Tiene dirección propia (`#/…/id`): «atrás» ya la cierra */ conRuta?: boolean;
+  /** Clase de más para el cuerpo */ cuerpo?: string;
+}
+/** Ventana centrada; en móvil, hoja que sube desde abajo y se arrastra para cerrar. */
+export function Hoja({ t, sub, cierra, children, pie, nombre, sucia = false, c = '', fijo, conRuta = false, cuerpo = '' }: PropsHoja) {
+  const yo = useRef<HTMLElement>(null), velo = useRef<HTMLDivElement>(null), y0 = useRef<number | null>(null), dy = useRef(0);
+  const { vete, salir } = useVentana(yo, velo, cierra, () => (movil() ? { transform: 'translateY(100%)' } : { transform: 'translateY(24px)', opacity: 0 }), { sucia, conRuta });
+  const suelta = () => {
+    if (y0.current === null) return;
+    y0.current = null;
+    if (dy.current > 110) return vete();
+    mueve(yo.current, [{ transform: yo.current!.style.transform || 'none' }, { transform: 'none' }]);
+    yo.current!.style.transform = '';
+  };
+  const arrastra = {
+    onPointerDown: (e: React.PointerEvent) => { if (movil() && !(e.target as Element).closest('button') && e.pointerType !== 'mouse') { y0.current = e.clientY; dy.current = 0; e.currentTarget.setPointerCapture(e.pointerId); } },
+    onPointerMove: (e: React.PointerEvent) => { if (y0.current !== null) { dy.current = Math.max(0, e.clientY - y0.current); yo.current!.style.transform = `translateY(${dy.current}px)`; } },
+    onPointerUp: suelta, onPointerCancel: suelta,
+  };
+  return createPortal(
+    <><div className="velo" ref={velo} onClick={(e) => { if (e.target === velo.current) vete(); }}>
+      <section className={`ficha ${c}`} ref={yo} role="dialog" aria-modal="true" aria-label={nombre ?? t} tabIndex={-1}>
+        <div className="asa" {...arrastra} />
+        <header {...arrastra}><div><h1>{t}</h1>{sub && <p>{sub}</p>}</div><button type="button" className="cierra" onClick={vete} aria-label="Cerrar"><Ic n="x" /></button></header>
+        {fijo}
+        <div className={`cuerpo ${cuerpo}`}>{children}</div>
+        {pie && <footer>{pie}</footer>}
+      </section></div>{salir}</>, document.body);
+}
+
+/** Panel a la derecha, para mirar y seguir: mis tareas, notificaciones. */
+export function Cajon({ t, cierra, children, pie }: { t: string; cierra: () => void; children: ReactNode; pie?: ReactNode }) {
+  const yo = useRef<HTMLElement>(null), velo = useRef<HTMLDivElement>(null), { vete } = useVentana(yo, velo, cierra, () => ({ transform: 'translateX(100%)' }));
+  return createPortal(
+    <div className="velo der" ref={velo} onClick={(e) => { if (e.target === velo.current) vete(); }}><section className="cajon" ref={yo} role="dialog" aria-modal="true" aria-label={t} tabIndex={-1}>
+      <header><h1>{t}</h1><button type="button" className="cierra" onClick={vete} aria-label="Cerrar"><Ic n="x" /></button></header>
+      <div className="cuerpo">{children}</div>{pie && <footer>{pie}</footer>}</section></div>, document.body);
+}
+
+/** Pantalla completa: cámara, visor, documento o plano. `c` es su aspecto (`camara`, `camara ver`, `plena`); los hijos reciben cómo cerrarla. Con `sucia` pregunta antes, también al ir atrás. */
+export function Pantalla({ t, c, cierra, sucia, aviso, children, ...otros }: { t: string; c: string; cierra: () => void; sucia?: boolean; /** Lo que se pierde al salir */ aviso?: string; children: (fuera: () => void) => ReactNode } & Omit<HTMLAttributes<HTMLDivElement>, 'children'>) {
+  const yo = useRef<HTMLDivElement>(null), { vete, salir } = useVentana(yo, null, cierra, () => ({ opacity: 0 }), { ...(sucia && { sucia }), aviso });
+  return createPortal(<><div className={c} role="dialog" aria-modal="true" aria-label={t} ref={yo} tabIndex={-1} {...otros}>{children(() => vete())}</div>{salir}</>, document.body);
+}
+
+export interface OpcionM { t: string; haz: () => unknown; /** Punto de color: rojo, ambar, verde, azul, viola o gris */ k?: string; i?: Icono; /** La que está puesta */ on?: boolean; no?: boolean }
+/** Menú pequeño pegado al botón que lo abre; en móvil, hoja desde abajo. `junto` es ese botón. */
+export function Menu({ t, l, junto, cierra }: { t: string; l: OpcionM[]; junto: HTMLElement; cierra: () => void }) {
+  const yo = useRef<HTMLDivElement>(null), velo = useRef<HTMLDivElement>(null), { vete } = useVentana(yo, velo, cierra, () => (movil() ? { transform: 'translateY(100%)' } : { opacity: 0 }), { foco: false, de: junto });
+  const marca = l.some((x) => x.on !== undefined);
+  useLayoutEffect(() => {
+    const x = yo.current!, b = junto.getBoundingClientRect();
+    if (!movil()) {
+      const alto = x.offsetHeight, abajo = b.bottom + 6 + alto < innerHeight - 8;
+      x.style.left = `${Math.max(8, Math.min(b.right - x.offsetWidth, innerWidth - x.offsetWidth - 8))}px`;
+      x.style.top = `${abajo ? b.bottom + 6 : Math.max(8, b.top - alto - 6)}px`;
+    }
+    (x.querySelector<HTMLElement>('[aria-checked=true]') ?? x.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
+    junto.setAttribute('aria-expanded', 'true');
+    const fuera = () => { if (!movil()) vete(); };
+    addEventListener('resize', fuera);
+    return () => { junto.setAttribute('aria-expanded', 'false'); removeEventListener('resize', fuera); };
+  }, []);
+  return createPortal(
+    <><div className="velo claro" ref={velo} onClick={vete} /><div className="menu" ref={yo} role="menu" aria-label={t} onKeyDown={porBotones}><p>{t}</p>
+      {l.map((x) => <button type="button" key={x.t} role={marca ? 'menuitemradio' : 'menuitem'} aria-checked={marca ? !!x.on : undefined} disabled={x.no} tabIndex={-1} className={x.k ? `k-${x.k}` : ''} onClick={() => { vete(true); x.haz(); }}>{x.k ? <i /> : x.i && <Ic n={x.i} />}<span>{x.t}</span>{x.on && <span className="t-verde fl"><Ic n="ok" /></span>}</button>)}</div></>, document.body);
+}
+
+/** El menú del «+», encima de su botón. */
+export function MenuMas({ cierra, children }: { cierra: () => void; children: (fuera: () => void) => ReactNode }) {
+  const yo = useRef<HTMLElement>(null), velo = useRef<HTMLDivElement>(null), { vete } = useVentana(yo, velo, cierra, () => ({ opacity: 0, transform: 'translateY(8px)' }));
+  useEffect(() => { yo.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }); }, []);
+  return createPortal(<><div className="velo claro" ref={velo} onClick={vete} /><section className="crear" ref={yo} role="dialog" aria-modal="true" aria-label="Crear" tabIndex={-1} onKeyDown={porBotones}>{children(() => vete(true))}</section></>, document.body);
+}
+/** Flechas, Inicio y Fin entre los botones de una caja. */
+export function porBotones(e: React.KeyboardEvent<HTMLElement>) {
+  const b = [...e.currentTarget.querySelectorAll<HTMLElement>('button')], i = b.indexOf(document.activeElement as HTMLElement), n = { ArrowDown: (i + 1) % b.length, ArrowRight: (i + 1) % b.length, ArrowUp: (i - 1 + b.length) % b.length, ArrowLeft: (i - 1 + b.length) % b.length, Home: 0, End: b.length - 1 }[e.key];
+  if (n === undefined) return;
+  e.preventDefault(); b[n]?.focus();
+}
+
+/* ---------- Preguntas breves ---------- */
+/** Pregunta en medio de la pantalla: icono, título, una frase, campos y botones. */
+export function Dialogo({ t, texto, i = 'info', c = 'ambar', cierra, children, manda, pila, sucia = false }: { t: string; /** Hay algo escrito: «atrás» y Escape preguntan antes */ sucia?: boolean; texto?: ReactNode; i?: Icono; c?: string; cierra: () => void; /** Al pulsar el botón principal o Intro */ manda?: (fuera: () => void) => unknown; /** Campos, y al final un `<footer>` */ children: (fuera: () => void) => { cuerpo?: ReactNode; pie: ReactNode }; pila?: boolean }) {
+  const d = useRef<HTMLDialogElement>(null), id = useId(), capa = useRef<Capa>(null), [antes] = useState(() => origen()), [pide, ponPide] = useState(false), con = useRef(sucia);
+  con.current = sucia;
+  // Primero deja el historial como estaba: lo que venga después puede ir a otra pantalla.
+  const fuera = () => { if (capa.current) quitaCapa(capa.current); d.current?.close(); }, x = children(fuera);
+  useLayoutEffect(() => {
+    const c: Capa = { el: () => d.current, cierra: (ya) => (con.current && !ya ? ponPide(true) : fuera()), paso: true, dialogo: true };
+    capa.current = c;
+    abreCapa(c);
+    d.current?.showModal();
+    return () => { quitaCapa(c); vuelve(antes); };
+  }, []);
+  const dentro = <><div className="cuerpo"><span className={`cuad red p-${c}`}><Ic n={i} /></span><h1 id={id}>{t}</h1>{texto && <p>{texto}</p>}{x.cuerpo}</div><footer className={pila ? 'pila-b' : ''}>{x.pie}</footer></>;
+  return createPortal(
+    <><dialog ref={d} className="ficha auto" onClose={cierra} onCancel={(e) => { e.stopPropagation(); if (e.target !== d.current) return; e.preventDefault(); capa.current?.cierra(); }} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} aria-labelledby={id}><div className="asa" />
+      {manda ? <form noValidate onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); void manda(fuera); }}>{dentro}</form> : <div className="todo">{dentro}</div>}</dialog>{pide && <Pregunta t="¿Salir sin guardar?" texto="Lo que has escrito se perderá." b="Salir" haz={fuera} cierra={() => ponPide(false)} />}</>, document.body);
+}
+const DE: [RegExp, Icono, string][] = [[/quitar|borrar|baja|descartar|rechazar|retirar|salir/i, 'alerta', 'rojo'], [/reabrir|abrir/i, 'volver', 'azul'], [/material/i, 'caja', 'ambar']];
+const aspecto = (t: string): [Icono, string] => { const x = DE.find(([r]) => r.test(t)); return x ? [x[1], x[2]] : ['alerta', 'ambar']; };
+/** Una pregunta con motivo o sin él. El botón de la derecha dice lo que hace. */
+export function Pregunta({ t, texto, b, motivo, haz, cierra, largo }: { t: string; texto?: string; b: string; /** Rótulo del motivo; si está, hace falta escribirlo */ motivo?: string; haz: (motivo: string) => unknown; cierra: () => void; largo?: boolean }) {
+  const [v, pon] = useState(''), [mal, ponMal] = useState(''), [i, c] = aspecto(t);
+  const at = { value: v, onChange: (e: { target: { value: string } }) => { ponMal(''); pon(e.target.value); }, autoFocus: true, autoComplete: 'off', maxLength: 300, 'aria-invalid': !!mal };
+  return (
+    <Dialogo t={t} {...(texto && { texto })} i={i} c={c} cierra={cierra} sucia={!!motivo && !!v.trim()} manda={(fuera) => { if (motivo && !v.trim()) return ponMal('Escríbelo para continuar'); fuera(); haz(v.trim()); }}>{(fuera) => ({
+      cuerpo: motivo && <Campo t={motivo} mal={mal}>{(id) => (largo ? <textarea id={id} {...at} /> : <input id={id} {...at} />)}</Campo>,
+      pie: <><button type="button" className="b2" onClick={fuera}>Cancelar</button><button className="b1">{b}</button></>,
+    })}</Dialogo>
+  );
+}
+/** Dos o más salidas, sin que ninguna sea la de cancelar. */
+export const Elegir = ({ t, texto, ops, cierra }: { t: string; texto?: string; ops: [string, () => unknown][]; cierra: () => void }) => (
+  <Dialogo t={t} {...(texto && { texto })} cierra={cierra} pila>{(fuera) => ({ pie: <>{ops.map(([n, haz], i) => <button type="button" key={n} className={i ? 'b2' : 'b1'} onClick={() => { fuera(); haz(); }}>{n}</button>)}<button type="button" className="enl" onClick={fuera}>Cancelar</button></> })}</Dialogo>
+);
+
+/* ---------- Ventana con varios campos ---------- */
+export interface CampoF { k: string; t: string; tipo?: 'texto' | 'fecha' | 'importe' | 'numero' | 'elige'; v?: string; ops?: (readonly [string, string])[]; opcional?: boolean; max?: number }
+/** `haz` devuelve un mensaje si algo va mal: la ventana sigue abierta con lo escrito. */
+export function Formulario({ t, texto, b, campos, haz, cierra, otro, i = 'lapiz' }: { t: string; texto?: string; b: string; campos: CampoF[]; haz: (v: Record<string, string>) => Promise<string>; cierra: () => void; otro?: { b: string; haz: () => Promise<string> }; i?: Icono }) {
+  const [v, pon] = useState<Record<string, string>>(() => Object.fromEntries(campos.map((c) => [c.k, c.v ?? '']))), [mal, ponMal] = useState<[string, string]>(['', '']), [va, ponVa] = useState(false), id = useId();
+  const lanza = async (f: () => Promise<string>, fuera: () => void) => { if (va) return; ponVa(true); const m = await f(); ponVa(false); if (m) ponMal(['', m]); else fuera(); };
+  return (
+    <Dialogo t={t} {...(texto && { texto })} i={i} c="verde" cierra={cierra} sucia={campos.some((c) => (v[c.k] ?? '') !== (c.v ?? ''))} pila={!!otro} manda={(fuera) => {
+      const f = campos.find((c) => !c.opcional && !v[c.k]?.trim());
+      if (f) { document.getElementById(`${id}-${f.k}`)?.focus(); return ponMal([f.k, 'Hace falta rellenarlo']); }
+      void lanza(() => haz(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim()]))), fuera);
+    }}>{(fuera) => ({
+      cuerpo: <>{campos.map((c, n) => <Campo key={c.k} t={c.t} id={`${id}-${c.k}`} mal={mal[0] === c.k ? mal[1] : ''}>{(k) => { const at = { id: k, value: v[c.k], 'aria-invalid': mal[0] === c.k }, cambia = (x: string) => { ponMal(['', '']); pon({ ...v, [c.k]: x }); };
+        return c.tipo === 'elige' ? <select {...at} onChange={(e) => cambia(e.target.value)}>{c.ops!.map(([o, x]) => <option key={o} value={o}>{x}</option>)}</select>
+          : <span className={c.tipo === 'importe' ? 'unid' : 'solo'}><input {...at} type={c.tipo === 'fecha' ? 'date' : 'text'} inputMode={c.tipo === 'importe' || c.tipo === 'numero' ? 'decimal' : undefined} autoFocus={!n} autoComplete="off" maxLength={c.max ?? 300} onChange={(e) => cambia(e.target.value)} />{c.tipo === 'importe' && <b>€</b>}</span>; }}</Campo>)}
+        {!mal[0] && mal[1] && <p className="falla" role="alert"><Ic n="alerta" />{mal[1]}</p>}</>,
+      pie: otro ? <><button className="b1" disabled={va}>{b}</button><button type="button" className="b2" disabled={va} onClick={() => void lanza(otro.haz, fuera)}>{otro.b}</button><button type="button" className="enl" onClick={fuera}>Cancelar</button></>
+        : <><button type="button" className="b2" onClick={fuera}>Cancelar</button><button className="b1" disabled={va}>{b}</button></>,
+    })}</Dialogo>
+  );
+}
+
+/** Aviso breve abajo, con una acción como mucho. Se lanza con `di()` de nucleo.ts. */
+export function Avisito() {
+  const t = useEstado().toast, a = t?.accion, deshacer = a?.nombre === 'Deshacer';
+  // Seis segundos no dan para llegar con el tabulador: Ctrl Z hace lo mismo desde cualquier sitio. En un campo sigue siendo lo suyo.
+  useEffect(() => {
+    if (!deshacer) return;
+    const f = (e: KeyboardEvent) => { if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z' || (e.target as Element).closest?.('input:not([type=date]),textarea,select')) return; e.preventDefault(); callaToast(); a.haz(); };
+    addEventListener('keydown', f);
+    return () => removeEventListener('keydown', f);
+  }, [t?.id]);
+  return <div role="status">{t && <div className="toast" key={t.id} onPointerEnter={paraToast} onPointerLeave={sigueToast} onFocus={paraToast} onBlur={sigueToast}><Ic n={t.icono} /><span>{t.texto}</span>{t.accion && <button type="button" {...(deshacer && { 'aria-keyshortcuts': 'Control+Z', title: 'Ctrl Z' })} onClick={() => { t.accion!.haz(); callaToast(); }}>{t.accion.nombre}</button>}</div>}</div>;
+}
