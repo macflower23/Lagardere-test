@@ -10,7 +10,8 @@ import { Hueco, Nadie, Nota, Pil, Seg, useRecuerdo, Vacio } from '../../piezas.t
 import { useDoc, useLista } from '../../vivo.ts';
 import { enMes } from './historial.ts';
 
-export const Sec = ({ t, children, b }: { t: string; children: ReactNode; /** A la derecha del título */ b?: ReactNode }) => <section className="caja sec" aria-label={t}><h2 className={b ? 'an-cab' : ''}>{t}{b}</h2>{children}</section>;
+/** Una caja de Informes, con su título centrado. */
+export const Sec = ({ t, children }: { t: string; children: ReactNode }) => <section className="caja sec an-sec" aria-label={t}><h2>{t}</h2>{children}</section>;
 
 type T = Cuenta['totales'];
 const mas = (n: number) => (n === 0 ? 'Igual' : `${n < 0 ? '−' : '+'} ${eur(Math.abs(n))}`), LINEAS = [['neto', 'Fijo', 'azul', 'g2'], ['material', 'Material', 'nar', 'g1'], ['obras', 'Obras menores', 'verde', 'g3']] as const;
@@ -22,9 +23,9 @@ export function Economico({ mes }: { mes: string }) {
   const t = v === 'ano' ? anual : (em?.cuenta ?? borr?.cuenta)?.totales, antes = mesMas(mes, -1), ant = del(antes), faltan = borr?.problemas.filter((x) => x.que !== 'aprobacion').length ?? 0, max = Math.max(1, ...(t ? LINEAS.map(([k]) => t[k]) : []));
   const cuarta = v === 'ano' ? [String(E.length), E.length === 1 ? 'Mes emitido' : 'Meses emitidos'] : [t && ant ? mas(t.total - ant.total) : 'Sin emitir', t && ant ? `Sobre ${enMes(antes, s.hoy)}` : enMes(antes, s.hoy).replace(/^./, (x) => x.toUpperCase())];
   return (
-    <Sec t="Análisis económico" b={listo && !mal && v === 'mes' ? <Pil c={em ? 'verde' : 'ambar'}>{em ? 'Emitida' : 'Borrador'}</Pil> : undefined}><Seg nombre="Periodo" v={v} pon={pon} ops={[['mes', 'Mensual'], ['ano', 'Anual']]} />
-      {mal ? <Vacio mal i="sinred" t="No se ha podido calcular">Con datos a medias el total sería falso, así que no se enseña. Comprueba la conexión.</Vacio> : !listo || !t ? <Hueco altos={[76, 148]} /> : v === 'ano' && !E.length ? <Nadie>Ninguna certificación emitida en {ano}.</Nadie> : <>
-        <div className="total dinero an-dinero"><div className="n"><b>{eur(t.total)}</b><span>Total sin IVA</span></div><div className="celdas an-quieta" style={{ '--c': 4, '--m': 2 } as React.CSSProperties}>{LINEAS.map(([k, n, c]) => <div className="cel" key={k}><b className={t[k] ? `t-${c}` : ''}>{eur(t[k])}</b><span>{n}</span></div>)}<div className="cel"><b>{cuarta[0]}</b><span>{cuarta[1]}</span></div></div></div>
+    <Sec t="Análisis económico"><div className="an-cab"><Seg nombre="Periodo" c="an-seg" v={v} pon={pon} ops={[['mes', 'Mensual'], ['ano', 'Anual']]} />{listo && !mal && v === 'mes' && <Pil c={em ? 'verde' : 'ambar'}>{em ? 'Emitida' : 'Borrador'}</Pil>}</div>
+      {mal ? <Vacio mal i="sinred" t="No se ha podido calcular">Con datos a medias el total sería falso, así que no se enseña. Comprueba la conexión.</Vacio> : !listo || !t ? <Hueco altos={[214, 148]} /> : v === 'ano' && !E.length ? <Nadie>Ninguna certificación emitida en {ano}.</Nadie> : <>
+        <div className="an-cels"><div className="cel toda"><b>{eur(t.total)}</b><span>Total sin IVA</span></div>{LINEAS.map(([k, n, c]) => <div className="cel" key={k}><b className={t[k] ? `t-${c}` : ''}>{eur(t[k])}</b><span>{n}</span></div>)}<div className="cel"><b>{cuarta[0]}</b><span>{cuarta[1]}</span></div></div>
         <div className="eco" aria-hidden="true">{LINEAS.map(([k, n, , g]) => <div key={k}><span><i style={{ background: `var(--${g})` }} />{n}</span><u><i style={{ width: `${(Math.max(0, t[k]) / max) * 100}%`, background: `var(--${g})` }} /></u><b>{eur(t[k])}</b></div>)}</div>
         {t.ajustes !== 0 && <p className="an-pie">El fijo lleva {eur(t.ajustes)} de penalizaciones y regularizaciones.</p>}
         {v === 'ano' ? <p className="an-pie">Suma de {E.length === 1 ? 'un mes emitido' : `${E.length} meses emitidos`} de {ano}.</p> : faltan > 0 && <Nota i="info" k="ambar">{faltan === 1 ? 'Falta un importe' : `Faltan ${faltan} importes`} por poner: el total todavía puede cambiar.</Nota>}</>}</Sec>

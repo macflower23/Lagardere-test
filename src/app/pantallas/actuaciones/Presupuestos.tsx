@@ -21,7 +21,8 @@ const UNO: Record<F, string> = { preparar: 'Preparar', aprobar: 'Por aprobar', i
 /** Lo que espera a alguien, antes. */
 const PESO: Record<F, number> = { aprobar: 0, rechazado: 1, preparar: 2, interno: 3, aena: 4 };
 const FLUJO: readonly PasoF[] = [
-  ['Preparar', 'La oferta de la subcontrata, el coste, la venta y el presupuesto propio.', 'ambar'], ['Aprobación interna', 'La da quien tiene el permiso.', 'viola'], ['Enviado a AENA', 'Se anota el día en que se manda y lo que contestan.', 'azul'], ['Aprobado', 'Ya se puede ejecutar. Se anota cuando está hecho.', 'verde'], ['Certificación', 'Pasa al mes en que se termina.', 'verde'],
+  ['Preparación', 'Oficina', 'La oferta de la subcontrata, el coste, la venta y el presupuesto propio.', 'Preparar', 'ambar'], ['Aprobación interna', 'Quien aprueba', 'Lo revisa y lo aprueba, o lo rechaza con un motivo.', 'Por aprobar', 'viola'], ['Envío a AENA', 'Oficina', 'Anota el día en que se manda. Quien aprueba anota lo que contestan.', 'En AENA', 'azul'],
+  ['Ejecución', 'Oficina', 'Ya se puede hacer. Se anota cuando está hecho.', 'Aprobado', 'verde'], ['Certificación', 'Oficina', 'Pasa al mes en que se termina.', 'Certificado', 'gris'],
 ];
 /** Lo que toca hacer ahora, en el botón. Quien no puede, solo lo ve. */
 function sigue(i: Importe, s: Estado): string {
@@ -62,11 +63,11 @@ export function Presupuestos() {
   const campos: FiltroF[] = [{ k: 'categoria', t: 'Categoría', ops: ops(J.map((t) => t.categoria), 'Todas') }, { k: 'sitio', t: 'Zona o lugar', ops: ops(J.flatMap((t) => [t.zona, t.lugar]), 'Todos') }, { k: 'tecnico', t: 'Técnico', ops: [['', 'Todos'], ['-', 'Sin técnico'], ...ops(J.flatMap((t) => Object.values(t.tecnicos)), '').slice(1)] }, { k: 'orden', t: 'Ordenar por', ops: ORDENES, par: true, orden: true }, { k: 'sentido', t: 'Sentido', ops: [['', 'Normal'], ['1', 'Al revés']], par: true, orden: true }];
   const orden = { orden: e.f.orden ?? '', sentido: e.f.sentido ?? '' }, clavos = JSON.stringify(['pre', e, s.ap]);
   return (
-    <><Total n={L.length} t="Abiertos" m={3} on={(k) => k === celda} pon={(k) => ponE({ ...e, celdas: k === celda ? [] : [k] })} limpia={() => ponE({ ...e, celdas: [] })} grupos={[{ t: 'Estados', l: [...G.map(([k, t, c]) => ({ k: k as string, t, c, n: L.filter((i) => faseDe(i) === k).length })), { k: 'sin', t: 'Sin importe', c: 'ambar', n: L.filter((i) => i.venta === null).length }] }]} />
+    <><Total n={L.length} t="Abiertos" m={2} on={(k) => k === celda} pon={(k) => ponE({ ...e, celdas: k === celda ? [] : [k] })} limpia={() => ponE({ ...e, celdas: [] })} grupos={[{ t: 'Estados', l: [...G.map(([k, t, c]) => ({ k: k as string, t, c, n: L.filter((i) => faseDe(i) === k).length })), { k: 'sin', t: 'Sin importe', c: 'ambar', n: L.filter((i) => i.venta === null).length }] }]} />
       <Flujo s="Presupuesto · hasta ejecutarlo" l={FLUJO} />
       <Busca v={e.q} pon={(x) => ponE({ ...e, q: x })} que="Buscar presupuesto…" n={cuantos(campos, e.f)} filtros={() => ponFiltra(true)} /><Puestos l={enPuestos(campos, e.f, (f) => ponE({ ...e, f }))} todo={() => ponE({ ...e, f: orden })} />
       <Vis v={vista} pon={ponVista} ops={[['lista', 'Lista', 'lista'], ['kanban', 'Kanban', 'kanban']]} />
-      <p className="sr" role="status">{V.length} {V.length === 1 ? 'presupuesto' : 'presupuestos'}</p>
+      {vista === 'lista' && V.length > 0 && <h2 className="sr">Lista de presupuestos</h2>}<p className="sr" role="status">{V.length} {V.length === 1 ? 'presupuesto' : 'presupuestos'}</p>
       {!V.length ? (L.length ? <NoCoincide uno="Ninguno" quita={() => ponE({ ...LISTA, f: orden })} /> : <Vacio i="euro" t="No hay presupuestos en marcha" {...(puedo('planificar', s) && { b: 'Crear uno', haz: () => crea('presupuesto') })}>Se abren desde una incidencia o con el botón +.</Vacio>)
         : vista === 'lista' ? <ListaLarga l={V} clave={clavos} nombre="Presupuestos">{(i) => <Carta key={i.id} i={i} />}</ListaLarga>
           : <Tablero clave="presupuestos" G={G} l={V} de={faseDe} vuelve={clavos} ninguna="Ninguno">{(i) => <Carta key={i.id} i={i} />}</Tablero>}

@@ -3,14 +3,14 @@ import type { ReactNode } from 'react';
 import type { Icono } from '../../iconos.tsx';
 import { ficha, puedo, useEstado } from '../../nucleo.ts';
 import { Franja, Hoja, Opt, sitRed, Subt, useRecuerdo } from '../../piezas.tsx';
-import { ve } from '../../ruta.ts';
+import { consulta, ve } from '../../ruta.ts';
 import { Aspecto } from '../config/Aspecto.tsx';
 import { CopiasDeSeguridad } from '../config/Copias.tsx';
 import { Cuenta } from '../config/Cuenta.tsx';
 import { Envios } from '../config/Envios.tsx';
 import { PreferenciasAvisos } from '../config/MisAvisos.tsx';
 import { UsoGratuito } from '../config/Uso.tsx';
-import { deCampo } from '../marco/estructura.ts';
+import { deCampo, soloConsulta } from '../marco/estructura.ts';
 import { usaSalida } from '../marco/Salida.tsx';
 import { Titulo } from './Titulo.tsx';
 
@@ -27,7 +27,7 @@ export function Mas() {
   return (
     <><Titulo t="Más" />{mal && <Franja i="alerta" k="rojo" t="Hay algo que no se ha enviado" haz={() => pon('envios')} />}
       <div className="grupos">
-        {puedo('planificar', s) ? grupo('Oficina', [['Ir a la oficina', 'lista', '', () => ve('')]]) : grupo('Consultar', [['Histórico', 'hora', '', () => ve('historico')], ['Análisis', 'barras', '', () => ve('estadisticas')], ...(deCampo(m) ? [['Partes', 'sello', '', () => ve('partes')] as const] : [])])}
+        {!soloConsulta(s) ? grupo('Oficina', [['Ir a la oficina', 'lista', '', () => ve('')]]) : grupo('Consultar', [['Histórico', 'hora', '', () => consulta('historico')], ['Análisis', 'barras', '', () => consulta('estadisticas')], ...(deCampo(m) ? [['Partes', 'sello', '', () => consulta('partes')] as const] : [])])}
         {puedo('personas', s) && grupo('Administración', [['copias', 'nube'], ['uso', 'grafico']])}
         {grupo('Tu cuenta', [['envios', red.i, red.t], ['avisos', 'campana', 'De qué quieres enterarte'], ['aspecto', 'sol', TEMA[s.tema]], ['cuenta', 'persona', m?.nombre], ['Cerrar sesión', 'salir', '', pide]])}</div>
       {x && <Hoja t={x[0]} c="auto" cierra={() => pon('')}><div className="conf">{x[1]()}</div></Hoja>}{dialogo}</>

@@ -46,7 +46,7 @@ export function Teclado({ v, pon, fin, va }: { v: string; pon: (v: string) => vo
 
 function ConPin({ otro }: { otro: () => void }) {
   const m = movil(), l = m?.personas ?? [], [uid, ponUid] = useState(l.length === 1 ? l[0]!.uid : ''), [pin, ponPin] = useState(''), { mal, ponMal, va, haz } = useEnvio();
-  if (!l.length) return <Marco><Vacio i="movil" t="Este móvil todavía no está autorizado" b="Entrar con correo" haz={otro}>Pide a la oficina tu invitación y ábrela aquí.</Vacio></Marco>;
+  if (!l.length) return <Marco t="Este móvil todavía no está autorizado" sub="Pide a la oficina tu invitación y ábrela aquí."><button type="button" className="b2" onClick={otro}>Entrar con correo</button></Marco>;
   const yo = l.find((p) => p.uid === uid);
   if (!yo) return (
     <Marco t="¿Quién eres?"><div className="filas">{l.map((p) => <button type="button" key={p.uid} className="ent-p" onClick={() => ponUid(p.uid)}><Ava n={p.nombre} /><b className="una">{p.nombre}</b><Ic n="der" /></button>)}</div>

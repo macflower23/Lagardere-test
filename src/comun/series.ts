@@ -55,7 +55,7 @@ export function veces(r: Regla, desde: Dia, hasta: Dia, festivos: Festivos = {})
 }
 
 /* ---------- Cómo se elige y cómo se lee ---------- */
-export const FRECUENCIAS = { diaria: 'De lunes a viernes', lxv: 'Lunes, miércoles y viernes', semanal: 'Cada semana', quincenal: 'Cada dos semanas', mensual: 'Cada mes', trimestral: 'Cada tres meses', semestral: 'Cada seis meses', anual: 'Cada año' } as const;
+export const FRECUENCIAS = { todos: 'Todos los días', diaria: 'De lunes a viernes', lxv: 'Lunes, miércoles y viernes', semanal: 'Cada semana', quincenal: 'Cada dos semanas', mensual: 'Cada mes', trimestral: 'Cada tres meses', semestral: 'Cada seis meses', anual: 'Cada año' } as const;
 export type Frecuencia = keyof typeof FRECUENCIAS;
 const MESES: Partial<Record<Frecuencia, number>> = { mensual: 1, trimestral: 3, semestral: 6, anual: 12 };
 export const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
@@ -64,6 +64,7 @@ export const ordenDe = (d: Dia): number => { const n = Math.ceil(Number(d.slice(
 export const esDelMes = (f: Frecuencia) => f in MESES;
 /** La regla sale de la frecuencia y del primer día. `porSemana`: «el primer lunes» en vez de «el día 5». */
 export function reglaDe(f: Frecuencia, desde: Dia, porSemana = false): Regla {
+  if (f === 'todos') return { cada: 'semana', dias: [1, 2, 3, 4, 5, 6, 7] };
   if (f === 'diaria') return { cada: 'semana', dias: [1, 2, 3, 4, 5] };
   if (f === 'lxv') return { cada: 'semana', dias: [1, 3, 5] };
   if (f === 'semanal') return { cada: 'semana', dias: [diaSemana(desde)] };
@@ -71,15 +72,15 @@ export function reglaDe(f: Frecuencia, desde: Dia, porSemana = false): Regla {
   const meses = MESES[f]!;
   return porSemana ? { cada: 'mes', meses, orden: ordenDe(desde), diaSemana: diaSemana(desde) } : { cada: 'mes', meses, dia: Number(desde.slice(8)) };
 }
-export function frecuenciaDe(r: Regla): Frecuencia {
-  if (r.cada === 'quincena') return 'quincenal';
-  if (r.cada === 'semana') return r.dias.length === 1 ? 'semanal' : r.dias.join() === '1,3,5' ? 'lxv' : 'diaria';
-  return (Object.keys(MESES) as Frecuencia[]).find((k) => MESES[k] === r.meses) ?? 'mensual';
+/** La frecuencia que da esa regla empezando ese día. Vacía si no la da ninguna: entonces se enseña y se guarda la suya, no una parecida. */
+export function frecuenciaDe(r: Regla, desde: Dia): Frecuencia | '' {
+  const igual = (x: Regla) => nombreRegla(x) === nombreRegla(r);
+  return (Object.keys(FRECUENCIAS) as Frecuencia[]).find((f) => igual(reglaDe(f, desde)) || (f in MESES && igual(reglaDe(f, desde, true)))) ?? '';
 }
 export const enOrden = (d: Dia) => `El ${ORDEN[ordenDe(d)]} ${DIAS[diaSemana(d) - 1]}`;
 export function nombreRegla(r: Regla): string {
   if (r.cada === 'quincena') return 'Cada dos semanas';
-  if (r.cada === 'semana') return r.dias.length === 1 ? `Cada ${DIAS[r.dias[0]! - 1]}` : r.dias.join() === '1,2,3,4,5' ? FRECUENCIAS.diaria : r.dias.join() === '1,3,5' ? FRECUENCIAS.lxv : r.dias.length === 7 ? 'Todos los días' : r.dias.map((d, i) => `${i === 0 ? '' : i === r.dias.length - 1 ? ' y ' : ', '}${DIAS[d - 1]}`).join('').replace(/^./, (x) => x.toUpperCase());
+  if (r.cada === 'semana') return r.dias.length === 1 ? `Cada ${DIAS[r.dias[0]! - 1]}` : r.dias.join() === '1,2,3,4,5' ? FRECUENCIAS.diaria : r.dias.join() === '1,3,5' ? FRECUENCIAS.lxv : r.dias.length === 7 ? FRECUENCIAS.todos : r.dias.map((d, i) => `${i === 0 ? '' : i === r.dias.length - 1 ? ' y ' : ', '}${DIAS[d - 1]}`).join('').replace(/^./, (x) => x.toUpperCase());
   const c = r.meses === 1 ? 'cada mes' : r.meses === 12 ? 'cada año' : `cada ${r.meses} meses`;
   return 'dia' in r ? (r.dia === 31 ? `El último día, ${c}` : `El día ${r.dia}, ${c}`) : `El ${ORDEN[r.orden]} ${DIAS[r.diaSemana - 1]}, ${c}`;
 }

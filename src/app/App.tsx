@@ -29,10 +29,10 @@ export function App() {
   else if (s.fase === 'fuera') c = <Entrar />;
   else if (s.fase === 'sinacceso') c = <SinAcceso sal={() => void sal()} />;
   else {
-    const id = r[1] ?? '', camara = !!id && sessionStorage.getItem('camara') === id, enOficina = !CAMPO.includes(r[0] ?? '') && (oficina || CONSULTA.includes(r[0] ?? ''));
+    const id = r[1] ?? '', camara = !!id && sessionStorage.getItem('camara') === id, enOficina = oficina && !CAMPO.includes(r[0] ?? '');
     if (id) sessionStorage.removeItem('camara');
     // `z:` es una zona; `m:`, un mantenimiento, que lo abre su propia pantalla.
-    c = <>{enOficina ? <Oficina /> : <Tecnico />}{id && !id.startsWith('m:') && (id.startsWith('z:') ? <FichaZona key={id} id={id.slice(2)} /> : <Ficha key="ficha" id={id} camara={camara} oficina={enOficina} />)}</>;
+    c = <>{enOficina ? <Oficina /> : <Tecnico />}{id && !id.startsWith('m:') && (id.startsWith('z:') ? <FichaZona key={id} id={id.slice(2)} /> : <Ficha key="ficha" id={id} camara={camara} oficina={enOficina || CONSULTA.includes(r[0] ?? '')} />)}</>;
   }
-  return <>{c}{s.segundo && <Segundo />}<Avisito /></>;
+  return <>{c}{s.segundo && <Segundo />}<Avisito /><p className="sr" id="voz" role="status" /></>;
 }

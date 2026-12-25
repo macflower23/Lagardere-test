@@ -1,11 +1,11 @@
 // El marco de la oficina: barra lateral, cabecera, pastilla del móvil y «+». Las pantallas solo ponen lo de dentro.
-import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { PERFIL } from '../../../comun/permisos.ts';
 import { ENTORNO } from '../../firebase.ts';
 import { Ic, type Icono } from '../../iconos.tsx';
-import { ficha, puedo, trabajos, useEstado } from '../../nucleo.ts';
-import { Aeropuertos, Atrasada, Ava, Hueco, iniciales, Logo, Pes, recuerda, sitRed, usePes } from '../../piezas.tsx';
-import { useRuta, ve } from '../../ruta.ts';
+import { ficha, lee, puedo, trabajos, useEstado } from '../../nucleo.ts';
+import { Aeropuertos, Atrasada, Ava, Hueco, iniciales, Logo, Pes, recordado, recuerda, sitRed, tope, usaTitulo, usePes } from '../../piezas.tsx';
+import { CAMPO, corrige, useRuta, ve } from '../../ruta.ts';
 import { useAlgoViejo } from '../../vivo.ts';
 import { Actuaciones } from '../actuaciones/Actuaciones.tsx';
 import { usePiden } from '../comun.tsx';
@@ -39,16 +39,37 @@ export function Pestanas({ zona, k, children }: { zona: string; k: string; child
 export const Prueba = () => ENTORNO !== 'produccion' && <b className="et max test">TEST</b>;
 const sitios = new Map<string, number>();
 let deAntes = '';
+/** La vista que tenía una lista antes de abrirla en Calendario por una dirección de antes o desde el Resumen. */
+let prestada: { ap: string; k: string; era: unknown } | null = null;
+/** Una entrada del menú. Suelta, para que siga siendo el mismo botón cuando algo cambia: así no pierde el foco ni el clic. */
+const Boton = ({ i, t, on, haz, n, der }: { i: Icono; t: string; on?: boolean; haz: () => void; n?: number; der?: boolean }) => <button type="button" aria-current={on ? 'page' : undefined} onClick={haz}><span className="caj"><Ic n={i} /></span><span>{t}</span>{!!n && <em aria-label={n === 1 ? '1 persona pide acceso' : `${n} personas piden acceso`}>{n}</em>}{der && <span className="fl"><Ic n="der" /></span>}</button>;
+
+/** El menú de la izquierda. En una ventana baja no cabe entero: mientras queden entradas debajo, su borde se apaga. */
+function Menu({ nombre, children }: { nombre: string; children: ReactNode }) {
+  const yo = useRef<HTMLElement>(null), [sigue, pon] = useState(false), mira = () => { const x = yo.current!; pon(x.scrollHeight - x.scrollTop - x.clientHeight > 4); };
+  useLayoutEffect(() => { mira(); const o = new ResizeObserver(mira); o.observe(yo.current!); return () => o.disconnect(); }, [nombre]);
+  return <nav className={`nav${sigue ? ' sigue' : ''}`} aria-label={nombre} ref={yo} onScroll={mira}>{children}</nav>;
+}
 
 export function Oficina() {
   const s = useEstado(), r = useRuta(), x = sitioDe(s, r[0] ?? ''), m = ficha(s), { boton, dialogo } = usaSalida('sale'), piden = usePiden(puedo('personas', s)), consulta = soloConsulta(s), viejo = useAlgoViejo();
   const [panel, ponPanel] = useState<'' | 'tareas' | 'avisos' | 'busca' | 'mas'>(''), T = useTareas(), { c: color, i: icono, t: texto } = sitRed(s), quieto = color === 'verde', sitio = `${s.ap}|${x?.k}`;
+  const sub = x?.zona && x.zona.subs.length > 1 ? x.zona.subs.find((y) => y.k === x.k)?.t : '', nombre = !x ? '' : x.conf ? configuracion(s).flatMap((g) => g.l).find((y) => y.k === x.k)!.t : x.zona!.t;
+  usaTitulo([nombre, sub].filter(Boolean).join(' · '));
   // Las direcciones de antes y las que aquí no existen pasan a la suya, sin perder la ficha abierta.
+  useEffect(() => corrige((d) => {
+    const e = lee(), y = sitioDe(e, d[0] ?? '');
+    if (!y || (d[0] === y.k && !y.calendario) || d[0] === 'configuracion' || CAMPO.includes(d[0] ?? '')) return null;
+    if (y.calendario) { const v = `vista-${y.k}`; prestada ??= { ap: e.ap, k: y.k, era: recordado(v) }; recuerda(v, 'calendario'); }
+    return [y.k, d[1] ?? ''];
+  }), [r[0], x?.k, x?.calendario]);
+  // Al salir de ahí, esa lista recupera la vista que tenía.
   useEffect(() => {
-    if (!x || (r[0] === x.k && !x.calendario) || r[0] === 'configuracion') return;
-    if (x.calendario) recuerda(`vista-${x.k}`, 'calendario');
-    ve(x.k, r[1] ?? '');
-  }, [r[0], x?.k, x?.calendario]);
+    if (!prestada || prestada.ap !== s.ap || prestada.k === x?.k) return;
+    const { ap, k, era } = prestada, v = `vista-${k}`;
+    prestada = null;
+    if (recordado(v, ap) === 'calendario') recuerda(v, era, ap);
+  }, [s.ap, x?.k]);
   useEffect(() => { if (x && !x.conf) deAntes = x.k; }, [x?.k]);
   useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !consulta && !document.querySelector('dialog[open],.camara,.plena')) { e.preventDefault(); ponPanel('busca'); } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [consulta]);
   // Al volver a una pantalla, la lista sigue por donde iba.
@@ -59,15 +80,14 @@ export function Oficina() {
     return () => removeEventListener('scroll', f);
   }, [sitio]);
   if (!x) return <div className="app"><main className="lienzo"><Hueco altos={[64, 192, 194]} /></main></div>;
-  const Z = estructura(s), act = x.zona?.k, G = configuracion(s), titulo = x.conf ? G.flatMap((g) => g.l).find((y) => y.k === x.k)!.t : x.zona!.t, ir = (z: Zona) => ve(z.subs[0]!.k), enMas = Z.filter((z) => z.en === 'mas'), pastilla = Z.filter((z) => z.en !== 'mas');
-  const Boton = ({ i, t, on, haz, n, der }: { i: Icono; t: string; on?: boolean; haz: () => void; n?: number; der?: boolean }) => <button type="button" aria-current={on ? 'page' : undefined} onClick={haz}><span className="caj"><Ic n={i} /></span><span>{t}</span>{!!n && <em aria-label={n === 1 ? '1 persona pide acceso' : `${n} personas piden acceso`}>{n}</em>}{der && <span className="fl"><Ic n="der" /></span>}</button>;
+  const Z = estructura(s), act = x.zona?.k, G = configuracion(s), ir = (z: Zona) => ve(z.subs[0]!.k), enMas = Z.filter((z) => z.en === 'mas'), pastilla = Z.filter((z) => z.en !== 'mas');
   return (
     <><div className="app">
       <aside className="barra" aria-label="Menú">
         {x.conf ? <div className="marca"><button type="button" className="volver" aria-label="Volver" onClick={() => ve(deAntes || Z[0]!.subs[0]!.k)}><Ic n="izq" /></button><b>Configuración</b></div> : <div className="marca"><Logo /><Prueba /></div>}
         <Aeropuertos />
-        {x.conf ? <nav className="nav" aria-label="Configuración">{G.map((g) => <div key={g.t} role="group" aria-label={g.t}><p className="rotulo">{g.t}</p>{g.l.map((y) => <Boton key={y.k} i={y.i} t={y.t} on={y.k === x.k} haz={() => ve(y.k)} {...(y.k === 'personas' && { n: piden })} />)}</div>)}</nav>
-          : <><p className="rotulo">Operación</p><nav className="nav" aria-label="Principal">{Z.map((z) => <Boton key={z.k} i={z.i} t={z.t} on={z.k === act} haz={() => ir(z)} />)}{consulta ? <Boton i="izq" t="Volver" haz={() => ve('hoy')} /> : <Boton i="ajustes" t="Configuración" haz={() => ve('cuenta')} n={piden} der />}</nav>
+        {x.conf ? <Menu nombre="Configuración">{G.map((g) => <div key={g.t} role="group" aria-label={g.t}><p className="rotulo">{g.t}</p>{g.l.map((y) => <Boton key={y.k} i={y.i} t={y.t} on={y.k === x.k} haz={() => ve(y.k)} {...(y.k === 'personas' && { n: piden })} />)}</div>)}</Menu>
+          : <><p className="rotulo">Operación</p><Menu nombre="Principal">{Z.map((z) => <Boton key={z.k} i={z.i} t={z.t} on={z.k === act} haz={() => ir(z)} />)}{consulta ? <Boton i="izq" t="Volver" haz={() => ve('hoy')} /> : <Boton i="ajustes" t="Configuración" haz={() => ve('cuenta')} n={piden} der />}</Menu>
             <div className="pie"><button type="button" className="cuenta" disabled={consulta} onClick={() => ve('cuenta')}><Ava n={m?.nombre ?? ''} c="yo" /><span className="una"><b className="una">{m?.nombre}</b><small>{m && PERFIL[m.perfil].nombre}</small></span></button>{boton}</div></>}
       </aside>
       <div className="lado">
@@ -75,12 +95,12 @@ export function Oficina() {
           {!consulta && <button type="button" className="lupa solo-o" onClick={() => ponPanel('busca')}><Ic n="buscar" />Buscar…<kbd>{/Mac|iP/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd></button>}<Logo c="solo-m" /><Aeropuertos c="solo-m" /><span className="hueco" />
           {consulta ? <button type="button" className="bdeg q solo-m" aria-label="Volver" onClick={() => ve('hoy')}><Ic n="izq" /></button> : <>
             <button type="button" className="redo solo-m" aria-label="Buscar" onClick={() => ponPanel('busca')}><Ic n="buscar" /></button>
-            <button type="button" className="bdeg t3" aria-label={`Mis tareas, ${T.n || 'nada pendiente'}`} onClick={() => ponPanel('tareas')}><Ic n="tarea" /><span className="solo-o">Mis tareas</span>{T.n > 0 && <span className={`globo${T.urge ? ' r' : ''}`}>{T.n > 99 ? '99+' : T.n}</span>}</button></>}
-          <button type="button" className="bdeg" aria-label={`Notificaciones, ${s.avisos.length || 'ninguna'} sin ver`} onClick={() => ponPanel('avisos')}><Ic n="campana" /><span className="solo-o">Notificaciones</span>{s.avisos.length > 0 && <span className="globo">{s.avisos.length > 9 ? '9+' : s.avisos.length}</span>}</button>
+            <button type="button" className="bdeg t3" aria-label={`Mis tareas, ${T.n || 'nada pendiente'}`} onClick={() => ponPanel('tareas')}><Ic n="tarea" /><span className="solo-o">Mis tareas</span>{T.n > 0 && <span className={`globo${T.urge ? ' r' : ''}`}>{tope(T.n)}</span>}</button></>}
+          <button type="button" className="bdeg" aria-label={`Notificaciones, ${s.avisos.length || 'ninguna'} sin ver`} onClick={() => ponPanel('avisos')}><Ic n="campana" /><span className="solo-o">Notificaciones</span>{s.avisos.length > 0 && <span className="globo">{tope(s.avisos.length)}</span>}</button>
           <button type="button" className={quieto ? 'bdeg q t7' : `bdeg mal ${color === 'rojo' ? '' : 'suave'}`} aria-label={`Envíos: ${texto.toLowerCase()}`} disabled={consulta} onClick={() => ve('envios')}><Ic n={icono} />{!quieto && <span className="solo-o">{texto}</span>}</button>
           {!consulta && <button type="button" className="ava yo solo-m t7" aria-label="Tu cuenta" onClick={() => ve('cuenta')}>{iniciales(m?.nombre ?? '')}</button>}
         </header>
-        <main className="lienzo" key={s.ap}><Prueba /><h1 className="sr">{titulo}</h1>{(viejo || ((!s.enLinea || s.carga === 'error') && trabajos(s).length > 0)) && <Atrasada />}{x.conf ? <Configuracion k={x.k} lista={r[0] === 'configuracion'} /> : PANTALLA[act!]!(x.k)}</main>
+        <main className="lienzo" key={s.ap}><Prueba /><h1 className="sr">{nombre}</h1>{(viejo || ((!s.enLinea || s.carga === 'error') && trabajos(s).length > 0)) && <Atrasada />}{x.conf ? <Configuracion k={x.k} lista={r[0] === 'configuracion'} /> : PANTALLA[act!]!(x.k)}</main>
       </div></div>
       <div className="pie-m"><nav className="past" aria-label="Menú">{(consulta ? Z : pastilla).map((z) => <button type="button" key={z.k} aria-current={z.k === act ? 'page' : undefined} onClick={() => ir(z)}><Ic n={z.i} />{z.t}</button>)}
         {consulta ? <button type="button" onClick={() => ve('hoy')}><Ic n="izq" />Volver</button> : <button type="button" aria-current={x.conf || enMas.some((z) => z.k === act) ? 'page' : undefined} aria-haspopup="dialog" onClick={() => ponPanel('mas')}><Ic n="menu" />Más{piden > 0 && <em aria-label="Alguien pide acceso">{piden}</em>}</button>}</nav><BotonCrear en={x.k} conf={x.conf} /></div>

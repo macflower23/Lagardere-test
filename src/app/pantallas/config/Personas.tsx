@@ -11,6 +11,8 @@ import { usaCrear } from '../marco/Crear.tsx';
 import { junta } from './Cuenta.tsx';
 
 interface P extends Miembro { uid: string; correo: string; acceso: 'pin' | 'correo'; segundo: boolean }
+/** Un correo largo, donde no cabe, se parte por la arroba. */
+const parte = (c: string) => { const [a, b] = c.split('@'); return b ? <>{a}<wbr />@{b}</> : c; };
 interface Solicitud { id: string; nombre: string; correo: string; en: string }
 type Ed = Partial<P> & Miembro & { solicitud?: string };
 interface Inv { codigo: string; nombre: string; alta?: boolean }
@@ -94,7 +96,7 @@ export function Personas() {
   const filtra = (f: Filtros) => l.personas.filter((p) => (!f.perfil || p.perfil === f.perfil) && (!f.modulo || p.modulos.includes(f.modulo as never)) && (!f.acceso || p.activo === (f.acceso === 'si')) && (!v.celda || clase(p) === v.celda) && suena(p.nombre, p.correo, PERFIL[p.perfil].nombre)).sort((a, b) => Number(b.uid === s.yo?.uid) - Number(a.uid === s.yo?.uid) || a.nombre.localeCompare(b.nombre, 'es'));
   const n = cuantos(campos, v.f), V = filtra(v.f), P1 = n || (v.celda && v.celda !== 'piden') ? [] : l.solicitudes.filter((x) => suena(x.nombre, x.correo)), hay = l.personas.filter((p) => p.activo), limpia = () => ponV(VER);
   const grupo = (t: string, G: P[]) => G.length > 0 && <><h2 className="tit">{t}</h2><div className="lista">{G.map((p) => { const yo = p.uid === s.yo?.uid; return (
-    <button type="button" key={p.uid} data-k={p.uid} className={`per${p.activo ? '' : ' fuera'}`} onClick={() => ponEd(p)}><Ava n={p.nombre} c={yo ? 'yo' : ''} /><span className="una"><b className="una">{p.nombre}</b><small className="una">{yo && 'Eres tú · '}{p.acceso === 'pin' ? 'Entra con PIN' : p.correo}</small></span>
+    <button type="button" key={p.uid} data-k={p.uid} className={`per${p.activo ? '' : ' fuera'}`} onClick={() => ponEd(p)}><Ava n={p.nombre} c={yo ? 'yo' : ''} /><span className="una"><b className="una">{p.nombre}</b><small className="una">{yo && 'Eres tú · '}{p.acceso === 'pin' ? 'Entra con PIN' : parte(p.correo)}</small></span>
       <Et c={p.perfil === 'tecnico' ? 'quien' : 'az'}>{corto(p.perfil)}</Et><span className="mods">{enOrden(MODULOS, p.modulos).map((k) => <Et key={k} c="gr">{MODULO[k].nombre}</Et>)}</span><Ic n="der" /></button>); })}</div></>;
   return (
     <><Nota i="info">Quién entra en <b>{nombreAp}</b>, con qué <b>perfil</b> y en qué módulos trabaja. Aquí das acceso a quien lo pide.</Nota>
@@ -103,7 +105,7 @@ export function Personas() {
         grupos={[{ l: [{ k: 'oficina', n: hay.filter((p) => clase(p) === 'oficina').length, t: 'Oficina' }, { k: 'tecnico', n: hay.filter((p) => clase(p) === 'tecnico').length, t: 'Técnicos' }, { k: 'piden', n: l.solicitudes.length, t: 'Solicitudes', c: 'ambar' }] }]} />
       <Busca v={v.q} pon={(q) => ponV({ ...v, q })} que="Buscar persona…" n={n} filtros={() => ponFiltros(true)} />
       <Puestos l={enPuestos(campos, v.f, (f) => ponV({ ...v, f }))} todo={() => ponV({ ...v, f: {} })} />
-      {P1.length > 0 && <><h2 className="tit">Piden acceso</h2><div className="lista">{P1.map((x) => <article className="per sol" key={x.id} data-k={x.id}><Ava n={x.nombre} /><div className="una"><b className="una">{x.nombre}</b><small className="una">{x.correo} · {momentoCorto(x.en)}</small></div>
+      {P1.length > 0 && <><h2 className="tit">Piden acceso</h2><div className="lista">{P1.map((x) => <article className="per sol" key={x.id} data-k={x.id}><Ava n={x.nombre} /><div className="una"><b className="una">{x.nombre}</b><small className="una">{parte(x.correo)} · {momentoCorto(x.en)}</small></div>
         <div className="bts"><button type="button" className="b1" onClick={() => ponEd({ ...nueva('oficina'), solicitud: x.id, nombre: x.nombre, correo: x.correo })}>Dar acceso</button><button type="button" className="b2" onClick={() => ponFuera(x)}>Descartar</button></div></article>)}</div></>}
       {grupo('Con acceso', V.filter((p) => p.activo))}{grupo('Sin acceso', V.filter((p) => !p.activo))}
       {!V.length && !P1.length && (v.celda === 'piden' && !v.q && !n ? <Vacio i="ok" t="Nadie pide acceso">Cuando alguien lo pida desde la entrada, saldrá aquí.</Vacio> : <NoCoincide quita={limpia} />)}

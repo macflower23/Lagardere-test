@@ -10,7 +10,7 @@ import { Listado } from './Listado.tsx';
 import { Caben, porDia } from './Tablero.tsx';
 
 const FLUJO: readonly PasoF[] = [
-  ['Aviso', 'Quien lo ve lo apunta, con foto y su sitio en el plano.', 'ambar'], ['Asignación', 'La oficina pone técnico. Mientras tanto, sale cada día.', 'ambar'], ['En curso', 'El técnico va, lo resuelve y hace la foto.', 'azul'], ['Resuelto', 'Queda cerrado, con quién y cuándo. Aquí se ve siete días más.', 'verde'],
+  ['Aviso', 'Quien lo ve', 'Lo apunta, con foto y su sitio en el plano.', 'Pendiente', 'ambar'], ['Asignación', 'Oficina', 'Pone técnico. Mientras tanto, sale cada día.', 'Con técnico', 'viola'], ['Ejecución', 'Técnico', 'Va, lo resuelve y hace la foto.', 'En curso', 'azul'], ['Cierre', 'Técnico', 'Queda cerrado, con quién y cuándo. Aquí se ve siete días más.', 'Resuelto', 'verde'],
 ];
 const chips = (t: Vista) => <Caben><Chip i="lugar">{t.lugar || (t.punto ? 'Punto en el plano' : 'Sin lugar')}</Chip>{t.labor === 'peligro' ? <Chip i="alerta">Peligro</Chip> : t.hora ? <Chip i="hora">{t.hora}</Chip> : t.zona && <Chip i="capas">{t.zona}</Chip>}</Caben>;
 export function Avisos() {

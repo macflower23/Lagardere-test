@@ -2,11 +2,12 @@
 import { useSyncExternalStore } from 'react';
 
 const parte = () => location.hash.replace(/^#\/?/, '').split('/').map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
-let actual = parte(), hash = location.hash, dentro = 0;
+let actual = parte(), hash = location.hash, dentro = 0, fondo = false;
 const oyen = new Set<() => void>();
-addEventListener('hashchange', () => { actual = parte(); hash = location.hash; for (const f of oyen) f(); });
+addEventListener('hashchange', () => { actual = parte(); hash = location.hash; if (!CONSULTA.includes(actual[0] ?? '')) fondo = false; for (const f of oyen) f(); });
 export const useRuta = () => useSyncExternalStore((f) => { oyen.add(f); return () => oyen.delete(f); }, () => actual);
-export const ruta = () => actual;
+/** La dirección de ahora mismo. `useRuta` la sabe un instante después: al encadenar dos cambios hay que preguntar aquí. */
+export const ruta = () => parte();
 const a = (l: string[]) => `#/${l.filter(Boolean).map(encodeURIComponent).join('/')}`;
 
 /* ---------- Atrás cierra primero lo de encima ---------- */
@@ -38,19 +39,25 @@ addEventListener('popstate', () => {
 });
 
 /* ---------- Ir de un sitio a otro ---------- */
-export const ve = (...l: string[]) => haz(() => { dentro = 0; location.replace(a(l)); });
+export const ve = (...l: string[]) => { if (fondo && !CONSULTA.includes(l[0] ?? '')) { fondo = false; atras(); } haz(() => { dentro = 0; location.replace(a(l)); }); };
+/** El técnico entra a consultar algo de la oficina: deja un paso, y «atrás» vuelve a donde estaba. */
+export const consulta = (k: string) => haz(() => { dentro = 0; fondo = true; location.hash = a([k]); });
+/** El «Volver» de esas pantallas. Si se abrió con un enlace, no hay a dónde volver: va a Más. */
+export const vuelveDeConsulta = () => { if (fondo) { fondo = false; atras(); } else ve('mas'); };
+/** Cambia la dirección por otra según la que haya cuando le toque, no la de cuando se pidió. Con `null` la deja como está. */
+export const corrige = (f: (r: string[]) => string[] | null) => haz(() => { const l = f(parte()); if (l) location.replace(a(l)); });
 /** Pestaña con la que se abre la ficha. Sin ella, la que toque según su estado. */
 export type PesFicha = 'datos' | 'economica' | 'ejecucion';
 let pestana: PesFicha | null = null;
 export const tomaPestana = () => { const x = pestana; pestana = null; return x; };
 /** Abre una ficha encima de lo que se ve: un trabajo, `z:` una zona o `m:` un mantenimiento. */
-export const abre = (id: string, en: PesFicha | null = null) => haz(() => { pestana = en; dentro++; location.hash = a([actual[0] || 'hoy', id]); });
+export const abre = (id: string, en: PesFicha | null = null) => haz(() => { pestana = en; dentro++; location.hash = a([parte()[0] || 'hoy', id]); });
 /** Cambia la ficha abierta por otra, sin dejar un paso más. */
-export const cambia = (id: string) => haz(() => location.replace(a([actual[0] || 'hoy', id])));
-export const cierra = () => { if (dentro > 0) { dentro--; atras(); } else ve(actual[0] ?? ''); };
+export const cambia = (id: string) => haz(() => location.replace(a([parte()[0] || 'hoy', id])));
+export const cierra = () => { if (dentro > 0) { dentro--; atras(); } else corrige((r) => [r[0] ?? '']); };
 /** Pantallas del móvil. Las demás son de la oficina. */
 export const CAMPO = ['hoy', 'semana', 'buscar', 'mas', 'plano', 'revisa'];
 /** Lleva al plano y lo centra en una zona o en un punto. */
-export const alPlano = (que: string) => { sessionStorage.setItem('plano', que); ve(CAMPO.includes(actual[0] ?? '') ? 'plano' : 'mapa'); };
+export const alPlano = (que: string) => { sessionStorage.setItem('plano', que); ve(CAMPO.includes(parte()[0] ?? '') ? 'plano' : 'mapa'); };
 /** Lo que un técnico puede mirar de la oficina, sin cambiar nada. */
 export const CONSULTA = ['historico', 'partes', 'estadisticas'];

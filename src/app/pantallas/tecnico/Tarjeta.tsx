@@ -3,16 +3,16 @@ import { useState, type ReactNode } from 'react';
 import { conHora, diasEntre, enCorto } from '../../../comun/fechas.ts';
 import { responde } from '../../../comun/fichas.ts';
 import { falta, fotosDe } from '../../../comun/operaciones.ts';
-import { agrupa, corto, desdeCuando, hojaDe, llevaTabla, SECCION } from '../../../comun/plan.ts';
+import { agrupa, corto, desdeCuando, llevaTabla, SECCION, type Apartado, type Grupo } from '../../../comun/plan.ts';
 import { cifraZ } from '../../../comun/vegetacion.ts';
 import { Ic, type Icono } from '../../iconos.tsx';
-import { ficha, puedo, useEstado, type Vista } from '../../nucleo.ts';
-import { Apt, claseDe, desdeEl, situacion, Tar, useMudanza, vaTarde, VerMas } from '../../piezas.tsx';
+import { puedo, useEstado, type Vista } from '../../nucleo.ts';
+import { Apt, claseDe, desdeEl, Hoja, situacion, Tar, useMudanza, vaTarde, VerMas } from '../../piezas.tsx';
 import { abre } from '../../ruta.ts';
 import { completa } from '../estados.tsx';
 import { Foto, Mete } from '../ficha/Fotos.tsx';
-import { HojaGrupo, ICONO_S } from '../planificacion/Dia.tsx';
-import { conCamara } from './mios.ts';
+import { ICONO_S } from '../planificacion/Dia.tsx';
+import { conCamara, type GrupoT } from './mios.ts';
 
 /** «23/12», y con el año solo si es otro. */
 const dm = (d: string, hoy: string) => (d.slice(0, 4) === hoy.slice(0, 4) ? enCorto(d).slice(0, 5) : enCorto(d));
@@ -30,15 +30,17 @@ function dato(t: Vista): [Icono, string] {
   if (t.zonaId && p) { const z = { clase: t.labor === 'corte' ? 'vallado' : 'area' } as const; return ['pincel', t.abierto ? `${Math.round((p.m2 / (p.total || 1)) * 100)} %, faltan ${cifraZ(z, Math.max(0, p.total - p.m2))}` : cifraZ(z, p.m2)]; }
   return x && x.que !== 'filas' ? ['regla', `${x.n} de ${x.de} ${x.que}`] : ['lugar', t.lugar || t.zona || 'Sin lugar'];
 }
+/** Debajo de «Preventivos», una etiqueta que diga «Preventivo» no dice nada: ahí solo sale su categoría. */
+const etiqueta = (t: Vista, entero?: boolean) => (entero || (t.categoria && t.categoria !== t.titulo) ? claseDe(t) : '');
 /** `entero`: fuera de su apartado, «Z-05» a secas no dice si es desbroce o corte. `foto`: se puede trabajar desde aquí. */
 export function Tarjeta({ t, foto, entero, d }: { t: Vista; foto?: boolean; entero?: boolean; d?: string }) {
   const s = useEstado(), [i, k, e] = situacion(t, s.hoy), [di, lugar] = dato(t), abierta = { foto: () => conCamara(t.id) };
   const cam = !t.abierto ? (t.estado === 'noaplica' ? 'no' : 'hecho') : foto && puedo('trabajar', s) && !t.bloques.some(responde) && (!falta(t) || falta(t)?.que === 'foto') ? abierta : 'abre';
-  return <Tar id={t.id} n={t.numero ?? 'Nuevo'} abre={() => abre(t.id, 'ejecucion')} k={k} ei={e === 'En curso' || e === 'Pendiente' ? undefined : i} est={e === 'Atrasado' ? 'Sin hacer' : e === 'Completado' ? 'Hecho' : e} {...((t.maximo || t.labor === 'extra') && { max: t.maximo ? 'MÁXIMO' : 'EXTRA' })} t={entero ? t.titulo : corto(t)} i={di} lugar={lugar} cat={claseDe(t)} hora={cuando(t, s.hoy, d ?? s.hoy)} mal={vaTarde(t, s.hoy, false)} cam={cam} />;
+  return <Tar id={t.id} n={t.numero ?? 'Nuevo'} abre={() => abre(t.id, 'ejecucion')} k={k} ei={e === 'En curso' || e === 'Pendiente' ? undefined : i} est={e === 'Atrasado' ? 'Sin hacer' : e === 'Completado' ? 'Hecho' : e} {...((t.maximo || t.labor === 'extra') && { max: t.maximo ? 'MÁXIMO' : 'EXTRA' })} t={entero ? t.titulo : corto(t)} i={di} lugar={lugar} cat={etiqueta(t, entero)} hora={cuando(t, s.hoy, d ?? s.hoy)} mal={vaTarde(t, s.hoy, false)} cam={cam} />;
 }
 const HUECOS = 6;
 /** El parte de trabajos son sus fotos: se hacen y se ven aquí mismo. Tocar una abre la ficha. */
-function Parte({ t, foto, d }: { t: Vista; foto?: boolean; d?: string }) {
+function Parte({ t, foto, d }: { t: Vista; foto?: boolean; entero?: boolean; d?: string }) {
   const s = useEstado(), l = fotosDe(t), mete = !!foto && t.abierto && puedo('trabajar', s), caben = HUECOS - Number(mete), V = l.length > caben ? l.slice(0, caben - 1) : l, va = () => abre(t.id, 'ejecucion');
   if (t.rechazados || (!l.length && !mete)) return <Tarjeta t={t} {...(foto && { foto })} {...(d && { d })} />;
   return (
@@ -47,14 +49,22 @@ function Parte({ t, foto, d }: { t: Vista; foto?: boolean; d?: string }) {
   );
 }
 /** Un apartado con sus tarjetas. Con muchas, enseña las primeras: lo de hoy no puede quedar enterrado debajo. */
-export function Bloque({ i, t, l, foto, max = 99, n, parte, d }: { i: Icono; t: string; l: Vista[]; foto?: boolean; max?: number; n?: ReactNode; /** Son partes de trabajo: con sus fotos a la vista */ parte?: boolean; d?: string }) {
+export function Bloque({ i, t, l, foto, max = 99, n, parte, d, entero }: { i: Icono; t: string; l: Vista[]; foto?: boolean; entero?: boolean; max?: number; n?: ReactNode; /** Son partes de trabajo: con sus fotos a la vista */ parte?: boolean; d?: string }) {
   const caja = useMudanza(l.map((x) => x.id).join()), [todo, ponTodo] = useState(false), V = todo || l.length <= max + 1 ? l : l.slice(0, max), Una = parte ? Parte : Tarjeta;
-  return l.length > 0 && <Apt i={i} t={t} n={n ?? l.length} c="suelto"><div className="lista" ref={caja}>{V.map((x) => <Una key={x.id} t={x} {...(d && { d })} {...(foto && { foto })} />)}</div><VerMas n={l.length - V.length} haz={() => ponTodo(true)} /></Apt>;
+  return l.length > 0 && <Apt i={i} t={t} n={n ?? l.length} c="suelto"><div className="lista" ref={caja}>{V.map((x) => <Una key={x.id} t={x} {...(d && { d })} {...(foto && { foto })} {...(entero && { entero })} />)}</div><VerMas n={l.length - V.length} haz={() => ponTodo(true)} /></Apt>;
 }
-/** Lo que se quedó sin hacer: una tarjeta por clase, no una por día. */
+/** Lo mismo sin hacer varias veces: cuántos trabajos son, dónde y desde cuándo. */
+function Junta({ g, abre: va }: { g: Grupo<Vista>; abre: () => void }) {
+  const { hoy } = useEstado(), t = g.l[0]!, L = [...new Set(g.l.map((x) => x.lugar || x.zona).filter(Boolean))];
+  return <Tar n={`${g.l.length} trabajos`} abre={va} k="rojo" ei="alerta" est="Sin hacer" t={g.t} lugar={L.length > 1 ? `${L.length} lugares` : L[0] || 'Sin lugar'} cat={claseDe(t)} hora={`Desde el ${dm(desdeCuando(g.l), hoy)}`} mal cam="abre" />;
+}
+/** Lo que se quedó sin hacer: una tarjeta por clase, no una por día. Al abrirla, las mismas tarjetas de siempre. */
 export function Tarde({ l }: { l: Vista[] }) {
-  const { hoy } = useEstado(), [k, pon] = useState<string | null>(null), G = agrupa(l), g = G.find((x) => x.k === k);
-  return l.length > 0 && <Apt i="hora" t="Quedó sin hacer" n={l.length} c="suelto"><div className="lista">{G.map((x) => { const t = x.l[0]!; return x.l.length > 1 ? <Tar key={x.k} n={`${x.l.length} ${/^(Z|T)-/.test(corto(t)) ? 'veces' : 'días'}`} abre={() => pon(x.k)} k="rojo" ei="alerta" est="Sin hacer" t={x.t} lugar={t.lugar || t.zona || 'Sin lugar'} cat={claseDe(t)} hora={`Desde el ${dm(desdeCuando(x.l), hoy)}`} mal cam="abre" /> : <Tarjeta key={x.k} t={t} foto entero />; })}</div>{g && <HojaGrupo g={g} cierra={() => pon(null)} />}</Apt>;
+  const [k, pon] = useState<string | null>(null), G = agrupa(l), g = G.find((x) => x.k === k);
+  return l.length > 0 && <Apt i="hora" t="Quedó sin hacer" n={l.length} c="suelto"><div className="lista">{G.map((x) => (x.l.length > 1 ? <Junta key={x.k} g={x} abre={() => pon(x.k)} /> : <Tarjeta key={x.k} t={x.l[0]!} foto entero />))}</div>
+    {g && <Hoja t={g.t} sub={`${g.l.length} sin hacer`} cierra={() => pon(null)}><div className="lista">{g.l.map((t) => <Tarjeta key={t.id} t={t} foto entero />)}</div></Hoja>}</Apt>;
 }
-/** Los apartados del día, en el orden en que se leen. */
-export const Apartados = ({ l, d, foto }: { l: Vista[]; d: string; foto?: boolean }) => { const s = useEstado(); return <>{hojaDe(l, d, s.hoy, ficha(s)?.modulos ?? []).secciones.map((x) => <Bloque key={x.k} i={ICONO_S[x.k]} t={SECCION[x.k]} l={x.l} d={d} parte={x.k === 'parte'} n={d <= s.hoy ? `${x.hechos} de ${x.l.length}` : x.l.length} {...(foto && { foto })} />)}</>; };
+/** Los apartados del día, en el orden en que se leen, solo con lo que cuenta ese día. `ve`: los que se quieren ver. */
+export const Apartados = ({ l, d, foto, ve = () => true }: { l: readonly Apartado<Vista>[]; d: string; foto?: boolean; ve?: (t: Vista) => boolean }) => { const { hoy } = useEstado(); return <>{l.map((x) => <Bloque key={x.k} i={ICONO_S[x.k]} t={SECCION[x.k]} l={x.suyo.filter(ve)} d={d} parte={x.k === 'parte'} n={d <= hoy ? `${x.hechos} de ${x.total}` : x.total} {...(foto && { foto })} />)}</>; };
+/** Lo que se ve ese día sin sumar en él, debajo de lo suyo. */
+export const Aparte = ({ l, d, foto }: { l: readonly GrupoT[]; d: string; foto?: boolean }) => <>{l.map((g) => <Bloque key={g.t} {...g} d={d} entero {...(foto && { foto })} />)}</>;

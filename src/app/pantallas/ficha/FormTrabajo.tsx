@@ -32,6 +32,8 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
   const [clase, ponClase] = useState<Clase>(deClase ?? (plan && !con && dia ? 'tipo' : 'aviso')), [marca, ponMarca] = useState(false);
   const ibz = mod === 'vegetacion' || mod === 'limpieza', labor: Labor | undefined = t ? t.labor : ibz && clase !== 'tipo' ? clase : undefined, veg = suyos.includes('vegetacion'), clases = ((!veg ? ['aviso'] : ['aviso', 'peligro', 'actuacion', ...(plan ? ['extra'] : [])]) as Clase[]).concat(plan ? ['tipo'] : []), cats: readonly string[] = labor === 'peligro' ? PELIGROS : labor === 'aviso' ? AVISOS.filter((k) => suyos.includes(k === 'Limpieza' ? 'limpieza' : 'vegetacion')) : [], cat = cats.includes(d.categoria) ? d.categoria : cats.length === 1 || (labor === 'aviso' && mod === 'limpieza') ? (cats.at(-1) ?? '') : '';
   const [antes, ponAntes] = useState(d), [va, ponVa] = useState(false);
+  // Con más de un aeropuerto se dice a cuál va: el selector queda detrás de la ventana.
+  const aqui = (s.yo?.aeropuertos.length ?? 0) > 1 ? (s.aeropuertos[s.ap]?.nombre ?? s.ap) : '';
   // Un tipo pone la ficha, el lugar y el nombre; aquí solo se escribe lo que cambie.
   const conTipo = !t && plan && mod !== 'incidencias' && (!ibz || clase === 'tipo'), tipos = (useLista<Tipo>(conTipo ? `${s.ap}-${mod}` : null, `aeropuertos/${s.ap}/tipos`, where('modulo', '==', mod)).d ?? []).filter((x) => x.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const [idTipo, ponIdTipo] = useState(''), [rep, ponRep] = useState<Rep>({ f: '', semana: false }), [ya, ponYa] = useState(''), tipo = conTipo ? tipos.find((x) => x.id === idTipo) : undefined, lugarT = tipo ? (tipo.ciclo ? ubicacion(tipo.ciclo, d.previsto) : tipo.lugar) : '', serie = !!tipo && !!rep.f;
@@ -74,7 +76,7 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
     const id = nuevoId();
     if (!(await opera('crear', id, { ...d, modulo: labor === 'aviso' ? (cat === 'Limpieza' ? 'limpieza' : 'vegetacion') : mod, ...(labor && { labor, categoria: cat || LABOR[labor].nombre, titulo: d.titulo.trim() || cat }), ...(tipo && { titulo: d.titulo.trim() || tipo.nombre, lugar: d.lugar.trim() || lugarT, descripcion: d.descripcion.trim() || tipo.descripcion, categoria: tipo.nombre, tipo: tipo.id, tipoVersion: tipo.version, aposta, ficha: { bloques: tipo.bloques, importante: tipo.importante, herramienta: tipo.herramienta, color: tipo.color, fotoOpcional: tipo.fotoOpcional } }) }))) return ponVa(false);
     for (const x of fotos) await guardaFoto(id, x.f);
-    di(s.enLinea ? (!plan ? 'Aviso enviado' : `${nuevo} creada`.replace(/o creada/, 'o creado')) : 'Guardado en este aparato. Se enviará solo', s.enLinea ? 'ok' : 'nube');
+    di(s.enLinea ? (!plan ? 'Aviso enviado' : ibz ? `${d.titulo.trim() || tipo?.nombre || cat || nuevo}: creado` : `${nuevo} creada`.replace(/o creada/, 'o creado')) : 'Guardado en este aparato. Se enviará solo', s.enLinea ? 'ok' : 'nube');
     cierraHoja();
     hecho?.(id);
   };
@@ -99,7 +101,7 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
     correctiva: labor && labor !== 'altura' && <div><span className="rot">Clase de actuación</span><Seg nombre="Clase de actuación" v={d.correctiva ? 'c' : 'p'} pon={(k) => pon({ correctiva: k === 'c' })} ops={[['p', 'Preventiva'], ['c', 'Correctiva']]} /></div>,
   };
   return (
-    <><Hoja t={titulo} sub={t ? `${t.numero ?? 'Sin número'}${t.serie ? ' · Solo cambia este día' : ''}` : !plan ? 'Lo recibe la oficina' : obra ? 'Crea la obra y abre su pestaña Económica' : 'Lo marcado con * hace falta'} cierra={cierra} {...(!plan && !ibz && { c: 'auto' })} sucia={fotos.length > 0 || EDITABLES.some((k) => !igual(d[k], antes[k]))}
+    <><Hoja t={titulo} sub={t ? `${t.numero ?? 'Sin número'}${t.serie ? ' · Solo cambia este día' : ''}` : !plan ? `Lo recibe la oficina${aqui && ` de ${aqui}`}` : obra ? 'Crea la obra y abre su pestaña Económica' : `${aqui && `${aqui} · `}Lo marcado con * hace falta`} cierra={cierra} {...(!plan && !ibz && { c: 'auto' })} sucia={fotos.length > 0 || EDITABLES.some((k) => !igual(d[k], antes[k]))}
       pie={plan || t ? <><button type="button" className="b2" onClick={() => capaCierra()}>Cancelar</button><button type="button" className="b1" onClick={() => void guarda()} disabled={va}>{va ? 'Guardando' : boton}</button></> : <button type="button" className="b1" onClick={() => void guarda()} disabled={va}><Ic n="env" />{boton}</button>}><div className="form" ref={caja}>
       {!t && !ibz && mods.length > 1 && !de && <Seg nombre="Módulo" v={mod} pon={cambiaMod} ops={mods.map((m) => [m, MODULO[m].uno] as const)} />}
       {mal.todo && <p className="nota i c p-rojo" role="alert" data-campo="todo"><Ic n="alerta" />{mal.todo}</p>}

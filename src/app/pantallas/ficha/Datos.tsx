@@ -6,7 +6,8 @@ import { PASO } from '../../../comun/importes.ts';
 import { aperturaDe, PEDIDO } from '../../../comun/operaciones.ts';
 import { nombreRegla, turno, type Serie } from '../../../comun/series.ts';
 import { Ic } from '../../iconos.tsx';
-import { di, opera, puedo, useEstado, zona, type Vista } from '../../nucleo.ts';
+import { opera, puedo, useEstado, zona, type Vista } from '../../nucleo.ts';
+import { diHecho } from '../estados.tsx';
 import { Apt, Datos, Et, Est, Opt, Pil, Pregunta, situacion, tecnicosDe, vaTarde } from '../../piezas.tsx';
 import { alPlano, cierra } from '../../ruta.ts';
 import { useDoc } from '../../vivo.ts';
@@ -64,6 +65,6 @@ export function FichaDatos({ t, cambia, alPresupuesto }: { t: Vista; /** Puede e
       {!inc && <Apt i="clip" t="Documentos" c="filas"><Opt i="doc" t="Ficha en PDF" s="Con las respuestas y las fotos" haz={() => void exporta(t)}><span className="fl"><Ic n="bajar" /></span></Opt></Apt>}
       <div className="filas fin-f"><DeSerie t={t} />{cambia && <div className="dos"><button type="button" className="b2" onClick={() => ponEdita(true)}><Ic n="lapiz" />Editar</button><button type="button" className="b2" onClick={() => ponBaja(true)}><Ic n="borrar" />Dar de baja</button></div>}</div>
       {edita && <FormTrabajo t={t} cierra={() => ponEdita(false)} />}
-      {baja && <Pregunta t="¿Dar de baja el trabajo?" texto="Deja de verse en las listas. Se puede recuperar." motivo="Motivo" b="Dar de baja" haz={async (m) => { if (await opera('baja', t.id, { motivo: m })) { di('Trabajo dado de baja', 'borrar', { nombre: 'Deshacer', haz: () => void opera('recuperar', t.id, {}) }); cierra(); } }} cierra={() => ponBaja(false)} />}</>
+      {baja && <Pregunta t="¿Dar de baja el trabajo?" texto="Deja de verse en las listas. Se puede recuperar." motivo="Motivo" b="Dar de baja" haz={async (m) => { if (await opera('baja', t.id, { motivo: m })) { diHecho('Trabajo dado de baja', 'borrar', { nombre: 'Deshacer', haz: () => void opera('recuperar', t.id, {}) }); cierra(); } }} cierra={() => ponBaja(false)} />}</>
   );
 }

@@ -15,8 +15,8 @@ import { Caben, Cuando, Tablero, type GrupoT } from './Tablero.tsx';
 
 const G: readonly GrupoT<Nivel>[] = NIVELES.map((k) => [k, NIVEL[k].nombre, NIVEL[k].c]);
 const FLUJO: readonly PasoF[] = [
-  ['Medida', 'El técnico mide la altura de la hierba en la zona.', 'ambar'], ['Nivel', 'Se compara con su límite y con los días que hace del último desbroce.', 'ambar'], ['Planificación', 'La oficina pone día y técnico a las que tocan antes.', 'azul'],
-  ['Desbroce', 'El técnico marca en el plano lo que ha segado.', 'azul'], ['Al día', 'La zona vuelve a empezar a contar.', 'verde'],
+  ['Medida', 'Técnico', 'Mide la altura de la hierba en la zona.', 'Sin medir', 'gris'], ['Nivel', 'La aplicación', 'La compara con su límite y con los días que hace del último desbroce.', 'Toca ya', 'ambar'], ['Planificación', 'Oficina', 'Pone día y técnico a las que tocan antes.', 'Con día', 'viola'],
+  ['Desbroce', 'Técnico', 'Marca en el plano lo que ha segado.', 'En curso', 'azul'], ['Cierre', 'La aplicación', 'La zona vuelve a empezar a contar.', 'Al día', 'verde'],
 ];
 /** Por qué toca, en pocas palabras: la altura y su límite ya van a la derecha. */
 const porque = (x: Situa) => (x.nivel === 'limite' ? `Pasa ${numero(Math.round((x.altura!.cm - x.limite) * 10) / 10)} cm` : x.motivos[0] ?? 'Sin datos');

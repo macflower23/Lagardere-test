@@ -310,6 +310,52 @@ const R = {
     ok(await hasta(async () => (await tot()) > 5), 'dentro de cuatro: ' + (await tot()));
     return c;
   },
+  /** Hoy y Semana cuentan igual, y lo que nadie ha puesto para hoy no hincha la cuenta */
+  async cuenta(b) {
+    const [c, p] = await tecnico(b),
+      deHoy = () => p.locator('.dia-t', { hasText: 'Hoy' });
+    await p.locator('.tar[data-k]').first().waitFor();
+    const n = Number(await p.getByRole('button', { name: /Para hoy/i }).first().innerText().then((x) => /\d+/.exec(x)[0]));
+    ok(!(await p.locator('.tar', { hasText: 'Sin fecha' }).filter({ hasText: /\bHoy\b/ }).count()), 'lo que no tiene fecha no dice que es para hoy');
+    await L.va(p, 'semana');
+    await deHoy().waitFor();
+    const x = (await deHoy().innerText()).replace(/\n/g, ' ');
+    ok(n > 0 && new RegExp(`\\d+ de ${n}\\b`).test(x), `Hoy y Semana cuentan lo mismo: ${n}, ${x}`);
+    return c;
+  },
+  /** Lo rechazado se ve y se arregla sin salir de la ficha; tocar el estado que ya tiene no hace nada */
+  async rechazo(b) {
+    const [c, p] = await tecnico(b),
+      f = ficha(p),
+      M = 'Falta un dato que pide la oficina';
+    let corta = true;
+    await c.route('**/api/operacion', (r) => (corta ? r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'datos', mensaje: M }) }) : r.continue()));
+    await L.de(p, 't-luz').locator('.num').click();
+    await f.getByRole('radio', { name: 'En curso' }).click();
+    const franja = f.getByRole('button', { name: /No se ha podido enviar/ });
+    ok(await si(franja), 'la ficha dice que no se ha podido enviar');
+    const antes = p.url();
+    await franja.click();
+    ok(await si(f.getByText(M)), 'y al tocarlo sale el motivo');
+    ok(p.url() === antes, 'sin salir de la ficha');
+    await L.foto(p, 'r4-rechazo');
+    corta = false;
+    await f.getByRole('button', { name: /^Abrir: / }).click();
+    await f.getByRole('button', { name: 'Reintentar' }).click();
+    ok(await hasta(async () => val(await L.fs('aeropuertos/VGO/trabajos/t-luz'), 'estado') === 'curso'), 'al reintentar llega al servidor');
+    ok(await hasta(async () => !(await franja.count()) && (await p.locator('section.ficha').count()) === 1 && p.url() === antes), 'y se queda en la ficha, ya sin aviso');
+    const v = val(await L.fs('aeropuertos/VGO/trabajos/t-luz'), 'version');
+    await f.getByRole('radio', { name: 'En curso' }).click();
+    await p.waitForTimeout(2500);
+    ok(val(await L.fs('aeropuertos/VGO/trabajos/t-luz'), 'version') === v && !(await p.locator('.toast', { hasText: /en curso/i }).count()), 'tocar el estado que ya tiene no lo guarda otra vez');
+    await c.setOffline(true);
+    await f.getByRole('radio', { name: 'Pendiente' }).click();
+    ok(/Se enviará solo/.test(await avisa(p, /pendiente/i)), 'sin cobertura dice que se enviará solo');
+    await c.setOffline(false);
+    ok(await hasta(async () => val(await L.fs('aeropuertos/VGO/trabajos/t-luz'), 'estado') === 'previsto'), 'y sale al volver');
+    c.errs.splice(0, c.errs.length, ...c.errs.filter((e) => !/status of 400/.test(e)));
+    return c;
+  },
   async limites(b) {
     const [c, p] = await oficina(b, 'limites', 'oficina@ejemplo.test'),
       maximo = p.getByLabel(/^Máximo de Manómetro 1, Presión/),

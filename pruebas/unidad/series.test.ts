@@ -37,9 +37,16 @@ describe('fechas de una serie', () => {
       expect(l.every((v) => diaSemana(v.dia) < 6 && !f[v.dia] && v.dia >= v.base)).toBe(true);
     }
   });
+  it('una regla que no sale de ninguna frecuencia no se confunde con otra', () => {
+    expect(nombreRegla(reglaDe('todos', '2026-12-25'))).toBe('Todos los días');
+    expect(veces(reglaDe('todos', '2026-12-25'), '2026-12-25', '2026-12-28').map((v) => v.dia)).toEqual(['2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28']);
+    // De martes y jueves, cada dos meses, o cada martes si empezó un lunes: ninguna es «de lunes a viernes» ni «cada mes».
+    for (const [r, desde] of [[{ cada: 'semana', dias: [2, 4] }, '2027-01-05'], [{ cada: 'mes', meses: 2, dia: 5 }, '2027-01-05'], [{ cada: 'semana', dias: [2] }, '2027-01-04'], [{ cada: 'mes', meses: 1, dia: 31 }, '2027-02-28']] as [Regla, string][]) expect(frecuenciaDe(r, desde)).toBe('');
+    expect(frecuenciaDe({ cada: 'mes', meses: 3, orden: 1, diaSemana: 2 }, '2027-01-05')).toBe('trimestral');
+  });
   it('siempre hay doce meses por delante', () => { expect(horizonte('2026-12-24')).toBe('2027-12-31'); expect(horizonte('2027-02-10')).toBe('2028-02-29'); });
   it('la regla se lee, se nombra y se vuelve a elegir igual', () => {
-    for (const f of ['diaria', 'lxv', 'semanal', 'quincenal', 'mensual', 'trimestral', 'semestral', 'anual'] as const) { const r = reglaDe(f, '2027-01-05'); expect(frecuenciaDe(r)).toBe(f); expect(leeRegla(JSON.parse(JSON.stringify(r)))).toEqual(r); }
+    for (const f of ['todos', 'diaria', 'lxv', 'semanal', 'quincenal', 'mensual', 'trimestral', 'semestral', 'anual'] as const) { const r = reglaDe(f, '2027-01-05'); expect(frecuenciaDe(r, '2027-01-05')).toBe(f); expect(leeRegla(JSON.parse(JSON.stringify(r)))).toEqual(r); }
     expect(nombreRegla(reglaDe('semanal', '2027-01-05'))).toBe('Cada martes');
     expect(nombreRegla(reglaDe('trimestral', '2027-01-05', true))).toBe('El primer martes, cada 3 meses');
     expect(nombreRegla(reglaDe('mensual', '2027-01-31'))).toBe('El último día, cada mes');

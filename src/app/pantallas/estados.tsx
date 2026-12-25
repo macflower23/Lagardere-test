@@ -1,22 +1,26 @@
 // Cambiar el estado de un trabajo desde cualquier sitio: menú de la tarjeta, flechas del Kanban y ficha. Una sola regla para todos.
 import { useState, type ReactNode } from 'react';
 import { esSuyo, falta, type EstadoAMano } from '../../comun/operaciones.ts';
+import { corto } from '../../comun/plan.ts';
 import type { Estado as EstadoT } from '../../comun/tipos.ts';
-import { deshaz, di, lee, opera, puedo, trabajo, useEstado, type Vista } from '../nucleo.ts';
+import { atascado, deshaz, di, lee, opera, puedo, trabajo, useEstado, type Vista } from '../nucleo.ts';
+import type { Icono } from '../iconos.tsx';
 import { Menu, Pregunta, type OpcionM } from '../piezas.tsx';
 import { abre } from '../ruta.ts';
 
 export const ESTADOS: readonly (readonly [EstadoT, string, string])[] = [['previsto', 'Pendiente', 'ambar'], ['curso', 'En curso', 'azul'], ['material', 'Sin material', 'gris'], ['completado', 'Completado', 'verde'], ['noaplica', 'No aplica', 'gris']];
 export const NOMBRE_E = Object.fromEntries(ESTADOS.map(([k, n]) => [k, n])) as Record<EstadoT, string>;
-/** «0242 completada» o «P-108 completado». */
-export const hechoDe = (t: Vista) => `${t.numero ?? t.titulo} ${t.modulo === 'incidencias' ? 'completada' : 'completado'}`;
+/** Lo que se acaba de guardar. Sin conexión se dice que saldrá solo, con la nube: un visto diría que ya ha llegado. */
+export const diHecho = (texto: string, icono: Icono = 'ok', accion?: Parameters<typeof di>[2]) => (lee().enLinea && !atascado() ? di(texto, icono, accion) : di(`${texto}. Se enviará solo`, 'nube', accion));
+/** «0242 completada» o «P-108 completado». En Ibiza el número no sale en las filas: «Papeleras: hecho». */
+export const hechoDe = (t: Vista) => t.modulo === 'vegetacion' || t.modulo === 'limpieza' ? `${corto(t)}: hecho` : `${t.numero ?? t.titulo} ${t.modulo === 'incidencias' ? 'completada' : 'completado'}`;
 /** Completar con un toque. Si falta la foto o una respuesta, abre la ficha justo ahí. */
 export async function completa(t: Vista, dia?: string): Promise<boolean> {
   if (falta(t)) { abre(t.id, 'ejecucion'); di('Antes de completarlo falta algo. Está abajo, en el botón verde', 'info'); return false; }
   const op = await opera('completar', t.id, dia ? { dia } : {});
   if (!op) return false;
   navigator.vibrate?.(25);
-  di(lee().enLinea ? hechoDe(t) : `${hechoDe(t)}. Se enviará solo`, lee().enLinea ? 'ok' : 'nube', { nombre: 'Deshacer', haz: () => void deshaz(op, t.id, t) });
+  diHecho(hechoDe(t), 'ok', { nombre: 'Deshacer', id: t.id, haz: () => void deshaz(op, t.id, t) });
   return true;
 }
 /** Quién ve «Reabrir»: la oficina y, en Ibiza, quien lo hizo por su cuenta. Quien lo completa en el campo solo tiene Deshacer, en el aviso. */
@@ -27,7 +31,7 @@ type Pide = { id: string; que: 'material' | 'noaplica' | 'reabrir'; luego?: Esta
 /** Cambia el estado y ofrece Deshacer. */
 const pasa = async (v: Vista, a: EstadoAMano, motivo?: string) => {
   const op = await opera('estado', v.id, { estado: a, antes: v.estado, ...(motivo && { motivo }) });
-  if (op) di(`${v.numero ?? v.titulo}: ${NOMBRE_E[a].toLowerCase()}`, 'ok', { nombre: 'Deshacer', haz: () => void opera('estado', v.id, { estado: v.estado as EstadoAMano, antes: a, ...(v.motivo && { motivo: v.motivo }) }) });
+  if (op) diHecho(`${v.numero ?? v.titulo}: ${NOMBRE_E[a].toLowerCase()}`, 'ok', { nombre: 'Deshacer', id: v.id, haz: () => void opera('estado', v.id, { estado: v.estado as EstadoAMano, antes: a, ...(v.motivo && { motivo: v.motivo }) }) });
   return op;
 };
 /** `const { cambia, menu, capa } = useCambio()`: `cambia(t, estado)` hace el cambio, `menu(t, boton)` abre el menú y `capa` se pinta al final. */

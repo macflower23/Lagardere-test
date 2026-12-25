@@ -5,20 +5,20 @@ import { eur, leeImporte } from '../../../comun/dinero.ts';
 import { mesDe, nombreMes } from '../../../comun/fechas.ts';
 import { Ic } from '../../iconos.tsx';
 import { puedo, useEstado } from '../../nucleo.ts';
-import { Ajuste, Fallida, Formulario, Hueco, Nota } from '../../piezas.tsx';
+import { Ajuste, Fallida, Formulario, Hueco, Nota, useRecuerdo } from '../../piezas.tsx';
 import { manda, useDoc } from '../../vivo.ts';
 
 const MALIMP = 'Escribe el importe así: 1234,50', CAMPOS = Object.entries(EMPRESA) as [keyof Empresa, string][];
 export const VACIA = Object.fromEntries(Object.keys(EMPRESA).map((k) => [k, ''])) as unknown as Empresa;
 export function Contrato() {
   const s = useEstado(), c = useDoc<ElContrato>(`aeropuertos/${s.ap}/reservado/contrato`);
-  return c.mal ? <Fallida t="No se ha podido cargar">Comprueba la conexión.</Fallida> : c.d === undefined ? <Hueco altos={[200, 150, 540]} /> : <DatosContrato key={s.ap} c={c.d} />;
+  return c.mal ? <Fallida t="No se ha podido cargar el contrato">Comprueba la conexión.</Fallida> : c.d === undefined ? <Hueco altos={[200, 150, 540]} /> : <DatosContrato key={s.ap} c={c.d} />;
 }
 interface Escrito { expediente: string; empresa: Empresa; cliente: Empresa }
 function DatosContrato({ c }: { c: ElContrato | null }) {
   const s = useEstado(), puede = puedo('emitir', s), era: Escrito = { expediente: c?.expediente ?? '', empresa: c?.empresa ?? VACIA, cliente: c?.cliente ?? VACIA }, version = c?.version ?? 0;
-  // Solo se guarda aparte lo que se ha tocado: lo que cambie otra persona se sigue viendo.
-  const [t, pon] = useState<{ expediente?: string; empresa?: Partial<Empresa>; cliente?: Partial<Empresa> }>({}), [fijo, ponFijo] = useState(false), [va, ponVa] = useState(false), [mal, ponMal] = useState('');
+  // Solo se guarda aparte lo que se ha tocado: lo que cambie otra persona se sigue viendo. Lo escrito sigue ahí al ir a otra pantalla o a otro aeropuerto.
+  const [t, pon] = useRecuerdo<{ expediente?: string; empresa?: Partial<Empresa>; cliente?: Partial<Empresa> }>('contrato', {}), [fijo, ponFijo] = useState(false), [va, ponVa] = useState(false), [mal, ponMal] = useState('');
   const d: Escrito = { expediente: t.expediente ?? era.expediente, empresa: { ...era.empresa, ...t.empresa }, cliente: { ...era.cliente, ...t.cliente } }, sucio = JSON.stringify([d.expediente, ...CAMPOS.map(([k]) => d.empresa[k] + '|' + d.cliente[k])]) !== JSON.stringify([era.expediente, ...CAMPOS.map(([k]) => era.empresa[k] + '|' + era.cliente[k])]);
   const guarda = async () => { if (va) return; ponVa(true); const m = await manda('contrato/guardar', { version, ...d }, 'Datos guardados'); ponVa(false); ponMal(m); if (!m) pon({}); };
   const hoy = mesDe(s.hoy), fijos = c?.fijos ?? [], ahora = fijos.filter((f) => f.desde <= hoy).at(-1);

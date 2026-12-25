@@ -10,6 +10,9 @@ export interface Envio {
   /** Foto que hay que subir antes de la operación */
   archivo?: string;
   modulo?: Modulo;
+  /** De qué trabajo es, para nombrarlo aunque no esté cargado: el de otro aeropuerto */
+  titulo?: string;
+  numero?: string;
   estado: 'espera' | 'rechazado';
   mensaje?: string;
   conflictos?: Conflicto[];
@@ -67,10 +70,10 @@ export class Cola {
   }
 
   /** Guarda la operación y su foto a la vez: o quedan las dos o ninguna. */
-  async mete(op: Operacion, archivo?: Archivo, modulo?: Modulo): Promise<void> {
+  async mete(op: Operacion, archivo?: Archivo, modulo?: Modulo, de: Pick<Envio, 'titulo' | 'numero'> = {}): Promise<void> {
     const { t, envios, archivos } = await this.en('readwrite'), listo = fin(t);
     if (archivo) archivos.put(archivo);
-    envios.add({ uid: this.uid, op, ...(archivo && { archivo: archivo.id }), ...(modulo && { modulo }), estado: 'espera', intentos: 0, creado: Date.now() } satisfies Omit<Envio, 'orden'>);
+    envios.add({ uid: this.uid, op, ...de, ...(archivo && { archivo: archivo.id }), ...(modulo && { modulo }), estado: 'espera', intentos: 0, creado: Date.now() } satisfies Omit<Envio, 'orden'>);
     await listo;
     // Quien encadena dos cosas (crear y añadir la foto) tiene que ver ya la primera.
     await this.avisa();

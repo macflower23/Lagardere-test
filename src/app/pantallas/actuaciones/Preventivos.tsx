@@ -7,7 +7,7 @@ import { desdeCuando, enDia, llevaTabla, type Grupo } from '../../../comun/plan.
 import { conoce, puedo, trabajo, trabajos, useEstado, type Vista } from '../../nucleo.ts';
 import { Act, Chip, claseDe, Fallida, Hueco, Meses, Nota, oficio, Quien, useRecuerdo, vaTarde } from '../../piezas.tsx';
 import { usePrevistos } from '../../vivo.ts';
-import { sinCarga, tomaPedido } from '../comun.tsx';
+import { tomaPedido } from '../comun.tsx';
 import { crea, usaDia } from '../marco/Crear.tsx';
 import { HojaGrupo } from '../planificacion/Dia.tsx';
 import type { PasoF } from './Flujo.tsx';
@@ -15,8 +15,8 @@ import { Listado } from './Listado.tsx';
 import { Caben, porDia } from './Tablero.tsx';
 
 const FLUJO: readonly PasoF[] = [
-  ['Plan', 'La oficina dice cada cuánto toca y quién lo hace.', 'ambar'], ['Sale solo', 'El trabajo aparece el día que toca. En festivo pasa al siguiente.', 'ambar'], ['Ejecución', 'El técnico responde la ficha, mide y hace la foto.', 'azul'],
-  ['Fuera de límite', 'Si una medida se pasa, se anota por qué y avisa a la oficina.', 'rojo'], ['Hecho', 'Queda en el histórico y cuenta para el informe del mes.', 'verde'],
+  ['Plan', 'Oficina', 'Dice cada cuánto toca y quién lo hace.', 'Se repite', 'viola'], ['Sale solo', 'La aplicación', 'El trabajo aparece el día que toca. En festivo pasa al siguiente.', 'Por hacer', 'ambar'], ['Ejecución', 'Técnico', 'Responde la ficha, mide y hace la foto.', 'En curso', 'azul'],
+  ['Si una medida se pasa', 'Técnico', 'Anota por qué y la oficina recibe un aviso.', 'Fuera de límite', 'rojo'], ['Cierre', 'Técnico', 'Queda en el histórico y cuenta para el informe del mes.', 'Hecho', 'verde'],
 ];
 const clase = (t: Vista) => (['agua', 'calor'].includes(oficio(t)) ? 'agua' : oficio(t) === 'limpio' ? 'aseo' : 'otro');
 /** Dónde y cuánto lleva: «12 de 96 elementos», «3 de 5 respuestas» o, si está sin empezar, la zona. */
@@ -35,17 +35,16 @@ export function Juntos({ g }: { g: Grupo<Vista> }) {
 }
 
 function Lista({ mes, ponMes }: { mes: string; ponMes: (m: string) => void }) {
-  const s = useEstado(), ahora = mes === mesDe(s.hoy), M = usePrevistos(['preventivos'], primerDia(mes), ultimoDia(mes), true), [vista] = useRecuerdo('vista-preventivos', 'lista');
+  const s = useEstado(), ahora = mes === mesDe(s.hoy), M = usePrevistos(['preventivos'], primerDia(mes), ultimoDia(mes), true);
   usaDia(mes > mesDe(s.hoy) ? primerDia(mes) : s.hoy);
   const tarde = (t: Vista) => vaTarde(t, s.hoy), hecho = (t: Vista) => !t.abierto && !estaFuera(t), en = (e: string) => (t: Vista) => t.abierto && t.estado === e && !tarde(t) && !estaFuera(t), abierto = (e: string) => (t: Vista) => t.abierto && t.estado === e, tipo = (k: string) => (t: Vista) => clase(t) === k;
-  const mios = trabajos(s).filter((t) => t.modulo === 'preventivos' && (mesDe(t.previsto) === mes || (ahora && (enDia(t, s.hoy, s.hoy) !== null || (t.abierto && estaFuera(t)))))), l = [...new Map([...(M.d ?? []).filter((t) => mesDe(t.previsto) === mes), ...mios].map((t) => [t.id, t])).values()], corto = !M.d && (M.mal || !s.enLinea), paso = vista !== 'calendario' && <Meses mes={mes} hoy={s.hoy} pon={ponMes} {...(ahora && { nota: 'Este mes y lo atrasado' })} />;
-  if (corto && !ahora) return <>{paso}<Fallida t="No se han podido cargar">Para ver otro mes hace falta conexión.</Fallida></>;
-  if (!M.d && !corto && vista !== 'calendario') return <>{paso}<Hueco altos={[192, 64, 68, 58, 194, 194, 194]} /></>;
+  const mios = trabajos(s).filter((t) => t.modulo === 'preventivos' && (mesDe(t.previsto) === mes || (ahora && (enDia(t, s.hoy, s.hoy) !== null || (t.abierto && estaFuera(t)))))), l = [...new Map([...(M.d ?? []).filter((t) => mesDe(t.previsto) === mes), ...mios].map((t) => [t.id, t])).values()], corto = !M.d && (M.mal || !s.enLinea);
   return (
     // Lo que no está entre lo reciente se deja a mano antes de abrir su menú o de moverlo.
     <div onClickCapture={(e) => { const id = (e.target as Element).closest<HTMLElement>('[data-k]')?.dataset.k, t = id && l.find((x) => x.id === id); if (t && !trabajo(t.id)) conoce(t); }}>
-      {paso}{corto && vista !== 'calendario' && !sinCarga(s) && <Nota i="sinred" k="ambar">No se ha podido cargar el mes entero. De lo ya hecho puede faltar algo.</Nota>}
-      <Listado clave="preventivos" nombre="Preventivos" uno="preventivo" ninguna="Ninguno" l={l} m={3} calendario="preventivos" chips={chips} junta={{ si: (t) => tarde(t) && !estaFuera(t) && !t.rechazados, pinta: (g) => <Juntos key={g.k} g={g} /> }}
+      <Listado mes={<><Meses mes={mes} hoy={s.hoy} pon={ponMes} {...(ahora && { nota: 'Este mes y lo atrasado' })} />{corto && ahora && <Nota i="sinred" k="ambar">No se ha podido cargar el mes entero. De lo ya hecho puede faltar algo.</Nota>}</>}
+        falta={corto && !ahora ? <Fallida t="No se han podido cargar">Para ver otro mes hace falta conexión.</Fallida> : !M.d && !corto && <Hueco altos={[68, 58, 194, 194, 194]} />}
+        clave="preventivos" nombre="Preventivos" uno="preventivo" ninguna="Ninguno" l={l} m={3} calendario="preventivos" chips={chips} junta={{ si: (t) => tarde(t) && !estaFuera(t) && !t.rechazados, pinta: (g) => <Juntos key={g.k} g={g} /> }}
         peso={(t) => (estaFuera(t) || t.rechazados ? 0 : tarde(t) ? 1 : !t.abierto ? 6 : t.estado === 'curso' ? 2 : t.estado === 'material' ? 4 : 3) + (t.abierto ? porDia(t.previsto) : -porDia(t.previsto))}
         tipos={[{ k: 'agua', t: 'Agua y calor', si: tipo('agua') }, { k: 'aseo', t: 'Aseos', si: tipo('aseo') }, { k: 'otro', t: 'Otros', si: tipo('otro') }]}
         estados={[{ k: 'tarde', t: 'Atrasados', c: 'rojo', si: (t) => tarde(t) && !estaFuera(t) }, { k: 'pendiente', t: 'Por hacer', c: 'ambar', si: en('previsto') }, { k: 'curso', t: 'En curso', c: 'azul', si: en('curso') }, { k: 'material', t: 'Sin material', c: 'gris', si: en('material') }, { k: 'fuera', t: 'Fuera', c: 'rojo', si: estaFuera }, { k: 'hoy', t: 'Hechos', c: 'verde', si: hecho }]}

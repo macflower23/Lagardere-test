@@ -11,12 +11,13 @@ import type { Trabajo } from '../../../comun/tipos.ts';
 import { db } from '../../firebase.ts';
 import { Ic, type Icono } from '../../iconos.tsx';
 import { trabajos, useEstado, type Vista } from '../../nucleo.ts';
-import { Apt, Busca, cuantos, Datos, enPuestos, Fallida, Fase, flechas, Hoja, Hueco, llano, Menu, Nadie, NoCoincide, Panel, Pes, Pil, Puestos, useRecuerdo, usePes, Vacio, VentanaFiltros, Vis, type FiltroF, type Filtros } from '../../piezas.tsx';
+import { Apt, Busca, cuantos, Datos, enPuestos, Fallida, Fase, flechas, Hoja, Hueco, llano, Menu, Nadie, NoCoincide, NoEsta, Panel, Pes, Pil, Puestos, useRecuerdo, usePes, Vacio, VentanaFiltros, Vis, type FiltroF, type Filtros } from '../../piezas.tsx';
 import { abre, cierra, useRuta, ve } from '../../ruta.ts';
 import { usaOrden } from '../comun.tsx';
 import { buscaEnHistorico } from '../informes/Historico.tsx';
 import { Fila } from '../planificacion/Dia.tsx';
 import { cadencia, cuenta, entre, iconoDe, useMantenimientos } from './datos.ts';
+import { useSitioDePes } from '../../piezas/sitio.ts';
 import { HojaTipo } from './Fichas.tsx';
 import { HojaSerie, lineaSerie, useFestivos } from './Repetir.tsx';
 
@@ -103,7 +104,7 @@ export function Mantenimientos() {
             : <div className="mt-kan">{GRUPOS.map((g, i) => { const l = V.filter((m) => grupo(m, s.hoy) === g), ab = !pleg.includes(g); return <section key={g} aria-label={GRUPO[g][0]}><Fase i={i + 1} t={GRUPO[g][0]} n={l.length} k={GRUPO[g][1]} abierta={ab} toca={() => ponPleg(ab ? [...pleg, g] : pleg.filter((y) => y !== g))} />{ab && (l.length ? <div className="reja" onKeyDown={flechas}>{l.map(Carta)}</div> : <Nadie>Ninguno en este grupo</Nadie>)}</section>; })}</div>}
       {filtra && <VentanaFiltros campos={campos} v={f} pon={ponF} vacio={vacio} cuenta={(v) => pasa(v).length} cierra={() => ponFiltra(false)} />}
       {x && <Detalle key={x.t.id} m={x} v={pes} pon={ponPes} edita={() => ponEd(x.t)} plan={ponSe} />}
-      {id && !x && visto.current !== id && <Hoja conRuta c="auto" t="No se encuentra" cierra={cierra}><Nadie>Puede que se haya retirado. Las fichas retiradas están en Configuración › Fichas.</Nadie></Hoja>}
+      {id && !x && visto.current !== id && <Hoja conRuta c="auto" t="Mantenimiento" cierra={cierra}><NoEsta ruta={`tipos/${id}`} id={`m:${id}`}>Puede que se haya retirado. Las fichas retiradas están en Configuración › Fichas.</NoEsta></Hoja>}
       {ed && <HojaTipo t={ed} mods={mods} series={S.filter((y) => y.tipo === ed.id).length} cierra={() => ponEd(null)} />}
       {se && T.find((t) => t.id === se.tipo) && <HojaSerie serie={se} tipo={T.find((t) => t.id === se.tipo)!} cierra={() => ponSe(null)} />}</>
   );
@@ -120,6 +121,7 @@ const Hace = ({ b }: { b: Bloque }) => { const [i, dice] = PIDE[b.clase]!; retur
 function Detalle({ m, v, pon, edita, plan }: { m: Mant; v: Pest; pon: (v: Pest) => void; edita: () => void; plan: (x: Serie) => void }) {
   const s = useEstado(), id = usePes(), [menu, ponMenu] = useState<HTMLElement | null>(null), t = m.t, hechos = m.ultimos ?? [], que = t.bloques.filter((b) => PIDE[b.clase] && !b.oculto && (responde(b) || b.clase === 'foto' || b.clase === 'material' || b.clase === 'tabla'));
   const de = (l: string[]) => [...new Set(l.filter(Boolean))].join(' y '), quien = m.S.length ? [...quienes(m), ...(sinQuien(m) ? ['sin técnico'] : [])].join(', ').replace(/^./, (x) => x.toUpperCase()) : quienDe(hechos[0] ?? { tecnicos: {} }) || 'Sin técnico';
+  useSitioDePes(id, v, t.id);
   return (
     <><Hoja conRuta t={t.nombre} sub={`${MODULO[t.modulo].uno} · ${cadencia(m.S)}`} cierra={cierra} fijo={<Pes id={id} nombre="Apartados" v={v} pon={pon} ops={[['datos', 'Datos'], ['falta', `Sin hacer ${m.falta.length}`], ['hechos', `Hechos${m.ultimos ? ` ${hechos.length}` : ''}`]]} />}
       pie={<><button type="button" className="b2 mt-cp" onClick={edita}><Ic n="lapiz" />Editar ficha</button>{m.S.length > 0 && <button type="button" className="b1 mt-cp" {...(m.S.length > 1 && { 'aria-haspopup': 'menu' })} onClick={(e) => (m.S.length > 1 ? ponMenu(e.currentTarget) : plan(m.S[0]!))}><Ic n="plan" />Cambiar el plan</button>}</>}>

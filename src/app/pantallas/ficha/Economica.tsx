@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { calculaPrecio, mesMas, type Certificacion, type Precios } from '../../../comun/certificacion.ts';
 import { eur, leeImporte, numero } from '../../../comun/dinero.ts';
 import { diaDe, enCorto, mesDe, nombreMes } from '../../../comun/fechas.ts';
@@ -18,11 +18,11 @@ const LISTO: Partial<Record<Accion['que'], string>> = { aprobar: 'Presupuesto ap
 /** Cambios sobre los importes de un trabajo. La versión evita pisar a otra persona. */
 export const cambiaImporte = (trabajo: string, version: number, accion: Accion) => manda('importe/cambiar', { trabajo, version, accion }, LISTO[accion.que]);
 
-/** El importe de un trabajo y cómo se cambia. Lo usan la pestaña y el pie de la ficha. */
+/** El importe de un trabajo y cómo se cambia. Lo usan la pestaña y el pie de la ficha. `fijo`: no puede tocar cifras, documentos, fechas ni mes. `apr`: puede aprobar, rechazar, retirar y cobrar sin AENA. Son permisos distintos y ninguno pide el otro. */
 function useImporte(t: Trabajo) {
   const s = useEstado(), { d, mal } = useDoc<Importe>(`aeropuertos/${s.ap}/importes/${t.id}`), [va, ponVa] = useState(false), v = d?.version ?? 0, con = (a: Accion) => cambiaImporte(t.id, v, a);
   const haz = async (a: Accion) => { if (va) return; ponVa(true); const m = await con(a); ponVa(false); if (m) di(m, 'alerta'); };
-  return { i: d, mal, va, v, con, haz, paso: d ? pasoDe(d) : undefined, fijo: !!t.certificado || !puedo('planificar', s), apr: puedo('aprobar', s) };
+  return { i: d, mal, va, v, con, haz, paso: d ? pasoDe(d) : undefined, fijo: !!t.certificado || !puedo('planificar', s), apr: !t.certificado && puedo('aprobar', s) };
 }
 const n = (x: number) => `${x} ${x === 1 ? 'documento' : 'documentos'}`;
 const ACEPTA = '.pdf,.jpg,.jpeg,.png,.xlsx,.xls,.ods,.docx,.doc,.odt';
@@ -35,11 +35,11 @@ export function Economica({ t }: { t: Trabajo }) {
   if (i === undefined) return s.enLinea ? <Hueco altos={[34, 440, 34, 260]} /> : <Vacio i="sinred" t="Sin conexión">Los importes se ven al volver la conexión.</Vacio>;
   const p = i?.presupuesto, cerrado = !!(p?.interno || p?.aena), obra = esObra(t), gastos = gastosDe(t), m = margenes(i?.coste ?? null, i?.venta ?? null), emitidos = new Set((certs ?? []).filter((c) => c.estado === 'emitida').map((c) => c.id));
   const docs = (c: Clase) => documentosDe(p, c).map(([id, x]) => ({ id, archivo: x.archivo, nombre: x.nombre, tipo: x.tipo, pie: `${CLASE[c].replace(' de subcontrata', '')} · ${enCorto(diaDe(x.en))}`, fijo: fijo || (cerrado && c !== 'pedido') }));
-  const D = [...docs('oferta'), ...docs('propio'), ...docs('pedido')], cabe = !p || fijo ? [] : (['oferta', 'propio', 'pedido'] as const).filter((c) => (c === 'pedido' ? !!p.interno : !cerrado && !(c === 'oferta' && p.sinOferta)));
+  const sinAena = apr && obra && !p?.aena && !i?.excepcion, D = [...docs('oferta'), ...docs('propio'), ...docs('pedido')], cabe = !p || fijo ? [] : (['oferta', 'propio', 'pedido'] as const).filter((c) => (c === 'pedido' ? !!p.interno : !cerrado && !(c === 'oferta' && p.sinOferta)));
   const pon = (c: Clase) => { clase.current = c; en.current?.click(); };
   const manda1 = async (f: File) => { ponSube(true); try { const a = await subeArchivo(t.id, f); await mandaYa('importe/cambiar', { trabajo: t.id, version: v, accion: { que: 'documento', id: nuevoId(), clase: clase.current, ...a } }, 'Documento guardado'); } catch (e) { di((e as Error).message, 'alerta'); } ponSube(false); };
   const b = (x: string, h: () => void) => <button type="button" className="b2" disabled={va} onClick={h}>{x}</button>;
-  const hito = (k: 'enviado' | 'aena' | 'ejecutado', x: string, antes: boolean, puede: boolean) => <PasoL ok={!!p?.[k]} t={x} s={p?.[k] && enCorto(p[k].dia)}>{!fijo && antes && puede && b(p?.[k] ? 'Cambiar' : 'Anotar', () => ponPide(k))}</PasoL>;
+  const hito = (k: 'enviado' | 'aena' | 'ejecutado', x: string, antes: boolean, puede: boolean) => <PasoL ok={!!p?.[k]} t={x} s={p?.[k] && enCorto(p[k].dia)}>{antes && puede && b(p?.[k] ? 'Cambiar' : 'Anotar', () => ponPide(k))}</PasoL>;
   return (
     <>{t.certificado && <p className="nota i c p-verde"><Ic n="ok" /><span>Certificado en {nombreMes(t.certificado).toLowerCase()}. Ya no se cambia</span></p>}
       {p?.rechazo && <p className="nota i c p-rojo"><Ic n="alerta" /><span>Rechazado: {p.rechazo.motivo}<small>{p.rechazo.nombre} · {enCorto(diaDe(p.rechazo.en))}</small></span></p>}
@@ -48,9 +48,9 @@ export function Economica({ t }: { t: Trabajo }) {
           <PasoL ok={!!p.sinOferta || docs('oferta').length > 0} t={p.sinOferta ? 'Sin subcontrata' : 'Oferta de subcontrata'} s={docs('oferta').length ? n(docs('oferta').length) : p.sinOferta ? 'No hace falta oferta' : 'Falta el documento'}>{!fijo && !cerrado && !docs('oferta').length && b(p.sinOferta ? 'Con oferta' : 'Sin oferta', () => void haz({ que: 'sinOferta', valor: !p.sinOferta }))}</PasoL>
           <PasoL ok={i!.coste !== null && i!.venta !== null} t="Coste y venta" s="Sin IVA">{!fijo && !cerrado && b(i!.venta === null ? 'Poner' : 'Cambiar', () => ponPide('cifras'))}</PasoL>
           <PasoL ok={docs('propio').length > 0} t="Presupuesto propio" s={docs('propio').length ? n(docs('propio').length) : 'Falta el documento'} />
-          <PasoL ok={!!p.interno} t="Aprobación interna" s={p.interno ? enCorto(p.interno.dia) : 'La da quien tiene el permiso'}>{!fijo && apr && cerrado && b('Retirar', () => ponPide('retirar'))}</PasoL>
-          {hito('enviado', 'Enviado a AENA', !!p.interno, true)}{hito('aena', 'Aprobado por AENA', !!p.interno, apr)}{hito('ejecutado', 'Ejecutado', !!p.aena, true)}</ul>
-          {paso === 'interno' && !fijo && apr && <button type="button" className="b2 bajo" onClick={() => ponPide('rechazar')}>AENA lo ha rechazado</button>}</Apt></>}
+          <PasoL ok={!!p.interno} t="Aprobación interna" s={p.interno ? enCorto(p.interno.dia) : 'La da quien tiene el permiso'}>{apr && cerrado && b('Retirar', () => ponPide('retirar'))}</PasoL>
+          {hito('enviado', 'Enviado a AENA', !!p.interno, !fijo)}{hito('aena', 'Aprobado por AENA', !!p.interno, apr)}{hito('ejecutado', 'Ejecutado', !!p.aena, !fijo)}</ul>
+          {paso === 'interno' && apr && <button type="button" className="b2 bajo" onClick={() => ponPide('rechazar')}>AENA lo ha rechazado</button>}</Apt></>}
       <Apt i="euro" t="Importe" c="suelto"><Datos l={[['Coste', i?.coste == null ? 'Sin poner' : eur(i.coste)], ['Venta', i?.venta == null ? 'Sin poner' : eur(i.venta)], m && ['Ganancia', eur(m.ganancia)], m?.sobreVenta != null && ['Sobre la venta', `${numero(m.sobreVenta)} %`], m?.sobreCoste != null && ['Sobre el coste', `${numero(m.sobreCoste)} %`]]} />
         {!p && !fijo && <button type="button" className="b2 bajo" onClick={() => ponPide('cifras')}>{obra ? 'Poner importe' : 'Poner un importe cerrado'}</button>}</Apt>
       {!obra && gastos.length > 0 && i?.venta == null && <Apt i="caja" t="Precio del material" c="suelto"><ul className="panel precios">{gastos.map(([k, g]) => <Precio key={k} k={k} n={`${numero(g.cantidad)} × ${g.nombre}`} v={calculaPrecio(t, i ?? undefined, k, pr?.precios ?? {})} fijo={fijo} guarda={(precio) => con({ que: 'precio', gasto: k, precio })} />)}</ul></Apt>}
@@ -59,11 +59,11 @@ export function Economica({ t }: { t: Trabajo }) {
         {cabe.length > 0 && <button type="button" className="b2 ancho-t" disabled={sube} aria-haspopup={cabe.length > 1 ? 'menu' : undefined} onClick={(e) => (cabe.length > 1 ? ponJunto(e.currentTarget) : pon(cabe[0]!))}><Ic n="mas" />{sube ? 'Subiendo' : 'Añadir documento'}</button>}
         <input ref={en} type="file" className="oculto" tabIndex={-1} aria-hidden="true" accept={ACEPTA} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && !sube) void manda1(f); }} /></div></Apt>}
       {(t.porCobrar || i?.mes || t.sinCobro) && <Apt i="sello" t="Certificación" c="suelto"><Datos l={[['Se cobra en', i?.mes === 'no' ? 'No se cobra' : i?.mes ? nombreMes(i.mes) : t.completado ? 'El mes que le toca' : 'Al completarlo'], i?.motivoMes && ['Motivo', i.motivoMes], i?.excepcion && ['Sin aprobación', i.excepcion.motivo]]} />
-        {!fijo && <div className={`${apr && obra && !p?.aena && !i?.excepcion ? 'dos' : 'filas'} bajo`}>{b('Cambiar el mes', () => ponPide('mes'))}{apr && obra && !p?.aena && !i?.excepcion && b('Cobrar sin AENA', () => ponPide('excepcion'))}</div>}</Apt>}
+        {(!fijo || sinAena) && <div className={`${!fijo && sinAena ? 'dos' : 'filas'} bajo`}>{!fijo && b('Cambiar el mes', () => ponPide('mes'))}{sinAena && b('Cobrar sin AENA', () => ponPide('excepcion'))}</div>}</Apt>}
       {junto && <Menu t="Qué documento es" junto={junto} cierra={() => ponJunto(null)} l={cabe.map((c) => ({ t: CLASE[c], i: 'doc', haz: () => pon(c) }))} />}
       {pide === 'cifras' && <Formulario t="Coste y venta" i="euro" texto="Sin IVA." b="Guardar" cierra={() => ponPide(null)} campos={[{ k: 'coste', t: 'Coste', tipo: 'importe', v: enCaja(i?.coste), opcional: true }, { k: 'venta', t: 'Venta', tipo: 'importe', v: enCaja(i?.venta), opcional: true }]} haz={async (x) => { const l = [x.coste, x.venta].map((k) => (k ? leeImporte(k) : null)); return (x.coste && l[0] === null) || (x.venta && l[1] === null) ? 'Escribe el importe así: 1234,50' : con({ que: 'cifras', coste: l[0]!, venta: l[1]! }); }} />}
       {(pide === 'enviado' || pide === 'aena' || pide === 'ejecutado') && <Formulario t={{ enviado: 'Enviado a AENA', aena: 'Aprobado por AENA', ejecutado: 'Ejecutado' }[pide]} i="plan" b="Guardar" cierra={() => ponPide(null)} campos={[{ k: 'dia', t: 'Fecha', tipo: 'fecha', v: p?.[pide]?.dia ?? s.hoy }]} haz={(x) => con({ que: 'hito', hito: pide, dia: x.dia! })} {...(p?.[pide] && { otro: { b: 'Quitar la fecha', haz: () => con({ que: 'hito', hito: pide, dia: null }) } })} />}
-      {pide === 'mes' && <Formulario t="¿Cuándo se cobra?" i="sello" b="Guardar" cierra={() => ponPide(null)} campos={[{ k: 'mes', t: 'Mes', tipo: 'elige', v: i?.mes ?? '', ops: [['', 'El que le toca'], ...Array.from({ length: 8 }, (_, k) => mesMas(mesDe(s.hoy), k - 1)).filter((x) => !emitidos.has(x)).map((x) => [x, nombreMes(x)] as const), ['no', 'No se cobra']] }, { k: 'motivo', t: 'Motivo', v: i?.motivoMes ?? '', opcional: true }]} haz={async (x) => con({ que: 'mes', mes: x.mes ?? '', motivo: x.motivo ?? '' })} />}
+      {pide === 'mes' && <Formulario t="¿Cuándo se cobra?" i="sello" b="Guardar" cierra={() => ponPide(null)} campos={[{ k: 'mes', t: 'Mes', tipo: 'elige', opcional: true, v: i?.mes ?? '', ops: [['', 'El que le toca'], ...Array.from({ length: 8 }, (_, k) => mesMas(mesDe(s.hoy), k - 1)).filter((x) => !emitidos.has(x)).map((x) => [x, nombreMes(x)] as const), ['no', 'No se cobra']] }, { k: 'motivo', t: 'Motivo', v: i?.motivoMes ?? '', opcional: true }]} haz={async (x) => con({ que: 'mes', mes: x.mes ?? '', motivo: x.motivo ?? '' })} />}
       {pide === 'rechazar' && <Pregunta t="¿Rechazar el presupuesto?" motivo="Motivo" b="Rechazar" haz={(motivo) => haz({ que: 'rechazar', motivo })} cierra={() => ponPide(null)} />}
       {pide === 'retirar' && <Pregunta t="¿Retirar la aprobación?" texto="Vuelve a quedar por aprobar." motivo="Motivo" b="Retirar" haz={(motivo) => haz({ que: 'retirar', motivo })} cierra={() => ponPide(null)} />}
       {pide === 'excepcion' && <Pregunta t="¿Cobrar sin aprobación de AENA?" texto="Quedará anotado con tu nombre." motivo="Motivo" b="Aceptar" haz={(motivo) => haz({ que: 'excepcion', motivo })} cierra={() => ponPide(null)} />}
@@ -72,26 +72,27 @@ export function Economica({ t }: { t: Trabajo }) {
 }
 /** Pie de la pestaña: Rechazar y Aprobar cuando es lo que falta. Si no, el que se le pase. */
 export function PieEconomica({ t, si = null }: { t: Trabajo; si?: ReactNode }) {
-  const { paso, va, haz, fijo, apr } = useImporte(t), [rechaza, ponRechaza] = useState(false);
-  if (paso !== 'aprobar' || fijo || !apr) return <>{si}</>;
+  const { paso, va, haz, apr } = useImporte(t), [rechaza, ponRechaza] = useState(false);
+  if (paso !== 'aprobar' || !apr) return <>{si}</>;
   return <><button type="button" className="b2" disabled={va} onClick={() => ponRechaza(true)}>Rechazar</button><button type="button" className="b1" disabled={va} onClick={() => void haz({ que: 'aprobar' })}><Ic n="ok" />Aprobar</button>
     {rechaza && <Pregunta t="¿Rechazar el presupuesto?" motivo="Motivo" b="Rechazar" haz={(motivo) => haz({ que: 'rechazar', motivo })} cierra={() => ponRechaza(false)} />}</>;
 }
-/** Precio de una línea: se guarda al salir del campo o con Intro. */
+/** Precio de una línea: se guarda al salir del campo o con Intro. Si no vale, se dice debajo hasta corregirlo. */
 export function Precio({ k, n, v, fijo, guarda }: { k: string; n: string; v: number | null; fijo: boolean; guarda: (p: number | null) => Promise<string> }) {
   return <li key={k}><span>{n}</span>{fijo ? <b>{v === null ? 'Sin precio' : eur(v)}</b> : <CajaPrecio n={n} v={v} guarda={guarda} />}</li>;
 }
 export function CajaPrecio({ n, v, guarda }: { n: string; v: number | null; guarda: (p: number | null) => Promise<string> }) {
-  const [x, pon] = useState<string | null>(null), [va, ponVa] = useState(false);
+  const [x, pon] = useState<string | null>(null), [va, ponVa] = useState(false), [mal, ponMal] = useState(''), id = useId();
   const fin = async () => {
     if (x === null || va) return;
     const p = x.trim() ? leeImporte(x) : null;
-    if (x.trim() && (p === null || p < 0)) return di('Escribe el precio así: 12,50', 'alerta');
-    if (p === v) return pon(null);
+    if (x.trim() && (p === null || p < 0)) return ponMal('Escribe el precio así: 12,50');
+    if (p === v) { ponMal(''); return pon(null); }
     ponVa(true);
     const m = await guarda(p);
     ponVa(false);
-    if (m) di(m, 'alerta'); else pon(null);
+    ponMal(m);
+    if (!m) pon(null);
   };
-  return <input className="pr" inputMode="decimal" autoComplete="off" placeholder="Precio" aria-label={`Precio de ${n}`} disabled={va} value={x ?? enCaja(v)} onChange={(e) => pon(e.target.value)} onBlur={() => void fin()} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />;
+  return <><input className="pr" inputMode="decimal" autoComplete="off" placeholder="Precio" aria-label={`Precio de ${n}`} aria-invalid={!!mal} aria-describedby={mal ? id : undefined} disabled={va} value={x ?? enCaja(v)} onChange={(e) => { ponMal(''); pon(e.target.value); }} onBlur={() => void fin()} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />{mal && <p className="falla" id={id} role="alert"><Ic n="alerta" />{mal}</p>}</>;
 }

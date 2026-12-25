@@ -1,8 +1,10 @@
 // Lo que llena una pantalla o una ficha: apartados, datos, pasos y los estados de carga, vacío y error.
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Ic, Tile, type Icono } from '../iconos.tsx';
 import { useEstado, vuelveACargar } from '../nucleo.ts';
 import { horaDe } from '../../comun/fechas.ts';
+import { abreEn } from '../pantallas/marco/estructura.ts';
+import { useDoc } from '../vivo.ts';
 
 /** Apartado: insignia, título, cuenta y raya de marca. `c="suelto"` no mete lo de dentro en un panel; `filas`, solo datos. */
 export const Apt = ({ i, t, c = '', children, n, b }: { i: Icono; t: string; c?: string; children?: ReactNode; n?: ReactNode; /** Botón a la derecha del título */ b?: ReactNode }) => (
@@ -20,16 +22,23 @@ export const Vacio = ({ i, t, children, b, haz, mal, c = 'b2' }: { i: Icono; t: 
 );
 /** Con filtros o palabra puestos y sin resultado. */
 export const NoCoincide = ({ quita, uno = 'Ninguna' }: { quita: () => void; uno?: 'Ninguna' | 'Ninguno' }) => <Vacio i="buscar" t={`${uno} coincide`} b="Quitar filtros" haz={quita}>Prueba con otra palabra o quita los filtros puestos.</Vacio>;
+/** No está en este aeropuerto. Quien lleva otro puede haber abierto un enlace de allí: se busca y se ofrece. `ruta`: dónde está dentro del aeropuerto, «trabajos/…»; `id`, con lo que se abre. */
+export function NoEsta({ ruta, id, children }: { ruta: string; id: string; children: ReactNode }) {
+  const s = useEstado(), n = (a: string) => s.aeropuertos[a]?.nombre ?? a, otros = (s.yo?.aeropuertos ?? []).filter((a) => a !== s.ap), [mira, ponMira] = useState(0), otro = otros[mira] ?? null, x = useDoc<unknown>(otro && `aeropuertos/${otro}/${ruta}`), sigue = mira + 1 < otros.length && (x.d === null || x.mal);
+  useEffect(() => { if (sigue) ponMira(mira + 1); }, [sigue]);
+  if (otro && x.d === undefined && !x.mal) return <Hueco altos={[34, 110, 34]} />;
+  if (otro && x.d) return <Vacio i="lugar" t={`Está en ${n(otro)}`} b={`Abrir en ${n(otro)}`} haz={() => abreEn(otro, id)}>Ahora estás en {n(s.ap)}.</Vacio>;
+  return <Vacio i="buscar" t={otro ? `No se encuentra en ${n(s.ap)}` : 'No se encuentra'} {...(otro && { b: `Mirar en ${n(otro)}`, haz: () => abreEn(otro, id) })}>{children}</Vacio>;
+}
 /** Sin datos por un fallo. No se pinta ningún cero. */
 export const Fallida = ({ t = 'No se han podido cargar', children = 'Comprueba la conexión. No significa que no haya ninguna.' }: { t?: string; children?: ReactNode }) => <Vacio mal i="alerta" t={t} b="Reintentar" haz={vuelveACargar}>{children}</Vacio>;
 /** Con datos guardados: se ven, y arriba se dice que pueden no estar al día. */
 export function Atrasada() {
   const s = useEstado();
   return s.enLinea ? <div className="sinred" role="status"><Ic n="sinred" /><span>Lo que ves puede no estar al día</span><button type="button" className="enl" onClick={vuelveACargar}>Actualizar</button></div>
-    : <p className="sinred" role="status"><Ic n="sinred" /><span>Sin conexión. {s.visto ? `Guardado a las ${horaDe(s.visto)}` : 'Puede no estar al día'}</span></p>;
+    : <p className="sinred" role="status"><Ic n="sinred" /><span>{s.visto ? <><span className="largo">Sin conexión. Guardado a las {horaDe(s.visto)}</span><span className="corto">Sin conexión · {horaDe(s.visto)}</span></> : <><span className="largo">Sin conexión. Puede no estar al día</span><span className="corto">Sin conexión · sin actualizar</span></>}</span></p>;
 }
 /** Huecos con la forma y el alto de verdad. Salen a los 200 ms: si llega antes, no parpadea. */
 export const Hueco = ({ altos, c = '' }: { altos: readonly number[]; c?: string }) => <div className={`esq aparece ${c}`} role="status" aria-busy="true" aria-label="Cargando">{altos.map((h, i) => <div key={i} className="hue" style={{ height: h }} />)}</div>;
 export const HuecoPc = () => <Hueco altos={[192, 64, 68, 194, 194, 194]} />;
-export const HuecoMovil = () => <Hueco altos={[64, 82, 168, 168, 168, 168]} />;
 export const Nadie = ({ children }: { children: ReactNode }) => <p className="nada">{children}</p>;

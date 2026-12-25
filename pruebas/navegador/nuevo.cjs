@@ -118,7 +118,7 @@ const R = {
     const [c, p] = await of(b, 'IBZ', 'planificacion');
     await p.locator('.dia').waitFor();
     const falta = p.locator('.falta'),
-      reparte = falta.getByRole('button', { name: 'Repartir' }),
+      reparte = falta.getByRole('button', { name: /^Repartir \d+ sin técnico$/ }),
       n = Number(/(\d+) sin técnico/.exec(await falta.innerText())?.[1]);
     ok('Repartir: el día dice cuántos no tienen técnico', n > 0, String(n));
     await reparte.click();
@@ -128,10 +128,11 @@ const R = {
     await L.foto(p, 'n-repartir');
     await F.getByRole('button', { name: 'Asignar' }).click();
     ok('Repartir: dice para quién', await si(toast(p, /para Neus|: Neus/)), await toast(p, /Neus/).innerText().catch(() => ''));
-    ok('Repartir: ya no queda nada sin técnico', await sinEl(falta.getByText(/sin técnico/)));
+    ok('Repartir: ya no queda nada de hoy sin técnico', await sinEl(reparte));
+    ok('Repartir: lo que sigue abierto de antes se dice y se puede repartir', (await si(falta.getByText(/avisos siguen abiertos/))) && (await si(falta.getByRole('button', { name: /^Repartir \d+ de antes$/ }))));
     await toast(p, /Neus/).hover();
     await toast(p, /Neus/).getByRole('button', { name: 'Deshacer' }).click();
-    ok('Repartir: deshacer los deja como estaban', await si(falta.getByText(`${n} sin técnico`)));
+    ok('Repartir: deshacer los deja como estaban', await si(falta.getByRole('button', { name: `Repartir ${n} sin técnico` })));
     // Elegir varios y cambiarlos de día
     if (await p.locator('.elegidos').count()) await p.locator('.elegidos').getByRole('button', { name: 'Cancelar' }).click();
     await sinEl(p.locator('.elegidos'), 5000);
@@ -150,12 +151,132 @@ const R = {
     await E.getByRole('button', { name: /Día/ }).click();
     await F.getByRole('radio', { name: /^Mañana/ }).click();
     await F.locator('footer .b1').click();
+    // Con el puntero encima, el mensaje espera: el envío puede tardar más que él
+    await toast(p, 'pasan a mañana').hover({ force: true });
     ok('Elegir varios: pasan a mañana a la vez', await hasta(async () => (await Promise.all(dos.map((k) => previsto('IBZ', k)))).every((x) => x === dia(1))), dos.join());
     ok('y salen del día', await sinEl(p.locator(`article.tra[data-k="${dos[0]}"]`)));
     await toast(p, 'pasan a mañana').hover();
     await toast(p, 'pasan a mañana').getByRole('button', { name: 'Deshacer' }).click();
     ok('Elegir varios: un solo Deshacer los devuelve', await hasta(async () => (await Promise.all(dos.map((k) => previsto('IBZ', k)))).every((x) => x === HOY)));
     return c.errs;
+  },
+  async hoja(b) {
+    // Lo que promete la hoja del día: cifras que cuadran, nada escondido y lo que se crea, en su sitio
+    let [c, p] = await of(b, 'IBZ', 'planificacion');
+    await p.locator('.dia').waitFor();
+    await L.quieta(p);
+    const F = ficha(p),
+      apt = (t) => p.locator('.dia section.apt', { has: p.getByRole('heading', { name: t, exact: true }) }),
+      mal = [];
+    // Cada cuenta es la de sus filas, y lo de otros días va aparte con la suya
+    for (const x of await p.locator('.dia > div:first-child section.apt').all()) {
+      const t = await x.locator('.ap h2').innerText(),
+        n = /de (\d+)/.exec(await x.locator('.ap > b').innerText().catch(() => '')),
+        filas = (await x.locator('article.tra').count()) - (await x.locator('.de-otros article.tra').count());
+      if (n && Number(n[1]) !== filas) mal.push(`${t}: ${n[1]} y ${filas} filas`);
+      for (const o of await x.locator('.de-otros').all()) {
+        const m = Number(/(\d+)$/.exec(await o.locator('h3').innerText())[1]);
+        if (m <= 5 && m !== (await o.locator('article.tra').count())) mal.push(`${t}, de otros días: ${m}`);
+      }
+    }
+    ok('Hoja: cada cifra es la de las filas que lista', !mal.length, mal.join(' · '));
+    const suma = (await p.locator('.dia > div:first-child section.apt .ap > b').allInnerTexts()).reduce((a, x) => a + Number(/de (\d+)/.exec(x)?.[1] ?? 0), 0),
+      total = Number(/de (\d+)/.exec(await p.locator('.falta .fn b').innerText())[1]);
+    ok('Hoja: los apartados suman lo del resumen', suma === total, `${suma} y ${total}`);
+    const caja = async (l) => (await l.evaluateAll((X) => X.map((x) => Math.round(x.getBoundingClientRect().left)))).filter((x, i, a) => a.indexOf(x) === i);
+    ok('Hoja: los botones de añadir caen en la misma vertical', (await caja(p.locator('.dia button.add'))).length === 1, String(await caja(p.locator('.dia button.add'))));
+    // Escape cierra la ventana y no pierde lo elegido; el segundo sí, y el foco vuelve a su botón
+    await p.getByRole('button', { name: 'Seleccionar varios' }).click();
+    await p.locator('article.tra [role=checkbox]').nth(0).click();
+    await p.locator('article.tra [role=checkbox]').nth(1).click();
+    ok('Elegir: se anuncia cuántos van', await si(p.locator('p[role=status]', { hasText: /^2 elegidos\. Abajo/ }).first()).catch(() => false) || (await p.locator('p[role=status]').allInnerTexts()).some((x) => /^2 elegidos/.test(x)));
+    await p.locator('.elegidos').getByRole('button', { name: 'Técnico' }).click();
+    await F.waitFor();
+    await p.keyboard.press('Escape');
+    ok('Escape en una ventana conserva lo elegido', (await sinEl(p.locator('dialog[open]'))) && (await si(p.locator('.elegidos').getByText(/^2\b/))));
+    await p.keyboard.press('Escape');
+    ok('El siguiente Escape deja de elegir y devuelve el foco', (await sinEl(p.locator('.elegidos'))) && (await hasta(async () => /Seleccionar/.test(await p.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '')))));
+    // Quien no puede con todo sale igual, y se le da lo que puede
+    await p.locator('.falta').getByRole('button', { name: /^Repartir/ }).click();
+    const parcial = F.getByRole('radio').filter({ hasText: /Puede con \d+ de \d+/ }).first();
+    ok('Repartir: quien no puede con todo dice con cuántos', await si(parcial), await parcial.innerText().catch(() => ''));
+    const [puede, de] = /Puede con (\d+) de (\d+)/.exec(await parcial.innerText()).slice(1).map(Number);
+    await parcial.click();
+    await F.getByRole('button', { name: `Asignar ${puede}` }).click();
+    ok('y deja elegido lo que falta', await si(p.locator('.elegidos').getByText(new RegExp(`^${de - puede} elegidos? `))), await p.locator('.elegidos').innerText().then((x) => x.split('\n')[0]));
+    await p.locator('.toast').last().hover();
+    await p.locator('.toast').last().getByRole('button', { name: 'Deshacer' }).click();
+    await p.locator('.elegidos').getByRole('button', { name: 'Cancelar' }).click();
+    // Un desbroce a medias no pasa por hecho del todo; una altura dice sus centímetros
+    await p.getByRole('button', { name: 'Día anterior' }).click();
+    ok('Hecho a medias: dice cuánto', await si(apt('Desbroces').locator('.pil', { hasText: /^Hecho · \d+ %$/ }).first()), await apt('Desbroces').innerText().catch(() => ''));
+    ok('y los metros de verdad', await si(apt('Desbroces').getByText(/ de [\d.]+ m²/).first()));
+    for (let i = 0; i < 2; i++) await p.getByRole('button', { name: 'Día anterior' }).click();
+    ok('Una altura no parece un desbroce', (await si(apt('Checklist diario').getByText(/^Altura Z-/).first())) && (await si(apt('Checklist diario').locator('.pil', { hasText: /^\d+ cm, límite \d+$/ }).first())));
+    // Resumen del día: se abre ahí mismo
+    await p.getByRole('button', { name: 'Resumen del día' }).click();
+    ok('Resumen del día: abre el PDF sin salir', (await si(p.locator('dialog.docu canvas, .docu canvas').first())) && tras(p) === 'planificacion', tras(p));
+    await p.locator('.docu').getByRole('button', { name: 'Cerrar' }).click();
+    // El control del mes, aunque se hiciera otro día
+    const ant = new Date(Date.UTC(Number(HOY.slice(0, 4)), Number(HOY.slice(5, 7)) - 2, 20)).toISOString().slice(0, 10);
+    await p.locator('.fecha input[type=date]').evaluate((x, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(x, v); x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); }, ant);
+    ok('Control del mes: hecho otro día, se ve todo el mes', await si(apt('Checklist mensual').locator('.pil', { hasText: 'Hecho el 10/' }).first()), await p.locator('.dia').innerText().then((x) => x.slice(0, 200)));
+    ok('y no ofrece crear otro', !(await p.getByRole('button', { name: /Añadir en Checklist mensual/ }).count()));
+    // Una zona puesta otro día lo dice y se puede traer
+    await p.getByRole('button', { name: 'Ir a hoy' }).click();
+    await p.getByRole('button', { name: 'Día siguiente' }).click();
+    await p.getByRole('button', { name: /^Añadir en Desbroces/ }).click();
+    const ya = F.getByRole('checkbox').filter({ hasText: /Ya puesta el/ }).first();
+    ok('Zonas: dice la que ya está puesta otro día', await si(ya), await ya.innerText().catch(() => ''));
+    ok('y va después de las libres', await F.getByRole('checkbox').evaluateAll((l) => { const y = l.map((x) => /Ya puesta/.test(x.textContent)); return y.indexOf(true) > y.lastIndexOf(false) - 1; }));
+    await ya.click();
+    ok('Zonas: ofrece traerla en vez de repetirla', await si(p.getByRole('button', { name: /^Pasarla al/ })));
+    await p.getByRole('button', { name: 'Cancelar', exact: true }).last().click();
+    await F.getByRole('button', { name: /^Listo/ }).click();
+    // Fotos de un día sin parte: cámara directa y el parte nace al guardar
+    const lejos = dia(120);
+    await p.locator('.fecha input[type=date]').evaluate((x, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(x, v); x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); }, lejos);
+    await p.locator('section[aria-label="Parte de trabajos"]').waitFor();
+    if (await p.locator('section.renglon[aria-label="Parte de trabajos"]').count()) {
+      await p.getByRole('button', { name: /^Añadir en Parte de trabajos/ }).click();
+      await p.getByRole('button', { name: 'Hacer la foto' }).click();
+      ok('Fotos: sin parte ese día, la primera lo crea', await si(apt('Parte de trabajos').locator('.minis .foto').first()));
+    } else ok('Fotos: sin parte ese día, la primera lo crea', false, 'ese día ya tenía parte');
+    // El control de un mes sin él se crea de un toque, para todo el mes
+    // La serie de la semilla empieza hoy: este mes solo lo tiene si hoy es día 1
+    await p.getByRole('button', { name: 'Ir a hoy' }).click();
+    const crea = p.getByRole('button', { name: /^Añadir en Checklist mensual/ });
+    if (HOY.endsWith('-01')) ok('Control: hoy ya está puesto', await sinEl(crea));
+    else if (await si(crea, 6000)) {
+      await crea.click();
+      ok('Control: se crea de un toque y dice su nombre', await si(toast(p, /RGS03: creado/)));
+      const id = await apt('Checklist mensual').locator('article.tra').getAttribute('data-k');
+      ok('y es del día 1 al último', await hasta(async () => (await previsto('IBZ', id)) === `${HOY.slice(0, 7)}-01`) && /-(28|29|30|31)$/.test(val(await T('IBZ', id), 'hasta')));
+      await toast(p, /RGS03/).getByRole('button', { name: 'Deshacer' }).click();
+      ok('y se deshace', await si(crea));
+    } else ok('Control: se ofrece donde no lo hay', false);
+    await L.foto(p, 'n-hoja');
+    const errs = c.errs;
+    // Semana: rótulos y nada a un día pasado
+    [c, p] = await of(b, 'IBZ', 'planificacion');
+    await p.getByRole('button', { name: 'Semana', exact: true }).click();
+    await p.locator('.sems .carta').first().waitFor();
+    ok('Semana: cada apartado con su rótulo', (await p.locator('.sems h3').count()) >= 3, (await p.locator('.sems h3').allInnerTexts()).join());
+    const deHoy = p.locator('.col.hoy .carta[draggable=true]').first(),
+      id = await deHoy.getAttribute('data-k');
+    await deHoy.focus();
+    await p.keyboard.press('Alt+ArrowLeft');
+    ok('Semana: a un día que ya ha pasado no se lleva nada', (await si(toast(p, /ya ha pasado/))) && (await previsto('IBZ', id)) === HOY);
+    // En el móvil de Vigo, el módulo va en los filtros
+    const [c2, m] = await of(b, 'VGO', 'incidencias', { ancho: 390 });
+    await m.locator('.vis button', { hasText: 'Calendario' }).click();
+    await m.locator('.dia').waitFor();
+    ok('Vigo en el móvil: sin el conmutador de módulo', !(await m.getByRole('group', { name: 'Qué se ve' }).isVisible()));
+    await m.getByRole('button', { name: /^Filtros/ }).click();
+    await ficha(m).getByLabel('Qué se ve').selectOption({ label: 'Preventivos' });
+    await ficha(m).getByRole('button', { name: /^Ver \d+/ }).click();
+    ok('y se cambia en Filtros', (await si(m.getByRole('button', { name: 'Quitar el filtro Preventivos' }))) && (await sinEl(m.getByRole('heading', { name: 'Incidencias', exact: true }))));
+    return [...errs, ...c.errs, ...c2.errs];
   },
   async arrastrar(b) {
     const [c, p] = await of(b, 'IBZ', 'planificacion');
@@ -335,6 +456,134 @@ const R = {
     await L.de(t, 't-aseos').locator('.num').click();
     ok('Ficha: el técnico entra en Ejecución', (await si(ficha(t))) && (await ficha(t).getByRole('tab', { selected: true }).innerText()) === 'Ejecución' && (await ficha(t).getByRole('tab').count()) === 2);
     return c.errs;
+  },
+  async teclado(b) {
+    // El menú no se rehace: ni al volver la conexión ni al entrar en una pantalla se pierde el sitio del teclado
+    const [c, p] = await of(b, 'VGO', 'inicio'),
+      nav = (t) => p.locator('.barra .nav button', { hasText: t }),
+      tiene = (l) => l.evaluate((x) => x === document.activeElement);
+    await nav('Análisis').focus();
+    await p.evaluate(() => dispatchEvent(new Event('online')));
+    await p.waitForTimeout(400);
+    ok('Menú: el foco sigue tras volver la conexión', await tiene(nav('Análisis')));
+    for (const t of ['Facturas', 'Análisis', 'Mantenimientos']) {
+      await nav(t).focus();
+      await p.keyboard.press('Enter');
+      ok(`Menú: Intro abre ${t} y el foco no se va`, (await hasta(async () => (await nav(t).getAttribute('aria-current')) === 'page', 5000)) && (await tiene(nav(t))));
+    }
+    ok('Cada pantalla tiene su título y se anuncia', (await p.title()) === 'Mantenimientos · Vigo · Saidres' && /Mantenimientos/.test(await p.locator('#voz').textContent()), await p.title());
+    // «Dónde»: las flechas marcan, Intro pone y Escape cierra la lista sin cerrar la ventana
+    await L.va(p, 'incidencias');
+    await L.mas(p, 'Incidencia');
+    const w = p.getByRole('combobox', { name: /Dónde/ });
+    await w.focus();
+    await w.pressSequentially('aseo');
+    ok('Dónde: propone sitios', await hasta(async () => (await w.getAttribute('aria-expanded')) === 'true', 5000));
+    await p.keyboard.press('ArrowDown');
+    const que = await p.locator(`[id="${await w.getAttribute('aria-activedescendant')}"]`).innerText();
+    await p.keyboard.press('Enter');
+    ok('Dónde: Intro pone lo marcado y el foco sigue', (await hasta(async () => (await w.inputValue()) === que, 5000)) && (await tiene(w)), que);
+    await p.keyboard.press('ArrowDown');
+    await p.locator('.sugiere ul').waitFor();
+    await p.keyboard.press('Escape');
+    ok('Dónde: Escape cierra solo la lista', (await sinEl(p.locator('.sugiere ul'), 5000)) && (await ficha(p).count()) === 1 && (await tiene(w)));
+    // El sitio elegido la hace distinta de lo que había: al cerrar pregunta
+    await p.keyboard.press('Escape');
+    if (await si(capa(p).getByText(/sin guardar|Descartar/i).first(), 2000)) await capa(p).locator('footer button').last().click();
+    ok('Dónde: y luego se cierra la ventana', await sinEl(p.locator('section.ficha')));
+    return c.errs;
+  },
+  async aeropuertos(b) {
+    const [c, p] = await of(b, 'VGO', 'contrato'),
+      nav = (t) => p.locator('.barra .nav button', { hasText: t });
+    // Lo escrito en Contrato sigue ahí al volver
+    const ex = p.getByLabel('Expediente'),
+      era = await ex.inputValue();
+    await ex.fill('EXP 999/99');
+    await nav('Cuenta').click();
+    await sinEl(ex);
+    await nav('Contrato').click();
+    ok('Contrato: lo escrito sigue al volver de otra pantalla', (await ex.inputValue()) === 'EXP 999/99');
+    await L.aer(p, 'IBZ');
+    await L.va(p, 'revisiones');
+    await L.aer(p, 'VGO');
+    await L.va(p, 'contrato');
+    ok('Contrato: y al volver del otro aeropuerto', (await ex.inputValue()) === 'EXP 999/99');
+    await p.getByRole('button', { name: 'Descartar' }).first().click();
+    ok('Contrato: Descartar lo deja como estaba', await hasta(async () => (await ex.inputValue()) === era, 5000));
+    // Una pantalla que el otro no tiene: a la suya, y al volver, a la de antes; las vistas no se tocan
+    await L.va(p, 'incidencias');
+    const lista = p.locator('.vis button', { hasText: 'Lista' });
+    await lista.click();
+    await L.va(p, 'albaranes');
+    await L.aer(p, 'IBZ');
+    ok('Ibiza no tiene Albaranes: donde se quedó', await hasta(async () => tras(p) === 'revisiones', 5000), tras(p));
+    await L.aer(p, 'VGO');
+    ok('Vigo vuelve a Albaranes', await hasta(async () => tras(p) === 'albaranes', 5000), tras(p));
+    await L.va(p, 'incidencias');
+    ok('Incidencias sigue en Lista', (await lista.getAttribute('aria-pressed')) === 'true');
+    // Un aviso del otro aeropuerto abre su ficha desde cualquier pantalla
+    for (const [i, k] of ['certificacion', 'presupuestos', 'inicio'].entries()) {
+      const id = ['t-zona12', 't-plataforma', 'i-fovs'][i],
+        s = (stringValue) => ({ stringValue });
+      await fetch(`http://127.0.0.1:8080/v1/projects/demo-saidres/databases/(default)/documents/personas/jefe/avisos/prueba-${i}`, {
+        method: 'PATCH',
+        headers: { authorization: 'Bearer owner', 'content-type': 'application/json' },
+        body: JSON.stringify({ fields: { ap: s('IBZ'), trabajo: s(id), modulo: s('vegetacion'), tipo: s('mencion'), texto: s('Míralo'), titulo: s('Prueba ' + i), por: s('Carmen Oficina'), en: s(new Date().toISOString()) } }),
+      });
+      await L.aer(p, 'VGO');
+      await L.va(p, k);
+      await p.locator('header.cab').getByRole('button', { name: /^Notificaciones/ }).click();
+      await p.locator('.cajon .opt', { hasText: 'Prueba ' + i }).first().click();
+      ok(`Notificaciones: desde ${k} abre la ficha de Ibiza`, (await si(ficha(p))) && (await p.locator('.barra .aer button[aria-pressed=true], .barra .aer [aria-checked=true], .barra .aer [aria-current=true]').first().innerText()).includes('IBZ') && tras(p).endsWith('/' + id), tras(p));
+      await L.quieta(p);
+      await L.cierra(p);
+    }
+    // Un enlace del otro aeropuerto lo dice y lo abre allí
+    for (const [ap, ruta, otro] of [
+      ['IBZ', 'incidencias/t-grifo', 'Vigo'],
+      ['IBZ', 'mantenimientos/m:tp-grasas', 'Vigo'],
+      ['VGO', 'avisos/t-zona12', 'Ibiza'],
+    ]) {
+      await L.va(p, 'inicio');
+      await L.aer(p, ap);
+      await L.va(p, ruta);
+      const abre = p.getByRole('button', { name: 'Abrir en ' + otro });
+      ok(`${ruta}: dice que está en ${otro}`, await si(abre));
+      await abre.click();
+      ok('y lo abre allí', (await sinEl(abre)) && (await si(ficha(p).locator('h1'))), `${tras(p)} ${await ficha(p).locator('h1').innerText()}`);
+      await L.cierra(p);
+    }
+    return c.errs;
+  },
+  async pendiente(b) {
+    // Lo que no sale: se cuenta, se dice de qué aeropuerto es y qué es, y se ve desde el otro
+    const c = await L.ctx(b, { ancho: 390, alto: 844 }),
+      p = await L.tecnico(c, 'Marta', 'VGO');
+    p.setDefaultTimeout(30000);
+    const corta = (r) => r.abort();
+    await c.route(/\/api\/operacion/, corta);
+    const tar = p.locator('.tar[data-k]').first(),
+      id = await tar.getAttribute('data-k'),
+      antes = await estado(id);
+    await tar.locator('.num').click();
+    const E = ficha(p).locator('.estados');
+    await E.getByRole('radio', { name: antes === 'curso' ? 'Pendiente' : 'En curso' }).click();
+    if (await si(capa(p).locator('textarea,input').first(), 800)) await capa(p).locator('.b1').click();
+    await L.cierra(p);
+    const nube = p.locator('header.cab').getByRole('button', { name: /^Envíos/ });
+    ok('Sin poder enviar: la nube lo cuenta', await hasta(async () => /1 por enviar/.test(await nube.getAttribute('aria-label'))), await nube.getAttribute('aria-label'));
+    ok('Sin poder enviar: la pantalla lo dice', await si(p.locator('.lienzo').getByText(/saldrá sola|saldrán solas/)));
+    await L.aer(p, 'IBZ');
+    await nube.click();
+    const e = p.locator('.envi').first();
+    ok('Envíos: dice el aeropuerto y el trabajo', (await si(e)) && /Vigo · \S/.test(await e.innerText()), (await e.innerText()).replace(/\n/g, ' · '));
+    await L.foto(p, 'n-pendiente');
+    await c.unroute(/\/api\/operacion/, corta);
+    await p.getByRole('button', { name: 'Enviar ahora' }).click();
+    ok('Envíos: al enviar llega al servidor', await hasta(async () => (await estado(id)) !== antes));
+    ok('Envíos: y se vacía', await si(p.getByText('Todo enviado')));
+    return c.errs.filter((x) => !/ERR_FAILED/.test(x));
   },
 };
 (async () => {

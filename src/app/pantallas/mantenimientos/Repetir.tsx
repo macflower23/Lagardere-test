@@ -24,14 +24,17 @@ export function Tecnicos({ mod, v, pon }: { mod: Modulo; v: Record<string, strin
   return <div className="campo-f"><span className="rot" id={id}>Técnico</span><button type="button" className="ent-c abre" aria-labelledby={`${id} ${id}v`} aria-expanded={ver} onClick={() => ponVer(!ver)}><span className={n ? 'una' : 'una ph'} id={`${id}v`}>{n || 'Sin técnico'}</span><Ic n={ver ? 'arriba' : 'abajo'} /></button>
     {ver && <div className="filas gente-t">{gente.map((p) => <Casilla key={p.uid} t={p.nombre} on={!!v[p.uid]} pon={() => toca(p.uid, p.nombre)} />)}{!gente.length && <p className="nada">Nadie tiene acceso a este módulo todavía.</p>}</div>}</div>;
 }
-export interface Rep { f: Frecuencia | ''; semana: boolean }
-export const reglaRep = (r: Rep, desde: Dia): Regla | null => (r.f ? reglaDe(r.f, desde, r.semana) : null);
+/** `suya`: la regla que ya tenía y no sale de ninguna frecuencia. Se ofrece con su nombre y no cambia al mover el primer día. */
+export interface Rep { f: Frecuencia | 'suya' | ''; semana: boolean; suya?: Regla }
+export const reglaRep = (r: Rep, desde: Dia): Regla | null => (r.f === 'suya' ? (r.suya ?? null) : r.f ? reglaDe(r.f, desde, r.semana) : null);
+/** Cómo se enseña una regla que ya existe. */
+const repDe = (regla: Regla, desde: Dia): Rep => { const f = frecuenciaDe(regla, desde); return { f: f || 'suya', semana: 'orden' in regla, ...(!f && { suya: regla }) }; };
 /** Cada cuánto. Enseña las próximas fechas para que no haya que imaginarlas. */
 export function Repite({ v, desde, pon, una }: { v: Rep; desde: Dia; pon: (v: Rep) => void; una?: boolean }) {
   const s = useEstado(), fest = useFestivos()?.dias ?? {}, r = reglaRep(v, desde), P = r ? veces(r, desde, sumaDias(desde, 1100), fest).filter((x) => x.dia >= s.hoy).slice(0, 3) : [];
   return (
-    <><Campo t={una ? 'Se repite *' : 'Se repite'}>{(id) => <select id={id} value={v.f} onChange={(e) => pon({ ...v, f: e.target.value as Frecuencia })}>{una && <option value="">Elige cada cuánto</option>}{Object.entries(FRECUENCIAS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>}</Campo>
-      {v.f && esDelMes(v.f) && <div className="campo-f"><span className="rot">Qué día del mes</span><Seg nombre="Qué día del mes" v={v.semana ? 's' : 'd'} pon={(x) => pon({ ...v, semana: x === 's' })} ops={[['d', `El día ${Number(desde.slice(8))}`], ['s', enOrden(desde)]]} /></div>}
+    <><Campo t={una ? 'Se repite *' : 'Se repite'}>{(id) => <select id={id} value={v.f} onChange={(e) => pon({ ...v, f: e.target.value as Rep['f'] })}>{una && <option value="">Elige cada cuánto</option>}{v.suya && <option value="suya">{nombreRegla(v.suya)}</option>}{Object.entries(FRECUENCIAS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>}</Campo>
+      {v.f && v.f !== 'suya' && esDelMes(v.f) && <div className="campo-f"><span className="rot">Qué día del mes</span><Seg nombre="Qué día del mes" v={v.semana ? 's' : 'd'} pon={(x) => pon({ ...v, semana: x === 's' })} ops={[['d', `El día ${Number(desde.slice(8))}`], ['s', enOrden(desde)]]} /></div>}
       {P.length > 0 && <div className="campo-f"><span className="rot">Próximas fechas</span><ul className="mt-prox">{P.map((x) => <li key={x.dia}><Ic n="plan" /><span>{enLargo(x.dia)}</span>{x.dia !== x.base && <small>{fest[x.base] ? `Por festivo: ${fest[x.base]}` : diaSemana(x.base) > 5 ? 'Caía en fin de semana' : 'Se mueve'}</small>}</li>)}</ul></div>}</>
   );
 }
@@ -63,11 +66,10 @@ export function HojaRepite({ t, cierra }: { t: Trabajo; cierra: () => void }) {
   );
 }
 export function HojaSerie({ serie, tipo, cierra }: { serie: Serie; tipo: Tipo; cierra: () => void }) {
-  const s = useEstado(), [v0] = useState(serie), [d0] = useState(() => ({ titulo: serie.titulo, lugar: serie.lugar, hora: serie.hora, tecnicos: serie.tecnicos, desde: serie.desde, rep: { f: frecuenciaDe(serie.regla), semana: 'orden' in serie.regla } as Rep })), [d, ponD] = useState(d0);
+  const s = useEstado(), [v0] = useState(serie), [d0] = useState(() => ({ titulo: serie.titulo, lugar: serie.lugar, hora: serie.hora, tecnicos: serie.tecnicos, desde: serie.desde, rep: repDe(serie.regla, serie.desde) })), [d, ponD] = useState(d0);
   const [mal, ponMal] = useState(''), [va, ponVa] = useState(false), [quita, ponQuita] = useState(false), [todos, ponTodos] = useState(false), [n, ponN] = useState<number | null>(null), pon = (c: Partial<typeof d>) => { ponMal(''); ponD({ ...d, ...c }); };
   useEffect(() => { void getCountFromServer(query(collection(db, `aeropuertos/${s.ap}/trabajos`), where('modulo', '==', serie.modulo), where('serie', '==', serie.id), where('abierto', '==', true), where('previsto', '>=', s.hoy))).then((x) => ponN(x.data().count), () => {}); }, [serie.version]);
-  // Si no se ha tocado cuándo toca, la regla se queda como estaba.
-  const igual = d.desde === v0.desde && d.rep.f === d0.rep.f && d.rep.semana === d0.rep.semana, regla = igual ? v0.regla : reglaRep(d.rep, d.desde)!, sucia = JSON.stringify(d) !== JSON.stringify(d0), C = [...serie.cambios].reverse(), pocos = todos ? C : C.slice(0, 3);
+  const regla = reglaRep(d.rep, d.desde)!, sucia = JSON.stringify(d) !== JSON.stringify(d0), C = [...serie.cambios].reverse(), pocos = todos ? C : C.slice(0, 3);
   const guarda = async () => {
     if (va) return;
     ponVa(true);

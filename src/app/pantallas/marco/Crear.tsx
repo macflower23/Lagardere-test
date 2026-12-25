@@ -4,7 +4,7 @@ import type { Dia } from '../../../comun/fechas.ts';
 import type { Editable } from '../../../comun/operaciones.ts';
 import { Ic, type Icono } from '../../iconos.tsx';
 import { ficha, puedo, trabajos, useEstado } from '../../nucleo.ts';
-import { MenuMas, Opt } from '../../piezas.tsx';
+import { cierraHoja, flechas, Hoja, Opt } from '../../piezas.tsx';
 import { abre } from '../../ruta.ts';
 import { EditaAlbaran } from '../dinero/Albaranes.tsx';
 import { FormTrabajo, type Clase } from '../ficha/FormTrabajo.tsx';
@@ -55,9 +55,10 @@ export function BotonCrear({ en, conf }: { en: string; conf: boolean }) {
   useCosas();
   const suyas = [...propias.values()].flatMap((x) => x.l), C = conf || SIN.includes(en) ? [] : comunes(s), k = en === 'mantenimientos' && !C.includes('mantenimiento') ? 'preventivo' : SUYO[en], orden = k && C.includes(k) ? [k, ...C.filter((x) => x !== k)] : C;
   const l: OpCrear[] = [...suyas, ...orden.map((q) => ({ i: TODAS[q][0], t: TODAS[q][1], s: TODAS[q][2], haz: () => crea(q, visto && visto !== s.hoy ? { dia: visto } : {}) }))];
-  if (!l.length) return null;
+  // Quien crea cosas en otras pantallas no ve moverse la pastilla en las que no: su sitio queda guardado.
+  if (!l.length) return comunes(s).length ? <span className="mas-h" aria-hidden="true" /> : null;
   const uno = l.length === 1;
-  return <><button type="button" className="mas" aria-label={uno ? (/^(Nuev|Añadir|Programar)/.test(l[0]!.t) ? l[0]!.t : `Crear: ${l[0]!.t}`) : 'Crear'} aria-haspopup={uno ? 'dialog' : 'menu'} aria-expanded={uno ? undefined : ver} onClick={() => (uno ? l[0]!.haz() : ponVer(true))}><Ic n="mas" /></button>{ver && <MenuMas cierra={() => ponVer(false)}>{(fuera) => l.map((x) => <Opt key={x.t} i={x.i} t={x.t} s={x.s} crece haz={() => { fuera(); x.haz(); }} />)}</MenuMas>}</>;
+  return <><button type="button" className="mas" aria-label={uno ? (/^(Nuev|Añadir|Programar)/.test(l[0]!.t) ? l[0]!.t : `Crear: ${l[0]!.t}`) : 'Crear'} aria-haspopup="dialog" onClick={() => (uno ? l[0]!.haz() : ponVer(true))}><Ic n="mas" /></button>{ver && <Hoja t="¿Qué quieres crear?" c="auto" cuerpo="crear" cierra={() => ponVer(false)}><div className="filas" onKeyDown={flechas}>{l.map((x) => <Opt key={x.t} i={x.i} t={x.t} s={x.s} crece haz={() => { cierraHoja(); x.haz(); }} />)}</div></Hoja>}</>;
 }
 /** Zonas para un día que no es hoy: antes hay que leer lo que ya tiene puesto. */
 function ZonasDe({ clase, dia, cierra }: { clase: 'area' | 'vallado'; dia: Dia; cierra: () => void }) {

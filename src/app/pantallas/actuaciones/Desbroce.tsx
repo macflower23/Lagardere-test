@@ -10,7 +10,7 @@ import { Listado } from './Listado.tsx';
 import { Caben, porDia } from './Tablero.tsx';
 
 const FLUJO: readonly PasoF[] = [
-  ['Zona', 'El plano dice qué zonas tocan antes.', 'ambar'], ['Día', 'La oficina las pone un día y dice quién va.', 'ambar'], ['Siega', 'El técnico pinta en el plano lo que lleva hecho.', 'azul'], ['Hecho', 'Vuelve a estar al día. Aquí se ve siete días más.', 'verde'], ['Parte', 'Sale en el parte y en el informe del mes.', 'verde'],
+  ['Zona', 'La aplicación', 'Dice en el plano qué zonas tocan antes.', 'Toca ya', 'ambar'], ['Día', 'Oficina', 'Les pone día y dice quién va.', 'Por hacer', 'viola'], ['Siega', 'Técnico', 'Pinta en el plano lo que lleva hecho.', 'En curso', 'azul'], ['Cierre', 'Técnico', 'La zona vuelve a estar al día. Aquí se ve siete días más.', 'Hecho', 'verde'], ['Parte', 'Oficina', 'Sale en el parte y en el informe del mes.', 'Entregado', 'gris'],
 ];
 /** La categoría de la zona y cuánto es o cuánto lleva: «45 % de 54.000 m²». */
 const chips = (t: Vista) => { const z = zona(t.zonaId ?? ''), p = t.pasada, va = t.labor === 'corte'; return <Caben><Chip i={va ? 'puerta' : 'mapa'}>{t.lugar || 'Sin zona'}</Chip>{p && !va ? <Chip i="pincel">{Math.round((p.m2 / (p.total || 1)) * 100)} % de {cifraZ({ clase: 'area' }, p.total)}</Chip> : z && <Chip i={va ? 'regla' : 'pincel'}>{cifraZ(z, z.medida)}</Chip>}</Caben>; };

@@ -1,16 +1,18 @@
 // La ficha de una zona, un tramo o una señal: cómo está, qué se le ha hecho y qué se puede apuntar.
 import { collection, getDocs, query, where } from 'firebase/firestore';
-import { useState } from 'react';
-import { leeNumero, numero } from '../../../comun/dinero.ts';
+import { useEffect, useState } from 'react';
+import { numero } from '../../../comun/dinero.ts';
 import { diasEntre, enCorto, relativo } from '../../../comun/fechas.ts';
 import type { Trabajo } from '../../../comun/tipos.ts';
-import { ALTURA, CATEGORIA, cifraZ, LABOR, NIVEL, situa, tituloLabor, type CfgVeg, type Zona } from '../../../comun/vegetacion.ts';
+import { CATEGORIA, cifraZ, NIVEL, situa, type CfgVeg, type Zona } from '../../../comun/vegetacion.ts';
 import { db } from '../../firebase.ts';
 import { Ic } from '../../iconos.tsx';
 import { ICONO_N } from '../../Mapa.tsx';
-import { conoce, di, nuevoId, opera, puedo, trabajo, trabajos, useEstado, vuelveACargar, zona } from '../../nucleo.ts';
+import { conoce, di, ficha, ponAp, puedo, trabajo, trabajos, useEstado, vuelveACargar, zona } from '../../nucleo.ts';
 import { Apt, Campo, Datos, Dialogo, Fa, Hoja, Hueco, ListaLarga, Nadie, Pregunta, tecnicosDe, Vacio } from '../../piezas.tsx';
 import { abre, alPlano, cierra } from '../../ruta.ts';
+import { Medir } from '../actuaciones/Medir.tsx';
+import { diHecho } from '../estados.tsx';
 import { Tecnicos } from '../mantenimientos/Repetir.tsx';
 import { EditaZona } from './EditaZona.tsx';
 import { empieza, haceDias, laborDe } from './labor.ts';
@@ -31,30 +33,6 @@ function porque(z: Zona, hoy: string, cfg: CfgVeg): string {
   return l.join(' ') || `Último ${que}, ${haceDias(diasEntre(q.ultimo!, hoy))}.`;
 }
 
-/** Un número y el día. Si pasa del límite, lo dice mientras se escribe. */
-function MideAltura({ z, limite, cierra: fin }: { z: Zona; limite: number; cierra: () => void }) {
-  const s = useEstado(), [v, pon] = useState({ cm: '', dia: s.hoy }), [mal, ponMal] = useState<['cm' | 'dia' | '', string]>(['', '']), [va, ponVa] = useState(false), n = leeNumero(v.cm), pasa = n !== null && n > limite && n <= 500;
-  const guarda = async (fuera: () => void) => {
-    if (va) return;
-    if (!v.cm.trim()) return ponMal(['cm', 'Escribe la altura']);
-    if (n === null || n < 0 || n > 500) return ponMal(['cm', 'La altura no es válida']);
-    if (!v.dia || v.dia > s.hoy) return ponMal(['dia', 'No puede ser una fecha futura']);
-    ponVa(true);
-    const id = nuevoId();
-    if (!(await opera('crear', id, { modulo: 'vegetacion', titulo: tituloLabor('altura', z), descripcion: '', lugar: CATEGORIA[z.categoria], zona: z.nombre, categoria: LABOR.altura.nombre, previsto: v.dia, hora: '', tecnicos: {}, labor: 'altura', zonaId: z.id }))) return ponVa(false);
-    await opera('responder', id, { bloque: ALTURA, valor: n, antes: null });
-    await opera('completar', id, v.dia === s.hoy ? {} : { dia: v.dia });
-    fuera();
-    di(`${z.codigo}: ${numero(n)} cm`, 'ok', { nombre: 'Deshacer', haz: () => void opera('baja', id, { motivo: 'Deshacer' }) });
-  };
-  return (
-    <Dialogo t="Medir altura" texto={`${z.codigo} ${z.nombre}`} i="regla" c="verde" cierra={fin} sucia={!!v.cm.trim()} manda={guarda}>{(fuera) => ({
-      cuerpo: <><Campo t="Altura media" mal={mal[0] === 'cm' ? mal[1] : ''} ayuda={pasa ? <span className="pasa-l" role="status"><Ic n="alerta" />Pasa del límite, que es de {limite} cm</span> : `Límite, ${limite} cm`}>{(id) => <span className="unid"><input id={id} inputMode="decimal" autoComplete="off" autoFocus maxLength={6} value={v.cm} aria-invalid={mal[0] === 'cm'} onChange={(e) => { ponMal(['', '']); pon({ ...v, cm: e.target.value }); }} /><b>cm</b></span>}</Campo>
-        <Campo t="Día" mal={mal[0] === 'dia' ? mal[1] : ''}>{(id) => <input id={id} type="date" max={s.hoy} value={v.dia} aria-invalid={mal[0] === 'dia'} onChange={(e) => { ponMal(['', '']); pon({ ...v, dia: e.target.value }); }} />}</Campo></>,
-      pie: <><button type="button" className="b2" onClick={fuera}>Cancelar</button><button className="b1" disabled={va}>Guardar</button></>,
-    })}</Dialogo>
-  );
-}
 /** Dejarla puesta para un día, con técnico o sin él. */
 function PonDia({ z, cierra: fin }: { z: Zona; cierra: () => void }) {
   const s = useEstado(), labor = laborDe(z), [dia, ponDia] = useState(s.hoy), [tec, ponTec] = useState<Record<string, string>>({}), [mal, ponMal] = useState(''), [va, ponVa] = useState(false);
@@ -65,7 +43,7 @@ function PonDia({ z, cierra: fin }: { z: Zona; cierra: () => void }) {
     ponVa(true);
     if (!(await empieza(z, labor, dia, true, tec))) return ponVa(false);
     fuera();
-    di(`${z.codigo}: ${relativo(dia, s.hoy).toLowerCase()}${Object.keys(tec).length ? `, ${Object.values(tec).join(' y ')}` : ''}`);
+    diHecho(`${z.codigo}: ${relativo(dia, s.hoy).toLowerCase()}${Object.keys(tec).length ? `, ${Object.values(tec).join(' y ')}` : ''}`);
   };
   return (
     <Dialogo t={labor === 'corte' ? 'Planificar el corte' : 'Planificar el desbroce'} texto={`${z.codigo} ${z.nombre}`} i="plan" c="verde" cierra={fin} sucia={dia !== s.hoy || Object.keys(tec).length > 0} manda={guarda}>{(fuera) => ({
@@ -78,8 +56,11 @@ function PonDia({ z, cierra: fin }: { z: Zona; cierra: () => void }) {
 interface Registro { id: string; dia: string; en: string; k: string; t: string; nombre: string }
 export function FichaZona({ id }: { id: string }) {
   const s = useEstado(), z = zona(id, s);
+  // Un enlace puede ser de otro aeropuerto: si este no lleva vegetación, la zona se abre en el que sí, si se entra en él.
+  const aps = s.yo?.aeropuertos ?? [], lleva = !!ficha(s)?.modulos.includes('vegetacion'), otro = lleva ? '' : (aps.find((a) => s.fichas[a]?.activo && s.fichas[a].modulos.includes('vegetacion')) ?? ''), fuera = !lleva && !otro && aps.every((a) => s.fichas[a]);
+  useEffect(() => { if (otro) ponAp(otro); }, [otro]);
   if (z) return <Ficha z={z} />;
-  return <Hoja t="Zona" c={s.zonas ? 'auto' : ''} cierra={cierra} conRuta>{s.zonas ? <Vacio i="mapa" t="Esta zona ya no está en el plano" b="Ver el plano" haz={() => alPlano('')}>Lo que se hizo en ella sigue en el histórico.</Vacio> : !s.enLinea || s.carga === 'error' ? <Vacio mal i="alerta" t="No se ha podido abrir" b="Reintentar" haz={vuelveACargar}>Comprueba la conexión y vuelve a intentarlo.</Vacio> : <Hueco altos={[98, 104, 34, 262, 34, 214]} />}</Hoja>;
+  return <Hoja t="Zona" c={s.zonas || fuera ? 'auto' : ''} cierra={cierra} conRuta>{fuera ? <Vacio i="mapa" t="No se encuentra">{s.aeropuertos[s.ap]?.nombre ?? s.ap} no lleva plano de zonas.</Vacio> : s.zonas ? <Vacio i="mapa" t="Esta zona ya no está en el plano" b="Ver el plano" haz={() => alPlano('')}>Lo que se hizo en ella sigue en el histórico.</Vacio> : lleva && s.carga !== 'cargando' && (!s.enLinea || s.carga === 'error') ? <Vacio mal i="alerta" t="No se ha podido abrir" b="Reintentar" haz={vuelveACargar}>Comprueba la conexión y vuelve a intentarlo.</Vacio> : <Hueco altos={[98, 104, 34, 262, 34, 214]} />}</Hoja>;
 }
 function Ficha({ z }: { z: Zona }) {
   const s = useEstado(), q = situa(z, s.hoy, s.cfgVeg), trab = puedo('trabajar', s), plan = puedo('planificar', s), [ver, ponVer] = useState<'mide' | 'dia' | 'edita' | 'otra' | null>(null), va = z.clase === 'vallado', senal = z.clase === 'senal', area = z.clase === 'area', labor = laborDe(z), n = NIVEL[q.nivel], no = () => ponVer(null);
@@ -107,7 +88,7 @@ function Ficha({ z }: { z: Zona }) {
         ...(senal ? [] : suyos.length ? suyos.map((t, i): [string, React.ReactNode] => [i ? 'Y después' : 'Previsto', <button type="button" className="enl" onClick={() => abre(t.id)}>{relativo(t.previsto, s.hoy)} · {tecnicosDe(t) || 'Sin técnico'}</button>]) : [['Previsto', 'Sin planificar'] as [string, string]]),
       ]} />{z.descripcion && <p className="desc-z">{z.descripcion}</p>}</Apt>
       {!senal && <Apt i="hora" t="Historial" n={l.length || undefined} c="filas">{l.length ? <ListaLarga l={l} paso={3} mas={40} c="filas">{(r) => <Fa key={r.id + r.t} k={r.k} t={r.t} s={`${enCorto(r.dia)} · ${r.nombre}`} haz={() => void abreUno(r.id)} />}</ListaLarga> : <Nadie>Sin registros en el último año</Nadie>}</Apt>}
-      {ver === 'mide' && <MideAltura z={z} limite={q.limite} cierra={no} />}
+      {ver === 'mide' && <Medir z={z} cierra={no} />}
       {ver === 'dia' && <PonDia z={z} cierra={no} />}
       {ver === 'otra' && <Pregunta t={va ? 'Ya está cortado' : 'Ya está desbrozada'} texto={`Se apuntó ${haceDias(diasEntre(q.ultimo!, s.hoy))}. ¿Apuntar otro ${va ? 'corte' : 'desbroce'}?`} b="Apuntar otro" haz={() => void apunta(true)} cierra={no} />}
       {ver === 'edita' && <EditaZona z={z} cierra={no} />}

@@ -30,6 +30,8 @@ const SITIO = { Vigo: 'VGO', Ibiza: 'IBZ' };
       const ver = p.locator('.aten .ver');
       if ((await ver.getAttribute('aria-expanded')) !== 'true') await ver.click();
       await p.locator('.conts button').first().waitFor();
+      // Hasta que no han contestado todas las consultas, no se compara nada
+      ok(await hasta(async () => !/…/.test(await p.locator('.conts').innerText()), 20000), `${ap}: todas las cuentas cargadas`);
       const t = await p.locator('.lienzo').innerText();
       ok(!t.includes(otro) && !(ap === 'Ibiza' ? /Preventivos|Incidencias|Presupuestos/ : /Desbroce|Zonas|Vallado/).test(t), `${ap}: nada de ${otro}`);
       const lineas = await p.locator('.conts button:enabled').evaluateAll((l) => l.map((x) => ({ t: x.querySelector('span').textContent, n: x.querySelector('b').textContent })));
@@ -71,6 +73,8 @@ const SITIO = { Vigo: 'VGO', Ibiza: 'IBZ' };
       const dice = (k) => p.locator('.tira button').evaluateAll((l, k) => (l.find((x) => (k === 'hoy' ? /hoy/.test(x.ariaLabel) : x.ariaLabel.includes(` ${k},`))) ?? {}).ariaLabel, k);
       ok(await hasta(async () => cuenta(await dice('hoy')) === hoy, 20000), `${ap}: hoy, ${hoy} también en la planificación (${await dice('hoy')})`);
       await portada(ap);
+      // En rojo, los mismos días aquí y en la planificación
+      const rojos = await p.locator('.barr button').evaluateAll((l) => l.flatMap((x, i) => (x.querySelector('.t-rojo') ? [i] : [])).join());
       const d = p.locator('.barr button').nth(1),
         de = await d.getAttribute('aria-label'),
         num = /\d+/.exec(de)[0];
@@ -78,6 +82,8 @@ const SITIO = { Vigo: 'VGO', Ibiza: 'IBZ' };
       await p.locator('.tira button').first().waitFor();
       ok(await hasta(async () => new RegExp(`\\b${num}\\b`).test(await p.locator('.fecha .cen b').innerText()), 20000), `${ap}: el martes abre el ${num}`);
       ok(await hasta(async () => cuenta(await dice(num)) === cuenta(de), 20000), `${ap}: ${de}; en la planificación, ${await dice(num)}`);
+      const suyos = () => p.locator('.tira button').evaluateAll((l) => l.flatMap((x, i) => (x.querySelector('em.t-rojo') ? [i] : [])).join());
+      ok(await hasta(async () => (await suyos()) === rojos, 20000), `${ap}: quedó mal los mismos días (${rojos || 'ninguno'}; en la planificación, ${(await suyos()) || 'ninguno'})`);
     }
     // Lo abierto se recuerda al volver
     await portada('Vigo');

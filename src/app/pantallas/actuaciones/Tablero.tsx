@@ -8,7 +8,7 @@ export type GrupoT<K extends string> = readonly [k: K, t: string, c: string];
 /** Un grupo debajo de otro. Los plegados se recuerdan. Aquí nada se mueve a mano: cada tarjeta lleva el botón de lo siguiente. */
 export function Tablero<K extends string, T>({ clave, G, l, de, vuelve, ninguna, children }: { /** `pleg-<clave>` guarda los plegados */ clave: string; G: readonly GrupoT<K>[]; l: readonly T[]; de: (x: T) => K; /** Al cambiar, cada grupo vuelve a enseñar tres */ vuelve: string; ninguna: 'Ninguna' | 'Ninguno'; children: (x: T) => ReactNode }) {
   const [pleg, pon] = useRecuerdo<string[]>(`pleg-${clave}`, []);
-  return G.map(([k, t, c], i) => { const suyas = l.filter((x) => de(x) === k), ab = !pleg.includes(k); return <section key={k} aria-label={t}><Fase i={i + 1} t={t} n={suyas.length} k={c} abierta={ab} toca={() => pon(ab ? [...pleg, k] : pleg.filter((x) => x !== k))} />{ab && (suyas.length ? <ListaLarga l={suyas} clave={vuelve + k} paso={3} mas={60} nombre={t}>{children}</ListaLarga> : <Nadie>{ninguna} en este estado</Nadie>)}</section>; });
+  return G.map(([k, t, c], i) => { const suyas = l.filter((x) => de(x) === k), ab = !pleg.includes(k); return <section key={k} aria-label={t}><h2><Fase i={i + 1} t={t} n={suyas.length} k={c} abierta={ab} toca={() => pon(ab ? [...pleg, k] : pleg.filter((x) => x !== k))} /></h2>{ab && (suyas.length ? <ListaLarga l={suyas} clave={vuelve + k} paso={3} mas={60} nombre={t}>{children}</ListaLarga> : <Nadie>{ninguna} en este estado</Nadie>)}</section>; });
 }
 /** Los datos de la tarjeta, en una línea: el que no cabe no sale. Ninguno se queda a medias. */
 export const Caben = ({ children }: { children: ReactNode }) => <span className="caben">{children}</span>;

@@ -1,6 +1,6 @@
 // Las piezas comunes, en un solo sitio: `import { Hoja, Act, Total } from '../../piezas.tsx'`.
 // Ventanas en piezas/ventanas.tsx · campos en campos.tsx · listas y filtros en listas.tsx · tarjetas en tarjetas.tsx · apartados y estados en bloques.tsx
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { estaAtrasado, estaFuera } from '../comun/operaciones.ts';
 import { enCorto, enLargo, relativo, type Dia } from '../comun/fechas.ts';
 import { MODULO } from '../comun/permisos.ts';
@@ -8,8 +8,8 @@ import { SECCION, seccionDe, vaTarde } from '../comun/plan.ts';
 import type { Trabajo } from '../comun/tipos.ts';
 import { LABOR } from '../comun/vegetacion.ts';
 import type { Icono } from './iconos.tsx';
-import { lee, ponAp, useEstado, type Vista } from './nucleo.ts';
-import { Celdas } from './piezas/listas.tsx';
+import { atascado, lee, useEstado, type Vista } from './nucleo.ts';
+import { cambiaAp } from './pantallas/marco/estructura.ts';
 import { Pil } from './piezas/tarjetas.tsx';
 import { mueve } from './piezas/ventanas.tsx';
 import logo from './logo.jpg';
@@ -26,11 +26,19 @@ export const Logo = ({ c = '' }: { c?: string }) => <span className={`logo ${c}`
 export function Aeropuertos({ c = '' }: { c?: string }) {
   const s = useEstado(), l = [...(s.yo?.aeropuertos ?? [])].sort((a, b) => b.localeCompare(a)), n = (a: string) => s.aeropuertos[a]?.nombre ?? a;
   if (l.length < 2) return <span className={`fijo ${c}`}>{n(s.ap)} <b>{s.ap}</b></span>;
-  return <div className={`aer ${c}`} role="group" aria-label="Aeropuerto">{l.map((a) => <button type="button" key={a} aria-pressed={a === s.ap} aria-label={n(a)} onClick={() => ponAp(a)}><span>{n(a)}</span><b>{a}</b></button>)}</div>;
+  return <div className={`aer ${c}`} role="group" aria-label="Aeropuerto">{l.map((a) => <button type="button" key={a} aria-pressed={a === s.ap} aria-label={n(a)} onClick={() => cambiaAp(a)}><span>{n(a)}</span><b>{a}</b></button>)}</div>;
 }
-/** Fila de cuentas que filtran, con una siempre elegida. Las pantallas nuevas usan `Total`. */
-export interface Kpi<K extends string> { k: K; n: number; t: string; c: string }
-export const Kpis = <K extends string>({ l, v, pon }: { l: Kpi<K>[]; v: K; pon: (k: K) => void }) => <Celdas l={l.map((x) => ({ ...x, c: x.c === 'sum' ? '' : x.c.replace('k-', '') }))} on={(k) => k === v} pon={pon} m={3} nombre="Filtro por estado" />;
+
+/** El nombre de la pantalla: en la pestaña del navegador y dicho en voz alta al cambiar. La zona que habla la pone App. */
+export function usaTitulo(t: string) {
+  const s = useEstado(), sitio = s.aeropuertos[s.ap]?.nombre ?? s.ap;
+  useEffect(() => {
+    if (!t) return;
+    document.title = [t, sitio, 'Saidres'].filter(Boolean).join(' · ');
+    const v = document.getElementById('voz');
+    if (v) v.textContent = `${t}, ${sitio}`;
+  }, [t, sitio]);
+}
 
 /* ---------- Lo que se recuerda ---------- */
 const recuerdos = new Map<string, unknown>(), oyenR = new Set<() => void>();
@@ -42,8 +50,10 @@ export function useRecuerdo<T>(clave: string, ini: T | (() => T)): [T, (v: T | (
   if (!recuerdos.has(k)) recuerdos.set(k, typeof ini === 'function' ? (ini as () => T)() : ini);
   return [recuerdos.get(k) as T, (x) => recuerda(clave, typeof x === 'function' ? (x as (a: T) => T)(recuerdos.get(k) as T) : x, ap)];
 }
-/** Para dejar una pantalla ya filtrada antes de ir a ella. */
-export function recuerda(clave: string, v: unknown, ap = lee().ap) { recuerdos.set(`${ap}|${clave}`, v); cambioR++; for (const f of oyenR) f(); }
+/** Lo recordado ahora, sin quedarse a oírlo. */
+export const recordado = (clave: string, ap = lee().ap) => recuerdos.get(`${ap}|${clave}`);
+/** Para dejar una pantalla ya filtrada antes de ir a ella. Con `undefined`, lo olvida. */
+export function recuerda(clave: string, v: unknown, ap = lee().ap) { const k = `${ap}|${clave}`; if (v === undefined) recuerdos.delete(k); else recuerdos.set(k, v); cambioR++; for (const f of oyenR) f(); }
 
 /* ---------- Estado de un trabajo ---------- */
 export type Sit = [Icono, string, string];
@@ -71,11 +81,14 @@ export const oficio = (t: Trabajo): Icono => (t.modulo === 'vegetacion' ? 'verde
 export const tecnicosDe = (t: Trabajo) => Object.values(t.tecnicos).join(', ');
 export const cuando = (t: Trabajo, hoy: Dia) => t.sinFecha ? 'Sin fecha' : t.hasta && t.hasta > t.previsto ? `Hasta el ${enLargo(t.hasta).toLowerCase()}` : [relativo(t.previsto, hoy), t.hora].filter(Boolean).join(', ');
 export const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** La cifra de un globo: hasta 99 y después «99+». */
+export const tope = (n: number) => (n > 99 ? '99+' : String(n));
 /** Situación de los envíos: color, icono y texto. */
 export function sitRed(s = lee()): { c: string; i: Icono; t: string } {
   const mal = s.envios.filter((x) => x.estado === 'rechazado').length, n = s.envios.length - mal;
   if (mal) return { c: 'rojo', i: 'alerta', t: `${mal} ${mal === 1 ? 'rechazado' : 'rechazados'}` };
   if (!s.enLinea) return { c: 'ambar', i: 'sinred', t: n ? `${n} por enviar` : 'Sin conexión' };
+  if (atascado(s)) return { c: 'ambar', i: 'nube', t: `${n} por enviar` };
   return n ? { c: 'azul', i: 'nube', t: `Enviando ${n}` } : { c: 'verde', i: 'nubeok', t: 'Todo enviado' };
 }
 

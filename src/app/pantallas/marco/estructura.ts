@@ -2,7 +2,8 @@
 import { AVISABLES } from '../../../comun/operaciones.ts';
 import type { Miembro } from '../../../comun/permisos.ts';
 import type { Icono } from '../../iconos.tsx';
-import { ficha, puedo, useEstado, type Estado } from '../../nucleo.ts';
+import { ficha, lee, ponAp, puedo, useEstado, type Estado } from '../../nucleo.ts';
+import { abre, CAMPO, ruta, ve, type PesFicha } from '../../ruta.ts';
 
 export interface Sub { /** La dirección: `#/<k>` */ k: string; t: string; i: Icono }
 export interface Zona { k: string; t: string; i: Icono; /** Sus pestañas. Con una sola, no se enseñan */ subs: Sub[]; /** En el móvil va dentro de «Más» */ en?: 'mas' }
@@ -62,6 +63,29 @@ export function sitioDe(s: Estado, r0: string): Sitio | null {
 }
 /** La primera pantalla de la oficina en este aeropuerto. */
 export const primera = (s: Estado) => estructura(s)[0]?.subs[0]?.k ?? 'inicio';
+/* ---------- Cambiar de aeropuerto ---------- */
+/** Dónde se quedó cada uno, sin contar Configuración. `salto`: adónde se fue a parar por no existir allí la pantalla que se veía; si nadie se ha movido de ahí, al volver se deshace. */
+const quedo = new Map<string, { zona: string; k: string }>();
+let salto: { ap: string; k: string; de: string } | null = null;
+/** Va al otro aeropuerto: a la misma pantalla si allí existe; si no, a donde se quedó o a su primera pantalla. */
+export function cambiaAp(ap: string) {
+  const s = lee(), n = { ...s, ap }, r = ruta()[0] ?? '', x = CAMPO.includes(r) ? null : sitioDe(s, r), y = x && sitioDe(n, x.k);
+  if (ap === s.ap) return;
+  if (x && y) {
+    const zona = x.zona?.k ?? 'conf', antes = quedo.get(ap), vuelve = salto?.ap === s.ap && salto.k === x.k;
+    const k = vuelve ? salto!.de : y.k === x.k && !y.calendario ? x.k : x.conf ? 'cuenta' : antes?.zona === zona ? antes.k : y.zona?.k === zona ? y.k : (antes?.k ?? primera(n));
+    if (!x.conf) quedo.set(s.ap, { zona, k: x.k });
+    salto = k === x.k ? null : { ap, k, de: x.k };
+    ponAp(ap);
+    return ve(k);
+  }
+  ponAp(ap);
+}
+/** Abre algo de un aeropuerto, esté o no elegido: un trabajo, `z:` una zona o `m:` un mantenimiento. */
+export function abreEn(ap: string, id: string, en: PesFicha | null = null) {
+  cambiaAp(ap);
+  if (id.startsWith('m:')) ve('mantenimientos', id); else abre(id, en);
+}
 /** ¿Puede avisar de algo sin planificar? El técnico, sí. */
 export const puedeAvisar = (s: Estado) => puedo('trabajar', s) && (puedo('planificar', s) || !!ficha(s)?.modulos.some((x) => AVISABLES.includes(x)));
 export const useEstructura = () => estructura(useEstado());

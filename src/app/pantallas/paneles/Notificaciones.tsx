@@ -3,9 +3,9 @@ import type { Aviso, TipoAviso } from '../../../comun/avisos.ts';
 import { momentoCorto } from '../../../comun/fechas.ts';
 import { pide } from '../../api.ts';
 import { Ic, type Icono } from '../../iconos.tsx';
-import { lee, pon, ponAp, trabajo, useEstado } from '../../nucleo.ts';
+import { lee, pon, trabajo, useEstado } from '../../nucleo.ts';
 import { Cajon, cierraHoja, ListaLarga, Opt, Subt, Vacio } from '../../piezas.tsx';
-import { abre } from '../../ruta.ts';
+import { abreEn } from '../marco/estructura.ts';
 
 type Con = Aviso & { id: string };
 const ICONO: Record<TipoAviso, Icono> = { mencion: 'nota', asignado: 'persona', nueva: 'alerta', limite: 'calor', presupuesto: 'euro' };
@@ -30,11 +30,11 @@ export function Notificaciones({ cierra }: { cierra: () => void }) {
   // Lo que pasa; dónde; y, debajo, cuándo y quién, que no se corta nunca.
   const una = (a: Con, nuevo: boolean) => {
     const n = a.ap === s.ap && trabajo(a.trabajo, s)?.numero, que = QUE[a.tipo](a, n), titulo = [a.tipo !== 'mencion' && a.tipo !== 'asignado' && n, a.titulo].filter(Boolean).join(' · '), otra = a.tipo === 'presupuesto' || a.texto === que ? '' : a.texto, dice = (a.tipo === 'mencion' ? [otra, titulo] : [titulo, otra]).filter(Boolean).join(' · ');
-    return <Opt key={a.id} i={ICONO[a.tipo]} t={que} s={<><span className="dosl" title={dice}>{dice}</span><span className="una">{[momentoCorto(a.en), varios && (s.aeropuertos[a.ap]?.nombre ?? a.ap), a.tipo !== 'mencion' && a.por].filter(Boolean).join(' · ')}</span></>} crece nuevo={nuevo} haz={() => { cierraHoja(); if (a.ap !== s.ap) ponAp(a.ap); abre(a.trabajo, a.tipo === 'presupuesto' ? 'economica' : 'ejecucion'); }} />;
+    return <Opt key={a.id} i={ICONO[a.tipo]} t={que} s={<><span className="dosl" title={dice}>{dice}</span><span className="una">{[momentoCorto(a.en), varios && (s.aeropuertos[a.ap]?.nombre ?? a.ap), a.tipo !== 'mencion' && a.por].filter(Boolean).join(' · ')}</span></>} crece nuevo={nuevo} haz={() => { cierraHoja(); abreEn(a.ap, a.trabajo, a.tipo === 'presupuesto' ? 'economica' : 'ejecucion'); }} />;
   };
   const grupo = (t: string, x: Con[], nuevo = true) => x.length > 0 && <><Subt t={t} {...(nuevo && { n: x.length })} /><ListaLarga l={x} c="filas avs" nombre={t}>{(a) => una(a, nuevo)}</ListaLarga></>;
   return (
-    <Cajon t="Notificaciones" cierra={cierra} {...(l.length && { pie: <button type="button" className="b2 ancho-t" onClick={(e) => { e.currentTarget.closest<HTMLElement>('.cajon')?.focus(); limpia(l.map((a) => a.id)); }}><Ic n="ok" />Marcar todo como visto</button> })}>
+    <Cajon t="Notificaciones" c="avisos" i="campana" sub={l.length ? `${l.length} sin ver` : 'Todo visto'} cierra={cierra} {...(l.length && { pie: <button type="button" className="b2 ancho-t" onClick={(e) => { e.currentTarget.closest<HTMLElement>('.cajon')?.focus(); limpia(l.map((a) => a.id)); }}><Ic n="ok" />Marcar todo como visto</button> })}>
       {!l.length && <Vacio i="campana" t="Estás al día">Aquí sale cuando te nombran, te asignan algo o pasa algo que te toca.</Vacio>}
       {grupo('Te han nombrado', l.filter((a) => a.tipo === 'mencion'))}{grupo('Lo demás', l.filter((a) => a.tipo !== 'mencion'))}{grupo('Vistas', ya, false)}
     </Cajon>

@@ -225,6 +225,67 @@ const sinFoto = async (p, motivo) => {
       ok('se resuelve', await hasta(async () => val(await fs('aeropuertos/VGO/trabajos/t-puerta'), 'zona') === 'Zona de Carmen'));
       return [...c.errs, ...o.errs].filter((x) => !/ERR_INTERNET|Could not reach|webchannel/i.test(x));
     },
+    async listas() {
+      // Actuaciones en el móvil: el orden no cambia y el foco no se pierde al cambiar de vista
+      const c = await L.ctx(b),
+        p = await L.oficina(c),
+        foco = (x) => hasta(() => p.evaluate((t) => document.activeElement?.innerText?.trim() === t && document.activeElement.getAttribute('aria-pressed') === 'true', x), 4000);
+      await L.aer(p, 'VGO');
+      for (const k of ['incidencias', 'preventivos', 'presupuestos']) {
+        await L.va(p, k);
+        for (const v of k === 'presupuestos' ? ['Kanban', 'Lista'] : ['Kanban', 'Calendario', 'Lista']) {
+          const x = p.locator('.lienzo .vis').getByRole('button', { name: v, exact: true });
+          await x.focus();
+          await p.keyboard.press('Enter');
+          ok(`${k}: el foco sigue en ${v}`, await foco(v), await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 90)));
+        }
+      }
+      await L.va(p, 'preventivos');
+      const alto = (l) => l.first().evaluate((x) => x.getBoundingClientRect().top),
+        orden = async () => [await alto(p.locator('.lienzo .total')), await alto(p.locator('.lienzo .acceso')), await alto(p.locator('.lienzo .fecha')), await alto(p.locator('.lienzo .busca')), await alto(p.locator('.lienzo .vis'))];
+      const o = await orden();
+      ok('total, flujo, mes, buscar y vista, por este orden', o.every((x, i) => !i || x > o[i - 1]), o.map(Math.round).join());
+      for (let i = 0; i < 3; i++) await p.getByRole('button', { name: 'Mes anterior' }).click();
+      ok('otro mes no mueve nada de sitio', await hasta(async () => (await orden().catch(() => [])).map(Math.round).join() === o.map(Math.round).join(), 8000));
+      ok('la lista tiene su título', (await p.locator('.lienzo h2').count()) > 0);
+      return c.errs;
+    },
+    async ibiza() {
+      // La oficina de Ibiza: medir dice con palabras si pasa, y lo entregado se puede volver a sacar
+      const c = await L.ctx(b),
+        p = await L.oficina(c);
+      await L.aer(p, 'IBZ');
+      await L.va(p, 'revisiones');
+      await p.getByRole('button', { name: /^Medir / }).first().click();
+      const cm = p.getByLabel('Altura media, en cm'),
+        dice = p.locator('dialog[open] [role=status]');
+      await cm.fill('99');
+      ok('por encima, lo dice', await hasta(async () => /Sobre el límite: 99 de \d+ cm/.test(await dice.innerText())), await dice.innerText());
+      ok('y va con su campo', ((await cm.getAttribute('aria-describedby')) ?? '').split(' ').some(Boolean) && (await p.evaluate(() => { const e = document.activeElement; return (e.getAttribute('aria-describedby') ?? '').split(' ').some((x) => /límite/.test(document.getElementById(x)?.innerText ?? '')); })));
+      await cm.fill('5');
+      ok('por debajo, también', await hasta(async () => /Dentro del límite/.test(await dice.innerText())), await dice.innerText());
+      await p.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
+      await L.va(p, 'estadisticas');
+      const T = await p.locator('.an-cels', { hasText: /trabajados/i }).innerText(),
+        n = (x) => new RegExp(`([\\d.]+) m²\\s+${x}`, 'i').exec(T)?.[1];
+      ok('sin repetir zona, trabajado y cubierto son lo mismo', !!n('trabajados') && n('trabajados') === n('cubiertos'), T.replace(/\s+/g, ' '));
+      await L.va(p, 'partes');
+      const f = p.locator('.an-parte', { hasText: 'Por entregar' }).first(),
+        cual = (await f.locator('b').innerText()).trim(),
+        F = p.locator('.an-parte', { hasText: cual });
+      await f.click();
+      await p.locator('.docu').getByRole('button', { name: 'Marcar entregado' }).click();
+      ok('entregado', await hasta(async () => /Entregado/.test(await F.innerText())), cual);
+      await L.sinEl(p.locator('.docu'));
+      await F.click();
+      const M = p.locator('.menu [role^=menuitem]');
+      ok('lo entregado se puede ver o volver a sacar', await hasta(async () => (await M.count()) >= 2, 5000), (await M.allInnerTexts()).join(' / '));
+      await M.filter({ hasText: /Ver el entregado/ }).click();
+      await p.locator('.docu').getByRole('button', { name: 'Quitar' }).click();
+      await p.locator('dialog[open]').last().getByRole('button', { name: 'Quitar', exact: true }).last().click();
+      ok('y queda como estaba', await hasta(async () => /Por entregar/.test(await F.innerText())));
+      return c.errs;
+    },
   };
   await L.corre(b, pruebas, r);
 })();

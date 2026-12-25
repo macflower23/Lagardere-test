@@ -1,11 +1,10 @@
 // Informes › Partes: los documentos de Ibiza, mes a mes, lo ya entregado y los datos que llevan.
-import { collection, getDocsFromServer, query, where } from 'firebase/firestore';
+import { where } from 'firebase/firestore';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { diaDe, enCorto, enLargo, mesDe, nombreMes, sumaDias, ultimoDia, type Dia } from '../../../comun/fechas.ts';
 import { CFG_PARTES, DATO, DOCUMENTO, semanasDe, TEXTO, type CfgPartes, type Contacto, type Documento, type Entrega, type Informe } from '../../../comun/partes.ts';
 import { filasRgs01, tablaDe, textoSemana, type MarcaP } from '../../../comun/partesPdf.ts';
 import type { Trabajo } from '../../../comun/tipos.ts';
-import { db } from '../../firebase.ts';
 import { direccion } from '../../fotos.ts';
 import { Ic, type Icono } from '../../iconos.tsx';
 import { di, ficha, nuevoId, puedo, useEstado, vuelveACargar, zonas } from '../../nucleo.ts';
@@ -14,6 +13,7 @@ import { abre } from '../../ruta.ts';
 import { manda, mandaYa, subeArchivo, useDoc, useLista } from '../../vivo.ts';
 import { VerDocumento } from '../ficha/Documento.tsx';
 import { fotosPdf, guardaPdf, marcado } from '../ficha/Pdf.tsx';
+import { leeDias, pdfDelDia } from './diario.ts';
 
 /** Lo que dice su celda: el nombre y, debajo, de qué va. */
 const CELDA: Record<Documento, [string, string]> = { rgs01: ['RGS01', 'Desbroce'], rgs02: ['RGS02', 'Alturas'], rgs03: ['RGS03', 'Ayudas visuales'], limpieza: ['Limpieza', 'Plataforma'], diario: ['Diario', 'Resumen del día'], informe: ['Informe', 'Del mes'] };
@@ -26,13 +26,12 @@ const diaT = (d: Dia) => enLargo(d).split(' de ')[0]!;
 const mesT = (m: string) => nombreMes(mesDe(m)).split(' ')[0]!;
 const con = (t: Trabajo) => t.completado?.nombre ?? '';
 
-/** Todo lo hecho y lo previsto entre dos días, de los dos módulos. Solo del servidor: con lo guardado saldrían ceros falsos. */
+/** Lo de esos días, de los dos módulos. */
 function useMes(ap: string, mods: string, de: Dia, a: Dia) {
   const [l, pon] = useState<{ k: string; l: Trabajo[] | 'mal' } | null>(null), [vez, otra] = useState(0), k = `${ap}|${mods}|${de}|${a}`;
   useEffect(() => {
-    let v = true; const r = collection(db, `aeropuertos/${ap}/trabajos`);
-    Promise.all(mods.split(',').flatMap((m) => [getDocsFromServer(query(r, where('modulo', '==', m), where('cerrado', '>=', de), where('cerrado', '<=', a))), getDocsFromServer(query(r, where('modulo', '==', m), where('previsto', '>=', de), where('previsto', '<=', a)))]))
-      .then((d) => v && pon({ k, l: [...new Map(d.flatMap((x) => x.docs.map((t) => [t.id, t.data() as Trabajo] as const))).values()].filter((t) => !t.baja) }), () => v && pon({ k, l: 'mal' }));
+    let v = true;
+    leeDias(ap, mods.split(','), de, a).then((x) => v && pon({ k, l: x }), () => v && pon({ k, l: 'mal' }));
     return () => { v = false; };
   }, [k, vez]);
   return { l: l?.k === k ? l.l : null, otra: () => otra(vez + 1) };
@@ -56,7 +55,7 @@ export function Partes() {
       const b = tablaDe(t, doc)!, d = t.completado?.dia ?? t.previsto, n = malas(t, b);
       return { periodo: doc === 'rgs03' ? t.previsto.slice(0, 7) : d, t: doc === 'rgs03' ? mesT(t.previsto) : diaT(d), sub: con(t) || Object.values(t.tecnicos).join(', ') || 'Sin técnico', n: t.completado ? (n ? cuantos(n, 'fila mal', 'filas mal') : 'Todo bien') : `Previsto el ${enCorto(t.previsto).slice(0, 5)}`, trabajos: [t], abierto: t.completado ? undefined : t, crea: async (m, l) => { const p = await pdf(); return doc === 'rgs02' ? p.pdfRgs02(l, Z, m) : doc === 'rgs03' ? p.pdfRgs03(l, m) : p.pdfLimpieza(l, T.filter((x) => x.labor === 'aviso' && x.modulo === 'limpieza'), fotosPdf, m); } };
     }));
-    if (doc === 'diario') return Array.from({ length: Math.max(0, mesDe(u) === mes ? Number(u.slice(8)) : 0) }, (_, i) => sumaDias(u, -i)).map((d) => { const h = T.filter((t) => t.completado?.dia === d); return { periodo: d, t: diaT(d), sub: 'Uso interno, sin firma', n: cuantos(h.length, 'hecho', 'hechos'), trabajos: h, vacio: !h.length, crea: async (m) => (await pdf()).pdfDiario(T.filter((t) => mesDe(t.completado?.dia ?? t.previsto) === mes || (t.hasta ?? '') >= d), Z, d, fotosPdf, m) }; });
+    if (doc === 'diario') return Array.from({ length: Math.max(0, mesDe(u) === mes ? Number(u.slice(8)) : 0) }, (_, i) => sumaDias(u, -i)).map((d) => { const h = T.filter((t) => t.completado?.dia === d); return { periodo: d, t: diaT(d), sub: 'Uso interno, sin firma', n: cuantos(h.length, 'hecho', 'hechos'), trabajos: h, vacio: !h.length, crea: (m) => pdfDelDia(T, Z, d, m) }; });
     const h = T.filter((t) => enMes(t.completado?.dia));
     return [{ periodo: mes, t: mesT(mes), sub: `${S.length} semanas`, n: cuantos(h.length, 'trabajo', 'trabajos'), trabajos: h, vacio: !h.length, crea: async (m) => (await pdf()).pdfInforme(mes, T, Z, inf.d ?? { semanas: {}, consideraciones: '' }, fotosPdf, m) }];
   })();
@@ -88,17 +87,17 @@ export function Partes() {
   };
   const dato = Object.values(cfg.datos).filter((x) => !x).length, listo = !!l && !!ent.d && (!veg || cfgD.d !== undefined) && (!veg || !!s.zonas), mal = l === 'mal' || ent.mal || cfgD.mal;
   const sit = (f: Fila, e?: Entrega): [string, string] => { if (f.abierto) return ['ambar', 'Sin cerrar']; if (!e) return f.vacio ? ['gris', 'Sin datos'] : doc === 'diario' ? ['verde', 'Listo'] : ['azul', 'Por entregar']; return f.vacio || (doc === 'informe' && (inf.d?.cambiado?.en ?? '') > e.en) || f.trabajos.some((t) => (t.completado?.en ?? '') > e.en) ? ['ambar', 'Cambió después'] : ['verde', 'Entregado']; };
-  // Si lo entregado ya no es igual que lo de ahora, se elige cuál se abre.
-  const toca = (f: Fila, e: Entrega | undefined, c: string, junto: HTMLElement) => { if (!e) void prepara(f); else if (c === 'verde' || (f.vacio && !f.abierto)) ponViejo(e); else ponMenu({ f, e, junto }); };
+  // Con algo entregado se elige: la copia guardada o cómo queda ahora, para volver a sacarlo. Si ya no hay de qué, solo la copia.
+  const toca = (f: Fila, e: Entrega | undefined, junto: HTMLElement) => { if (!e) void prepara(f); else if (f.vacio && !f.abierto) ponViejo(e); else ponMenu({ f, e, junto }); };
   return (
     <><div className="an-mes"><Meses mes={mes} pon={ponMes} max={mesDe(s.hoy)} hoy={s.hoy} /><button type="button" className="b2" disabled={!!va || !listo || mal} onClick={() => void juntos()}><Ic n="bajar" />{va === 'todo' ? 'Preparando' : 'Todo el mes'}</button></div>
-      <section className="caja sec an-doc6"><Celdas nombre="Documento" m={docs.length > 3 ? 3 : docs.length} on={(k) => k === doc} pon={ponDoc} l={docs.map((d) => ({ k: d, n: CELDA[d][0], t: CELDA[d][1] }))} /></section>
+      <section className="caja sec an-sec an-doc6"><Celdas nombre="Documento" m={docs.length > 3 ? 3 : docs.length} on={(k) => k === doc} pon={ponDoc} l={docs.map((d) => ({ k: d, n: CELDA[d][0], t: CELDA[d][1] }))} /></section>
       {plan && veg && listo && !mal && dato > 0 && doc !== 'limpieza' && doc !== 'diario' && <Franja i="alerta" k="ambar" t={dato === 1 ? 'Falta un dato' : `Faltan ${dato} datos`} s="Saldrán en blanco en el documento" haz={() => ponAjusta(true)} />}
       {mal ? <Vacio mal i="sinred" t="No se ha podido cargar" b="Reintentar" haz={() => { otra(); vuelveACargar(); }}>Los documentos necesitan conexión: con datos a medias saldrían incompletos.</Vacio> : !listo ? <Hueco altos={[30, 76, 76, 76, 76]} /> : <>
-        <h2 className="tit">{DOCUMENTO[doc].que}<em>{F.length}</em></h2>
+        <h2 className="tit an-tit">{DOCUMENTO[doc].que} <em>{F.length}</em></h2>
         {F.length ? <div className="filas" role="group" aria-label={DOCUMENTO[doc].que} onKeyDown={flechas}>{F.map((f, i) => {
           const e = E.find((x) => x.periodo === f.periodo), [c, x] = sit(f, e), nada = !!f.vacio && !f.abierto && !e;
-          return <button type="button" className="per an-parte" key={`${f.periodo}-${i}`} disabled={nada || !!va} aria-label={`${f.t}, ${f.sub}, ${f.n}. ${x}`} onClick={(y) => toca(f, e, c, y.currentTarget)}><span className="ava"><Ic n={ICONO[doc]} /></span><span className="una"><b className="una">{f.t}</b><small className="una">{f.sub}<span className="cor">{f.n}</span></small></span><span className="cu">{f.n}</span>{va === f.periodo ? <Pil c="gris">Preparando</Pil> : <Pil c={c}>{x}</Pil>}<Ic n="der" /></button>;
+          return <button type="button" className="per an-parte" key={`${f.periodo}-${i}`} disabled={nada || !!va} aria-label={`${f.t}, ${f.sub}, ${f.n}. ${x}`} onClick={(y) => toca(f, e, y.currentTarget)}><span className="ava"><Ic n={ICONO[doc]} /></span><span className="una"><b>{f.t}</b><small>{f.sub}<span className="cor">{f.n}</span></small></span><span className="cu">{f.n}</span>{va === f.periodo ? <Pil c="gris">Preparando</Pil> : <Pil c={c}>{x}</Pil>}<Ic n="der" /></button>;
         })}</div> : <Nadie>{doc === 'rgs03' ? 'No hay comprobación prevista este mes.' : 'No hay ninguno este mes.'}</Nadie>}
         {doc === 'informe' && inf.d !== undefined && <TextosInforme key={`${s.ap}-${mes}-${inf.d?.version ?? 0}`} mes={mes} inf={inf.d} T={T} />}</>}
       {veg && plan && !cfgD.mal && <div className="an-fin"><Acceso i="doc" t="Datos de los documentos" s="Contrato, logotipo, contactos y textos" haz={() => ponAjusta(true)} /></div>}
@@ -131,7 +130,7 @@ function DatosDoc({ cfg, cierra }: { cfg: CfgPartes; cierra: () => void }) {
   const carga = async (f: File | undefined) => { if (!f) return; ponVa('logo'); ponMal(''); try { ponLogo((await subeArchivo('logo-partes', f, 'vegetacion', 900)).archivo); ponToca(true); } catch (x) { ponMal((x as Error).message); } ponVa(''); };
   const dato = (k: keyof typeof DATO): ReactNode => <Campo key={k} t={DATO[k]}>{(id) => <input id={id} value={d[k]} maxLength={k === 'titulo' ? 300 : 160} autoComplete="off" onChange={(e) => { ponToca(true); pon({ ...d, [k]: e.target.value }); }} />}</Campo>;
   return (
-    <Hoja t="Datos de los documentos" sub="Salen en los registros y en el informe" sucia={toca} cierra={cierra} fijo={mal && <p className="franja-r" role="alert"><Ic n="alerta" />{mal}</p>} pie={<button type="button" className="b1" disabled={!!va} onClick={() => void guarda()}><Ic n="ok" />{va === 'todo' ? 'Guardando' : 'Guardar'}</button>}>
+    <Hoja t="Datos de los documentos" sub="Salen en los registros y en el informe" sucia={toca} cierra={cierra} fijo={mal && <p className="franja-r" role="alert"><Ic n="alerta" />{mal}</p>} pie={<><button type="button" className="b2" onClick={cierraHoja}>Cancelar</button><button type="button" className="b1" disabled={!!va} onClick={() => void guarda()}>{va === 'todo' ? 'Guardando' : 'Guardar'}</button></>}>
       <Apt i="doc" t="Contrato">{(Object.keys(DATO) as (keyof typeof DATO)[]).map(dato)}</Apt>
       <Apt i="imagen" t="Logotipo del cliente"><p>{logo ? 'Cargado. Sale arriba a la izquierda.' : 'Sin cargar. Sale el nombre del aeropuerto.'}</p><input ref={en} type="file" className="oculto" tabIndex={-1} aria-hidden="true" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void carga(f); }} /><button type="button" className="b2" disabled={!!va} onClick={() => en.current?.click()}><Ic n="imagen" />{va === 'logo' ? 'Cargando' : logo ? 'Cambiar' : 'Cargar'}</button></Apt>
       <Apt i="persona" t="Contactos" n={l.length} c="suelto"><div className="filas">{l.map((c, i) => <div className="panel an-con" role="group" aria-label={`Contacto ${i + 1}`} key={i}>{([['nombre', 'Nombre'], ['cargo', 'Cargo'], ['telefono', 'Teléfono'], ['correo', 'Correo']] as const).map(([k, n]) => <Campo key={k} t={n}>{(id) => <input id={id} value={c[k]} maxLength={120} autoComplete="off" type={k === 'telefono' ? 'tel' : k === 'correo' ? 'email' : 'text'} onChange={(e) => cambia(i, { [k]: e.target.value })} />}</Campo>)}<button type="button" className="b2" onClick={() => { ponToca(true); ponL(l.filter((_, k) => k !== i)); }}><Ic n="borrar" />Quitar contacto</button></div>)}

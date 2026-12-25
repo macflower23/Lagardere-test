@@ -5,8 +5,9 @@ import { celda, claveR, conNa, lleva, vacias, malas, fueraDeLimite, type Bloque,
 import { fotosDe, gastosDe, visibles } from '../../../comun/operaciones.ts';
 import type { Foto as FotoT } from '../../../comun/tipos.ts';
 import { Ic } from '../../iconos.tsx';
-import { di, ficha, nuevoId, opera, puedo, useEstado, type Vista } from '../../nucleo.ts';
+import { ficha, nuevoId, opera, puedo, useEstado, type Vista } from '../../nucleo.ts';
 import { Apt, Campo, Datos, llano, Pil, Pregunta, Seg, Sugiere } from '../../piezas.tsx';
+import { diHecho } from '../estados.tsx';
 import { FormTrabajo } from './FormTrabajo.tsx';
 import { useBorrador } from './borrador.ts';
 import { Mete } from './Fotos.tsx';
@@ -101,7 +102,9 @@ function Opciones({ v, c, f, fijo, pon }: { v: number | string | null; c: Column
 }
 /** Con pocas columnas se rellena en la misma línea. Con más, cada fila se abre al tocarla. */
 export function Tabla({ t, b, fijo }: { t: Vista; b: Bloque; fijo: boolean }) {
-  const s = useEstado(), F = b.filas ?? [], C = b.columnas ?? [], notas = C.filter((c) => c.clase === 'corto'), cols = C.filter((c) => c.clase !== 'corto'), junto = cols.reduce((a, c) => a + (c.clase === 'numero' ? 2 : c.opciones!.length), 0) <= 4, [ab, ponAb] = useState(''), [avisa, ponAvisa] = useState<Fila | null>(null), [ver, ponVer] = useState<'todas' | 'faltan' | 'mal'>('todas');
+  const s = useEstado(), F = b.filas ?? [], C = b.columnas ?? [], notas = C.filter((c) => c.clase === 'corto'), cols = C.filter((c) => c.clase !== 'corto'), junto = cols.reduce((a, c) => a + (c.clase === 'numero' ? 2 : c.opciones!.length), 0) <= 4, [ab, ponAb] = useState(''), [avisa, ponAvisa] = useState<Fila | null>(null), [ver, ponVer] = useState<'todas' | 'faltan' | 'mal'>('todas'), caja = useRef<HTMLDivElement>(null);
+  // La fila que se abre se ve entera, también la última antes del pie.
+  useEffect(() => { if (ab) caja.current?.querySelector('.fila-t:has(.mas-t)')?.scrollIntoView({ block: 'nearest' }); }, [ab]);
   const r = (f: Fila, c: Columna) => claveR(t.respuestas[celda(b, f.id, c.id)]), de = (f: Fila) => C.filter((c) => lleva(f, c)), VA = vacias(b, t.respuestas), MA = malas(b, t.respuestas), sin = new Set(VA.map((x) => x.f.id)), mal = new Set(MA.map((x) => x.f.id)), puedeAvisar = puedo('trabajar', s) && !!ficha(s)?.modulos.includes(t.modulo === 'limpieza' ? 'limpieza' : 'vegetacion');
   const manda = (cambios: Cambios) => opera('tabla', t.id, { bloque: b.id, cambios });
   const pon = (f: Fila, c: Columna, valor: number | string | null) => {
@@ -113,7 +116,7 @@ export function Tabla({ t, b, fijo }: { t: Vista; b: Bloque; fijo: boolean }) {
   const V = F.flatMap((f) => cols.filter((c) => c.clase === 'elige' && lleva(f, c) && r(f, c) === null).map((c) => celda(b, f.id, c.id) + '|' + c.opciones![0]!));
   const todas = async () => {
     const l = V.map((x) => { const i = x.indexOf('|'); return [x.slice(0, i), x.slice(i + 1)] as const; });
-    if (await manda(Object.fromEntries(l.map(([k, valor]) => [k, { valor, antes: null }])))) di(`${l.length} casillas marcadas`, 'ok', { nombre: 'Deshacer', haz: () => void manda(Object.fromEntries(l.map(([k, antes]) => [k, { valor: null, antes }]))) });
+    if (await manda(Object.fromEntries(l.map(([k, valor]) => [k, { valor, antes: null }])))) diHecho(`${l.length} casillas marcadas`, 'ok', { nombre: 'Deshacer', haz: () => void manda(Object.fromEntries(l.map(([k, antes]) => [k, { valor: null, antes }]))) });
   };
   const G: { g: string; l: Fila[] }[] = [];
   for (const f of F.filter((x) => ver === 'todas' || x.id === ab || (ver === 'faltan' ? sin : mal).has(x.id))) { const g = f.grupo ?? ''; if (G.at(-1)?.g !== g) G.push({ g, l: [] }); G.at(-1)!.l.push(f); }
@@ -125,7 +128,7 @@ export function Tabla({ t, b, fijo }: { t: Vista; b: Bloque; fijo: boolean }) {
     return raras.map((c) => `${c.texto}: ${(c.nombres?.[c.opciones!.indexOf(String(r(f, c)))] ?? String(r(f, c))).toLowerCase()}`).join(' · ') || (sin.has(f.id) ? 'A medias' : 'Todo bien');
   };
   return (
-    <div className="tabla-p" data-tabla={b.id}>
+    <div className="tabla-p" data-tabla={b.id} ref={caja}>
       <Seg nombre="Qué filas se ven" v={ver} pon={ponVer} ops={[['todas', `Todas ${F.length}`], ['faltan', `Faltan ${sin.size}`], ['mal', `Mal ${mal.size}`]]} />
       {!fijo && V.length > 1 && <button type="button" className="b2" onClick={() => void todas()}><Ic n="ok" />Marcar lo que falta como bien</button>}
       {G.map(({ g, l }) => <div className="grupo-t" key={g}>{g && <h3 className="subt">{g}</h3>}{l.map((f) => {

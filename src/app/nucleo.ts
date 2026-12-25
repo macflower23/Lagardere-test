@@ -15,7 +15,7 @@ import type { Icono } from './iconos.tsx';
 
 export interface Yo { uid: string; nombre: string; acceso: 'pin' | 'correo'; aeropuertos: string[]; segundo?: boolean; direccion?: boolean }
 export interface Compa extends Miembro { uid: string }
-export interface Toast { id: number; texto: string; icono: Icono; accion?: { nombre: string; haz: () => void }; fijo?: boolean }
+export interface Toast { id: number; texto: string; icono: Icono; accion?: { nombre: string; haz: () => void; /** El trabajo del que se habla: al deshacer con el teclado, el foco va a su tarjeta */ id?: string }; fijo?: boolean }
 export type Tema = 'auto' | 'claro' | 'oscuro';
 export interface Estado {
   fase: 'arranque' | 'fuera' | 'dentro' | 'sinacceso';
@@ -36,6 +36,8 @@ export interface Estado {
   confirmados: { op: Operacion; version: number }[];
   hoy: Dia;
   enLinea: boolean;
+  /** Hay red, pero lo que se ve del aeropuerto lleva un rato saliendo de la memoria: el servidor no contesta */
+  memoria: boolean;
   /** Última vez que el servidor ha dicho cómo están los trabajos */
   visto: string;
   tema: Tema;
@@ -48,7 +50,7 @@ const guarda = { lee: (k: string) => { try { return localStorage.getItem(`saidre
 
 let e: Estado = {
   fase: 'arranque', yo: null, ap: guarda.lee('ap') ?? '', aeropuertos: {}, fichas: {}, equipo: [], crudos: {}, carga: 'cargando', zonas: null, cfgVeg: CFG_VEG, faltan: [], avisos: [], envios: [], confirmados: [],
-  hoy: hoy(), enLinea: navigator.onLine, visto: '', tema: (guarda.lee('tema') as Tema) ?? 'auto', toast: null, segundo: null, vuelta: 0,
+  hoy: hoy(), enLinea: navigator.onLine, memoria: false, visto: '', tema: (guarda.lee('tema') as Tema) ?? 'auto', toast: null, segundo: null, vuelta: 0,
 };
 const oyen = new Set<() => void>();
 export function pon(c: Partial<Estado>) { e = { ...e, ...c }; for (const f of oyen) f(); }
@@ -126,7 +128,7 @@ export async function opera<T extends TipoOp>(tipo: T, idTrabajo: string, datos:
     const t = trabajo(idTrabajo) ?? trabajoDeBaja(idTrabajo) ?? null, r = aplica(t, op, quien(), op.momento);
     if (t && r.trabajo === t && !r.cambios.length) return op.id;
     if (!cola) throw new Error('Vuelve a entrar');
-    await cola.mete(op, archivo, r.trabajo.modulo);
+    await cola.mete(op, archivo, r.trabajo.modulo, { titulo: r.trabajo.titulo, ...(r.trabajo.numero && { numero: r.trabajo.numero }) });
     return op.id;
   } catch (x) {
     di(x instanceof ErrorOp ? x.message : 'No se ha podido guardar en el móvil. Libera espacio y repite', 'alerta');
@@ -138,6 +140,8 @@ export async function deshaz(idOp: string, idTrabajo: string, era?: Vista) {
   if (await cola?.retira(idOp)) return;
   if ((await opera('reabrir', idTrabajo, { motivo: 'Deshacer' })) && (era?.estado === 'curso' || era?.estado === 'material')) await opera('estado', idTrabajo, { estado: era.estado, antes: 'previsto', ...(era.motivo && { motivo: era.motivo }) });
 }
+/** Hay red y aun así algo no ha salido a la primera: no hay salida a Internet o el servidor no puede. */
+export const atascado = (s: Estado = e) => s.enLinea && s.envios.some((x) => x.estado === 'espera' && x.intentos > 0);
 export const reintenta = (idTrabajo?: string) => cola?.reintenta(idTrabajo);
 /** En un choque: poner lo mío, sabiendo ya lo que hay. */
 export const ponLoMio = (x: Envio) => cola?.reintenta(x.op.trabajo, (op) => {
@@ -161,6 +165,8 @@ export function conoce(t: Trabajo) { if (!e.crudos[t.id]) pon({ crudos: { ...e.c
 /** Trae un trabajo que no está entre los recientes: del histórico, de un aviso o de un enlace. */
 export const trae = (id: string) => uneSuelto(id);
 const HORIZONTE = 14, ATRAS = 7;
+/** Lo que se espera al servidor antes de decir que algo no llega. */
+export const ESPERA = 10_000;
 let cortes: (() => void)[] = [], cortesAp: (() => void)[] = [], claveAp = '';
 const corta = (l: (() => void)[]) => { for (const f of l.splice(0)) f(); };
 
@@ -173,11 +179,22 @@ function escuchaAeropuerto() {
   if (!s.yo || !m?.activo) return;
   const raiz = collection(db, `aeropuertos/${s.ap}/trabajos`), trozos: Record<string, Record<string, Trabajo>> = {}, faltan = new Set<string>();
   if (!mismoAp) pon({ crudos: {}, equipo: [], confirmados: [], faltan: [], zonas: null, cfgVeg: CFG_VEG, visto: /^20/.exec(guarda.lee(`visto-${s.yo.uid}-${s.ap}`) ?? '')?.input ?? '' });
-  pon({ carga: m.modulos.length ? 'cargando' : 'lista' });
+  pon({ carga: m.modulos.length ? 'cargando' : 'lista', memoria: false });
+  // Lo guardado sale primero y casi siempre dura un momento. Si pasa la espera y sigue ahí, se dice; en cuanto contesta el servidor, se quita.
+  const guardados = new Set<string>();
+  let tarda: ReturnType<typeof setTimeout> | undefined;
+  const mira = (k: string, guardado: boolean) => {
+    if (guardado) guardados.add(k); else guardados.delete(k);
+    if (guardados.size) { tarda ??= setTimeout(() => pon({ memoria: true }), ESPERA); return; }
+    clearTimeout(tarda); tarda = undefined;
+    if (e.memoria) pon({ memoria: false });
+  };
+  cortesAp.push(() => clearTimeout(tarda));
   const junta = () => pon({ crudos: Object.assign({}, ...Object.values(trozos)), ...(!faltan.size && { carga: 'lista' as const }) });
   const oye = (k: string, q: Query) => {
     faltan.add(k);
     cortesAp.push(onSnapshot(q, { includeMetadataChanges: true }, (d) => {
+      mira(k, d.metadata.fromCache);
       trozos[k] = Object.fromEntries(d.docs.map((x) => [x.id, x.data() as Trabajo]));
       // Una lista vacía que sale de la memoria del móvil no significa «no hay trabajos».
       if (!d.metadata.fromCache || d.size || guarda.lee(`visto-${s.yo!.uid}-${s.ap}`)) faltan.delete(k);
@@ -192,10 +209,10 @@ function escuchaAeropuerto() {
     oye(`${mod}-c`, query(raiz, where('modulo', '==', mod), where('cerrado', '>=', sumaDias(s.hoy, -ATRAS))));
   }
   if (m.modulos.includes('vegetacion')) {
-    cortesAp.push(onSnapshot(collection(db, `aeropuertos/${s.ap}/zonas`), { includeMetadataChanges: true }, (d) => { if (d.size || !d.metadata.fromCache) pon({ zonas: d.docs.map((x) => x.data() as Zona) }); }, () => {}));
+    cortesAp.push(onSnapshot(collection(db, `aeropuertos/${s.ap}/zonas`), { includeMetadataChanges: true }, (d) => { mira('zonas', d.metadata.fromCache); if (d.size || !d.metadata.fromCache) pon({ zonas: d.docs.map((x) => x.data() as Zona) }); }, () => {}));
     cortesAp.push(onSnapshot(doc(db, `aeropuertos/${s.ap}/config/vegetacion`), (d) => { if (d.exists()) pon({ cfgVeg: { ...CFG_VEG, ...(d.data() as CfgVeg) } }); }, () => {}));
   }
-  const t = setTimeout(() => faltan.size && pon({ carga: 'error' }), 10_000);
+  const t = setTimeout(() => faltan.size && pon({ carga: 'error' }), ESPERA);
   cortesAp.push(() => clearTimeout(t));
   cortesAp.push(() => { sueltos.clear(); });
   uneSuelto = (id) => {

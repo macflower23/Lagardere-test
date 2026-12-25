@@ -20,7 +20,13 @@ export function origen(el: Element | null = document.activeElement): Origen | nu
 }
 const saliendo = (x: Element) => !!x.closest('[data-sale]');
 const sirve = (x: HTMLElement | null | undefined): x is HTMLElement => !!x?.isConnected && x.offsetParent !== null && !x.matches(':disabled') && !saliendo(x);
-const enVista = (x: HTMLElement) => { const r = x.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
+/** Se ve de verdad: ni debajo de la cabecera ni tapado por la barra de abajo. Dentro de una ventana, en su trozo que se desplaza. */
+const enVista = (x: HTMLElement) => {
+  const r = x.getBoundingClientRect(), c = x.closest('.cuerpo')?.getBoundingClientRect(), suelto = !c && !x.closest('.cab,.barra,.pie-m,.pegada,.elegidos,.velo');
+  const barra = suelto ? [...document.querySelectorAll('.pie-m,.pegada,.elegidos')].map((y) => y.getBoundingClientRect()).filter((y) => y.height && y.width > innerWidth / 2).map((y) => y.top) : [];
+  const arriba = c?.top ?? (suelto ? (document.querySelector('.cab')?.getBoundingClientRect().bottom ?? 0) : 0), abajo = Math.min(innerHeight, c?.bottom ?? innerHeight, ...barra);
+  return r.top >= Math.max(0, arriba) - 1 && Math.min(r.bottom, r.top + 48) <= abajo + 1;
+};
 const deTarjeta = (k: string) => document.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"] .num,button[data-k="${CSS.escape(k)}"]`);
 /** Si nadie tiene el foco: a quien estaba, a su tarjeta, a la de al lado, a lo que haya cerca o a la ventana de encima; mejor a lo que se ve. Se repite un poco porque la lista puede cambiar al guardar. */
 export function vuelve(o: Origen | null, ya = true) {
@@ -38,6 +44,17 @@ export function vuelve(o: Origen | null, ya = true) {
   };
   if (ya) va();
   for (const ms of [60, 250, 700, 1500]) setTimeout(va, ms);
+}
+/** Después de deshacer algo con el teclado: a la tarjeta de ese trabajo, cuando la lista ya se ha recolocado. Si el foco se ha ido a otro sitio, se respeta. */
+export function aTarjeta(k: string) {
+  let puesto: Element | null = null;
+  for (const ms of [30, 250, 700, 1500]) setTimeout(() => {
+    const x = deTarjeta(k), a = document.activeElement;
+    if (capas.length || !sirve(x) || (puesto && a !== puesto && a !== document.body)) return;
+    x.focus({ preventScroll: true });
+    puesto = x;
+    if (!enVista(x)) x.scrollIntoView({ block: 'nearest' });
+  }, ms);
 }
 // Con el teclado (`detail` 0), lo que se acaba de pulsar puede haberse quitado: un filtro, «Hoy», «Quitar filtros».
 addEventListener('click', (e) => {

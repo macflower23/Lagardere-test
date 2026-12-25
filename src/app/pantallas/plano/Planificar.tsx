@@ -7,6 +7,7 @@ import { conoce, di, opera, trabajos, useEstado, type Vista } from '../../nucleo
 import { Ava, Campo, capaCierra, cierraHoja, Elegidos, Hoja, ListaLarga, Marcada } from '../../piezas.tsx';
 import { abre } from '../../ruta.ts';
 import { puede } from '../../../comun/permisos.ts';
+import { diHecho } from '../estados.tsx';
 import { useDia } from '../planificacion/Dia.tsx';
 import { conHecho, empieza, laborDe } from './labor.ts';
 
@@ -43,7 +44,7 @@ export function usaReparto(Z: Zona[], on: boolean, ini: Dia) {
     ponVa(false);
     if (vuelve.length < total) return false;
     const n = nuevas.length + otros.length, quien = tec && Object.values(tec).join(' y '), cuando = relativo(dia, s.hoy).toLowerCase(), zs = (x: number) => `${x} ${x === 1 ? 'zona' : 'zonas'}`;
-    di(n ? `${zs(n)} para ${cuando.replace(/^(?=\d)/, 'el ')}${quien ? `, ${quien}` : ''}${fuera.length ? `. Quitadas, ${fuera.length}` : ''}` : `${zs(fuera.length)} ${fuera.length === 1 ? 'quitada' : 'quitadas'}`, 'ok', { nombre: 'Deshacer', haz: () => void (async () => { for (const f of vuelve) await f(); })() });
+    diHecho(n ? `${zs(n)} para ${cuando.replace(/^(?=\d)/, 'el ')}${quien ? `, ${quien}` : ''}${fuera.length ? `. Quitadas, ${fuera.length}` : ''}` : `${zs(fuera.length)} ${fuera.length === 1 ? 'quitada' : 'quitadas'}`, 'ok', { nombre: 'Deshacer', haz: () => void (async () => { for (const f of vuelve) await f(); })() });
     limpia();
     return true;
   };

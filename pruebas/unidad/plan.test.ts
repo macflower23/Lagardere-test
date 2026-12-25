@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agrupa, cambiosDeDia, corto, cuentaEn, enDia, hojaDe, llevaTabla, quedoMal, queHace, quienDe, repartoDe, seccionDe, seccionesDe } from '../../src/comun/plan.ts';
+import { agrupa, cambiosDeDia, corto, cuentaEn, enDia, hojaDe, llevaTabla, porQueSale, quedoMal, queHace, quienDe, repartoDe, seccionDe, seccionesDe } from '../../src/comun/plan.ts';
 import { sumaDias } from '../../src/comun/fechas.ts';
 import type { Trabajo } from '../../src/comun/tipos.ts';
 
@@ -65,6 +65,12 @@ it('lo que se enseña sin sumar va aparte: la cuenta es la de las filas que list
   const L = [t({ labor: 'aviso', previsto: '2026-12-01' }), t({ labor: 'aviso', previsto: H }), hecho(H, { labor: 'aviso' }), t({ modulo: 'incidencias', sinFecha: true, estado: 'curso' })], x = hojaDe(L, H, H, ['vegetacion', 'incidencias']);
   for (const a of x.secciones) { expect(a.suyo.length).toBe(a.total); expect(a.suyo.length + a.otros.length).toBe(a.l.length); }
   expect([x.total, x.otros.length, x.siguen]).toEqual([2, 2, 1]);
+});
+it('de lo que se enseña sin sumar dice por qué sale y quién no tiene técnico', () => {
+  const de = (x: Partial<Trabajo>) => porQueSale(t(x), H);
+  expect([de({ labor: 'aviso', previsto: '2026-12-01' }), de({ modulo: 'incidencias', sinFecha: true, estado: 'curso' }), de({ previsto: '2026-12-01', hasta: '2026-12-31' }), porQueSale(hecho(H, { modulo: 'preventivos', previsto: '2026-12-11' }), H)]).toEqual(['antes', 'marcha', 'dura', 'hecho']);
+  const x = hojaDe([t({ labor: 'aviso', previsto: '2026-12-01' }), t({ labor: 'aviso', previsto: '2026-12-02', tecnicos: { a: 'Ana' } }), t({})], H, H, ['vegetacion']);
+  expect([x.sinTecnico.length, x.sinOtros.length, x.siguen]).toEqual([1, 1, 2]);
 });
 it('lo que espera el visto bueno del presupuesto está parado, no atrasado; el técnico sí lo ve', () => {
   const x = t({ modulo: 'incidencias', previsto: '2026-12-01', presupuesto: 'aprobar' });

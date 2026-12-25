@@ -7,7 +7,7 @@ import { agrupa, quienDe, type Grupo } from '../../../comun/plan.ts';
 import type { Estado as EstadoT } from '../../../comun/tipos.ts';
 import type { Icono } from '../../iconos.tsx';
 import { useEstado, type Vista } from '../../nucleo.ts';
-import { Busca, cuantos, enPuestos, Fase, ListaLarga, Nadie, NoCoincide, Puestos, QUIETO, Total, useRecuerdo, Vacio, vaTarde, VentanaFiltros, Vis, type Filtros, type FiltroF, type PropsAct } from '../../piezas.tsx';
+import { Busca, cuantos, enPuestos, Fase, Hueco, ListaLarga, Nadie, NoCoincide, Puestos, QUIETO, Total, useRecuerdo, Vacio, vaTarde, VentanaFiltros, Vis, type Filtros, type FiltroF, type PropsAct } from '../../piezas.tsx';
 import { Actuacion, coincide, LISTA, masNuevo, sinCarga, usaOrden, type EnLista } from '../comun.tsx';
 import { NOMBRE_E, puedeMover, useCambio } from '../estados.tsx';
 import { Planificacion } from '../planificacion/Planificacion.tsx';
@@ -21,6 +21,7 @@ export interface PropsL {
   /** `lista-<clave>` y `vista-<clave>` guardan lo elegido */ clave: string; /** «Incidencias», «incidencia», «Ninguna» */ nombre: string; uno: string; ninguna: 'Ninguna' | 'Ninguno'; l: Vista[];
   tipos: CeldaL[]; estados: CeldaL[]; /** Columnas del total en móvil */ m: number; grupos: GrupoL[]; /** Menor sale antes */ peso: (t: Vista) => number;
   flujo: { s: string; l: readonly PasoF[] }; vacio: { i: Icono; t: string; s: string; b?: string; haz?: () => void };
+  /** Preventivos: de qué mes son, entre el flujo y el buscador */ mes?: ReactNode; /** Lo que va en lugar de la lista si aún no se sabe qué hay ese mes */ falta?: ReactNode;
   /** Con vista Calendario, y con qué filtro se abre */ calendario?: Modulo; /** Los que llevan «Solo máximo» */ maximo?: boolean; /** Un aviso no se atrasa */ sinTarde?: boolean;
   /** Lo que lleva la tarjeta en lugar del sitio y la zona */ chips?: (t: Vista) => ReactNode; /** En «Lo urgente», lo que se repite va en una sola tarjeta */ junta?: { si: (t: Vista) => boolean; pinta: (g: Grupo<Vista>) => ReactNode };
 }
@@ -29,7 +30,7 @@ const ORDENES: readonly (readonly [string, string])[] = [['', 'Lo urgente'], ['f
 const compara: Record<string, (a: Vista, b: Vista) => number> = { fecha: (a, b) => a.previsto.localeCompare(b.previsto), numero: (a, b) => (a.numero ?? '').localeCompare(b.numero ?? '', 'es', { numeric: true }), lugar: (a, b) => a.lugar.localeCompare(b.lugar, 'es') };
 const opciones = (l: string[], todas: string) => [['', todas], ...[...new Set(l.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true })).map((x) => [x, x] as const)] as const;
 
-export function Listado({ clave, nombre, uno, ninguna, l, tipos, estados, m, grupos, peso, flujo, vacio, calendario, maximo, sinTarde, chips, junta }: PropsL) {
+export function Listado({ clave, nombre, uno, ninguna, l, tipos, estados, m, grupos, peso, flujo, vacio, mes, falta, calendario, maximo, sinTarde, chips, junta }: PropsL) {
   const s = useEstado(), espera = sinCarga(s), [e, ponE] = useRecuerdo<EnLista>(`lista-${clave}`, LISTA), [vista, ponVista] = useRecuerdo<VistaL>(`vista-${clave}`, 'lista'), [pleg, ponPleg] = useRecuerdo<string[]>(`pleg-${clave}`, []), [filtra, ponFiltra] = useState(false), { cambia, menu, capa } = useCambio(), movida = useRef<{ id: string; de: string; en: number; a: 'sube' | 'baja' | ''; tecla: boolean } | null>(null), caja = useRef<HTMLDivElement>(null);
   const cumple = (t: Vista, f: Filtros) => (!f.categoria || t.categoria === f.categoria) && (!f.sitio || t.lugar === f.sitio || t.zona === f.sitio) && (!f.tecnico || (f.tecnico === '-' ? !Object.keys(t.tecnicos).length : quienDe(t).split(', ').includes(f.tecnico) || Object.values(t.tecnicos).includes(f.tecnico))) && (!f.maximo || t.maximo) && (!f.tarde || vaTarde(t, s.hoy));
   const una = (de: CeldaL[]) => { const c = de.find((x) => e.celdas.includes(x.k)); return c ? c.si : () => true; }, enCelda = [una(tipos), una(estados)], pasa = (t: Vista, f = e.f) => enCelda.every((si) => si(t)) && cumple(t, f) && (!e.q.trim() || coincide(t, e.q));
@@ -55,17 +56,20 @@ export function Listado({ clave, nombre, uno, ninguna, l, tipos, estados, m, gru
   const kan = (t: Vista, g: GrupoL): PropsAct['kan'] => { const i = con.indexOf(g); return t.estado === 'noaplica' ? (puedeMover(t) ? { paso: 'Volver a abrir', i: 'volver', haz: () => mueve(t, 'previsto', '') } : 'fija') : g.paso ? (g.paso.si === false ? 'fija' : { paso: g.paso.t, i: g.paso.i, haz: () => g.paso!.haz(t) }) : i < 0 ? 'fija' : { sube: flecha(t, g.estado === 'completado' ? 'curso' : con[i - 1]?.estado, 'sube'), baja: flecha(t, con[i + 1]?.estado, 'baja') }; };
   const filtros = cuantos(campos, e.f), clavos = JSON.stringify([clave, e, s.ap]), sinDia = l.filter((t) => t.abierto && t.sinFecha).length;
   const nada = !V.length && (l.length ? <NoCoincide uno={ninguna} quita={limpia} /> : <Vacio i={vacio.i} t={vacio.t} {...(vacio.haz && { b: vacio.b, haz: vacio.haz })}>{vacio.s}</Vacio>);
+  // El Calendario lleva las vistas en otro sitio de la pantalla: quien las cambia con teclado sigue en la que ha elegido.
+  const sigue = useRef(false), otra = (v: VistaL) => { sigue.current = true; ponVista(v); };
+  useEffect(() => { if (sigue.current && (!document.activeElement || document.activeElement === document.body)) document.querySelector<HTMLElement>('.lienzo .vis [aria-pressed=true]')?.focus({ preventScroll: true }); sigue.current = false; }, [vista]);
   if (espera) return espera;
-  if (vista === 'calendario' && calendario) return <><Planificacion de={calendario} vis={<Vis v={vista} pon={ponVista} ops={vistas} />} />{sinDia > 0 && <button type="button" className="b2 mas-l" onClick={() => { ponE(LISTA); ponVista('lista'); }}>{sinDia === 1 ? 'Otra abierta sin día puesto' : `Otras ${sinDia} abiertas sin día puesto`}</button>}</>;
+  if (vista === 'calendario' && calendario) return <Planificacion de={calendario} vis={<Vis v={vista} pon={otra} ops={vistas} />} sueltas={{ n: sinDia, ve: () => { ponE(LISTA); ponVista('lista'); } }} />;
   return (
-    <><Total n={l.length} t={nombre} m={m} on={(k) => e.celdas.includes(k)} pon={pulsa} limpia={() => ponE({ ...e, celdas: [] })} grupos={[{ t: 'Tipos', l: tipos.map((c) => ({ k: c.k, t: c.t, n: l.filter(c.si).length })) }, { t: 'Estados', l: estados.map((c) => ({ k: c.k, t: c.t, n: l.filter(c.si).length, ...(c.c && { c: c.c }) })) }]} />
-      <Flujo {...flujo} />
+    <>{falta ? <Hueco altos={[192]} /> : <Total n={l.length} t={nombre} m={m} on={(k) => e.celdas.includes(k)} pon={pulsa} limpia={() => ponE({ ...e, celdas: [] })} grupos={[{ t: 'Tipos', l: tipos.map((c) => ({ k: c.k, t: c.t, n: l.filter(c.si).length })) }, { t: 'Estados', l: estados.map((c) => ({ k: c.k, t: c.t, n: l.filter(c.si).length, ...(c.c && { c: c.c }) })) }]} />}
+      <Flujo {...flujo} />{mes}{falta || <>
       <Busca v={e.q} pon={(q) => ponE({ ...e, q })} que={`Buscar ${uno}…`} n={filtros} filtros={() => ponFiltra(true)} /><Puestos l={enPuestos(campos, e.f, (f) => ponE({ ...e, f }))} todo={() => ponE({ ...e, f: { orden: e.f.orden ?? '', sentido: e.f.sentido ?? '' } })} />
-      <Vis v={vista} pon={ponVista} ops={vistas} />
-      <p className="sr" role="status">{V.length} {V.length === 1 ? uno : nombre.toLowerCase()}</p>
+      <Vis v={vista} pon={otra} ops={vistas} />
+      {vista === 'lista' && V.length > 0 && <h2 className="sr">Lista de {nombre.toLowerCase()}</h2>}<p className="sr" role="status">{V.length} {V.length === 1 ? uno : nombre.toLowerCase()}</p>
       <div ref={caja}>{nada || (vista === 'lista' ? <ListaLarga l={F} clave={clavos} nombre={nombre}>{(t) => { const g = de.get(t.id); return g ? junta!.pinta(g) : <Actuacion key={t.id} t={t} menu={menu} {...(chips && { chips: chips(t) })} />; }}</ListaLarga>
-        : K.map(({ g, l: suyas }, i) => { const ab = !pleg.includes(g.k); return <section key={g.k} aria-label={g.t}><Fase i={i + 1} t={g.t} n={suyas.length} k={g.c} abierta={ab} toca={() => ponPleg(ab ? [...pleg, g.k] : pleg.filter((x) => x !== g.k))} />{ab && (suyas.length ? <ListaLarga l={suyas} clave={`${clavos}${g.k}`} paso={3} mas={60} nombre={g.t}>{(t) => <Actuacion key={t.id} t={t} k={g.c} kan={kan(t, g)} {...(chips && { chips: chips(t) })} />}</ListaLarga> : <Nadie>{ninguna} en este estado</Nadie>)}</section>; }))}</div>
-      {filtra && <VentanaFiltros campos={campos} v={e.f} pon={(f) => ponE({ ...e, f })} cuenta={(f) => l.filter((t) => pasa(t, f)).length} cierra={() => ponFiltra(false)} />}{capa}</>
+        : K.map(({ g, l: suyas }, i) => { const ab = !pleg.includes(g.k); return <section key={g.k} aria-label={g.t}><h2><Fase i={i + 1} t={g.t} n={suyas.length} k={g.c} abierta={ab} toca={() => ponPleg(ab ? [...pleg, g.k] : pleg.filter((x) => x !== g.k))} /></h2>{ab && (suyas.length ? <ListaLarga l={suyas} clave={`${clavos}${g.k}`} paso={3} mas={60} nombre={g.t}>{(t) => <Actuacion key={t.id} t={t} k={g.c} kan={kan(t, g)} {...(chips && { chips: chips(t) })} />}</ListaLarga> : <Nadie>{ninguna} en este estado</Nadie>)}</section>; }))}</div>
+      {filtra && <VentanaFiltros campos={campos} v={e.f} pon={(f) => ponE({ ...e, f })} cuenta={(f) => l.filter((t) => pasa(t, f)).length} cierra={() => ponFiltra(false)} />}</>}{capa}</>
   );
 }
 /** ¿Se ha cerrado hoy? Lo hecho sigue en la lista hasta que acaba el día. */

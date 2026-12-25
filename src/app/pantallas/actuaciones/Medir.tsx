@@ -1,21 +1,33 @@
 // Medir la altura de la hierba de una zona. Lo abren Revisiones, el plano y el técnico.
+import { useState } from 'react';
 import { leeNumero, numero } from '../../../comun/dinero.ts';
 import { ALTURA, CATEGORIA, LABOR, situa, tituloLabor, type Zona } from '../../../comun/vegetacion.ts';
+import { Ic } from '../../iconos.tsx';
 import { di, nuevoId, opera, useEstado } from '../../nucleo.ts';
-import { Formulario } from '../../piezas.tsx';
+import { Campo, Dialogo } from '../../piezas.tsx';
 
-/** Apuntar la altura media de una zona. Queda en su historial y en el RGS02. */
+/** Apuntar la altura media de una zona. Queda en su historial y en el RGS02. Según se escribe, dice si pasa del límite. */
 export function Medir({ z, cierra }: { z: Zona; cierra: () => void }) {
-  const s = useEstado(), limite = situa(z, s.hoy, s.cfgVeg).limite;
-  const haz = async (v: Record<string, string>) => {
-    const cm = leeNumero(v.cm!), id = nuevoId();
-    if (cm === null || cm < 0 || cm > 500) return 'La altura no es válida';
-    if (v.dia! > s.hoy) return 'No puede ser una fecha futura';
-    if (!(await opera('crear', id, { modulo: 'vegetacion', titulo: tituloLabor('altura', z), descripcion: '', lugar: CATEGORIA[z.categoria], zona: z.nombre, categoria: LABOR.altura.nombre, previsto: v.dia!, hora: '', tecnicos: {}, labor: 'altura', zonaId: z.id }))) return 'No se ha podido guardar';
+  const s = useEstado(), limite = situa(z, s.hoy, s.cfgVeg).limite, [t, pon] = useState(''), [dia, ponDia] = useState(s.hoy), [mal, ponMal] = useState<{ cm?: string; dia?: string }>({}), [va, ponVa] = useState(false);
+  const cm = t.trim() ? leeNumero(t) : null, vale = cm !== null && cm >= 0 && cm <= 500, pasa = vale && cm > limite;
+  const guarda = async (fuera: () => void) => {
+    if (va) return;
+    const m = !t.trim() ? { cm: 'Escribe la altura' } : !vale ? { cm: 'La altura no es válida' } : !dia ? { dia: 'Hace falta el día' } : dia > s.hoy ? { dia: 'No puede ser una fecha futura' } : null;
+    if (m) { ponMal(m); return document.getElementById(m.cm ? 'med-cm' : 'med-dia')?.focus(); }
+    ponVa(true);
+    const id = nuevoId();
+    if (!(await opera('crear', id, { modulo: 'vegetacion', titulo: tituloLabor('altura', z), descripcion: '', lugar: CATEGORIA[z.categoria], zona: z.nombre, categoria: LABOR.altura.nombre, previsto: dia, hora: '', tecnicos: {}, labor: 'altura', zonaId: z.id }))) { ponVa(false); return ponMal({ cm: 'No se ha podido guardar' }); }
     await opera('responder', id, { bloque: ALTURA, valor: cm, antes: null });
-    await opera('completar', id, v.dia === s.hoy ? {} : { dia: v.dia! });
-    di(`${z.codigo}: ${numero(cm)} cm`, 'ok', { nombre: 'Deshacer', haz: () => void opera('baja', id, { motivo: 'Deshacer' }) });
-    return '';
+    await opera('completar', id, dia === s.hoy ? {} : { dia });
+    di(`${z.codigo}: ${numero(cm!)} cm`, 'ok', { nombre: 'Deshacer', haz: () => void opera('baja', id, { motivo: 'Deshacer' }) });
+    fuera();
   };
-  return <Formulario t="Altura de la vegetación" i="regla" texto={`${z.codigo} ${z.nombre}. Límite, ${limite} cm.`} b="Guardar" cierra={cierra} campos={[{ k: 'cm', t: 'Altura media, en cm', tipo: 'numero', max: 6 }, { k: 'dia', t: 'Día', tipo: 'fecha', v: s.hoy }]} haz={haz} />;
+  const dice = <span role="status" className={`med-l${vale ? (pasa ? ' t-rojo' : ' t-verde') : ''}`}>{vale ? <><Ic n={pasa ? 'alerta' : 'ok'} />{pasa ? 'Sobre el límite' : 'Dentro del límite'}: {numero(cm)} de {limite} cm</> : <><Ic n="info" />El límite es {limite} cm</>}</span>;
+  return (
+    <Dialogo t="Altura de la vegetación" i="regla" c="verde" texto={`${z.codigo} ${z.nombre}`} cierra={cierra} sucia={!!t || dia !== s.hoy} manda={(fuera) => void guarda(fuera)}>{(fuera) => ({
+      cuerpo: <><Campo t="Altura media, en cm" id="med-cm" mal={mal.cm} ayuda={dice}>{(id) => <input id={id} type="text" inputMode="decimal" autoFocus autoComplete="off" maxLength={6} value={t} aria-invalid={!!mal.cm} onChange={(e) => { ponMal({}); pon(e.target.value); }} />}</Campo>
+        <Campo t="Día" id="med-dia" mal={mal.dia}>{(id) => <input id={id} type="date" max={s.hoy} value={dia} aria-invalid={!!mal.dia} onChange={(e) => { ponMal({}); ponDia(e.target.value); }} />}</Campo></>,
+      pie: <><button type="button" className="b2" onClick={fuera}>Cancelar</button><button className="b1" disabled={va}>Guardar</button></>,
+    })}</Dialogo>
+  );
 }

@@ -3,15 +3,16 @@ import { useState, type ReactNode } from 'react';
 import { enCorto, enLargo, lunesDe, sumaDias } from '../../comun/fechas.ts';
 import { aperturaDe } from '../../comun/operaciones.ts';
 import { puede, type Modulo } from '../../comun/permisos.ts';
-import { corto, enDia, hojaDe, quienDe, SECCION, SECCIONES, seccionDe, type Seccion } from '../../comun/plan.ts';
+import { corto, enDia, hojaDe, quedoMal, quienDe, SECCION, SECCIONES, seccionDe, type Seccion } from '../../comun/plan.ts';
 import { copiaVieja, gasto, nivelUso, USO, type Autoria } from '../../comun/tipos.ts';
 import { NIVEL, NIVELES, situa } from '../../comun/vegetacion.ts';
 import { Ic, type Icono } from '../iconos.tsx';
-import { ficha, ponAp, puedo, trabajos, useEstado, vuelveACargar, zonas, type Vista } from '../nucleo.ts';
+import { ficha, puedo, trabajos, useEstado, vuelveACargar, zonas, type Vista } from '../nucleo.ts';
 import { Acceso, claseDe, Contadores, Fa, Fallida, Franja, ListaLarga, Nadie, Nota, Opt, useRecuerdo } from '../piezas.tsx';
 import { abre, ve } from '../ruta.ts';
 import { usePrevistos } from '../vivo.ts';
 import { HojaRazon, lleva, usaOrden, usePiden, type Razon } from './comun.tsx';
+import { cambiaAp } from './marco/estructura.ts';
 import { useCopias } from './config/Copias.tsx';
 import { useUso } from './config/Uso.tsx';
 import { useFestivos } from './mantenimientos/Repetir.tsx';
@@ -24,7 +25,7 @@ function DeLaApp() {
   if (!si) return null;
   const alto = (u?.medidas ?? []).filter((m) => nivelUso(m)).sort((a, b) => gasto(b)! - gasto(a)!)[0], mal = c !== undefined && (copiaVieja(c, Date.now()) || c!.mal > c!.en);
   // Se mira desde el aeropuerto donde se puede.
-  const va = (k: string) => { if (!puedo('personas', s)) ponAp(si); ve(k); };
+  const va = (k: string) => { if (!puedo('personas', s)) cambiaAp(si); ve(k); };
   return <>{mal && <Franja i="alerta" k="rojo" t={c?.en ? 'La copia de seguridad no se está haciendo' : 'Todavía no hay copia de seguridad'} s="Ver" haz={() => va('copias')} />}{alto && <Franja i="alerta" k={nivelUso(alto)} t={`${USO[alto.id].nombre}: ${gasto(alto)} % del tope gratuito`} s="Ver" haz={() => va('uso')} />}{n > 0 && <Franja i="correo" k="ambar" t={n === 1 ? '1 persona pide acceso' : `${n} personas piden acceso`} s="Ver" haz={() => va('personas')} />}</>;
 }
 /** La banda de arriba. Plegada al entrar; si se abre, sigue abierta al volver. Lo extraordinario se ve siempre. */
@@ -36,7 +37,7 @@ function Atencion() {
       <div><h2>Requiere atención</h2><p>{n > 0 && <><b>{n}</b> {n === 1 ? 'pendiente' : 'pendientes'}</>}{meses > 0 && `${n ? ' · ' : ''}${meses} ${meses === 1 ? 'mes' : 'meses'} sin certificar`}</p></div>
       <button type="button" className="ver" aria-expanded={ab} onClick={() => ponAb(!ab)}>{ab ? 'Ocultar' : 'Ver'}<Ic n={ab ? 'arriba' : 'abajo'} /></button></div>
       {X.length > 0 && <div className="ext"><Opt i="rayo" t={X.length > 1 ? `${X.length} actuaciones extraordinarias` : X[0]!.titulo} s={X.length > 1 ? 'Ver cuáles son' : 'Actuación extraordinaria'} k="rojo" haz={() => (X.length > 1 ? lleva('avisos', { celdas: ['extra'] }) : abre(X[0]!.id))} /></div>}
-      {ab && <div className={falta === 'la certificación' ? 'sin-uno' : ''} style={{ '--n': C.length + (falta === 'la certificación' ? 1 : 0) } as React.CSSProperties}><Contadores l={C.map((x) => ({ k: x.k, i: x.i, n: x.n, t: x.t, c: x.c, haz: () => (x.ver ? ponVer(x.ver) : x.va!()) }))} /></div>}</section>
+      {ab && <div style={{ '--n': C.length } as React.CSSProperties}><Contadores l={C.map((x) => ({ k: x.k, i: x.i, n: x.n, t: x.t, c: x.c, haz: () => (x.ver ? ponVer(x.ver) : x.va!()) }))} /></div>}</section>
       {ver && <HojaRazon k={ver} cierra={() => ponVer(null)} />}</>
   );
 }
@@ -92,10 +93,10 @@ export function Resumen() {
   return <div className="res"><DeLaApp /><Cuerpo /></div>;
 }
 function Cuerpo() {
-  const s = useEstado(), mods = ficha(s)?.modulos ?? [], T = trabajos(s), lunes = lunesDe(s.hoy), sem = usePrevistos(mods, lunes, sumaDias(lunes, 6), true), fest = useFestivos()?.dias ?? {}, [ve1, ponVe] = useRecuerdo('resumen-ve', 'semana');
+  const s = useEstado(), mods = ficha(s)?.modulos ?? [], T = trabajos(s), lunes = lunesDe(s.hoy), sem = usePrevistos(mods, lunes, sumaDias(lunes, 6), true), fest = useFestivos()?.dias ?? {}, [ve1, ponVe] = useRecuerdo('resumen-ve', 'semana'), [todo, ponTodo] = useRecuerdo('resumen-actividad', false);
   const A = actividad(T, s.hoy);
   usaOrden(A.map((x) => x.t.id));
-  if (sinDatos(s)) return <Fallida />;
+  if (sinDatos(s)) return <Fallida t="No se ha podido cargar el resumen">Comprueba la conexión.</Fallida>;
   if (s.carga === 'cargando') return <div className="esq aparece" role="status" aria-busy="true" aria-label="Cargando"><div className="hue" style={{ height: 88 }} /><div className="cas">{[1, 2, 3, 4, 5, 6].map((x) => <div key={x} className="hue cas-h" />)}</div>{[64, 224, 66, 66, 66].map((h, i) => <div key={i} className="hue" style={{ height: h }} />)}</div>;
   // Los mismos trabajos y la misma cuenta que la hoja de cada día.
   const juntos = sem.d && [...new Map([...T, ...sem.d].map((t) => [t.id, t])).values()], h = hojaDe(T, s.hoy, s.hoy, mods), dias = Array.from({ length: 7 }, (_, i) => sumaDias(lunes, i)).map((d) => ({ d, x: d === s.hoy ? h : juntos && hojaDe(juntos, d, s.hoy, mods) })), suma = (k: 'hechos' | 'total') => dias.reduce((a, { x }) => a + (x?.[k] ?? 0), 0);
@@ -107,10 +108,10 @@ function Cuerpo() {
       <Acceso i="plan" t={`Hoy, ${enLargo(s.hoy).toLowerCase()}`} s={[fest[s.hoy], h.total ? `${h.hechos} de ${h.total} hechos` : 'Nada previsto'].filter(Boolean).join(' · ')} haz={() => alDia(s.ap, s.hoy)} />
       <h2 className="tit">{v.que}</h2>
       {v.k !== 'semana' ? (v.l.some((x) => x.n) ? <Barras l={v.l} /> : <Nadie>Nada abierto</Nadie>) : sem.mal ? <><Nota i="alerta" k="ambar">No se ha podido cargar la semana. Hace falta conexión.</Nota><button type="button" className="b2 mas-l" onClick={vuelveACargar}>Reintentar</button></>
-        : <div className="barr">{dias.map(({ d, x }) => { const mal = !!x && d < s.hoy && x.hechos < x.total, t = `${enLargo(d).split(' ').slice(0, 2).join(' ')}${d === s.hoy ? ' · hoy' : fest[d] ? ` · ${fest[d]}` : ''}`, cuenta = !x ? '…' : x.total ? `${x.hechos} de ${x.total}` : 'Libre'; return (
+        : <div className="barr">{dias.map(({ d, x }) => { const mal = !!juntos && quedoMal(juntos, d, s.hoy), t = `${enLargo(d).split(' ').slice(0, 2).join(' ')}${d === s.hoy ? ' · hoy' : fest[d] ? ` · ${fest[d]}` : ''}`, cuenta = !x ? '…' : x.total ? `${x.hechos} de ${x.total}` : 'Libre'; return (
           <button type="button" key={d} className={x?.total === 0 ? 'sinp' : ''} aria-current={d === s.hoy ? 'date' : undefined} aria-label={`${enLargo(d)}${fest[d] ? `, ${fest[d]}` : ''}: ${!x ? 'cargando' : x.total ? `${cuenta} hechos${mal ? ', quedó algo sin hacer' : ''}` : 'libre'}`} onClick={() => alDia(s.ap, d)}><Fila t={t} n={x?.hechos ?? 0} de={x?.total || 1} c={d === s.hoy ? 'nar' : 'verde'} cifra={<em className={mal ? 't-rojo' : ''}>{cuenta}</em>} /></button>); })}</div>}
       {!(v.k === 'semana' && sem.mal) && <Nota>{v.nota}</Nota>}
-      <h2 className="tit">Actividad reciente · 7 días{A.length > 0 && <em>{A.length}</em>}</h2>
-      {A.length ? <ListaLarga l={A} c="filas" nombre="Actividad reciente" paso={3} mas={60} clave={`actividad-${s.ap}`}>{({ t, dia, k, que, por }) => <Fa key={t.id} id={t.id} k={k} t={`${que} · ${corto(t)}`} s={[t.lugar, enCorto(dia), por].filter(Boolean).join(' · ')} haz={() => abre(t.id)} />}</ListaLarga> : <Nadie>Sin movimientos en los últimos 7 días</Nadie>}</>
+      <div className="tit tit-b"><h2>Actividad reciente · 7 días</h2>{A.length > 3 ? <button type="button" aria-expanded={todo} aria-label={todo ? 'Ver solo lo último' : `Ver los ${A.length} movimientos`} onClick={() => ponTodo(!todo)}><em>{A.length}</em><Ic n={todo ? 'arriba' : 'der'} /></button> : A.length > 0 && <em>{A.length}</em>}</div>
+      {A.length ? <ListaLarga l={todo ? A : A.slice(0, 3)} c="filas" nombre="Actividad reciente">{({ t, dia, k, que, por }) => <Fa key={t.id} id={t.id} k={k} t={`${que} · ${corto(t)}`} s={[t.lugar, enCorto(dia), por].filter(Boolean).join(' · ')} haz={() => abre(t.id)} />}</ListaLarga> : <Nadie>Sin movimientos en los últimos 7 días</Nadie>}</>
   );
 }

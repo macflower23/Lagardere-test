@@ -167,8 +167,10 @@ export interface CuentaZ { trabajada: number; cubierta: number; total: number; v
 export function cuentaMes(z: Zona, mes: string): CuentaZ {
   const H = Object.values(z.hechos).filter((h) => mesDe(h.dia) === mes), trabajada = H.reduce((a, h) => a + h.m2, 0), total = z.medida;
   if (z.clase === 'vallado') return { trabajada, cubierta: H.length ? total : 0, total, veces: H.length };
-  const S = new Set(H.filter((h) => h.forma === z.forma).flatMap((h) => [...separa(h.celdas)])), cubierta = S.size ? midePasada(z.puntos, z.fuera, junta(S)).m2 : 0;
-  return { trabajada, cubierta: Math.min(cubierta, total), total, veces: H.length };
+  const F = H.filter((h) => h.forma === z.forma).map((h) => separa(h.celdas)), S = new Set(F.flatMap((x) => [...x])), cubierta = Math.min(S.size ? midePasada(z.puntos, z.fuera, junta(S)).m2 : 0, total);
+  // Cada pasada se guardó redondeada al metro: si ninguna repite nada, lo trabajado es lo cubierto, no un metro más o menos.
+  const unaVez = F.length === H.length && S.size === F.reduce((a, x) => a + x.size, 0);
+  return { trabajada: unaVez ? cubierta : trabajada, cubierta, total, veces: H.length };
 }
 /** Lo de hace más de cuatrocientos días ya no decide nada: queda en los trabajos. */
 export const poda = <T extends { dia: Dia }>(o: Record<string, T>, hoy: Dia): Record<string, T> => { const d = sumaDias(hoy, -400); return Object.fromEntries(Object.entries(o).filter(([, h]) => h.dia >= d)); };

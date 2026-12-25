@@ -12,7 +12,7 @@ import { CATEGORIA, CATEGORIAS_Z, cuentaMes, type CuentaZ } from '../../../comun
 import { db } from '../../firebase.ts';
 import { Ic, Tile, type Icono } from '../../iconos.tsx';
 import { ficha, puedo, trabajos, useEstado, zonas } from '../../nucleo.ts';
-import { Datos, Hueco, Meses, mueve, Nadie, Seg, useRecuerdo, Vacio } from '../../piezas.tsx';
+import { Et, Hueco, Meses, mueve, Nadie, Seg, useRecuerdo, Vacio } from '../../piezas.tsx';
 import { Economico, Sec } from './Economico.tsx';
 import { enMes, QUE } from './historial.ts';
 
@@ -32,7 +32,7 @@ function Anillo({ l, n }: { l: Graf['l']; n?: number | undefined }) {
   return (
     <svg className="anillo" viewBox="0 0 240 240" role="img" aria-label={total ? L.map(([t, n]) => `${t} ${n}`).join(', ') : 'Ninguna'}><g transform="rotate(-90 120 120)" fill="none" strokeWidth="32">
       {!total && <circle cx="120" cy="120" r={R} stroke="var(--pan2)" />}{L.map(([t, n, c]) => { const x = (n / total) * VUELTA, d = -va; va += x; return <circle key={t} cx="120" cy="120" r={R} style={{ stroke: c }} strokeDasharray={`${Math.max(2, x - hueco)} ${VUELTA}`} strokeDashoffset={d} />; })}</g>
-      <text x="120" y="136" textAnchor="middle">{numero(n ?? total)}</text></svg>
+      <text x="120" y="140" textAnchor="middle" className={numero(n ?? total).length > 3 ? 'larga' : ''}>{numero(n ?? total)}</text></svg>
   );
 }
 /** Cuatro gráficos y uno a la vista: con los botones, con las flechas del teclado o arrastrando. */
@@ -43,7 +43,7 @@ function Carrusel({ l }: { l: Graf[] }) {
     <div className="carr an-carr" ref={caja} role="group" aria-roledescription="carrusel" aria-label="Gráficos" onKeyDown={(e) => { const n = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (n) { e.preventDefault(); va(n); } }}
       onPointerDown={(e) => { x0.current = e.pointerType === 'mouse' ? null : e.clientX; }} onPointerCancel={() => { x0.current = null; }} onPointerUp={(e) => { const d = x0.current === null ? 0 : e.clientX - x0.current; x0.current = null; if (Math.abs(d) > 48) va(d < 0 ? 1 : -1); }}>
       <p aria-live="polite">{g.t}</p><Anillo l={g.l} n={g.n} />
-      {total ? <div className="ley">{g.l.map(([t, n, c]) => <div key={t}><i style={{ background: c }} /><span className="una" title={t}>{t}</span><b>{n}</b><small>{por(n, total)}</small></div>)}</div> : <Nadie>{g.nada}</Nadie>}
+      {total ? <div className="ley">{g.l.map(([t, n, c]) => <div key={t}><i style={{ background: c }} /><span>{t}</span><b>{n}<small>{por(n, total)}</small></b></div>)}</div> : <Nadie>{g.nada}</Nadie>}
       <div className="ptos" role="img" aria-label={`Gráfico ${i + 1} de ${l.length}`}>{l.map((x, k) => <i key={x.t} className={k === i ? 'on' : ''} />)}</div>
       <button type="button" className="ida i" aria-label="Gráfico anterior" onClick={() => va(-1)}><Ic n="izq" /></button><button type="button" className="ida d" aria-label="Gráfico siguiente" onClick={() => va(1)}><Ic n="der" /></button></div>
   );
@@ -60,7 +60,7 @@ function SeisMeses({ l, sel, elige, uno, hec }: { l: Punto[]; sel: string; elige
 /** De más a menos, siete y «Ver los N». */
 function Rango({ t, l, total, nada = 'Nada este mes.' }: { t: string; l: Par[]; total: number; nada?: string }) {
   const [todo, pon] = useState(false), max = Math.max(1, ...l.map(([, n]) => n));
-  return <Sec t={t}>{l.length ? <ol className="rank an-rank">{l.slice(0, todo ? undefined : 7).map(([k, n], i) => <li key={k}><i>{i + 1}</i><b className="dosl">{k}</b><em>{numero(n)}<small>{por(n, total)}</small></em><u><i style={{ width: `${(n / max) * 100}%` }} /></u></li>)}</ol> : <Nadie>{nada}</Nadie>}{l.length > 7 && <button type="button" className="b2 mas-l" aria-expanded={todo} onClick={() => pon(!todo)}>{todo ? 'Ver menos' : `Ver los ${l.length}`}</button>}</Sec>;
+  return <Sec t={t}>{l.length ? <ol className="rank an-rank">{l.slice(0, todo ? undefined : 7).map(([k, n], i) => <li key={k}><i>{i + 1}</i><b>{k}</b><em>{numero(n)}</em><u><i style={{ width: `${(n / max) * 100}%` }} /></u><small>{por(n, total)} del total</small></li>)}</ol> : <Nadie>{nada}</Nadie>}{l.length > 7 && <button type="button" className="b2 mas-l" aria-expanded={todo} onClick={() => pon(!todo)}>{todo ? 'Ver menos' : `Ver los ${l.length}`}</button>}</Sec>;
 }
 
 /* ---------- Superficie desbrozada ---------- */
@@ -77,7 +77,7 @@ function Superficie({ mes }: { mes: string }) {
   const de = (k: string) => suma(Z.filter((x) => x.z.clase === k).map((x) => x.c)), a = de('area'), v = de('vallado'), cats = CATEGORIAS_Z.map((k) => ({ k, l: Z.filter((x) => x.z.categoria === k) })).filter((x) => x.l.length);
   return (
     <Sec t={`Superficie desbrozada en ${enMes(mes, s.hoy)}`}>{!cats.length ? <Nadie>El plano no tiene ninguna zona.</Nadie> : <>
-      <div className="celdas an-quieta" style={{ '--c': 4, '--m': 2 } as React.CSSProperties}>{([[`${pc(a)} %`, 'Cubierto', 't-verde'], [`${ent(a.cubierta)} m²`, 'Cubiertos', ''], [`${ent(a.trabajada)} m²`, 'Trabajados', ''], [`${ent(v.trabajada)} m`, 'De vallado', '']] as const).map(([n, t, c]) => <div className="cel" key={t}><b className={c}>{n}</b><span>{t}</span></div>)}</div>
+      <div className="an-cels">{([[`${pc(a)} %`, 'Cubierto', 't-verde'], [`${ent(a.cubierta)} m²`, 'Cubiertos', ''], [`${ent(a.trabajada)} m²`, 'Trabajados', ''], [`${ent(v.trabajada)} m`, 'De vallado', '']] as const).map(([n, t, c]) => <div className="cel" key={t}><b className={c}>{n}</b><span>{t}</span></div>)}</div>
       <div className="an-zonas">{cats.map(({ k, l }) => { const u = k === 'vallado' ? 'm' : 'm²'; return <Fragment key={k}><Linea t={CATEGORIA[k]} c={suma(l.map((x) => x.c))} u={u} on={ab === k} toca={() => ponAb(ab === k ? '' : k)} />{ab === k && l.map((x) => <Linea key={x.z.id} t={`${x.z.codigo} ${x.z.nombre}`} c={x.c} u={u} />)}</Fragment>; })}</div>
       <p className="an-pie">Cubierto cuenta cada metro una vez. Trabajado suma todas las pasadas.</p></>}</Sec>
   );
@@ -112,7 +112,7 @@ export function Analisis() {
   }, [s.ap, mod, mes, otra]);
   let c;
   if (d === 'mal') c = <Vacio mal i="sinred" t="No se han podido calcular" b="Reintentar" haz={() => ponOtra(otra + 1)}>Las estadísticas necesitan conexión.</Vacio>;
-  else if (!d || d.ap !== s.ap) c = <Hueco altos={[112, 444, 268, 286, 330]} />;
+  else if (!d || d.ap !== s.ap) c = <Hueco altos={[112, 560, 480, 286, 330]} />;
   else {
     // Todo sale de lo que se leyó: mientras llega otro mes, los rótulos siguen diciendo de cuál es.
     const H = d.hechas, inc = d.mod === 'incidencias', hec = inc ? 'Completadas' : 'Completados', uno = inc ? 'Abiertas' : 'Previstos', cual = enMes(d.mes, s.hoy), nadie = inc ? 'Ninguna este mes.' : 'Ninguno este mes.', nada = inc ? 'No hay ninguna abierta.' : 'No hay ninguno abierto.';
@@ -130,11 +130,11 @@ export function Analisis() {
       ? [['plan', 'Hasta resolver', dias.length ? <>{numero(media(dias))}<small>{media(dias) === 1 ? ' día' : ' días'}</small></> : 'Sin datos', dias.length ? `De media en ${dias.length}` : de], horas, ['caja', 'Con material', n((t) => gastosDe(t).length), de], ['rayo', 'Máximo', n((t) => t.maximo), 'Resueltas este mes']]
       : [['ok', 'En su día', antes, H.length ? `O antes, de ${H.length}` : de], horas, ['alerta', 'Fuera de límite', fuera, de, fuera ? 't-rojo' : ''], ['plan', 'Previstos', d.serie.at(-1)!.abiertas, `En ${cual}`]];
     c = <div className="an-todo" aria-busy={d.mod !== mod || d.mes !== mes}>
-      <section className="caja grande"><b>{H.length}</b><span>{QUE[d.mod][2]} en {cual}</span></section>
-      <Sec t="Análisis interactivo">{mods.length > 1 && <Seg nombre="Qué se mide" v={mod} pon={ponMod} ops={mods.map((m) => [m, <><Ic n={QUE[m][1]} />{QUE[m][0]}</>] as const)} />}<Carrusel key={d.mod} l={graficos} /></Sec>
+      <section className="caja grande an-grande"><b>{H.length}</b><span>{QUE[d.mod][2]} en {cual}</span></section>
+      <Sec t="Análisis interactivo">{mods.length > 1 && <Seg nombre="Qué se mide" c="an-mod" v={mod} pon={ponMod} ops={mods.map((m) => [m, <><Ic n={QUE[m][1]} />{QUE[m][0]}</>] as const)} />}<Carrusel key={d.mod} l={graficos} /></Sec>
       {d.mod === 'vegetacion' && <Superficie mes={d.mes} />}
-      <Sec t="Rendimiento"><div className="rend">{rend.map(([i, t, v, p, k]) => <div key={t}><Tile n={i} /><h3>{t}</h3><b className={k ?? ''}>{v}</b><p>{p}</p></div>)}</div>
-        {inc && <Datos c="an-dos" l={[[`Abiertas en ${cual}`, d.serie.at(-1)!.abiertas], ['De obra menor, completadas', n((t) => t.menor)]]} />}</Sec>
+      <Sec t="Rendimiento"><div className="rend an-rend">{rend.map(([i, t, v, p, k]) => <div key={t}><Tile n={i} /><h3>{t}</h3><Et c="quien">{QUE[d.mod][0]}</Et><b className={k ?? ''}>{v}</b><p>{p}</p></div>)}</div>
+        {inc && <div className="an-cels">{([[`Abiertas en ${cual}`, d.serie.at(-1)!.abiertas], ['Obra menor completada', n((t) => t.menor)]] as const).map(([t, x]) => <div className="cel" key={t}><b>{x}</b><span>{t}</span></div>)}</div>}</Sec>
       {mods.includes('incidencias') && puedo('importes', s) && <Economico key={s.ap} mes={mes} />}
       <Sec t="Seis meses"><SeisMeses l={d.serie} sel={d.mes} elige={ponMes} uno={uno} hec={hec} /></Sec>
       <div className="junto an-junto">

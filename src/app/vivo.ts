@@ -8,15 +8,13 @@ import { direccionTipo, reduce } from './fotos.ts';
 import type { Tipo } from '../comun/fichas.ts';
 import type { Modulo } from '../comun/permisos.ts';
 import type { Trabajo } from '../comun/tipos.ts';
-import { di, lee, nuevoId, pideSeguro, trabajoDeBaja, trabajos, useEstado, type Vista } from './nucleo.ts';
+import { di, ESPERA, lee, nuevoId, pideSeguro, trabajoDeBaja, trabajos, useEstado, type Vista } from './nucleo.ts';
 
 /** `mal`: no ha llegado. `viejo`: lo que se ve es lo guardado en el aparato y el servidor no contesta. */
 export interface Vivo<T> { d: T | null; mal: boolean; viejo: boolean }
-/** Lo que se espera antes de decir que algo no llega. Si llega después, sale. */
-const ESPERA = 10_000;
 const viejas = new Set<object>(), oyenV = new Set<() => void>(), avisaV = () => { for (const f of oyenV) f(); };
 /** ¿Hay algo a la vista que no está al día? El marco lo dice arriba, una sola vez. */
-export const useAlgoViejo = () => useSyncExternalStore((f) => { oyenV.add(f); return () => oyenV.delete(f); }, () => viejas.size > 0);
+export const useAlgoViejo = () => { const v = useSyncExternalStore((f) => { oyenV.add(f); return () => oyenV.delete(f); }, () => viejas.size > 0); return useEstado().memoria || v; };
 /** Lo guardado sale primero y casi siempre dura un momento: solo cuenta sin red o si pasa la espera. */
 function useViejo(guardado: boolean): boolean {
   const { enLinea } = useEstado(), [tarda, pon] = useState(false), viejo = guardado && (tarda || !enLinea);

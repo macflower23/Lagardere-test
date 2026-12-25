@@ -1,10 +1,10 @@
 // Lo que usan varias pantallas: buscar, la tarjeta de actuación, lo que pide atención y cómo se llega a una lista ya filtrada.
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { where } from 'firebase/firestore';
 import { mesDeCobro, mesMas, type Certificacion } from '../../comun/certificacion.ts';
 import { enCorto, mesDe, type Dia } from '../../comun/fechas.ts';
 import { esMala } from '../../comun/fichas.ts';
-import type { Importe } from '../../comun/importes.ts';
+import { pasoDe, type Importe } from '../../comun/importes.ts';
 import { aperturaDe, comentariosDe, estaFuera, fotosDe } from '../../comun/operaciones.ts';
 import { puede, type Modulo } from '../../comun/permisos.ts';
 import { agrupa, enDia, quienDe, seccionDe } from '../../comun/plan.ts';
@@ -13,7 +13,7 @@ import { situa } from '../../comun/vegetacion.ts';
 import { Ic, type Icono } from '../iconos.tsx';
 import { conoce, ficha, puedo, trabajos, useEstado, zonas, type Estado, type Vista } from '../nucleo.ts';
 import { Act, Chip, claseDe, desdeEl, Et, Fallida, Hoja, Hueco, llano, Quien, recuerda, situacion, tecnicosDe, vaTarde, type Filtros, type PropsAct } from '../piezas.tsx';
-import { abre, ve } from '../ruta.ts';
+import { abre, ruta, ve } from '../ruta.ts';
 import { useDoc, useLista } from '../vivo.ts';
 import { puedeMover } from './estados.tsx';
 import { Fila, FilaGrupo } from './planificacion/Dia.tsx';
@@ -73,19 +73,29 @@ export const RAZON = {
   nadie: { t: 'Sin técnico', i: 'persona', c: 'ambar', en: 'incidencias', si: (t: Vista) => t.modulo === 'incidencias' && t.abierto && !Object.keys(t.tecnicos).length },
 } satisfies Record<string, { t: string; i: Icono; c: string; en: Modulo | null; si: (t: Vista, hoy: Dia) => boolean }>;
 export type Razon = keyof typeof RAZON;
-export interface Atencion { R: { k: Razon; l: Vista[] }[]; /** Zonas sobre el límite y zonas que tocan ya */ sobre: number; toca: number; /** Trabajos distintos, más las zonas */ n: number }
+export interface Atencion { /** `n`: cuántos son; «Por aprobar» se cuenta con sus importes, que están enteros aunque el trabajo ya no esté entre los cargados */ R: { k: Razon; l: Vista[]; n: number }[]; /** Zonas sobre el límite y zonas que tocan ya */ sobre: number; toca: number; /** Trabajos distintos, más las zonas */ n: number }
 let memo: { claves: unknown[]; v: Atencion } | null = null;
-export function atencion(s: Estado): Atencion {
-  const T = trabajos(s), Z = zonas(s), mods = ficha(s)?.modulos ?? [], dinero = puedo('importes', s), claves = [T, Z, s.hoy, s.cfgVeg, mods, dinero];
+function atencion(s: Estado, apr: string[] | null): Atencion {
+  const T = trabajos(s), Z = zonas(s), mods = ficha(s)?.modulos ?? [], dinero = puedo('importes', s), claves = [T, Z, s.hoy, s.cfgVeg, mods, dinero, apr];
   if (memo?.claves.every((x, i) => x === claves[i])) return memo.v;
   const nivel = (k: 'limite' | 'toca') => (mods.includes('vegetacion') ? (Z ?? []).filter((z) => z.clase !== 'senal' && situa(z, s.hoy, s.cfgVeg).nivel === k).length : 0);
-  const R = (Object.keys(RAZON) as Razon[]).map((k) => ({ k, l: T.filter((t) => RAZON[k].si(t, s.hoy)) })).filter(({ k, l }) => l.length && (!RAZON[k].en || mods.includes(RAZON[k].en)) && (k !== 'aprobar' || dinero)), sobre = nivel('limite'), toca = nivel('toca');
-  memo = { claves, v: { R, sobre, toca, n: new Set(R.flatMap((x) => x.l.map((t) => t.id))).size + sobre + toca } };
+  const R = (Object.keys(RAZON) as Razon[]).map((k) => ({ k, l: T.filter((t) => RAZON[k].si(t, s.hoy)) })).map((x) => ({ ...x, n: (x.k === 'aprobar' && apr ? apr : x.l).length })).filter(({ k, n }) => n && (!RAZON[k].en || mods.includes(RAZON[k].en)) && (k !== 'aprobar' || dinero)), sobre = nivel('limite'), toca = nivel('toca');
+  memo = { claves, v: { R, sobre, toca, n: new Set(R.flatMap((x) => (x.k === 'aprobar' && apr ? apr : x.l.map((t) => t.id)))).size + sobre + toca } };
   return memo.v;
+}
+/** Los importes en marcha, de quien los ve. `null` mientras se leen. */
+function useVivos(): Importe[] | null {
+  const s = useEstado(), si = !!ficha(s)?.modulos.includes('incidencias') && puedo('importes', s);
+  return useLista<Importe>(si ? `impv-${s.ap}` : null, `aeropuertos/${s.ap}/importes`, where('vivo', '==', true)).d;
+}
+/** Lo que pide atención, con los presupuestos por aprobar contados como en su lista. `aprobar`, si ya se sabe cuántos son. */
+export function useAtencion(): Atencion & { aprobar: boolean } {
+  const s = useEstado(), im = useVivos(), apr = useMemo(() => im && im.filter((i) => i.presupuesto && pasoDe(i) === 'aprobar').map((i) => i.id), [im]);
+  return { ...atencion(s, apr), aprobar: !!apr };
 }
 /** Meses ya pasados sin certificar. Mira todo lo que queda por cobrar, no solo el mes anterior: lo olvidado no se cobra. */
 export function useSinEmitir(): string[] | null {
-  const s = useEstado(), ap = s.ap, m = ficha(s), si = !!m?.modulos.includes('incidencias') && puede(m, 'importes'), R = `aeropuertos/${ap}`, act = mesDe(s.hoy), certs = useLista<Certificacion>(si ? `certs-${ap}` : null, `${R}/certificaciones`).d, ts = useLista<Trabajo>(si ? `cobrar-${ap}` : null, `${R}/trabajos`, where('modulo', '==', 'incidencias'), where('porCobrar', '==', true)).d, im = useLista<Importe>(si ? `impv-${ap}` : null, `${R}/importes`, where('vivo', '==', true)).d;
+  const s = useEstado(), ap = s.ap, m = ficha(s), si = !!m?.modulos.includes('incidencias') && puede(m, 'importes'), R = `aeropuertos/${ap}`, act = mesDe(s.hoy), certs = useLista<Certificacion>(si ? `certs-${ap}` : null, `${R}/certificaciones`).d, ts = useLista<Trabajo>(si ? `cobrar-${ap}` : null, `${R}/trabajos`, where('modulo', '==', 'incidencias'), where('porCobrar', '==', true)).d, im = useVivos();
   if (!certs || !ts || !im) return null;
   const em = new Set(certs.filter((c) => c.estado === 'emitida').map((c) => c.id)), por = new Map(im.map((i) => [i.id, i]));
   return [...new Set([mesMas(act, -1), ...certs.map((c) => c.id), ...ts.map((t) => mesDeCobro(t, por.get(t.id), em) ?? act)])].filter((x) => x < act && !em.has(x)).sort();
@@ -105,17 +115,12 @@ export function HojaRazon({ k, cierra }: { k: Razon; cierra: () => void }) {
 /** El orden de siempre: lo último que se ha abierto, primero. */
 export const masNuevo = (a: Trabajo, b: Trabajo) => aperturaDe(b).localeCompare(aperturaDe(a)) || (b.numero ?? '').localeCompare(a.numero ?? '');
 
-/* ---------- Para las pantallas que aún no se han rehecho ---------- */
-/** Renglón de herramientas de una pantalla de antes. Las nuevas usan `Busca` y `herr`. */
-export const Barra = ({ children }: { t?: string; children?: ReactNode }) => (children ? <div className="herr vieja">{children}</div> : null);
-export const Buscador = ({ v, pon, que }: { v: string; pon: (v: string) => void; que: string }) => <label className="campo"><Ic n="buscar" /><input type="search" placeholder="Buscar" aria-label={que} value={v} onChange={(e) => pon(e.target.value)} /></label>;
-export const Cuenta = ({ i, n, t }: { i: Icono; n: number; t: string }) => <span className={n ? '' : 'cero'} aria-label={`${n} ${t}`}><Ic n={i} />{n}</span>;
-export const Item = ({ t }: { t: Vista; sel?: boolean; elige?: () => void }) => <Actuacion t={t} />;
-
+/** Qué no se ha podido cargar, por su nombre. */
+const FALTA: Record<string, string> = { incidencias: 'No se han podido cargar las incidencias', preventivos: 'No se han podido cargar los preventivos', desbroce: 'No se han podido cargar las zonas de desbroce', revisiones: 'No se han podido cargar las revisiones', avisos: 'No se han podido cargar los avisos', planificacion: 'No se ha podido cargar la planificación' };
 /** Lo que se enseña hasta tener todos los trabajos: el esqueleto (con la mitad, las cuentas saldrían mal) o, si han fallado y no hay ninguno, el aviso con Reintentar. Con datos, `null`. */
 export function sinCarga(s: Estado): ReactNode {
   if (s.carga === 'cargando') return <Hueco altos={[192, 64, 68, 58, 194, 194]} />;
-  return s.carga === 'error' && !trabajos(s).length ? <Fallida /> : null;
+  return s.carga === 'error' && !trabajos(s).length ? <Fallida t={FALTA[ruta()[0] ?? ''] ?? 'No se han podido cargar los trabajos'}>Comprueba la conexión. Puede que haya, aunque no se vean.</Fallida> : null;
 }
 
 /* ---------- La lista desde la que se abre una ficha ---------- */

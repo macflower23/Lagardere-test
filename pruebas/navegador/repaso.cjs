@@ -218,11 +218,18 @@ const mas = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
       ]) {
         await L.va(t, 'mas');
         await t.getByRole('button', { name: n, exact: true }).click();
-        const zonas = t.locator('nav.pie-m button:visible, aside.barra nav button:visible, .pie-m button:visible');
+        const zonas = t.locator('.pegada button:visible');
         ok((await hasta(async () => t.url().endsWith('#/' + h))) && (await si(t.locator('main.lienzo'))), `el técnico consulta ${n}`);
         const txt = (await zonas.allInnerTexts()).join('|');
         ok(!/Certificación|Presupuestos|Facturas|Configuración|Planificación/.test(txt), 'y solo ve lo suyo: ' + txt.replace(/\n/g, ' '));
+        ok((await zonas.count()) >= 5 && !(await t.locator('.app').count()) && (await t.locator('.tec h1').allInnerTexts()).join() === n, 'sin salir de su vista, con su título');
         await foto(t, 't-' + h);
+        await t.goBack();
+        ok(await hasta(async () => t.url().endsWith('#/mas')), 'y atrás vuelve a Más');
+        await L.va(t, 'mas');
+        await t.getByRole('button', { name: n, exact: true }).click();
+        await t.getByRole('button', { name: 'Volver', exact: true }).click();
+        ok((await hasta(async () => t.url().endsWith('#/mas'))) && (await si(t.getByRole('button', { name: n, exact: true }))), 'y «Volver», también');
       }
       for (const no of ['certificacion', 'presupuestos', 'personas', 'planificacion']) {
         await L.va(t, no);
@@ -231,6 +238,60 @@ const mas = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
       await L.va(t, 'partes');
       await si(t.locator('.an-parte'));
       ok(!(await t.getByRole('button', { name: /Datos de los documentos|Datos del contrato|Marcar entregado/ }).count()), 'sin botones que el servidor rechazaría');
+    },
+    /** Cerrar sesión pregunta siempre; sin conexión, además avisa de que no se podrá volver a entrar */
+    salir: async () => {
+      const cc = await L.ctx(b),
+        t = await L.tecnico(cc, 'Iago Pena'),
+        d = t.locator('dialog[open]').last(),
+        sal = () => t.locator('.opt', { hasText: 'Cerrar sesión' }).click();
+      await L.va(t, 'mas');
+      await sal();
+      ok(await si(d.getByText('¿Cerrar sesión?')), 'cerrar sesión pregunta antes');
+      await d.getByRole('button', { name: 'Cancelar' }).click();
+      ok((await L.sinEl(t.locator('dialog[open]'))) && (await t.locator('.cab').count()), 'y cancelar deja dentro');
+      await cc.setOffline(true);
+      await hasta(async () => {
+        await sal();
+        const x = await d.innerText().catch(() => '');
+        await d.getByRole('button', { name: 'Cancelar' }).click();
+        await L.sinEl(t.locator('dialog[open]'));
+        return /no podrás volver a entrar/.test(x);
+      }, 15000).then((x) => ok(x, 'sin conexión avisa de que no se podrá volver a entrar'));
+      await cc.close();
+    },
+    /** Una zona es de un aeropuerto: el enlace la abre en el suyo, y a quien no entra en él se lo dice */
+    enlace: async () => {
+      await L.va(p, 'inicio');
+      await L.aer(p, 'VGO');
+      await p.goto(L.URLB + '#/incidencias/z:z-radio');
+      ok(await si(p.locator('section.ficha h1', { hasText: 'Z-04' })), 'el enlace a una zona de Ibiza abierto en Vigo enseña la zona');
+      ok((await p.locator('.aer [aria-pressed=true]:visible').first().innerText()).includes('IBZ'), 'en su aeropuerto');
+      const cc = await L.ctx(b),
+        t = await L.tecnico(cc, 'Iago Pena');
+      await t.goto(L.URLB + '#/hoy/z:z-radio');
+      ok((await si(t.locator('section.ficha').getByText('No se encuentra'))) && !(await t.getByText('Z-04').count()), 'a quien no entra en Ibiza no se le enseña nada suyo');
+      await cc.close();
+    },
+    /** Una regla que da todos los días no se enseña ni se guarda como de lunes a viernes */
+    repite: async () => {
+      await L.va(p, 'inicio');
+      await L.aer(p, 'IBZ');
+      await L.va(p, 'series');
+      await p.locator('.mt-per', { hasText: 'Parte de limpieza de plataforma' }).first().click();
+      const s = f.getByLabel('Se repite', { exact: true }).last(),
+        cual = () => s.evaluate((e) => e.selectedOptions[0].textContent);
+      await s.waitFor();
+      ok((await cual()) === 'Todos los días', 'la serie dice cada cuánto se repite: ' + (await cual()));
+      const d = f.getByLabel(/^Desde/).last(),
+        antes = await d.inputValue();
+      // Un sábado: de lunes a viernes no tocaría hasta el lunes.
+      await d.fill([7, 8, 9, 10, 11, 12, 13].map(mas).find((x) => new Date(x).getUTCDay() === 6));
+      ok((await cual()) === 'Todos los días' && /Sábado[^]*Domingo[^]*Lunes/.test(await f.locator('.mt-prox').innerText()), 'y al mover el primer día sigue siendo de todos los días');
+      await d.fill(antes);
+      await p.keyboard.press('Escape');
+      await limpio();
+      await L.aer(p, 'VGO');
     },
   };
   for (const [n, h] of Object.entries(PASOS))

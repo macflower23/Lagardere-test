@@ -27,6 +27,52 @@ const baja = async (p, boton, guarda) => {
   return { bien: fsn.readFileSync(f).subarray(0, 5).toString() === '%PDF-' && fsn.statSync(f).size > 2000, que: `${d.suggestedFilename()} ${fsn.statSync(f).size}` };
 };
 const R = {
+  async permisos(b) {
+    // Aprobar y planificar son permisos distintos: con «aprobar» e «importes» basta para aprobar, y no para tocar cifras
+    const ruta = 'aeropuertos/VGO/miembros/jefe',
+      era = (await fs(ruta)).fields.permisos;
+    ok('se queda sin planificar', await L.pon(ruta, { permisos: { arrayValue: { values: ['trabajar', 'importes', 'aprobar'].map((stringValue) => ({ stringValue })) } } }));
+    let c;
+    try {
+      let p;
+      [c, p] = await of(b, 'presupuestos/t-persiana');
+      const F = ficha(p),
+        B = (n) => F.getByRole('button', { name: n, exact: true });
+      await L.pes(p, 'Económica');
+      ok('sin planificar, aprueba y rechaza', (await si(B('Aprobar'))) && (await si(B('Rechazar'))));
+      ok('y no toca cifras, documentos ni mes', !(await F.getByRole('button', { name: /^(Poner|Cambiar|Sin oferta|Con oferta|Cambiar el mes|Añadir documento)$/ }).count()));
+      await B('Aprobar').click();
+      await codigo(p);
+      ok('el servidor lo acepta', await hasta(async () => val(await fs('aeropuertos/VGO/trabajos/t-persiana'), 'presupuesto') === 'interno'));
+      ok('puede anotar el sí de AENA y no el envío', (await si(F.locator('.pasos li', { hasText: 'Aprobado por AENA' }).getByRole('button', { name: 'Anotar' }))) && !(await F.locator('.pasos li', { hasText: 'Enviado a AENA' }).getByRole('button').count()));
+      await B('Retirar').click();
+      await capa(p).getByLabel('Motivo').fill('Era una prueba');
+      await capa(p).getByRole('button', { name: 'Retirar', exact: true }).click();
+      ok('y retirarlo', await hasta(async () => val(await fs('aeropuertos/VGO/trabajos/t-persiana'), 'presupuesto') === 'aprobar'), val(await fs('aeropuertos/VGO/trabajos/t-persiana'), 'presupuesto'));
+    } finally {
+      await L.pon(ruta, { permisos: era });
+    }
+    return c;
+  },
+  async mes(b) {
+    // El mes puesto a mano se quita volviendo a «El que le toca»
+    const [c, p] = await of(b, 'presupuestos/t-b4'),
+      F = ficha(p),
+      mes = async () => val(await fs('aeropuertos/VGO/importes/t-b4'), 'mes') ?? '',
+      pone = async (ops, motivo) => {
+        await F.getByRole('button', { name: 'Cambiar el mes', exact: true }).click();
+        await capa(p).getByLabel('Mes', { exact: true }).selectOption(ops);
+        await capa(p).getByLabel('Motivo', { exact: true }).fill(motivo);
+        await capa(p).getByRole('button', { name: 'Guardar' }).click();
+      };
+    await L.pes(p, 'Económica');
+    await pone('no', 'Entra en el fijo');
+    ok('no se cobra', await hasta(async () => (await mes()) === 'no'));
+    await L.sinEl(p.locator('dialog[open]', { hasText: '¿Cuándo se cobra?' }));
+    await pone('', '');
+    ok('vuelve al que le toca', await hasta(async () => !(await mes())), await mes());
+    return c;
+  },
   async presupuesto(b) {
     const [c, p] = await of(b, 'presupuestos/t-techo'),
       F = ficha(p),
@@ -152,7 +198,13 @@ const R = {
     await x.fill('abc');
     await p.keyboard.press('Enter');
     ok('precio mal escrito avisa', await si(fila('Aaa junta').locator('.mal')));
+    const falla = fila('Aaa junta').locator('.falla');
+    ok('y dice cómo se escribe, atado a su campo', /12,50/.test(await falla.innerText()) && (await x.getAttribute('aria-invalid')) === 'true' && (await x.getAttribute('aria-describedby')) === (await falla.getAttribute('id')));
+    await p.waitForTimeout(6000);
+    ok('y ahí sigue hasta corregirlo', await falla.isVisible());
+    await L.foto(p, 'e-precio-mal');
     await x.fill('1,25');
+    ok('al corregirlo se quita', await L.sinEl(falla));
     await p.keyboard.press('Enter');
     ok('precio puesto, con su fecha', await hasta(async () => /Desde \d\d\/\d\d\/\d{4}/.test(await fila('Aaa junta').innerText())));
     await p.getByLabel('Buscar material').fill('aaa jun');
@@ -179,6 +231,7 @@ const R = {
       carta = p.locator('.fact', { hasText: 'Tornillería' }),
       F = ficha(p);
     await L.mas(p, 'Albarán');
+    ok('se puede dejar sin guardar', await si(F.locator('footer').getByRole('button', { name: 'Cancelar' })));
     await campo('Título').fill('Tornillería');
     await campo('Proveedor').fill('Ferretería de prueba');
     await campo('Importe sin IVA').fill('19,9');
@@ -212,7 +265,7 @@ const R = {
     await B('Informe').click();
     const e = await baja(p, p.locator('.menu [role^=menuitem]', { hasText: 'Incidencias' }), 'evidencias.pdf');
     ok('evidencias', e.bien, e.que);
-    await p.getByLabel('Buscar en el histórico').fill('4501322');
+    await p.getByLabel('Buscar trabajo').fill('4501322');
     ok('busca por aviso', await hasta(async () => (await p.locator('.fa[data-k]').count()) === 1));
     return c;
   },

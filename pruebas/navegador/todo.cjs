@@ -33,6 +33,8 @@ const TANDAS = [
     ['vigo-preventivos', 'mueve'],
     ['vigo-preventivos', 'pdf'],
     ['vigo-preventivos', 'semana'],
+    ['vigo-preventivos', 'cuenta'],
+    ['vigo-preventivos', 'rechazo'],
   ],
   [['vigo-preventivos', 'limites']],
 ];

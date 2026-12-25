@@ -3,7 +3,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { diaSemana, enLargo, mesDe, sumaDias, type Dia } from '../../../comun/fechas.ts';
 import { fotosDe } from '../../../comun/operaciones.ts';
-import { puede } from '../../../comun/permisos.ts';
+import { MODULO, puede, type Modulo } from '../../../comun/permisos.ts';
 import { cambiosDeDia, corto, cuentaEn, seccionDe } from '../../../comun/plan.ts';
 import { DIAS } from '../../../comun/series.ts';
 import { guardaFoto } from '../../fotos.ts';
@@ -12,7 +12,8 @@ import { conoce, di, ficha, lee, opera, puedo, trabajos, useEstado, type Vista }
 import { Ava, capaCierra, cierraHoja, Hoja, Hueco, Marcada, Menu, Nota, vaTarde, type OpcionM } from '../../piezas.tsx';
 import { abre, alPlano, ve } from '../../ruta.ts';
 import { usePrevistos } from '../../vivo.ts';
-import { Camara } from '../ficha/Camara.tsx';
+import { Camara, type FotoHecha } from '../ficha/Camara.tsx';
+import { creaParte } from './crear.ts';
 
 export const cuantos = (n: number, uno = 'trabajo', mas = `${uno}s`) => `${n} ${n === 1 ? uno : mas}`;
 /** «Viernes 25», y con el mes si no es el de hoy. */
@@ -27,26 +28,30 @@ async function tanda(l: Vista[], haz: (t: Vista) => Promise<unknown>, vuelve: (t
   else if (si.length) di(`${dicho(si)}${red ? '' : '. Se enviará solo'}`, red ? 'ok' : 'nube', accion);
   return no;
 }
+const pasaA = (t: Vista, d: Dia) => cambiosDeDia(t, d), eraDe = (t: Vista, d: Dia) => ({ previsto: t.previsto, ...(pasaA(t, d).hasta && { hasta: t.hasta! }) });
+/** Pasa trabajos a otro día. Si dura varios, corre también el último. */
+export async function cambiaDe(l: Vista[], d: Dia): Promise<Vista[]> {
+  const m = l.filter((t) => t.previsto !== d || t.sinFecha), { hoy } = lee();
+  if (!m.length) return [];
+  return tanda(m, (t) => opera('editar', t.id, { cambios: pasaA(t, d), antes: eraDe(t, d) }), (t) => opera('editar', t.id, { cambios: eraDe(t, d), antes: pasaA(t, d) }), ([t, ...r]) => { const h = pasaA(t!, d).hasta; return r.length ? `${r.length + 1} trabajos pasan ${alDe(d, hoy)}` : `${corto(t!)}: ${h ? `del ${diaT(d, hoy).toLowerCase()} al ${diaT(h, hoy).toLowerCase()}` : `pasa ${alDe(d, hoy)}`}`; });
+}
 /** Quitar algo ya empezado perdería lo hecho: eso se hace desde su ficha. */
 const empezado = (t: Vista) => !t.abierto || !!fotosDe(t).length || !!t.pasada || Object.keys(t.respuestas).length > 0;
 const sitioDe = (t: Vista) => t.zonaId || t.punto;
 
 export interface Mando {
   menu: (l: Vista[], junto: HTMLElement) => void; tecnico: (l: Vista[]) => void; cambiaDia: (l: Vista[]) => void; aDia: (l: Vista[], d: Dia) => void;
-  quita: (l: Vista[]) => void; foto: (t: Vista) => void; plano: (l: Vista[]) => void; /** Se pinta al final */ capa: ReactNode;
+  quita: (l: Vista[]) => void; foto: (t: Vista) => void; /** Las fotos de un día que aún no tiene su parte: nace al guardar la primera */ fotoDe: (d: Dia) => void; plano: (l: Vista[]) => void; /** Se pinta al final */ capa: ReactNode;
 }
-type Pide = { que: 'menu'; l: Vista[]; junto: HTMLElement } | { que: 'tec' | 'dia'; l: Vista[] } | { que: 'foto'; t: Vista };
+type Pide = { que: 'menu'; l: Vista[]; junto: HTMLElement } | { que: 'tec' | 'dia'; l: Vista[] } | { que: 'foto'; t: Vista } | { que: 'parte'; d: Dia };
 /** `dia`, el que se está viendo; `lista`, todo lo de alrededor, para decir cuánto lleva cada uno; `hecho`, qué queda sin hacer tras una tanda. */
 export function useMando({ dia, lista, hecho, elige }: { dia: Dia; lista: Vista[]; hecho?: (que: 'tec' | 'dia' | 'quita', quedan: Vista[]) => void; elige?: ((l: Vista[]) => void) | undefined }): Mando {
-  const s = useEstado(), plan = puedo('planificar', s), [p, pon] = useState<Pide | null>(null), va = useRef(false), fin = () => pon(null);
+  const s = useEstado(), plan = puedo('planificar', s), [p, pon] = useState<Pide | null>(null), va = useRef(false), parte = useRef(''), fin = () => pon(null);
   // Un doble toque no lo manda dos veces.
   const una = async (que: 'tec' | 'dia' | 'quita', f: () => Promise<Vista[]>) => { if (va.current) return; va.current = true; try { hecho?.(que, await f()); } finally { va.current = false; } };
-  const aDia = (l: Vista[], d: Dia) => void una('dia', async () => {
-    const m = l.filter((t) => t.previsto !== d || t.sinFecha), pasa = (t: Vista) => cambiosDeDia(t, d), era = (t: Vista) => ({ previsto: t.previsto, ...(pasa(t).hasta && { hasta: t.hasta! }) });
-    if (!m.length) return [];
-    return tanda(m, (t) => opera('editar', t.id, { cambios: pasa(t), antes: era(t) }), (t) => opera('editar', t.id, { cambios: era(t), antes: pasa(t) }), (si) => (si.length === 1 ? `${corto(si[0]!)}: ${pasa(si[0]!).hasta ? `del ${diaT(d, s.hoy).toLowerCase()} al ${diaT(pasa(si[0]!).hasta!, s.hoy).toLowerCase()}` : `pasa ${alDe(d, s.hoy)}`}` : `${si.length} trabajos pasan ${alDe(d, s.hoy)}`));
-  });
-  const asigna = (l: Vista[], uid: string, nombre: string) => void una('tec', () => { const q: Record<string, string> = uid ? { [uid]: nombre } : {}; return tanda(l, (t) => opera('editar', t.id, { cambios: { tecnicos: q }, antes: { tecnicos: t.tecnicos } }), (t) => opera('editar', t.id, { cambios: { tecnicos: t.tecnicos }, antes: { tecnicos: q } }), (si) => (si.length === 1 ? `${corto(si[0]!)}: ${nombre || 'sin técnico'}` : `${si.length} trabajos ${uid ? `para ${nombre}` : 'sin técnico'}`)); });
+  const aDia = (l: Vista[], d: Dia) => void una('dia', () => cambiaDe(l, d));
+  /** `resto`: lo que esa persona no puede llevar. Sigue elegido, para dárselo a otra. */
+  const asigna = (l: Vista[], uid: string, nombre: string, resto: Vista[]) => void una('tec', async () => { const q: Record<string, string> = uid ? { [uid]: nombre } : {}, r = resto.length; return [...await tanda(l, (t) => opera('editar', t.id, { cambios: { tecnicos: q }, antes: { tecnicos: t.tecnicos } }), (t) => opera('editar', t.id, { cambios: { tecnicos: t.tecnicos }, antes: { tecnicos: q } }), (si) => `${si.length === 1 ? `${corto(si[0]!)}: ${nombre || 'sin técnico'}` : `${si.length} trabajos ${uid ? `para ${nombre}` : 'sin técnico'}`}${r ? `. ${r === 1 ? 'Queda 1' : `Quedan ${r}`} por dar a otra persona` : ''}`), ...resto]; });
   const quita = (l: Vista[]) => void una('quita', async () => {
     const con = l.filter(empezado), sin = l.filter((t) => !empezado(t));
     if (!sin.length) { di(con.length === 1 ? `${corto(con[0]!)} ya tiene trabajo hecho` : 'Todos tienen ya trabajo hecho', 'alerta', con.length === 1 ? { nombre: 'Abrir', haz: () => abre(con[0]!.id) } : undefined); return con; }
@@ -60,6 +65,10 @@ export function useMando({ dia, lista, hecho, elige }: { dia: Dia; lista: Vista[
     sessionStorage.setItem('plano-dia', z.previsto); ve('mapa');
   };
   const foto = (t: Vista) => { conoce(t); pon({ que: 'foto', t }); };
+  const alParte = async (d: Dia, f: FotoHecha) => {
+    if (!parte.current) { const x = await creaParte(d); if (!x || x === 'sin') { if (x) di('Este aeropuerto no tiene la ficha del parte de trabajos', 'alerta'); return fin(); } parte.current = x.id; }
+    if (await guardaFoto(parte.current, f)) { fin(); di('Foto añadida al parte de trabajos', 'foto'); }
+  };
   const opciones = (l: Vista[]): OpcionM[] => {
     const t = l[0]!, ab = l.some((x) => x.abierto), mueve = plan && ab && seccionDe(t) !== 'mensual', sig = sumaDias(dia > s.hoy ? dia : s.hoy, 1), A = l.filter((x) => x.abierto);
     return [
@@ -73,10 +82,11 @@ export function useMando({ dia, lista, hecho, elige }: { dia: Dia; lista: Vista[
     ];
   };
   return {
-    menu: (l, junto) => { if (opciones(l).length) pon({ que: 'menu', l, junto }); }, tecnico: (l) => pon({ que: 'tec', l }), cambiaDia: (l) => pon({ que: 'dia', l }), aDia, quita, foto, plano,
+    menu: (l, junto) => { if (opciones(l).length) pon({ que: 'menu', l, junto }); }, tecnico: (l) => pon({ que: 'tec', l }), cambiaDia: (l) => pon({ que: 'dia', l }), aDia, quita, foto, fotoDe: (d) => { parte.current = ''; pon({ que: 'parte', d }); }, plano,
     capa: !p ? null : p.que === 'menu' ? <Menu t={p.l.length > 1 ? cuantos(p.l.length) : corto(p.l[0]!)} l={opciones(p.l)} junto={p.junto} cierra={() => pon((x) => (x === p ? null : x))} />
       : p.que === 'foto' ? <Camara t={p.t.titulo} cierra={fin} hecha={async (f) => { if (await guardaFoto(p.t.id, f)) { fin(); di('Foto añadida', 'foto'); } }} />
-        : p.que === 'tec' ? <VentanaTecnico l={p.l} dia={dia} lista={lista} haz={(u, n) => asigna(p.l, u, n)} cierra={fin} /> : <VentanaDia l={p.l} dia={dia} haz={(d) => aDia(p.l, d)} cierra={fin} />,
+      : p.que === 'parte' ? <Camara t="Parte de trabajos" cierra={fin} hecha={(f) => alParte(p.d, f)} />
+        : p.que === 'tec' ? <VentanaTecnico l={p.l} dia={dia} lista={lista} haz={(u, n, si) => asigna(si, u, n, p.l.filter((t) => !si.includes(t)))} cierra={fin} /> : <VentanaDia l={p.l} dia={dia} haz={(d) => aDia(p.l, d)} cierra={fin} />,
   };
 }
 
@@ -84,18 +94,19 @@ export function useMando({ dia, lista, hecho, elige }: { dia: Dia; lista: Vista[
 const deQue = (l: Vista[], dia: Dia) => (l.length === 1 ? corto(l[0]!) : `${cuantos(l.length)}${l.every((t) => t.previsto === dia) ? ` del ${enLargo(dia).toLowerCase()}` : ''}`);
 const Pie = ({ b, no, haz }: { b: string; no: boolean; haz: () => void }) => <><button type="button" className="b2" onClick={() => capaCierra()}>Cancelar</button><button type="button" className="b1" disabled={no} onClick={() => { haz(); cierraHoja(); }}>{b}</button></>;
 
-/** Quién lo hace. Dice con cuántos se queda cada uno y qué le va a llegar al móvil. */
-function VentanaTecnico({ l, dia, lista, haz, cierra }: { l: Vista[]; dia: Dia; lista: Vista[]; haz: (uid: string, nombre: string) => void; cierra: () => void }) {
-  const s = useEstado(), mods = [...new Set(l.map((t) => t.modulo))], suyos = (u: string) => l.filter((t) => (u ? t.tecnicos[u] : !Object.keys(t.tecnicos).length)).length;
-  const gente = s.equipo.filter((p) => p.activo && puede(p, 'trabajar') && mods.every((m) => p.modulos.includes(m)) && (p.perfil === 'tecnico' || suyos(p.uid))), D = lista.filter((t) => cuentaEn(t) === dia), cuando = dia === s.hoy ? 'hoy' : 'ese día';
-  const [puesto, pon] = useState<string | null>(null), u = puesto ?? gente.find((p) => suyos(p.uid) === l.length)?.uid ?? (gente.length === 1 ? gente[0]!.uid : null), p = gente.find((x) => x.uid === u), nuevos = p ? l.length - suyos(p.uid) : 0, nom = p?.nombre.split(' ')[0];
-  const lleva = (x: string) => { const n = D.filter((t) => (t.completado ? t.completado.por === x : t.tecnicos[x])).length, m = l.length - suyos(x); return `${n ? cuantos(n) : 'Nada'} ${cuando}${u === x && m ? ` · quedaría con ${n + m}` : ''}`; };
-  const Uno = ({ k, n, sub }: { k: string; n: string; sub: string }) => <button type="button" className="opt" role="radio" aria-checked={u === k} onClick={() => pon(k)}><Ava n={k ? n : '?'} c={k ? 'p' : 'p sin'} /><span><b>{n}</b><small>{sub}</small></span><Marcada on={u === k} r /></button>;
+/** Quién lo hace. Salen todos: quien no puede con todo dice con cuántos sí y qué le falta. Y con cuántos se queda cada uno y qué le va a llegar al móvil. */
+function VentanaTecnico({ l, dia, lista, haz, cierra }: { l: Vista[]; dia: Dia; lista: Vista[]; haz: (uid: string, nombre: string, si: Vista[]) => void; cierra: () => void }) {
+  const s = useEstado(), N = l.length, puedeCon = (p: { modulos: readonly Modulo[] }) => l.filter((t) => p.modulos.includes(t.modulo)), tiene = (t: Vista, u: string) => (u ? !!t.tecnicos[u] : !Object.keys(t.tecnicos).length);
+  const gente = s.equipo.filter((p) => p.activo && puede(p, 'trabajar') && (p.perfil === 'tecnico' || l.some((t) => tiene(t, p.uid)))).map((p) => ({ p, si: puedeCon(p) })).sort((a, b) => Number(!a.si.length) - Number(!b.si.length)), D = lista.filter((t) => cuentaEn(t) === dia), cuando = dia === s.hoy ? 'hoy' : 'ese día';
+  const caben = gente.filter((x) => x.si.length), [puesto, pon] = useState<string | null>(null), u = puesto ?? gente.find(({ p }) => l.every((t) => tiene(t, p.uid)))?.p.uid ?? (caben.length === 1 && caben[0]!.si.length === N ? caben[0]!.p.uid : null), yo = gente.find((x) => x.p.uid === u), si = u === '' ? l : (yo?.si ?? []), nuevos = u ? si.filter((t) => !tiene(t, u)).length : 0, nom = yo?.p.nombre.split(' ')[0];
+  const lleva = (x: string, A: Vista[]) => { const n = D.filter((t) => (t.completado ? t.completado.por === x : t.tecnicos[x])).length, m = A.filter((t) => !tiene(t, x)).length; return `${n ? cuantos(n) : 'Nada'} ${cuando}${u === x && m ? ` · quedaría con ${n + m}` : ''}`; };
+  const sin = (p: { modulos: readonly Modulo[] }) => [...new Set(l.filter((t) => !p.modulos.includes(t.modulo)).map((t) => MODULO[t.modulo].nombre))].join(' ni ');
+  const Uno = ({ k, n, sub, pega, no }: { k: string; n: string; sub: string; pega?: string | false; no?: boolean }) => <button type="button" className="opt" role="radio" aria-checked={u === k} aria-disabled={no || undefined} onClick={() => !no && pon(k)}><Ava n={k ? n : '?'} c={k ? 'p' : 'p sin'} /><span><b>{n}</b>{pega && <small className="t-ambar">{pega}</small>}<small>{sub}</small></span>{no ? <span /> : <Marcada on={u === k} r />}</button>;
   return (
-    <Hoja t="¿Quién lo hace?" c="auto" sub={deQue(l, dia)} cierra={cierra} pie={<Pie b={u === '' ? 'Dejar sin técnico' : 'Asignar'} no={u === null || suyos(u) === l.length} haz={() => haz(u!, p?.nombre ?? '')} />}>
-      {!s.equipo.length ? <Hueco altos={[64, 64, 64]} /> : <div className="filas" role="radiogroup" aria-label="Técnico">{gente.map((x) => <Uno key={x.uid} k={x.uid} n={x.nombre} sub={lleva(x.uid)} />)}<Uno k="" n="Sin técnico" sub="Queda por repartir" /></div>}
-      {s.equipo.length > 0 && !gente.length && <Nota i="info">Nadie tiene acceso a {mods.length > 1 ? 'todo lo elegido' : 'este módulo'} todavía.</Nota>}
-      {p && nuevos > 0 && p.uid !== s.yo?.uid && <Nota i="campana">{p.sinAviso?.includes('asignado') ? `${nom} tiene apagados estos avisos: díselo tú.` : nuevos === 1 ? `${nom} recibirá un aviso.` : `${nom} recibirá ${nuevos} avisos, uno por trabajo.`}</Nota>}
+    <Hoja t="¿Quién lo hace?" c="auto" sub={deQue(l, dia)} cierra={cierra} pie={<Pie b={u === '' ? 'Dejar sin técnico' : u && si.length < N ? `Asignar ${si.length}` : 'Asignar'} no={u === null || si.every((t) => tiene(t, u))} haz={() => haz(u!, yo?.p.nombre ?? '', si)} />}>
+      {!s.equipo.length ? <Hueco altos={[64, 64, 64]} /> : <div className="filas" role="radiogroup" aria-label="Técnico">{gente.map(({ p, si: A }) => <Uno key={p.uid} k={p.uid} n={p.nombre} no={!A.length} pega={A.length < N && (A.length ? `Puede con ${A.length} de ${N}: no tiene ${sin(p)}` : `No tiene ${sin(p)}`)} sub={lleva(p.uid, A)} />)}<Uno k="" n="Sin técnico" sub="Queda por repartir" /></div>}
+      {s.equipo.length > 0 && !caben.length && <Nota i="info">Nadie tiene acceso a esto todavía. Se da en Configuración, en Equipo.</Nota>}
+      {yo && nuevos > 0 && u !== s.yo?.uid && <Nota i="campana">{yo.p.sinAviso?.includes('asignado') ? `${nom} tiene apagados estos avisos: díselo tú.` : nuevos === 1 ? `${nom} recibirá un aviso.` : `${nom} recibirá ${nuevos} avisos, uno por trabajo.`}</Nota>}
     </Hoja>
   );
 }

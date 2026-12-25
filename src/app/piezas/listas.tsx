@@ -36,19 +36,20 @@ export const Vis = <T extends string>({ ops, v, pon }: { ops: readonly OpP<T>[];
 /* ---------- Fechas ---------- */
 export type Periodo = 'd' | 's' | 'm';
 const mesMas = (d: Dia, n: number): Dia => { const f = new Date(`${primerDia(mesDe(d))}T12:00:00Z`); f.setUTCMonth(f.getUTCMonth() + n); return f.toISOString().slice(0, 10); };
-const nombreDe = (d: Dia, p: Periodo) => {
-  if (p === 'd') return enLargo(d);
-  const mes = (x: Dia) => new Intl.DateTimeFormat('es-ES', { month: 'long', timeZone: 'UTC' }).format(new Date(`${x}T12:00:00Z`));
-  if (p === 'm') return `${mes(d).replace(/^./, (x) => x.toUpperCase())} de ${d.slice(0, 4)}`;
+/** «Jueves 24 de diciembre» y, donde no cabe, «Jue 24 dic». Lo mismo la semana y el mes. */
+const nombreDe = (d: Dia, p: Periodo, corto = false) => {
+  const mes = (x: Dia) => new Intl.DateTimeFormat('es-ES', { month: 'long', timeZone: 'UTC' }).format(new Date(`${x}T12:00:00Z`)).slice(0, corto ? 3 : undefined), de = corto ? ' ' : ' de ', dia = (x: Dia) => `${Number(x.slice(8))}${de}${mes(x)}`;
+  if (p === 'd') return corto ? `${enLargo(d).slice(0, 3)} ${dia(d)}` : enLargo(d);
+  if (p === 'm') return `${mes(d).replace(/^./, (x) => x.toUpperCase())}${de}${d.slice(0, 4)}`;
   const l = lunesDe(d), f = sumaDias(l, 6);
-  return `${Number(l.slice(8))}${mesDe(l) === mesDe(f) ? '' : ` de ${mes(l)}`} a ${Number(f.slice(8))} de ${mes(f)}`;
+  return `${mesDe(l) === mesDe(f) ? Number(l.slice(8)) : dia(l)} a ${dia(f)}`;
 };
 /** Paso de día, semana o mes. Tocar la fecha abre el calendario del sistema; si no es la de hoy, sale además «Hoy». */
 export function Fecha({ v, pon, hoy, p = 'd', nota, max }: { v: Dia; pon: (d: Dia) => void; hoy: Dia; p?: Periodo; /** Segundo renglón: «Hoy · Navidad» */ nota?: string | undefined; max?: Dia }) {
-  const campo = useRef<HTMLInputElement>(null), mueve = (n: number) => pon(p === 'd' ? sumaDias(v, n) : p === 's' ? sumaDias(lunesDe(v), 7 * n) : mesMas(v, n)), aqui = p === 'd' ? v === hoy : p === 's' ? lunesDe(v) === lunesDe(hoy) : mesDe(v) === mesDe(hoy), [que, ya, Que] = { d: ['día', 'Hoy', 'Día'], s: ['semana', 'Esta semana', 'Semana'], m: ['mes', 'Este mes', 'Mes'] }[p] as [string, string, string], fin = p === 'm' ? ultimoDia(mesDe(v)) : v, t = nombreDe(v, p), sub = nota ?? (aqui ? ya : '');
+  const campo = useRef<HTMLInputElement>(null), mueve = (n: number) => pon(p === 'd' ? sumaDias(v, n) : p === 's' ? sumaDias(lunesDe(v), 7 * n) : mesMas(v, n)), aqui = p === 'd' ? v === hoy : p === 's' ? lunesDe(v) === lunesDe(hoy) : mesDe(v) === mesDe(hoy), [que, ya, Que] = { d: ['día', 'Hoy', 'Día'], s: ['semana', 'Esta semana', 'Semana'], m: ['mes', 'Este mes', 'Mes'] }[p] as [string, string, string], fin = p === 'm' ? ultimoDia(mesDe(v)) : v, sub = nota ?? (aqui ? ya : '');
   return (
     <div className={`caja fecha${aqui ? '' : ' no'}`} role="group" aria-label={Que}><button type="button" aria-label={`${Que} anterior`} onClick={() => mueve(-1)}><Ic n="izq" /></button>
-      <span className="cen"><b aria-live="polite">{p === 'd' ? <><span className="largo">{t.split(' ')[0]}</span><span className="corto" aria-hidden="true">{t.slice(0, 3)}</span> {t.split(' ').slice(1).join(' ')}</> : t}</b>{sub && <small className="una">{sub}</small>}
+      <span className="cen"><b aria-live="polite"><span className="largo">{nombreDe(v, p)}</span><span className="corto">{nombreDe(v, p, true)}</span></b>{sub && <small className="una">{sub}</small>}
         <input ref={campo} type="date" tabIndex={-1} aria-hidden="true" value={v} max={max} onChange={(e) => e.target.value && pon(e.target.value)} />
         <button type="button" className="toca-f" aria-label={`Elegir ${que}`} onClick={() => { try { campo.current?.showPicker(); } catch { campo.current?.focus(); } }} /></span>
       {!aqui && <button type="button" className="ahora" aria-label={`Ir a ${ya.toLowerCase()}`} onClick={() => pon(hoy)}>Hoy</button>}
@@ -73,9 +74,9 @@ export const Total = <K extends string>({ n, t, grupos, on, pon, limpia, m, dine
     <div className="g">{grupos.map((g, i) => <div key={i}>{g.t && <p>{g.t}</p>}<Celdas l={g.l} on={on} pon={pon} {...(m && { m })} nombre={g.t ?? t} /></div>)}</div></section>
 );
 /** Las seis cuentas de «Requiere atención». A cero, apagada. */
-export interface Contador { k: string; i: Icono; n: number; t: string; c: string; haz: () => void }
+export interface Contador { k: string; i: Icono; /** `null`: aún no se sabe */ n: number | null; t: string; c: string; haz: () => void }
 export const Contadores = ({ l }: { l: readonly Contador[] }) => (
-  <div className="conts">{l.map((x) => <button type="button" key={x.k} className={`p-${x.n ? x.c : 'gris'}${x.n ? '' : ' cero'}`} disabled={!x.n} onClick={x.haz}><i><Ic n={x.i} /></i><b className={x.n ? `t-${x.c}` : ''}>{x.n}</b><span>{x.t}</span></button>)}</div>
+  <div className="conts">{l.map((x) => <button type="button" key={x.k} className={`p-${x.n ? x.c : 'gris'}${x.n ? '' : ' cero'}`} disabled={!x.n} onClick={x.haz}><i><Ic n={x.i} /></i><b className={x.n ? `t-${x.c}` : ''}>{x.n ?? '…'}</b><span>{x.t}</span></button>)}</div>
 );
 
 /* ---------- Buscar y filtrar ---------- */
