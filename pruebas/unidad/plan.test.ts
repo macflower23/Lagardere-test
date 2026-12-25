@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { agrupa, corto, enDia, hojaDe, quienDe, seccionDe, seccionesDe } from '../../src/comun/plan.ts';
+import { agrupa, cambiosDeDia, corto, cuentaEn, enDia, hojaDe, llevaTabla, queHace, quienDe, repartoDe, seccionDe, seccionesDe } from '../../src/comun/plan.ts';
+import { sumaDias } from '../../src/comun/fechas.ts';
 import type { Trabajo } from '../../src/comun/tipos.ts';
 
 const H = '2026-12-16', firma = { por: 'a', nombre: 'Ana Prueba Larga', en: '' };
@@ -8,15 +9,17 @@ const t = (x: Partial<Trabajo>) => ({ id: `t${++n}`, modulo: 'vegetacion', titul
 const hecho = (dia: string, x: Partial<Trabajo> = {}) => t({ abierto: false, estado: 'completado', cerrado: dia, completado: { ...firma, dia }, previsto: dia, ...x });
 
 describe('en qué apartado va', () => {
-  it('cada labor, en el suyo', () => expect((['desbroce', 'corte', 'altura', 'aviso', 'peligro', 'actuacion', 'extra'] as const).map((labor) => seccionDe(t({ labor })))).toEqual(['desbroce', 'vallado', 'control', 'avisos', 'avisos', 'puntual', 'extra']));
-  it('los partes RGS no se mezclan con lo de cada día', () => {
-    expect(seccionDe(t({ bloques: [{ id: 'b', clase: 'tabla', texto: '', modelo: 'rgs03' }] }))).toBe('control');
+  it('cada labor, en el suyo', () => expect((['desbroce', 'corte', 'altura', 'aviso', 'peligro', 'actuacion', 'extra'] as const).map((labor) => seccionDe(t({ labor })))).toEqual(['desbroce', 'vallado', 'diario', 'avisos', 'avisos', 'puntual', 'extra']));
+  it('el RGS03 es del mes, el RGS02 va con lo del día y las fotos son el parte de trabajos', () => {
+    expect(seccionDe(t({ bloques: [{ id: 'b', clase: 'tabla', texto: '', modelo: 'rgs02' }] }))).toBe('diario');
+    expect(seccionDe(t({ tipo: 'tv-fotos' }))).toBe('parte');
+    expect(seccionDe(t({ bloques: [{ id: 'b', clase: 'tabla', texto: '', modelo: 'rgs03' }] }))).toBe('mensual');
     expect(seccionDe(t({ modulo: 'limpieza', bloques: [{ id: 'b', clase: 'tabla', texto: '', modelo: 'limpieza' }] }))).toBe('diario');
   });
   it('cada aeropuerto enseña solo los suyos', () => {
     expect(seccionesDe(['incidencias', 'preventivos'])).toEqual(['preventivos', 'incidencias']);
-    expect(seccionesDe(['vegetacion', 'limpieza'])).toEqual(['diario', 'desbroce', 'avisos', 'vallado', 'control', 'puntual']);
-    expect(seccionesDe(['limpieza'])).toEqual(['diario', 'avisos']);
+    expect(seccionesDe(['vegetacion', 'limpieza'])).toEqual(['avisos', 'mensual', 'diario', 'desbroce', 'vallado', 'puntual', 'parte']);
+    expect(seccionesDe(['limpieza'])).toEqual(['avisos', 'diario']);
   });
 });
 describe('qué día sale', () => {
@@ -34,6 +37,28 @@ describe('la hoja', () => {
   it('una incidencia en marcha desde hace meses se ve pero no baja el avance', () => { const x = hojaDe([hecho(H), t({ modulo: 'incidencias', sinFecha: true, estado: 'curso' })], H, H, ['incidencias']); expect([x.hechos, x.total, x.secciones.find((s) => s.k === 'incidencias')!.l.length]).toEqual([1, 1, 1]); });
   it('ordena como se lee, y lo hecho al final', () => { expect(h.secciones.find((s) => s.k === 'desbroce')!.l.map((x) => x.titulo)).toEqual(['Desbroce Z-9', 'Desbroce Z-10']); expect(h.secciones.find((s) => s.k === 'diario')!.l.map((x) => x.titulo)).toEqual(['B', 'A']); });
   it('la extraordinaria sale solo si la hay', () => { expect(h.secciones.some((s) => s.k === 'extra')).toBe(false); expect(hojaDe([t({ labor: 'extra' })], H, H, ['vegetacion']).secciones[0]!.k).toBe('extra'); });
+  it('el orden de Ibiza, con todo puesto', () => {
+    const tabla = (modelo: 'rgs02' | 'rgs03') => [{ id: 'b', clase: 'tabla' as const, texto: '', modelo }];
+    const x = hojaDe([t({ tipo: 'tv-fotos' }), t({ labor: 'actuacion' }), t({ labor: 'corte' }), t({ labor: 'desbroce' }), t({ bloques: tabla('rgs02') }), t({ modulo: 'limpieza' }), t({ bloques: tabla('rgs03') }), t({ labor: 'aviso' }), t({ labor: 'extra' })], H, H, ['vegetacion', 'limpieza']);
+    expect(x.secciones.map((s) => [s.k, s.l.length])).toEqual([['extra', 1], ['avisos', 1], ['mensual', 1], ['diario', 2], ['desbroce', 1], ['vallado', 1], ['puntual', 1], ['parte', 1]]);
+  });
+  it('un aviso abierto se ve cada día hasta que se resuelve, pero solo suma en el suyo', () => {
+    const a = t({ labor: 'aviso', previsto: '2026-12-01' }), m = '2026-12-17';
+    expect([enDia(a, m, H), enDia(a, '2026-12-10', H), enDia(a, '2026-12-01', H)]).toEqual(['toca', null, 'toca']);
+    const x = hojaDe([a, t({})], H, H, ['vegetacion']); expect([x.total, x.siguen, x.secciones.find((s) => s.k === 'avisos')!.l.length]).toEqual([1, 1, 1]);
+    expect(enDia(hecho('2026-12-10', { labor: 'aviso' }), m, H)).toBeNull();
+  });
+  it('un control que dura todo el mes se ve a mitad sin bajar el avance, y suma el último día', () => {
+    const x = t({ previsto: '2026-12-01', hasta: '2026-12-31' }), v = hojaDe([x], H, H, ['vegetacion']), u = hojaDe([x], '2026-12-31', H, ['vegetacion']);
+    expect([v.secciones.flatMap((s) => s.l).length, v.total, u.total]).toEqual([1, 0, 1]);
+  });
+  it('la semana es la suma de sus días: cada trabajo cuenta una vez', () => {
+    const L = [t({ previsto: '2026-12-14' }), t({ previsto: '2026-12-14', hasta: '2026-12-18' }), t({ labor: 'aviso', previsto: '2026-12-15' }), hecho('2026-12-16', { modulo: 'preventivos', previsto: '2026-12-15' }), hecho('2026-12-17'), t({ previsto: '2026-12-20' })];
+    expect([0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + hojaDe(L, sumaDias('2026-12-14', i), H, ['vegetacion', 'preventivos']).total, 0)).toBe(L.length);
+    expect(cuentaEn(t({ sinFecha: true }))).toBeNull();
+  });
+  it('dice cuánto falta y qué no tiene a nadie', () => { const x = hojaDe([t({ tecnicos: { a: 'Ana' } }), t({}), hecho(H)], H, H, ['vegetacion']); expect([x.faltan, x.sinTecnico.length]).toEqual([2, 1]); });
+  it('reparto: con dos técnicos cuenta en los dos, lo hecho es de quien lo hizo y lo de nadie va al final', () => expect(repartoDe([t({ tecnicos: { b: 'Bea', a: 'Ana' } }), t({}), hecho(H, { tecnicos: { b: 'Bea' } })]).map((r) => [r.nombre, r.hechos, r.total])).toEqual([['Ana', 1, 2], ['Bea', 0, 1], ['Sin técnico', 0, 1]]));
   it('junta lo repetido y pone antes lo que más falta', () => expect(agrupa([t({ tipo: 'a', categoria: 'Papeleras' }), t({ tipo: 'b', categoria: 'Aseos' }), t({ tipo: 'b', categoria: 'Aseos' }), t({ titulo: 'Suelto' })]).map((g) => [g.t, g.l.length])).toEqual([['Aseos', 2], ['Papeleras', 1], ['Suelto', 1]]));
 });
 it('nombres', () => {
@@ -41,4 +66,17 @@ it('nombres', () => {
   expect(corto({ titulo: 'Desbroce a mano' })).toBe('Desbroce a mano');
   expect(quienDe({ completado: { ...firma, dia: H }, tecnicos: {} })).toBe('Ana Prueba');
   expect(quienDe({ completado: { por: 'origen', nombre: 'App anterior', en: '', dia: H }, tecnicos: {} })).toBe('');
+});
+it('mover uno de tres días mantiene los tres', () => { expect(cambiosDeDia({ previsto: '2026-12-15', hasta: '2026-12-17' }, '2026-12-30')).toEqual({ previsto: '2026-12-30', hasta: '2027-01-01' }); expect(cambiosDeDia({ previsto: '2026-12-15' }, H)).toEqual({ previsto: H }); });
+it('una tabla avanza por filas acabadas, no por casillas', () => {
+  const b = { id: 'b', clase: 'tabla' as const, texto: '', modelo: 'rgs03' as const, filas: ['1', '2', '3'].map((id) => ({ id, a: id })), columnas: [{ id: 'x', a: 'X', clase: 'corto' }, { id: 'y', a: 'Y', clase: 'corto' }] as never }, v = { valor: 'bien', ...firma };
+  expect(llevaTabla({ bloques: [b], respuestas: { 'b.1.x': v, 'b.1.y': v, 'b.2.x': v } } as never)).toEqual({ n: 1, de: 3, que: 'elementos' });
+  expect(llevaTabla(t({}))).toBeNull();
+});
+it('la casilla marca solo lo que no necesita nada más', () => {
+  const x = { sinFoto: true, respuestas: {}, fotos: {} } as never as Partial<Trabajo>;
+  expect(queHace(t({ ...x, modulo: 'limpieza' }))).toBe('marca');
+  expect(queHace(t({ respuestas: {}, fotos: {}, modulo: 'limpieza' }))).toBe('abre');
+  expect(queHace(t({ ...x, labor: 'desbroce' }))).toBe('abre');
+  expect(queHace(t({ respuestas: {}, fotos: {}, fotoOpcional: true, tipo: 'tv-fotos' }))).toBe('abre');
 });

@@ -14,9 +14,9 @@ import { FormTrabajo, type Clase } from './FormTrabajo.tsx';
 import { useFestivos } from './Series.tsx';
 import { empieza, laborDe } from './Zonas.tsx';
 
-export const ICONO_S: Record<Seccion, Icono> = { extra: 'rayo', preventivos: 'plan', incidencias: 'lista', diario: 'limpio', desbroce: 'verde', avisos: 'campana', vallado: 'puerta', control: 'regla', puntual: 'obra' };
-const NADA: Record<Seccion, string> = { extra: '', preventivos: 'Ningún preventivo este día', incidencias: 'Ninguna en marcha', diario: 'Nada en el checklist', desbroce: 'Ninguna zona asignada', avisos: 'Ningún aviso pendiente', vallado: 'Ningún tramo asignado', control: 'No toca ningún control', puntual: 'Ninguna actuación' };
-const MAS: Record<Seccion, [string, Partial<{ mod: Modulo; clase: Clase }>]> = { extra: ['Extraordinaria', { mod: 'vegetacion', clase: 'extra' }], preventivos: ['Preventivo', { mod: 'preventivos' }], incidencias: ['Incidencia', { mod: 'incidencias' }], diario: ['Tarea', { mod: 'limpieza', clase: 'tipo' }], desbroce: ['Zona', {}], avisos: ['Aviso', { clase: 'aviso' }], vallado: ['Tramo', {}], control: ['Control', { mod: 'vegetacion', clase: 'tipo' }], puntual: ['Actuación', { mod: 'vegetacion', clase: 'actuacion' }] };
+export const ICONO_S: Record<Seccion, Icono> = { extra: 'rayo', preventivos: 'plan', incidencias: 'lista', avisos: 'campana', mensual: 'regla', diario: 'limpio', desbroce: 'verde', vallado: 'puerta', puntual: 'obra', parte: 'foto' };
+const NADA: Record<Seccion, string> = { extra: '', preventivos: 'Ningún preventivo este día', incidencias: 'Ninguna en marcha', diario: 'Nada en el checklist', desbroce: 'Ninguna zona asignada', avisos: 'Ningún aviso pendiente', vallado: 'Ningún tramo asignado', mensual: 'Este mes no hay control RGS03 previsto', parte: 'Sin fotos del parte de trabajos', puntual: 'Ninguna actuación' };
+const MAS: Record<Seccion, [string, Partial<{ mod: Modulo; clase: Clase }>]> = { extra: ['Extraordinaria', { mod: 'vegetacion', clase: 'extra' }], preventivos: ['Preventivo', { mod: 'preventivos' }], incidencias: ['Incidencia', { mod: 'incidencias' }], diario: ['Tarea', { mod: 'limpieza', clase: 'tipo' }], desbroce: ['Zona', {}], avisos: ['Aviso', { clase: 'aviso' }], vallado: ['Tramo', {}], mensual: ['Control', { mod: 'vegetacion', clase: 'tipo' }], parte: ['Fotos', { mod: 'vegetacion', clase: 'tipo' }], puntual: ['Actuación', { mod: 'vegetacion', clase: 'actuacion' }] };
 
 /** Lo que se dice de un trabajo en una línea, sin huecos rellenados con «sin». */
 export function detalle(t: Vista, hoy: Dia, conDia = false): string {
@@ -57,7 +57,7 @@ export function HojaDia({ dia }: { dia: Dia }) {
   const mas = (k: Seccion) => (k === 'desbroce' ? ponPone('area') : k === 'vallado' ? ponPone('vallado') : ponCrea(k));
   return (
     <><section className="tar cabeza-d"><h2>{enLargo(dia)}{(fest || diaSemana(dia) > 5) && <small>{fest || 'Fin de semana'}</small>}</h2><Avance n={h.hechos} de={h.total} /></section>
-      <div className="cuadros">{h.secciones.map(({ k, l: L, hechos }) => <Cuadro key={k} i={ICONO_S[k]} t={SECCION[k]} n={L.length ? cuentaDe(k, hechos, L.length) : undefined} ancho={k === 'extra'} {...(plan && { mas: MAS[k][0], haz: () => mas(k) })}>
+      <div className="cuadros">{h.secciones.map(({ k, l: L, hechos, total }) => <Cuadro key={k} i={ICONO_S[k]} t={SECCION[k]} n={L.length ? cuentaDe(k, { l: L, hechos, total }) : undefined} ancho={k === 'extra'} {...(plan && { mas: MAS[k][0], haz: () => mas(k) })}>
         {L.map((t) => <Fila key={t.id} t={t} />)}{!L.length && <p className="nadie">{NADA[k]}</p>}
         {k === 'incidencias' && sueltas > 0 && <button className="fila mas-f" onClick={() => ve('incidencias')}><Tile n="lista" c="p" /><span><strong>{sueltas === 1 ? 'Otra abierta sin día puesto' : `Otras ${sueltas} abiertas sin día puesto`}</strong></span><Ic n="der" /></button>}</Cuadro>)}
         {G.length > 0 && <Cuadro i="alerta" t="Quedó sin hacer" n={h.tarde.length} ancho>{G.map((x) => <FilaGrupo key={x.k} g={x} haz={ponG} />)}</Cuadro>}</div>

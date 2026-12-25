@@ -1,15 +1,20 @@
 // La hoja de cada día: qué hay que cubrir y en qué apartado va. Oficina y móvil usan la misma.
-import { diaDe, type Dia } from './fechas.ts';
+import { diaDe, diasEntre, sumaDias, type Dia } from './fechas.ts';
+import { vacias } from './fichas.ts';
+import { falta, fotosDe, visibles } from './operaciones.ts';
 import type { Modulo } from './permisos.ts';
 import type { Trabajo } from './tipos.ts';
 
 export const SECCION = {
-  extra: 'Actuación extraordinaria', preventivos: 'Preventivos', incidencias: 'Incidencias', diario: 'Checklist diario', desbroce: 'Desbroces', avisos: 'Avisos', vallado: 'Vallado', control: 'Controles RGS', puntual: 'Actuaciones puntuales',
+  extra: 'Actuación extraordinaria', preventivos: 'Preventivos', incidencias: 'Incidencias', avisos: 'Avisos', mensual: 'Checklist mensual', diario: 'Checklist diario', desbroce: 'Desbroces', vallado: 'Tramos de vallado', puntual: 'Actuaciones puntuales', parte: 'Parte de trabajos',
 } as const;
 export type Seccion = keyof typeof SECCION;
 export const SECCIONES = Object.keys(SECCION) as Seccion[];
 
-export function seccionDe(t: Pick<Trabajo, 'modulo' | 'labor' | 'bloques'>): Seccion {
+/** La ficha de las fotos del parte de trabajos. */
+export const TIPO_PARTE = 'tv-fotos';
+
+export function seccionDe(t: Pick<Trabajo, 'modulo' | 'labor' | 'bloques' | 'tipo'>): Seccion {
   if (t.modulo === 'incidencias' || t.modulo === 'preventivos') return t.modulo;
   switch (t.labor) {
     case 'extra': return 'extra';
@@ -17,8 +22,8 @@ export function seccionDe(t: Pick<Trabajo, 'modulo' | 'labor' | 'bloques'>): Sec
     case 'desbroce': return 'desbroce';
     case 'corte': return 'vallado';
     case 'actuacion': return 'puntual';
-    case 'altura': return 'control';
-    default: return t.bloques.some((b) => b.modelo === 'rgs02' || b.modelo === 'rgs03') ? 'control' : 'diario';
+    // El control de alturas (RGS02) es una tarea más del día que toca; el de ayudas visuales (RGS03) dura todo el mes.
+    default: return t.tipo === TIPO_PARTE ? 'parte' : t.bloques.some((b) => b.modelo === 'rgs03') ? 'mensual' : 'diario';
   }
 }
 /** Los apartados de la hoja de un aeropuerto. La extraordinaria solo sale el día que la hay. */
@@ -32,21 +37,46 @@ export function enDia(t: Trabajo, d: Dia, hoy: Dia): 'toca' | 'tarde' | null {
   if (t.sinFecha) return d === hoy && t.estado === 'curso' ? 'toca' : null;
   const fin = t.hasta || t.previsto;
   if (t.previsto <= d && d <= fin) return 'toca';
+  if (d >= hoy && fin < d && seccionDe(t) === 'avisos') return 'toca';
   if (d !== hoy || fin > hoy) return null;
-  const k = seccionDe(t);
-  return k === 'avisos' || k === 'extra' ? 'toca' : 'tarde';
+  return seccionDe(t) === 'extra' ? 'toca' : 'tarde';
 }
-/** «2 de 5», o cuántas hay en marcha si son incidencias. */
-export const cuentaDe = (k: Seccion, hechos: number, n: number): string => (k === 'incidencias' && !hechos ? `${n} en marcha` : `${hechos} de ${n}`);
-export interface Hoja<T extends Trabajo> { secciones: { k: Seccion; l: T[]; hechos: number }[]; tarde: T[]; hechos: number; total: number }
+/** El único día en que un trabajo suma en el avance: hecho, el suyo; sin hacer, el último que tiene. Así la semana es la suma de sus días. */
+export const cuentaEn = (t: Trabajo): Dia | null => (!t.abierto ? diaCerrado(t) : t.sinFecha ? null : t.hasta || t.previsto);
+/** «2 de 5». Si nada suma ese día, cuántos hay: en marcha las incidencias, abiertos los demás. */
+export const cuentaDe = (k: Seccion, x: { l: readonly unknown[]; hechos: number; total: number }): string => (k === 'incidencias' && !x.hechos ? `${x.l.length} en marcha` : x.total ? `${x.hechos} de ${x.total}` : `${x.l.length} ${x.l.length === 1 ? 'abierto' : 'abiertos'}`);
+export interface Hoja<T extends Trabajo> { secciones: { k: Seccion; l: T[]; hechos: number; total: number }[]; tarde: T[]; hechos: number; total: number; faltan: number; /** Lo que cuenta hoy y no tiene a nadie */ sinTecnico: T[]; /** Avisos de otros días que siguen sin resolver */ siguen: number }
 const orden = (a: Trabajo, b: Trabajo) => Number(!a.abierto) - Number(!b.abierto) || (a.hora || '99').localeCompare(b.hora || '99') || a.titulo.localeCompare(b.titulo, 'es', { numeric: true }) || a.id.localeCompare(b.id);
 export function hojaDe<T extends Trabajo>(l: readonly T[], d: Dia, hoy: Dia, mods: readonly Modulo[]): Hoja<T> {
   const toca = l.filter((t) => enDia(t, d, hoy) === 'toca').sort(orden), fijas = seccionesDe(mods), con = new Set(toca.map(seccionDe));
-  const secciones = SECCIONES.filter((k) => fijas.includes(k) || con.has(k)).map((k) => { const s = toca.filter((t) => seccionDe(t) === k); return { k, l: s, hechos: s.filter((t) => !t.abierto).length }; });
-  // Una incidencia en marcha sin día puesto se enseña, pero no cuenta en el avance: puede llevar meses.
-  const cuenta = toca.filter((t) => !(t.abierto && t.sinFecha));
-  return { secciones, tarde: l.filter((t) => enDia(t, d, hoy) === 'tarde').sort((a, b) => a.previsto.localeCompare(b.previsto)), hechos: cuenta.filter((t) => !t.abierto).length, total: cuenta.length };
+  const secciones = SECCIONES.filter((k) => fijas.includes(k) || con.has(k)).map((k) => { const s = toca.filter((t) => seccionDe(t) === k), c = s.filter((t) => cuentaEn(t) === d); return { k, l: s, hechos: c.filter((t) => !t.abierto).length, total: c.length }; });
+  // Se enseña, pero no suma, lo que cuenta en otro día: una incidencia en marcha sin fecha, un aviso de la semana pasada, un control que dura todo el mes.
+  const cuenta = toca.filter((t) => cuentaEn(t) === d), hechos = cuenta.filter((t) => !t.abierto).length;
+  return { secciones, tarde: l.filter((t) => enDia(t, d, hoy) === 'tarde').sort((a, b) => a.previsto.localeCompare(b.previsto)), hechos, total: cuenta.length, faltan: cuenta.length - hechos, sinTecnico: cuenta.filter((t) => t.abierto && !Object.keys(t.tecnicos).length), siguen: toca.filter((t) => t.abierto && seccionDe(t) === 'avisos' && cuentaEn(t) !== d).length };
 }
+/** Quién lleva qué. Lo que hacen dos cuenta en los dos: no se puede sumar. Lo que no es de nadie, al final con `uid` vacío. */
+export interface Reparto { uid: string; nombre: string; hechos: number; total: number }
+export function repartoDe(l: readonly Trabajo[]): Reparto[] {
+  const m = new Map<string, Reparto>();
+  for (const t of l) {
+    // Lo hecho es de quien lo hizo aunque estuviera asignado a otro.
+    const firma = t.completado && t.completado.por !== 'origen' ? { [t.completado.por]: t.completado.nombre } : null, q = Object.entries(firma ?? t.tecnicos);
+    for (const [uid, nombre] of q.length ? q : [['', 'Sin técnico']] as [string, string][]) { const r = m.get(uid) ?? { uid, nombre, hechos: 0, total: 0 }; r.total++; if (!t.abierto) r.hechos++; m.set(uid, r); }
+  }
+  return [...m.values()].sort((a, b) => Number(!a.uid) - Number(!b.uid) || a.nombre.localeCompare(b.nombre, 'es'));
+}
+/** Cuánto lleva una tabla, contando filas acabadas: «12 de 96 elementos». */
+const QUE: Record<string, string> = { rgs02: 'zonas', rgs03: 'elementos', limpieza: 'puestos' };
+export function llevaTabla(t: Pick<Trabajo, 'bloques' | 'respuestas'>): { n: number; de: number; que: string } | null {
+  const b = visibles(t as Trabajo).find((x) => x.clase === 'tabla' && x.filas?.length);
+  if (!b) return null;
+  const faltan = new Set(vacias(b, t.respuestas).map((x) => x.f.id)), F = b.filas!;
+  return { n: F.filter((f) => !faltan.has(f.id)).length, de: F.length, que: QUE[b.modelo ?? ''] ?? 'filas' };
+}
+/** Mover un trabajo de varios días mueve también su último día: si no, encoge o da error. */
+export const cambiosDeDia = (t: Pick<Trabajo, 'previsto' | 'hasta'>, dia: Dia): { previsto: Dia; hasta?: Dia } => (t.hasta ? { previsto: dia, hasta: sumaDias(dia, diasEntre(t.previsto, t.hasta)) } : { previsto: dia });
+/** Si la casilla lo da por hecho de un toque o abre la ficha donde falta algo. Un desbroce se pinta siempre y un parte sin fotos no es un parte. */
+export const queHace = (t: Trabajo): 'marca' | 'abre' => (t.labor === 'desbroce' || (t.tipo === TIPO_PARTE && !fotosDe(t).length) || falta(t) ? 'abre' : 'marca');
 /** Lo mismo que quedó sin hacer varios días va junto: diez filas iguales no dicen más que una. */
 export interface Grupo<T extends Trabajo> { k: string; t: string; l: T[] }
 export function agrupa<T extends Trabajo>(l: readonly T[]): Grupo<T>[] {
