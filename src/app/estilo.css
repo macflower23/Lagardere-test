@@ -101,9 +101,15 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
 .marca b{font:800 18px/24px Sora}
 /* El logo lleva fondo blanco: en claro se funde con el de la app; en oscuro va en su placa */
 .logo{border-radius:var(--r1);padding:3px 7px;display:flex;align-items:center;justify-content:center;flex:none}.logo img{height:46px;width:auto;display:block;mix-blend-mode:multiply}[data-tema=oscuro] .logo{background:#fff}[data-tema=oscuro] .logo img{mix-blend-mode:normal}
-.aer{display:grid;grid-template-columns:1fr 1fr;gap:4px;height:54px;padding:2px;margin-block:10px 8px;border:1px solid var(--bor3);border-radius:var(--r3);background:var(--pan)}
-.aer button{height:48px;border-radius:11px;font-weight:600;color:var(--mut);display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;-webkit-text-size-adjust:100%;text-size-adjust:100%}.aer b{font-weight:800}
-.aer [aria-pressed=true]{background:var(--sel-f);box-shadow:inset 0 0 0 1.5px var(--sel);color:var(--sel-tx)}
+.aer{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);height:48px;margin-block:12px 8px;padding:4px;border-radius:24px;background:var(--pan2);box-shadow:inset 0 0 0 1px var(--bor)}
+.aer::before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc((100% - 8px)/var(--n));border-radius:20px;background:var(--pri);box-shadow:0 3px 10px rgba(20,50,24,.24);transform:translateX(calc(var(--i)*100%));transition:transform .26s cubic-bezier(.3,0,.1,1)}
+.aer button{position:relative;height:48px;margin-block:-4px;border-radius:20px;font:700 15px/20px Inter;text-align:center;color:var(--tx2);white-space:nowrap;-webkit-text-size-adjust:100%;text-size-adjust:100%}.aer [aria-pressed=true]{color:var(--pri-tx)}
+.fijo{display:flex;align-items:center;font:800 17px/22px Sora;white-space:nowrap}.barra>.fijo{height:48px;padding:0 4px}
+.cab .aer{margin:0;flex:none;grid-auto-columns:50px}.cab .aer button{font-size:14px}
+.cab .ava.yo{position:relative}.velo.nada{background:none;backdrop-filter:none}.menu.cae .asa{display:none}
+.punto-r{position:absolute;right:0;top:0;width:13px;height:13px;border-radius:50%;background:var(--rojo-f);border:2px solid var(--bg)}.menu.cae{width:268px;border-radius:var(--r4);padding:8px}.menu.cae [role=menu] button{height:52px}.menu button small{display:block;font:500 14px/17px Inter;color:var(--mut)}.menu.cae>header b{font-weight:700;color:var(--tx)}
+
+
 .rotulo{font-size:12px;line-height:16px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--mut);padding:8px 12px 6px}
 .nav :is(.rotulo~.rotulo,[role=group]~[role=group]>.rotulo){padding:5px 12px 2px}.nav>[role=group]{display:grid;gap:1px}
 .barra .nav{flex:1;min-height:0;scroll-padding:60px;margin-inline:0;padding-inline:14px;overflow:auto;scrollbar-width:none;display:grid;grid-template-columns:minmax(0,1fr);gap:1px;align-content:start}
@@ -342,14 +348,12 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
 .col .b2{padding:0;width:100%}
 .franja{height:48px;width:100%;border-radius:var(--r2);border:1px solid var(--bor);border-left:4px solid var(--k);background:var(--pan);display:grid;grid-template-columns:18px minmax(0,1fr) auto 18px;align-items:center;gap:12px;padding:0 14px 0 12px;margin-bottom:8px}.franja b{font-weight:600}.franja>span{color:var(--mut);font-size:15px}.franja>.ic:last-child{color:var(--mut)}
 .franja.pasados{display:none}
-.mes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-.mes>span{font-size:14px;line-height:18px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);text-align:center;padding:2px 0}
-.mes button{position:relative;height:92px;border-radius:var(--r2);border:1px solid var(--bor);background:var(--pan);padding:9px 11px 10px;display:grid;grid-template-rows:22px minmax(0,1fr) 7px;align-items:end;min-width:0}.mes button:not([disabled]):hover{border-color:var(--bor2)}
-.mes button>b{font:700 16px/22px Sora;align-self:start}.mes em{display:flex;align-items:center;gap:5px;font-weight:600;font-size:15px;line-height:20px;padding-bottom:4px}.mes em .ic{width:15px;height:15px}.mes .corto{display:none}
-.mes u{height:7px;border-radius:4px;background:var(--pan2);overflow:hidden;text-decoration:none;display:block}.mes u i{display:block;height:100%;border-radius:4px;background:var(--g3)}
+
+
+
 /* Un día se arrastra a otro con lo que tiene por hacer */
-.mes button.sobre{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel);background:var(--pri-s)}.mueve-d{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;line-height:20px;color:var(--mut)}.mueve-d .ic{width:18px;height:18px;flex:none}@media not (pointer:fine){.mueve-d{display:contents}.mueve-d>:is(.ic,.raton){display:none}}.mes:has(>button:focus-visible)+.mueve-d{display:flex}.mes:has(>button:focus-visible)+.mueve-d>.raton{display:none}.mes:has(>button:focus-visible)+.mueve-d>.sr{position:static;width:auto;height:auto;clip-path:none}
-.mes .fuera{background:none;border-color:transparent}.mes .fuera b{color:var(--mut);font-weight:500}.mes .hoy{background:var(--sel-f);border-color:var(--sel);box-shadow:inset 0 0 0 1px var(--sel)}
+.mueve-d{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;line-height:20px;color:var(--mut)}.mueve-d .ic{width:18px;height:18px;flex:none}@media not (pointer:fine){.mueve-d{display:contents}.mueve-d>:is(.ic,.raton){display:none}}.mes:has(>button:focus-visible)+.mueve-d{display:flex}.mes:has(>button:focus-visible)+.mueve-d>.raton{display:none}.mes:has(>button:focus-visible)+.mueve-d>.sr{position:static;width:auto;height:auto;clip-path:none}
+
 .ray{position:absolute;right:9px;top:9px;width:24px;height:24px;border-radius:8px;background:#FF9A2E;color:#10201A;display:grid;place-items:center}.ray .ic{width:15px;height:15px}
 
 /* ---------- 9. Hoja del día (planificación) ---------- */
@@ -498,13 +502,13 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
   :root{--barra:0px;--mar:16px}
   .app{grid-template-columns:minmax(0,1fr)}.barra{display:none}
   .solo-o{display:none!important}.solo-m{display:grid!important}:is(.logo,.volm,.fijo).solo-m{display:flex!important}.fijo{align-items:center;gap:6px;white-space:nowrap}
-  .cab{gap:6px}.lado .cab .hueco{display:none}.cab .redo{margin-left:auto}.cab .logo{padding:3px 5px}.cab .logo img{height:34px}.cab .aer{margin:0;height:54px;flex:none;grid-template-columns:48px 48px}.cab .aer span{display:none}.bdeg{width:48px;background:var(--degp)}
+  .cab{gap:6px}.lado .cab .hueco{display:none}.cab .redo{margin-left:auto}.cab .logo{padding:3px 5px}.cab .logo img{height:34px}.bdeg{width:48px;background:var(--degp)}
   .cab .ava{width:48px;height:48px;font-size:16px}
   .lienzo{padding-top:16px;padding-bottom:calc(92px + env(safe-area-inset-bottom))}html:has(.mas) .lienzo{padding-bottom:calc(162px + env(safe-area-inset-bottom))}
   .volm{display:flex;align-items:center;gap:12px;margin-bottom:var(--sep)}.volm b{font:800 20px/26px Sora}
   /* La barra ocupa siempre todo el ancho, haya o no «+». El «+» va encima, a la derecha, y no le quita sitio. Todo cuenta la franja de abajo del iPhone */
   .pie-m{left:var(--mar);bottom:calc(12px + env(safe-area-inset-bottom));display:block}.pie-m::before{content:"";position:fixed;inset:auto 0 0;height:calc(100px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 62%);pointer-events:none}
-  /* Huecos iguales y siempre en el mismo sitio. Su letra no crece con la del móvil: no cabría */
+  /* Todas las zonas, siempre en el mismo sitio. Su letra no crece con la del móvil: no cabría */
   .past{position:relative;height:64px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:4px;gap:2px;-webkit-text-size-adjust:100%;text-size-adjust:100%;border-radius:32px;background:var(--pan);border:1px solid var(--bor3);box-shadow:0 10px 30px rgba(20,50,24,.18)}
   .past button{position:relative;border-radius:28px;display:grid;place-content:center;justify-items:center;gap:3px;font-size:12px;line-height:15px;font-weight:600;color:var(--mut);white-space:nowrap}.past em{position:absolute;left:50%;top:3px;margin-left:5px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ambar-f);color:#1F1500;font:800 12px/18px Inter;text-align:center}
   .mas{position:absolute;right:0;bottom:calc(100% + 10px);width:60px;height:60px}
@@ -522,7 +526,7 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
   :root{--sep:12px}
   .t7,.cab:has(.mal) .t3{display:none!important}
   /* Los dos nombres largos, delante: huecos fijos, los mismos en los dos aeropuertos y en todas las pantallas */
-  .pie-m{left:12px;right:12px}.past{gap:0;border-radius:22px}.past button{border-radius:18px;letter-spacing:-.02em}
+  .pie-m{left:12px;right:12px}.past{gap:0;padding:4px 3px;border-radius:22px;display:flex}.past button{flex:1 1 auto;border-radius:18px;letter-spacing:-.045em}.past .ic{padding-inline:8px}
   .pes button,.vis button{gap:6px;letter-spacing:-.03em}.pes .ic{display:none}.vis .ic{width:17px;height:17px}
   /* Panel del total: bloque a la izquierda, celdas de 48 en rejilla completa */
   .total{grid-template-columns:minmax(96px,max-content) minmax(0,1fr);gap:8px;padding:8px}.total .n b{font-size:30px;line-height:34px}.total .n span{letter-spacing:-.045em}
@@ -560,7 +564,7 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
   .dia{gap:12px}.lateral{display:contents}.falta{padding:12px 14px 14px;gap:10px}.falta .fn{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px}.falta .fn b{font-size:20px;line-height:26px}.falta .fn u{width:100%;margin-top:6px}
   .tira{display:none;gap:4px}.tira.si{display:grid}.tira button{height:auto;min-height:66px;padding:6px 1px;grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;border-radius:var(--r1)}
   .renglon>div{display:block}.renglon p{font-size:14px;line-height:18px}.add{width:48px;padding:0;justify-content:center}.add span{display:none}
-  .mes{gap:4px}.mes button{height:66px;padding:5px 4px 4px;border-radius:var(--r1);grid-template:20px minmax(0,1fr) 13px/minmax(0,1fr) auto}.mes button>b{line-height:20px}.mes :is(b,em){grid-column:1/-1}.mes em{padding:0;font-size:13px;line-height:16px;letter-spacing:-.02em}.mes em .ic{display:none}.mes .largo{display:none}.mes .corto{display:block}.mes u{height:5px;align-self:center}.ray{right:4px;top:6px;width:17px;height:17px;border-radius:6px}.ray .ic{width:12px;height:12px}
+  .ray{right:4px;top:6px;width:17px;height:17px;border-radius:6px}.ray .ic{width:12px;height:12px}
   .elegidos{height:auto;padding:10px;display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:6px}.elegidos>b{grid-column:1/-1;padding:0 6px;display:flex;justify-content:space-between;align-items:center}.elegidos>button{min-width:0;height:56px;padding:0 2px;font-size:14px;line-height:18px;flex-direction:column;gap:3px}
   .p-herr{grid-template-columns:1fr 1fr 1fr;gap:var(--sep) 8px}.p-herr .pes{grid-column:1/-1}.p-herr .b1,.p-herr .b2{height:52px;padding:0 6px}.p-herr .largo{display:none}
   .mapa .m-o{display:none}.mapa .m-m{display:block}
@@ -574,7 +578,7 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
   .per{grid-template-columns:44px minmax(0,1fr) auto 20px;gap:11px;padding:8px 12px}.per small.una{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.per .mods{display:none}.per.sol{min-height:138px;padding-block:12px;grid-template-columns:44px minmax(0,1fr);grid-template-rows:minmax(44px,1fr) 48px;gap:12px}.per.sol .bts{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .precio{grid-template-columns:minmax(0,1fr) 122px;gap:10px;padding-left:13px}
   /* Menú de estado: hoja desde abajo, como el resto de ventanas */
-  .menu{inset:auto 0 0!important;width:auto;max-height:calc(100dvh - 44px);border-width:1px 0 0;border-radius:var(--r4) var(--r4) 0 0;padding:0;box-shadow:var(--som-ven);animation:entra .24s cubic-bezier(.3,0,.1,1)}.menu>header{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:12px;align-items:center;padding:20px 16px 12px;border-bottom:1px solid var(--bor);color:var(--tx)}.menu>header b{font:800 18px/23px Sora;letter-spacing:-.01em}.menu>header .cierra{display:grid}.menu [role=menu]{gap:4px;padding:12px 16px calc(16px + env(safe-area-inset-bottom))}.menu [role=menu] button{height:52px}
+  .menu:not(.cae){inset:auto 0 0!important;width:auto;max-height:calc(100dvh - 44px);border-width:1px 0 0;border-radius:var(--r4) var(--r4) 0 0;padding:0;box-shadow:var(--som-ven);animation:entra .24s cubic-bezier(.3,0,.1,1)}.menu:not(.cae)>header{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:12px;align-items:center;padding:20px 16px 12px;border-bottom:1px solid var(--bor);color:var(--tx)}.menu:not(.cae)>header b{font:800 18px/23px Sora;letter-spacing:-.01em}.menu:not(.cae)>header .cierra{display:grid}.menu:not(.cae) [role=menu]{gap:4px;padding:12px 16px calc(16px + env(safe-area-inset-bottom))}.menu:not(.cae) [role=menu] button{height:52px}
 }
 
 /* ---------- 18. Móvil estrecho (hasta 383) ---------- */
@@ -585,11 +589,11 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
   .cont{gap:6px}.cont>span{gap:3px}.leyp button{font-size:15px}
   .aten .cuad{display:none}
   .pie-m{left:8px;right:8px;}.mas{width:56px;height:56px}
-  .mes,.tira{margin-inline:-10px;gap:2px}
+  .tira{margin-inline:-10px;gap:2px}
   .pes button,.vis button{font-size:15px}.pegada .siete button{letter-spacing:-.035em}.cat{padding:0 7px;letter-spacing:0}.kan .cat{text-transform:none}
 }
 /* A menos de 360, y con la página ampliada, la cabecera cede hueco y tamaño antes que salirse */
-@media (max-width:359px){.lado .cab{gap:2px;padding-inline:6px}.lado .cab .logo{padding:3px 2px}.lado .cab .logo img{height:20px}.lado .cab .aer{padding:1px}.lado .cab .globo{right:-6px}}
+@media (max-width:359px){.lado .cab{gap:2px;padding-inline:6px}.lado .cab .logo{padding:3px 2px}.lado .cab .logo img{height:20px}.lado .cab .globo{right:-6px}}
 
 /* Con el dedo, las barras de la semana crecen a 48 */
 @media (min-width:701px) and (max-width:1023px),(min-width:701px) and (pointer:coarse){.barras{gap:0}.barras button{height:48px}.barras button::after{content:none}}
@@ -653,7 +657,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 .sugiere{position:relative}.sugiere ul{position:absolute;z-index:3;left:0;right:0;top:calc(100% + 6px);background:var(--pan);border:1px solid var(--bor3);border-radius:var(--r3);box-shadow:0 18px 44px rgba(10,30,16,.28);padding:6px;max-height:320px;overflow:auto}
 .sugiere li button{width:100%;min-height:48px;border-radius:var(--r1);padding:6px 12px;text-align:left}.sugiere li button:hover,.sugiere li button:focus-visible{background:var(--pri-s)}
 /* El buscador es un campo de verdad con el aspecto de .campo */
-.barra>.fijo{display:flex;align-items:center;gap:6px;height:54px;padding:0 12px}.buscador{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}.buscador .subt{margin:4px 0 8px}
+.buscador{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}.buscador .subt{margin:4px 0 8px}
 .campo:focus-within{outline:3px solid var(--sel);outline-offset:2px;overflow:visible}.campo input{flex:1;min-width:0;width:100%;height:46px;border:0;background:none;outline:0;color:var(--tx);appearance:none;padding:0}.campo input::-webkit-search-cancel-button{display:none}
 .campo .limpia{width:40px;height:46px;margin-right:-12px;display:grid;place-items:center;flex:none;color:var(--mut);position:relative}.campo .limpia::after{content:"";position:absolute;inset:-1px -4px}
 /* Interruptor en fila, dentro de formularios y filtros */
@@ -885,7 +889,7 @@ span.add{visibility:hidden}.dia .ap>b{display:flex;align-items:center;gap:5px}.d
 .gente button>:last-child{min-width:0;padding-right:48px}.gente button b,.gente button .trz{line-height:20px}.gente>div{grid-auto-rows:1fr}.gente button .trz{font-size:15px;font-weight:600;color:var(--mut);font-variant-numeric:tabular-nums}
 .gente button[aria-pressed=true]{background:var(--sel-f);box-shadow:inset 0 0 0 1px var(--sel)}.gente [aria-pressed=true] .trz{color:var(--sel-tx)}
 /* En el día elegido el fondo ya es verde: el carril de la barra lo es algo más, o parece que no la tiene */
-:is(.tira [aria-current],.mes .hoy) u{background:color-mix(in srgb,var(--sel) 26%,transparent)}
+.tira [aria-current] u{background:color-mix(in srgb,var(--sel) 26%,transparent)}
 .tira button{min-width:0}.tira b{font-weight:inherit}.tira .corto{display:none}
 /* Con la letra grande, si no cabe la palabra más larga bajan la cuenta y el botón: el título no se parte */
 .dia .ap{height:auto;min-height:60px;flex-wrap:wrap;row-gap:4px}.dia .ap h2{flex:1 0 0;min-width:min-content}.dia .ap>.add{margin-left:auto}.dia .ap>b{margin-right:4px}.dia .ap>b{flex:none}
@@ -907,7 +911,7 @@ span.add{visibility:hidden}.dia .ap>b{display:flex;align-items:center;gap:5px}.d
 .frs .franja,.franja.pasados{height:auto;min-height:48px;padding-block:5px}:is(.frs .franja,.franja.pasados) b{white-space:normal;line-height:21px}
 
 /* El mes */
-.mes button>b{display:flex;align-items:baseline;gap:8px;min-width:0;width:100%}.mes button>b small{font:500 14px/20px Inter;color:var(--mut);min-width:0}.mes button:has(.ray)>b{padding-right:30px}.est-m{display:none}@media (max-width:1279px){.mes button:has(.ray)>b{padding-right:0}.mes .ray{right:-1px;top:-1px;width:18px;height:18px;border-radius:0 var(--r1) 0 7px}.mes .ray .ic{width:12px;height:12px}.mes button:has(.ray)>b .sin-m{margin-right:10px}}.mes .sin-m{margin-left:auto;align-self:center;display:flex;align-items:center;gap:3px;font:600 15px/20px Inter;color:var(--ambar)}.sin-m .ic{width:15px;height:15px}
+@media (max-width:1279px){.mes button:has(.ray)>b{padding-right:0}}
 /* Cambiar de día */
 .dias-e .opt{min-height:56px;grid-template-columns:minmax(0,1fr) auto 26px}.dias-e em{color:var(--mut);font-weight:600;text-align:right}.dias-e [aria-checked=true] em{color:var(--sel-tx)}
 .otro-d{position:relative;display:grid}.otro-d input{position:absolute;inset:auto 0 0;height:1px;opacity:0;pointer-events:none}.otro-d .on{background:var(--sel-f);border-color:var(--sel);color:var(--sel-tx)}
@@ -917,7 +921,7 @@ span.add{visibility:hidden}.dia .ap>b{display:flex;align-items:center;gap:5px}.d
 .pon-z{display:grid;gap:10px;padding:14px 20px 12px;border-bottom:1px solid var(--bor);flex:none}.pon-z>*{margin:0}.pon-z p{color:var(--mut);line-height:22px}.pon-z p b{color:var(--tx)}.pon-z .pes b{font-weight:700;margin-left:2px}
 .z-el .trz>span>span{white-space:normal}.opt small>b{display:inline;font-size:14px;line-height:18px}
 @media (min-width:1200px) and (max-width:1365px){.herr.cal .fecha .largo{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.herr.cal .fecha .corto{display:inline}}
-@media (max-width:1365px){.herr.pla.dos-h,.herr.cal.dos-h{grid-template-columns:276px minmax(0,1fr)}.col .cartas{gap:5px}.mes button>b small{display:none}}
+@media (max-width:1365px){.herr.pla.dos-h,.herr.cal.dos-h{grid-template-columns:276px minmax(0,1fr)}.col .cartas{gap:5px}}
 /* En las columnas más estrechas, «Sin técnico» entero: menos aire entre las piezas del pie y, si además lleva avance, cada cosa en su renglón */
 @media (min-width:1200px) and (max-width:1439px){.carta small>.fl{padding-left:3px;gap:2px}.carta small>.marca-t{width:8px;height:8px;margin-right:4px}.carta.dos-p:not(.tramo){grid-template-rows:60px 40px}.carta.dos-p:not(.tramo) b.dosl{-webkit-line-clamp:3}.carta.dos-p:not(.tramo) small{flex-wrap:wrap}.carta.dos-p:not(.tramo) small>.una{flex-basis:calc(100% - 14px)}}
 @media (min-width:1200px) and (max-width:1279px){.sems{gap:4px}.carta small,.carta small :is(.una,.fl) b{font-size:13px}.carta small .una b{letter-spacing:-.02em}.carta small>.fl>.ic{width:14px;height:14px}.carta small>.marca-t{margin-right:3px}}
@@ -944,8 +948,8 @@ span.add{visibility:hidden}.dia .ap>b{display:flex;align-items:center;gap:5px}.d
   .add{font-size:0}.z-el .opt{height:auto;min-height:80px;padding-block:10px}.pon-z{padding:12px 16px}.pon-z .pes button{padding:0 4px;font-size:15px;line-height:18px}
   .franja.pasados{grid-template-columns:18px minmax(0,1fr) 18px}
   /* El rayo va en la esquina de la celda: el número queda igual de suelto que los demás */
-  .mes button:has(.ray)>b .sin-m{margin-right:0}.mes .ray{width:15px;height:15px;border-bottom-left-radius:6px}.mes .ray .ic{width:11px;height:11px}
-  .mes .sin-m{display:none}.est-m{display:block;padding-left:3px;line-height:0}.est-m .ic{width:13px;height:13px}
+  
+  
 }
 @media (max-width:383px){.ojo{padding:4px 8px;gap:6px}.dia :is(.ap,.renglon){column-gap:6px}.dia .ap>b{margin-right:0}}
 
@@ -1012,7 +1016,6 @@ textarea.ent{display:block;resize:vertical}textarea.ent::placeholder{color:var(-
 /* Documento abierto */
 .hoja-d{position:absolute;inset:0;overflow:auto;background:var(--pan);color:var(--tx)}.hoja-d table{border-collapse:collapse}.hoja-d td{border:1px solid var(--bor3);padding:8px 10px;white-space:nowrap}.docu .visor>.nada{color:#fff;padding:24px;text-align:center}
 @media (max-width:383px){.ficha .dl dd:has(.pil~.pil){gap:4px}.ficha .dl>div:has(.pil~.pil){gap:4px}.fila.lin{grid-template-columns:32px minmax(0,1fr) auto 16px;gap:8px;padding-inline:8px}.sn.tres{grid-template-columns:1fr 1fr 56px;gap:6px}.lin-t{min-height:76px;gap:5px}.ops-t{gap:4px}.num-t{width:86px}.elige.e3{grid-template-columns:1fr}.form .par select{padding:0 34px 0 12px}}
-
 
 /* Aquí acaba D: ficha y formularios.
    Deja estas líneas donde están: separan un apartado del siguiente
@@ -1328,13 +1331,12 @@ textarea.ent{display:block;resize:vertical}textarea.ent::placeholder{color:var(-
 /* La semana entera cabe en un renglón aunque salga «Hoy» */
 .tec .fecha b{font-size:16px;letter-spacing:-.02em}
 /* Con el nombre entero, el aeropuerto respira dentro de su óvalo */
-@media (min-width:1024px){.tec .cab .aer{flex:none;height:54px;margin:0}.tec .cab .aer button{padding:0 14px}}
+
 /* Con algo por enviar no cabe todo en un móvil estrecho, y con dos aeropuertos en ninguno: el aviso de pruebas baja, y la campana no se sale */
 /* El mismo hueco a los dos lados del botón de envíos, el de 390 */
 @media (max-width:383px){.tec .cab{gap:6px}}@media (max-width:359px){.tec .cab{gap:5px}}
 .tec .lienzo>b.test{display:none}
 @media (max-width:389px){.tec:has(.cab .mal){.cab .test{display:none}.lienzo>b.test{display:inline-flex;margin-bottom:10px}}}
-@media (max-width:429px){.tec:has(.cab .mal):has(.cab .aer button){.cab .test{display:none}.lienzo>b.test{display:inline-flex;margin-bottom:10px}}}
 /* Siete huecos: cada uno, lo que pide su nombre, y lo que sobra a partes iguales. Aquí la letra no crece con la del móvil: no cabría */
 .pegada .siete{display:flex;-webkit-text-size-adjust:100%;text-size-adjust:100%}.pegada .siete button{flex:1 0 auto;min-width:48px;padding:0 2px}
 /* Pequeño, para que el dibujo se vea. El de «Más» queda a 4 del filo: su hueco es el último */
@@ -1344,7 +1346,7 @@ html:has(.elegidos) .pegada{visibility:hidden}.tec .elegidos{left:max(12px,calc(
 /* Consultar lo de la oficina: volver, el título y, como al planificar en el plano, más ancho en una pantalla grande. La cabecera no: se movería bajo el dedo al entrar y al volver */
 .hoyt.con-v{grid-template-columns:48px minmax(0,1fr) auto;gap:12px}.tec.ancho{--mar:16px}.tec.ancho .lienzo{width:min(100%,1132px)}
 /* Letra muy grande: el móvil da menos de 340 de ancho y todo sigue cabiendo */
-@media (max-width:339px){.tec .cab{padding:0 10px;gap:4px}.tec .cab .test{display:none}.tec .lienzo>b.test{display:inline-flex;margin-bottom:10px}.tec .cab .logo img{height:24px}.tec .lienzo{padding-inline:10px}.tec .fecha b{font-size:14px}.dia-t>i{align-self:start;margin-top:13px}.tar .pil{min-width:0;padding:0 8px}.tar .et{padding:0 7px}.tar>div{gap:5px}.tec .cab:has(.mal):has(.aer button) .logo{display:none}.pegada .siete{overflow-x:auto}}
+@media (max-width:339px){.tec .cab{padding:0 10px;gap:4px}.tec .cab .test{display:none}.tec .lienzo>b.test{display:inline-flex;margin-bottom:10px}.tec .lienzo{padding-inline:10px}.tec .fecha b{font-size:14px}.dia-t>i{align-self:start;margin-top:13px}.tar .pil{min-width:0;padding:0 8px}.tar .et{padding:0 7px}.tar>div{gap:5px}.pegada .siete{overflow-x:auto}}
 /* Más: grupos de filas iguales */
 .grupos{display:grid;gap:18px}.franja+.grupos{margin-top:var(--sep)}
 /* Aquí acaba J: técnico.
@@ -1360,3 +1362,31 @@ html:has(.elegidos) .pegada{visibility:hidden}.tec .elegidos{left:max(12px,calc(
 }
 /* En la lista, fotos y mensajes van en columna: la fecha guarda siempre el sitio de «Desde el dd/mm/aaaa». */
 @media (min-width:820px){.act:not(.kan) .cont time{min-width:170px}}
+
+/* ---------- El mes: un solo calendario. De cada día, el número y un dato ---------- */
+.mes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--pan);border:1px solid var(--bor);border-radius:var(--r3);padding:6px 8px 8px;overflow:clip}
+.mes>span{font-size:14px;line-height:20px;font-weight:600;text-transform:capitalize;color:var(--mut);padding:8px 10px}
+.mes button{position:relative;height:98px;padding:8px 6px 8px 8px;border-top:1px solid var(--bor);display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;color:var(--tx)}.mes button:not([disabled]):hover{background:var(--suv)}.mes button:focus-visible{outline-offset:-3px;border-radius:var(--r1)}
+.mes button>b{display:flex;align-items:center;gap:6px;max-width:100%;min-width:0}.mes b>i{font:700 16px/28px Sora;min-width:28px;height:28px;border-radius:14px;text-align:center;flex:none}.mes b>small{font:500 14px/20px Inter;color:var(--mut)}
+.mes .hoy b>i{background:var(--pri);color:var(--pri-tx)}.mes .fuera b>i,.mes .fuera b{font-weight:500;color:var(--mut)}.mes .fuera b{font:500 16px/28px Sora;padding-left:5px}
+.mes em{display:inline-flex;align-items:center;gap:5px;height:24px;max-width:100%;padding:0 9px;border-radius:12px;font:600 14px/24px Inter;white-space:nowrap;background:var(--ps,var(--pan2));color:var(--pt,var(--tx2))}.mes em .ic,.sin-m .ic{width:15px;height:15px;stroke-width:2.4;flex:none}.mes em.p-verde{background:none;padding-inline:5px}.mes em.p-ambar .ic{display:none}
+.mes .sin-m{display:flex;align-items:center;gap:5px;padding-left:6px;font:500 14px/18px Inter;color:var(--ambar);white-space:nowrap}
+.mes .corto,.ley-m{display:none}.mes .ray{right:6px;top:9px;width:26px;height:26px;border-radius:13px}
+.mes button.sobre{background:var(--pri-s);box-shadow:inset 0 0 0 2px var(--sel);border-radius:var(--r2)}
+@media (max-width:1279px){.mes em{padding:0 7px;gap:4px}.mes .sin-m>span{display:none}.mes b>small{display:none}}
+@media (max-width:1023px){
+  .mes em .largo{display:none}.mes em .corto{display:inline}
+  .mes{padding:4px 4px 6px}.mes>span{font-size:13px;line-height:18px;padding:6px 0;text-align:center}
+  .mes button{height:62px;padding:5px 0;align-items:center;gap:2px}.mes b>i{font-size:17px;line-height:30px;height:30px;min-width:30px;border-radius:15px}.mes .fuera b{padding:0;line-height:30px}
+  .mes em{height:20px;padding:0 7px;gap:3px;border-radius:10px;font:700 13px/20px Inter}.mes em .ic{width:13px;height:13px;stroke-width:2.8}.mes em.p-verde{padding:0}.mes em.p-ambar .ic{display:block}.mes .sin-m{display:none}
+  .mes .ray{right:calc(50% - 25px);top:2px;width:16px;height:16px;border-radius:8px}.mes .ray .ic{width:11px;height:11px}
+  .ley-m{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;margin:10px 0 0;font-size:14px;line-height:20px;font-weight:500}.ley-m span{display:flex;align-items:center;gap:5px}.ley-m .ic{width:15px;height:15px;stroke-width:2.4}.ley-m~.total{margin-top:var(--sep)}
+}
+@media (max-width:700px){
+  /* Los apartados sin nada, juntos y bajos: el día se ve casi entero de una vez */
+  .dia .renglon{height:auto;min-height:54px;margin:0;padding:2px 3px 2px 12px;gap:12px;background:var(--pan);border:1px solid var(--bor);border-block-width:0 1px}.renglon .caj-t,.renglon>:first-child{width:32px;height:32px;border-radius:10px;box-shadow:none}.renglon>:first-child .ic{width:18px;height:18px}
+  .renglon>div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 8px;padding-block:4px}.renglon h2{font-size:16px;line-height:21px}.renglon p{white-space:nowrap}.renglon .add{background:none;border:0;margin:0}
+  .dia .renglon:first-child,.dia :not(.renglon)+.renglon{border-top-width:1px;border-radius:var(--r3) var(--r3) 0 0;margin-top:var(--sep)}.dia .renglon:first-child{margin-top:0}.dia .renglon:not(:has(+.renglon)){border-radius:0 0 var(--r3) var(--r3)}.dia .renglon:not(:has(+.renglon)):is(:first-child,:not(.renglon)+.renglon){border-radius:var(--r3)}
+}
+@media (max-width:383px){.past button{letter-spacing:-.06em}}@media (max-width:339px){.past{overflow-x:auto;scrollbar-width:none}}
+@media (max-width:339px){.lado .cab .t3{display:none!important}.cab .aer{grid-auto-columns:47px}}

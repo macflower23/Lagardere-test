@@ -56,7 +56,7 @@ const R = {
         p.waitForEvent('download', { timeout: 60000 }),
         p.evaluate(([t, a]) => {
           [...[...document.querySelectorAll('.an-doc')].find((x) => x.querySelector('h2').textContent === t).querySelectorAll('button')].find((x) => /Descargar/.test(x.textContent)).click();
-          if (a) [...document.querySelectorAll('.aer button')].find((x) => x.getClientRects().length && x.textContent.includes(a)).click();
+          if (a) [...document.querySelectorAll('.aer button')].find((x) => x.getClientRects().length && x.dataset.ap === a).click();
         }, [t, a]),
       ]);
       return [d.suggestedFilename(), await texto(await d.path())];
@@ -65,7 +65,7 @@ const R = {
       await L.aer(p, ap);
       await L.va(p, 'documentos');
       const [n, x] = await pideYcambia(t, otro);
-      ok(`${t}: con el otro aeropuerto ya a la vista`, await si(p.locator('.aer [aria-pressed=true]:visible', { hasText: sigla }), 5000));
+      ok(`${t}: con el otro aeropuerto ya a la vista`, await si(p.locator(`.aer [data-ap=${sigla}][aria-pressed=true]:visible`), 5000));
       ok(`${t}: el PDF es del aeropuerto en que se pidió`, x.includes(suyo) && !x.includes(ap === 'VGO' ? 'Ibiza' : 'Vigo'), x.slice(0, 90));
       if (ap === 'IBZ') ok(`${t}: se titula como su apartado de Ibiza`, x.trim().startsWith(t) && !x.includes('Preventivos'), `${n} · ${x.slice(0, 40)}`);
     }

@@ -23,11 +23,11 @@ export * from './piezas/bloques.tsx';
 export * from './piezas/trozos.tsx';
 
 export const Logo = ({ c = '' }: { c?: string }) => <span className={`logo ${c}`}><img src={logo} width="101" height="46" alt="Saidres de Trasdeza" /></span>;
-/** Selector de aeropuerto. Quien solo tiene uno ve su nombre fijo. */
+/** El interruptor de aeropuerto: los dos nombres y el elegido relleno. Con un toque se cambia. Quien solo tiene uno ve su nombre. */
 export function Aeropuertos({ c = '' }: { c?: string }) {
   const s = useEstado(), l = [...(s.yo?.aeropuertos ?? [])].sort((a, b) => b.localeCompare(a)), n = (a: string) => s.aeropuertos[a]?.nombre ?? a;
-  if (l.length < 2) return <span className={`fijo ${c}`}>{n(s.ap)} <b>{s.ap}</b></span>;
-  return <div className={`aer ${c}`} role="group" aria-label="Aeropuerto">{l.map((a) => <button type="button" key={a} aria-pressed={a === s.ap} aria-label={n(a)} onClick={() => cambiaAp(a)}><span>{n(a)}</span><b>{a}</b></button>)}</div>;
+  if (l.length < 2) return <span className={`fijo ${c}`} data-ap={s.ap}>{n(s.ap)}</span>;
+  return <div className={`aer ${c}`} role="group" aria-label="Aeropuerto" style={{ '--n': l.length, '--i': l.indexOf(s.ap) } as React.CSSProperties}>{l.map((a) => <button type="button" key={a} data-ap={a} aria-pressed={a === s.ap} onClick={() => cambiaAp(a)}>{n(a)}</button>)}</div>;
 }
 
 /** El nombre de la pantalla: en la pestaña del navegador y dicho en voz alta al cambiar. La zona que habla la pone App. */

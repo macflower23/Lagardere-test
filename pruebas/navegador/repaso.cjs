@@ -365,7 +365,7 @@ const mas = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
       await L.aer(p, 'VGO');
       await p.goto(L.URLB + '#/incidencias/z:z-radio');
       const alli = p.locator('section.ficha').getByRole('button', { name: 'Abrir en Ibiza' }),
-        aer = async () => await p.locator('.aer [aria-pressed=true]:visible').first().innerText();
+        aer = async () => await p.locator('.aer [aria-pressed=true]:visible').first().getAttribute('data-ap');
       ok(await si(alli), 'el enlace a una zona de Ibiza abierto en Vigo dice que está en Ibiza');
       ok((await aer()).includes('VGO') && !(await p.locator('section.ficha h1', { hasText: 'Z-04' }).count()), 'sin cambiar solo de aeropuerto ni enseñar nada de la zona');
       await alli.click();
@@ -453,10 +453,10 @@ const mas = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
       ok((await campo(6).inputValue()) === '1..5' && (await h.locator('.fila-t').nth(6).getByText('No es un número').count()) === 1 && !(await dice('IBZ', ibz, celda(6))), 'y al volver sigue escrito, sin haberse guardado');
       await campo(6).fill('20');
       await atras();
-      await t.locator('.cab .aer button', { hasText: 'VGO' }).click();
+      await t.locator('.cab .aer button[data-ap=VGO]').click();
       ok(await llega('IBZ', ibz, celda(6), '20'), 'corregido, se guarda en su aeropuerto aunque se cambie al otro enseguida');
       // Cambiar de aeropuerto con la ficha abierta y el campo sin soltar: no puede ir al otro, así que espera escrito
-      const cambia = (x) => t.evaluate((q) => [...document.querySelectorAll('.aer button')].find((y) => y.innerText.includes(q)).click(), x);
+      const cambia = (x) => t.evaluate((q) => [...document.querySelectorAll('.aer button')].find((y) => y.dataset.ap === q).click(), x);
       await cambia('IBZ');
       await abre(ibz);
       await escribe(campo(7), '23');

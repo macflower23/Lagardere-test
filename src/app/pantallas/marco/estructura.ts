@@ -6,7 +6,7 @@ import { di, ficha, lee, manda, ponAp, puedo, useEstado, type Estado } from '../
 import { abre, CAMPO, gastaPaso, ruta, sale, type PesFicha, ve } from '../../ruta.ts';
 
 export interface Sub { /** La dirección: `#/<k>` */ k: string; t: string; i: Icono }
-export interface Zona { k: string; t: string; i: Icono; /** Sus pestañas. Con una sola, no se enseñan */ subs: Sub[]; /** En el móvil va dentro de «Más» */ en?: 'mas' }
+export interface Zona { k: string; t: string; i: Icono; /** Sus pestañas. Con una sola, no se enseñan */ subs: Sub[] }
 export interface GrupoC { t: string; l: Sub[] }
 
 /** Ibiza y los que trabajan en el campo: allí manda la planificación del día. */
@@ -17,15 +17,15 @@ export const soloConsulta = (s: Estado) => !puedo('planificar', s) && ficha(s)?.
 export function estructura(s: Estado): Zona[] {
   const m = ficha(s), M = m?.modulos ?? [], campo = deCampo(m), inc = M.includes('incidencias'), prev = M.includes('preventivos'), veg = M.includes('vegetacion'), plan = puedo('planificar', s), dinero = inc && puedo('importes', s);
   if (!m) return [];
-  const si = (x: unknown, ...l: Sub[]) => (x ? l : []), z = (k: string, t: string, i: Icono, subs: Sub[], en?: 'mas'): Zona => ({ k, t, i, subs, ...(en && { en }) });
-  const informes = z('informes', 'Informes', 'doc', [...si(campo, { k: 'partes', t: 'Partes', i: 'sello' }), { k: 'historico', t: 'Histórico', i: 'hora' }, { k: 'documentos', t: 'Documentos', i: 'clip' }], 'mas');
-  const analisis = z('analisis', 'Análisis', 'barras', [{ k: 'estadisticas', t: 'Análisis', i: 'barras' }], 'mas');
+  const si = (x: unknown, ...l: Sub[]) => (x ? l : []), z = (k: string, t: string, i: Icono, subs: Sub[]): Zona => ({ k, t, i, subs });
+  const informes = z('informes', 'Informes', 'doc', [...si(campo, { k: 'partes', t: 'Partes', i: 'sello' }), { k: 'historico', t: 'Histórico', i: 'hora' }, { k: 'documentos', t: 'Documentos', i: 'clip' }]);
+  const analisis = z('analisis', 'Análisis', 'barras', [{ k: 'estadisticas', t: 'Análisis', i: 'barras' }]);
   return [
     ...(campo ? [z('planificacion', 'Planificación', 'plan', [{ k: 'planificacion', t: 'Planificación', i: 'plan' }])] : []),
-    z('resumen', 'Resumen', 'grafico', [{ k: 'inicio', t: 'Resumen', i: 'grafico' }], campo ? 'mas' : undefined),
+    z('resumen', 'Resumen', 'grafico', [{ k: 'inicio', t: 'Resumen', i: 'grafico' }]),
     z('actuaciones', 'Actuaciones', 'alerta', [...si(inc, { k: 'incidencias', t: 'Incidencias', i: 'alerta' }), ...si(dinero, { k: 'presupuestos', t: 'Presupuestos', i: 'euro' }), ...si(prev, { k: 'preventivos', t: 'Preventivos', i: 'escudo' }), ...si(veg, { k: 'desbroce', t: 'Desbroce', i: 'verde' }, { k: 'revisiones', t: 'Revisiones', i: 'regla' }), ...si(veg, { k: 'avisos', t: 'Avisos', i: 'campana' })]),
     z('plano', 'Plano', 'mapa', si(veg, { k: 'mapa', t: 'Plano', i: 'mapa' })),
-    z('mantenimientos', 'Mantenimientos', 'repite', si(plan && M.some((x) => x !== 'incidencias'), { k: 'mantenimientos', t: 'Mantenimientos', i: 'repite' }), 'mas'),
+    z('mantenimientos', 'Mantenimientos', 'repite', si(plan && M.some((x) => x !== 'incidencias'), { k: 'mantenimientos', t: 'Mantenimientos', i: 'repite' })),
     z('facturas', 'Facturas', 'albaran', [...si(dinero, { k: 'certificacion', t: 'Certificación', i: 'sello' }), ...si(dinero || (inc && plan), { k: 'albaranes', t: 'Albaranes', i: 'albaran' }), ...si(dinero, { k: 'precios', t: 'Precios', i: 'euro' })]),
     analisis, informes,
   ].filter((x) => x.subs.length);

@@ -394,16 +394,16 @@ const G = {
       await cab.getByRole('button', { name: /^Mis tareas/ }).click();
       await m(p, 'tareas');
       await cierraTodo(p);
-      await cab.getByRole('button', { name: /^Notificaciones/ }).click();
+      await L.cuenta(p, 'Notificaciones');
       await m(p, 'avisos');
       await cierraTodo(p);
       await (grande ? p.locator('.lupa') : cab.getByRole('button', { name: 'Buscar' })).first().click();
       await p.keyboard.type('puerta');
       await m(p, 'busca');
       await cierraTodo(p);
-      if (await p.locator('.pie-m .past button:visible', { hasText: 'Más' }).count()) {
-        await p.locator('.pie-m .past button', { hasText: 'Más' }).click();
-        await m(p, 'mas');
+      if (await p.locator('.cab .ava.yo:visible').count()) {
+        await p.locator('.cab .ava.yo').click();
+        await m(p, 'globo');
         await cierraTodo(p);
       }
       for (const v of ['preventivos', 'presupuestos']) {
@@ -458,7 +458,7 @@ const G = {
       await m(p, 'docs');
       await L.va(p, 'estadisticas');
       await m(p, 'est');
-      await p.locator('header.cab').getByRole('button', { name: /^Notificaciones/ }).click();
+      await L.cuenta(p, 'Notificaciones');
       await m(p, 'avisos');
     },
   },

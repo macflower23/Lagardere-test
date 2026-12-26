@@ -125,14 +125,14 @@ export function Pantalla({ t, c, cierra, sucia, aviso, children, ...otros }: { t
   return createPortal(<><div className={c} role="dialog" aria-modal="true" aria-label={t} ref={yo} tabIndex={-1} {...otros}>{children(() => vete())}</div>{salir}</>, document.body);
 }
 
-export interface OpcionM { t: string; haz: () => unknown; /** Punto de color: rojo, ambar, verde, azul, viola o gris */ k?: string; i?: Icono; /** La que está puesta */ on?: boolean; no?: boolean }
+export interface OpcionM { t: string; haz: () => unknown; /** Punto de color: rojo, ambar, verde, azul, viola o gris */ k?: string; i?: Icono; /** La que está puesta */ on?: boolean; no?: boolean; /** Cuántos hay; en rojo si urgen */ n?: number; urge?: boolean; /** Segunda línea */ s?: string }
 /** Menú pequeño pegado al botón que lo abre; en móvil, hoja desde abajo. `junto` es ese botón. */
-export function Menu({ t, l, junto, cierra }: { t: string; l: OpcionM[]; junto: HTMLElement; cierra: () => void }) {
-  const yo = useRef<HTMLDivElement>(null), velo = useRef<HTMLDivElement>(null), lista = useRef<HTMLDivElement>(null), { vete } = useVentana(yo, velo, cierra, () => (movil() ? { transform: 'translateY(100%)' } : { opacity: 0 }), { foco: false, de: junto }), arrastra = usaArrastre(yo, vete);
+export function Menu({ t, l, junto, cierra, globo }: { t: string; l: OpcionM[]; junto: HTMLElement; cierra: () => void; /** También en el móvil, pegado a su botón */ globo?: boolean }) {
+  const yo = useRef<HTMLDivElement>(null), velo = useRef<HTMLDivElement>(null), lista = useRef<HTMLDivElement>(null), { vete } = useVentana(yo, velo, cierra, () => (movil() && !globo ? { transform: 'translateY(100%)' } : { opacity: 0 }), { foco: false, de: junto }), arrastra = usaArrastre(yo, vete);
   const marca = l.some((x) => x.on !== undefined);
   useLayoutEffect(() => {
     const x = yo.current!, b = junto.getBoundingClientRect();
-    if (!movil()) {
+    if (!movil() || globo) {
       // Nunca tapa su botón: debajo, encima o a su lado; y si es tan ancho que a los lados no hay sitio, donde quepa más, y se desplaza.
       const alto = x.offsetHeight, ancho = x.offsetWidth, sub = b.top - 14, baj = innerHeight - b.bottom - 14, cabe = alto <= Math.max(sub, baj), izq = b.left - ancho - 6, der = b.right + 6, lado = cabe ? null : izq >= 8 ? izq : der + ancho <= innerWidth - 8 ? der : null, h = lado === null ? Math.min(alto, Math.max(sub, baj)) : alto;
       if (h < alto) x.style.maxHeight = `${h}px`;
@@ -142,13 +142,13 @@ export function Menu({ t, l, junto, cierra }: { t: string; l: OpcionM[]; junto: 
     const l = lista.current!;
     (l.querySelector<HTMLElement>('[aria-checked=true]') ?? l.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
     junto.setAttribute('aria-expanded', 'true');
-    const fuera = () => { if (!movil()) vete(); };
+    const fuera = () => { if (!movil() || globo) vete(); };
     addEventListener('resize', fuera);
     return () => { junto.setAttribute('aria-expanded', 'false'); removeEventListener('resize', fuera); };
   }, []);
   return createPortal(
-    <><div className="velo claro" ref={velo} onClick={vete} /><div className="menu" ref={yo}><div className="asa" {...arrastra} /><header {...arrastra}><b>{t}</b><button type="button" className="cierra" onClick={vete} aria-label="Cerrar"><Ic n="x" /></button></header>
-      <div role="menu" aria-label={t} ref={lista} onKeyDown={porBotones}>{l.map((x) => <button type="button" key={x.t} role={marca ? 'menuitemradio' : 'menuitem'} aria-checked={marca ? !!x.on : undefined} disabled={x.no} tabIndex={-1} className={x.k ? `k-${x.k}` : ''} onClick={() => { vete(true); x.haz(); }}>{x.k ? <i /> : x.i && <Ic n={x.i} />}<span>{x.t}</span>{x.on && <span className="t-verde fl"><Ic n="ok" /></span>}</button>)}</div></div></>, document.body);
+    <><div className={`velo claro${globo ? ' nada' : ''}`} ref={velo} onClick={vete} /><div className={`menu${globo ? ' cae' : ''}`} ref={yo}><div className="asa" {...arrastra} /><header {...arrastra}><b>{t}</b><button type="button" className="cierra" onClick={vete} aria-label="Cerrar"><Ic n="x" /></button></header>
+      <div role="menu" aria-label={t} ref={lista} onKeyDown={porBotones}>{l.map((x) => <button type="button" key={x.t} role={marca ? 'menuitemradio' : 'menuitem'} aria-checked={marca ? !!x.on : undefined} disabled={x.no} tabIndex={-1} className={x.k ? `k-${x.k}` : ''} onClick={() => { vete(true); x.haz(); }}>{x.k ? <i /> : x.i && <Ic n={x.i} />}<span>{x.t}{x.s && <small>{x.s}</small>}</span>{!!x.n && <b className={`cuantos${x.urge ? ' rojo' : ''}`}>{x.n > 99 ? '99+' : x.n}</b>}{x.on && <span className="t-verde fl"><Ic n="ok" /></span>}</button>)}</div></div></>, document.body);
 }
 
 /** Flechas, Inicio y Fin entre los botones de una caja. */

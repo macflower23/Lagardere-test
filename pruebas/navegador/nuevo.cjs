@@ -616,7 +616,7 @@ const R = {
     // Tan lenta que los módulos llegan a un lado y a otro de los 10 segundos de espera
     await lento(c, p, 5200);
     await apunta(p, '.falta .fn b');
-    await p.locator('.aer button:visible', { hasText: 'IBZ' }).first().click();
+    await p.locator('.aer button[data-ap=IBZ]:visible').first().click();
     await p.goto(L.URLB + '#/planificacion');
     await p.locator('.falta .fn b', { hasText: / de \d+/ }).waitFor({ timeout: 90000 });
     await p.waitForTimeout(6000);
@@ -1168,7 +1168,7 @@ const R = {
       await L.va(p, k);
       await p.locator('header.cab').getByRole('button', { name: /^Notificaciones/ }).click();
       await p.locator('.cajon .opt', { hasText: 'Prueba ' + i }).first().click();
-      ok(`Notificaciones: desde ${k} abre la ficha de Ibiza`, (await si(ficha(p))) && (await p.locator('.barra .aer button[aria-pressed=true], .barra .aer [aria-checked=true], .barra .aer [aria-current=true]').first().innerText()).includes('IBZ') && tras(p).endsWith('/' + id), tras(p));
+      ok(`Notificaciones: desde ${k} abre la ficha de Ibiza`, (await si(ficha(p))) && (await p.locator('.barra .aer button[aria-pressed=true]').first().getAttribute('data-ap')) === 'IBZ' && tras(p).endsWith('/' + id), tras(p));
       await L.quieta(p);
       await L.cierra(p);
     }
@@ -1262,7 +1262,7 @@ const R = {
     c = await L.ctx(b, { ancho: 390 });
     p = await L.tecnico(c, 'Marta Souto');
     p.setDefaultTimeout(30000);
-    const otro = /IBZ/.test(await p.locator('.cab .aer [aria-pressed=true]').innerText()) ? 'VGO' : 'IBZ';
+    const otro = /IBZ/.test(await p.locator('.cab .aer [aria-pressed=true]').getAttribute('data-ap')) ? 'VGO' : 'IBZ';
     await c.setOffline(true);
     await L.aer(p, otro);
     ok('Técnico sin cargar: se dice', await si(aviso(p, 'No se han podido cargar los trabajos'), 15000));
@@ -1311,7 +1311,7 @@ const R = {
     ok('Fotos: al cerrar la cámara se dice que sigue', await si(toast(p, /Guardando \d de 8/), 3000));
     await L.cierra(p);
     await L.aer(p, 'IBZ');
-    ok('Fotos: ya se está en Ibiza', await hasta(async () => /IBZ/.test(await p.locator('.cab .aer [aria-pressed=true]').innerText()), 5000));
+    ok('Fotos: ya se está en Ibiza', await hasta(async () => /IBZ/.test(await p.locator('.cab .aer [aria-pressed=true]').getAttribute('data-ap')), 5000));
     ok('Fotos: y aún quedan por guardar', await si(toast(p, /Guardando \d de 8/), 1000));
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     ok('Fotos: llegan las ocho a su trabajo de Vigo', await hasta(async () => (await cuantas('VGO')) === antes + 8, 60000), `${(await cuantas('VGO')) - antes} de 8`);
@@ -1338,7 +1338,7 @@ const R = {
       await L.aer(p, 'IBZ');
     };
     await anade('oferta-lenta.pdf');
-    ok('Documento: ya se está en Ibiza', await hasta(async () => /IBZ/.test(await p.locator('.aer [aria-pressed=true]:visible').first().innerText()), 5000));
+    ok('Documento: ya se está en Ibiza', await hasta(async () => /IBZ/.test(await p.locator('.aer [aria-pressed=true]:visible').first().getAttribute('data-ap')), 5000));
     ok('Documento: queda en su trabajo de Vigo', await hasta(async () => (await docs()).includes('oferta-lenta.pdf'), 25000), String(await docs()));
     corta = true;
     await anade('oferta-perdida.pdf');
@@ -1788,6 +1788,7 @@ const R = {
     return errs;
   },
   async pastilla(b) {
+    const errs = [], sigue = async (c) => { errs.push(...c.errs); await c.close(); };
     // La barra de abajo, siempre de lado a lado; el «+», encima; y nada acaba debajo, tampoco con la franja del iPhone
     await Promise.all([['IBZ', ['planificacion', 'mapa', 'desbroce', 'partes', 'cuenta']], ['VGO', ['resumen', 'incidencias', 'certificacion', 'historico', 'limites']]].map(async ([ap, l]) => {
       const c = await L.ctx(b, { ancho: 393, alto: 793, movil: true }),
@@ -1804,6 +1805,30 @@ const R = {
           return { barra: caja('.past'), mas: caja('button.mas'), fin: Math.round(fin) };
         }), bien = ({ barra: x, mas: m, fin }) => x.a === 12 && x.b === 381 && x.f <= 793 - 34 && (!m || (m.f <= x.y - 8 && m.b === x.b)) && fin <= (m ?? x).y;
         ok(`${ap} ${k}: barra entera, «+» encima y nada debajo`, await hasta(async () => bien(await mide()), 5000), JSON.stringify(await mide()));
+      }
+      await sigue(c);
+    }));
+    return errs.filter((x) => !/ERR_|Could not reach|transport/.test(x));
+  },
+  async globo(b) {
+    const errs = [], sigue = async (c) => { errs.push(...c.errs); await c.close(); };
+    // Móvil: todas las zonas en la barra, la cuenta en el globo con las iniciales y los aeropuertos con su nombre, a un toque
+    await Promise.all([393, 360].map(async (ancho) => {
+      const c = await L.ctx(b, { ancho, alto: 780, movil: true }),
+        p = await L.oficina(c);
+      for (const [ap, n] of [['IBZ', 7], ['VGO', 6]]) {
+        await p.locator(`.cab .aer button[data-ap=${ap}]`).click();
+        ok(`${ancho} ${ap}: un toque y se está allí`, await hasta(async () => (await p.locator('.cab .aer [aria-pressed=true]').getAttribute('data-ap')) === ap, 5000));
+        await L.quieta(p);
+        const x = await p.evaluate(() => { const r = (y) => y.getBoundingClientRect(), B = [...document.querySelectorAll('.past button')], L = B.map((y) => { const g = document.createRange(); g.selectNodeContents([...y.querySelectorAll('span')].find((z) => z.offsetParent)); return r(g); }), C = [...document.querySelector('.cab').children].filter((y) => y.offsetParent).map(r); return { n: B.length, pisa: L.some((y, i) => i && y.left < L[i - 1].right + 1), fuera: L.at(-1).right > r(document.querySelector('.past')).right - 2, cab: C.some((y, i) => (i && y.left < C[i - 1].right) || y.right > innerWidth - 6) }; });
+        ok(`${ancho} ${ap}: las ${n} zonas caben en la barra y la cabecera no se pisa`, x.n === n && !x.pisa && !x.fuera && !x.cab, JSON.stringify(x));
+      }
+      for (const [que, llega] of [['Mis tareas', () => si(p.getByRole('dialog', { name: 'Mis tareas' }))], ['Notificaciones', () => si(p.getByRole('dialog', { name: 'Notificaciones' }))], ['Configuración', () => hasta(async () => tras(p) === 'configuracion')], ['Envíos', () => hasta(async () => tras(p) === 'envios')], ['Cerrar sesión', () => si(p.getByText('¿Cerrar sesión?'))]]) {
+        await p.locator('.cab .ava.yo').click();
+        await p.locator('.menu.cae').getByRole('menuitem', { name: new RegExp('^' + que) }).click();
+        ok(`${ancho}: desde el globo, ${que}`, await llega());
+        await p.keyboard.press('Escape');
+        await L.quieta(p);
       }
       await sigue(c);
     }));
@@ -2185,14 +2210,14 @@ const R = {
     // «Atrás» al cambiar de aeropuerto, la pastilla del presupuesto y adónde va el teclado al quitar algo o al volver del plano
     const errs = [], sigue = (c) => { errs.push(...c.errs); return c.close(); }, foco = (p) => p.evaluate(() => { const a = document.activeElement; return a?.getAttribute('aria-label') || a?.dataset.dia || a?.innerText || a?.tagName || ''; });
     {
-      const [c, p] = await of(b, 'IBZ', 'resumen', { ancho: 1280 }), aer = (x) => p.locator('.aer button', { hasText: x }).first().click();
+      const [c, p] = await of(b, 'IBZ', 'resumen', { ancho: 1280 }), aer = (x) => p.locator(`.aer button[data-ap=${x}]:visible`).first().click();
       await L.va(p, 'planificacion');
       await p.locator('.herr').getByRole('button', { name: 'Mes', exact: true }).click();
       const largo = await p.evaluate(() => history.length);
       await p.locator(`[data-dia="${HOY}"]`).click();
       await p.locator('.tira').waitFor();
       await aer('VGO');
-      ok('Del Mes a un día y a Vigo: se cambia de aeropuerto', await hasta(() => p.locator('.aer [aria-pressed=true],.aer [aria-current=true]').first().innerText().then((t) => /VGO/.test(t)), 8000));
+      ok('Del Mes a un día y a Vigo: se cambia de aeropuerto', await hasta(() => p.locator('.aer [aria-pressed=true]').first().getAttribute('data-ap').then((t) => /VGO/.test(t)), 8000));
       await p.waitForTimeout(700);
       ok('y no queda un paso suelto que lleve a una pantalla de allí', await p.evaluate(() => !history.state?.vista), String(largo));
       await aer('IBZ');

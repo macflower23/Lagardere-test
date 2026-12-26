@@ -75,7 +75,7 @@ exports.tecnico = async (c, nombre, ap) => {
   for (const d of '274915') await p.getByRole('button', { name: d, exact: true }).click();
   await p.waitForSelector('.cab', { timeout: 45000 });
   // Con un solo aeropuerto no hay nada que elegir.
-  const boton = p.locator('.cab .aer button', { hasText: ap || '-' });
+  const boton = p.locator(`.cab .aer button[data-ap="${ap || '-'}"]`);
   if (await boton.count()) await boton.click();
   await p.waitForSelector('.tar[data-k]', { timeout: 45000 });
   return p;
@@ -182,9 +182,16 @@ exports.foto = async (p, nombre, mas = {}) => {
 };
 /** Aeropuerto: en el lateral con pantalla grande y en la cabecera en el móvil */
 exports.aer = async (p, ap) => {
-  const b = p.locator('.aer button:visible', { hasText: ap }).first();
+  const b = p.locator(`.aer button[data-ap="${ap}"]:visible`).first();
   if (await b.count()) await b.click();
   await quieta(p);
+};
+/** Algo de la cuenta: en el ordenador, en la cabecera; en el móvil y la tableta, dentro del globo con las iniciales */
+exports.cuenta = async (p, que) => {
+  const suelto = p.locator('.cab').getByRole('button', { name: new RegExp(`^${que}`) });
+  if (await suelto.count()) return void (await suelto.first().click());
+  await p.locator('.cab .ava.yo:visible').click();
+  await p.locator('.menu.cae').getByRole('menuitem', { name: new RegExp(`^${que}`) }).click();
 };
 /** Una dirección de la app, ya cargada */
 exports.va = async (p, ruta) => {

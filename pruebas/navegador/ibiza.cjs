@@ -253,7 +253,7 @@ const R = {
   async salirPlano(b) {
     const [p] = await of(b), E = p.locator('.elegidos'), P = () => capa(p).getByText('¿Salir sin asignar?'), M = () => p.locator('.toca .opt[aria-checked=true]').allInnerTexts().then((l) => l.join()), menu = p.locator('nav').getByRole('button', { name: 'Resumen', exact: true }).or(p.locator('nav').getByRole('link', { name: 'Resumen', exact: true })).first();
     const empieza = async () => { await L.va(p, 'mapa'); if (!(await p.locator('.toca').isVisible())) await p.getByRole('button', { name: /^Planificar/ }).first().click(); await p.locator('.toca .opt[aria-checked=false]').first().click(); await E.waitFor(); };
-    const vias = { 'cambiar de aeropuerto': [() => p.getByRole('button', { name: /Vigo/ }).or(p.getByRole('radio', { name: /Vigo/ })).first().click(), async () => /VGO/.test(await p.locator(':is([aria-checked=true],[aria-pressed=true]):visible').allInnerTexts().then((l) => l.join()))], 'otra entrada del menú': [() => menu.click(), () => /#\/inicio/.test(p.url())], '«atrás»': [() => p.goBack(), () => p.getByRole('button', { name: /^Planificar/ }).first().isVisible()] };
+    const vias = { 'cambiar de aeropuerto': [() => p.getByRole('button', { name: /Vigo/ }).or(p.getByRole('radio', { name: /Vigo/ })).first().click(), async () => /Vigo/.test(await p.locator(':is([aria-checked=true],[aria-pressed=true]):visible').allInnerTexts().then((l) => l.join()))], 'otra entrada del menú': [() => menu.click(), () => /#\/inicio/.test(p.url())], '«atrás»': [() => p.goBack(), () => p.getByRole('button', { name: /^Planificar/ }).first().isVisible()] };
     for (const [via, [va, llega]] of Object.entries(vias).reverse()) {
       await empieza();
       const antes = await M();

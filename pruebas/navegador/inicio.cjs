@@ -95,7 +95,7 @@ const SITIO = { Vigo: 'VGO', Ibiza: 'IBZ' };
       const m = () => {
         const g = document.querySelector('.cab .t3 .globo')?.textContent ?? '',
           b = document.querySelector('.aten .arr p b')?.textContent ?? '',
-          x = `${document.querySelector('.barra .aer [aria-pressed=true]').textContent.trim().slice(-3)} ${g}/${Number(b) > 99 ? '99+' : b}`;
+          x = `${document.querySelector('.barra .aer [aria-pressed=true]').dataset.ap} ${g}/${Number(b) > 99 ? '99+' : b}`;
         if (window.pasos.at(-1) !== x) window.pasos.push(x);
         requestAnimationFrame(m);
       };

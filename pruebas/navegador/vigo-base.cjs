@@ -667,7 +667,7 @@ const sinFoto = async (p, motivo) => {
       // Cada pestaña del navegador sigue en su aeropuerto al recargarla; una nueva abre en el último elegido
       const c = await L.ctx(b, { ancho: 1440, alto: 900 }),
         p = await L.oficina(c),
-        en = (x) => x.locator('.barra .aer [aria-pressed=true] b').innerText({ timeout: 60000 });
+        en = (x) => x.locator('.barra .aer [aria-pressed=true]').getAttribute('data-ap', { timeout: 60000 });
       await L.aer(p, 'VGO');
       await L.va(p, 'incidencias');
       const q = await c.newPage();
