@@ -775,8 +775,8 @@ const R = {
       const c = await V.nuevo(b, { ancho, extra: { deviceScaleFactor: 1 } }), p = await L.tecnico(c, quien, 'IBZ');
       await c.setOffline(true);
       await p.locator('.cab .bdeg.mal').waitFor();
-      const h = await p.evaluate(() => { const r = (x) => document.querySelector(x).getBoundingClientRect(), m = r('.cab .mal'); return [m.left - r('.cab :is(.aer,.fijo)').right, r('.cab .q').left - m.right].map(Math.round); });
-      ok(h[0] === h[1] && h[0] >= 4, `${ancho}, ${quien}: el mismo hueco a los dos lados: ${h}`);
+      const h = await p.evaluate(() => { const r = (x) => document.querySelector(x).getBoundingClientRect(), m = r('.cab .mal'); return [m.left - r('.cab :is(.aer,.fijo)').right, r('.cab .q').left - m.right, parseFloat(getComputedStyle(document.querySelector('.cab')).columnGap)].map(Math.round); });
+      ok(h[0] >= h[2] && h[1] === h[2] && h[2] >= 4, `${ancho}, ${quien}: junto a las notificaciones, con el hueco de todos los botones, y sin tocar el aeropuerto: ${h}`);
       await c.close();
     }
   },

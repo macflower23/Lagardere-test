@@ -126,7 +126,7 @@ window.mide = () => {
       k = Math.min(parseFloat(getComputedStyle(pas).borderTopLeftRadius), c.height / 2);
     let antes = null;
     for (const b of pas.querySelectorAll('button')) {
-      const n = [...b.childNodes].find((x) => x.nodeType === 3 && x.textContent.trim()),
+      const n = [...b.querySelectorAll('span')].find((x) => x.getClientRects().length),
         g = document.createRange();
       g.selectNodeContents(n);
       const t = g.getBoundingClientRect(),
