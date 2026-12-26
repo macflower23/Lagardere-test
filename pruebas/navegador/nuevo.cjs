@@ -1955,6 +1955,98 @@ const R = {
     }
     return errs.filter((x) => !/ERR_|Could not reach|transport|reading 'waiting'/.test(x));
   },
+  async octava(b) {
+    // Enlaces y nombres largos en la ficha, filas de varios días, elegir con filtro, volver del plano y cabecera del técnico
+    const URL_L = 'https://drive.ejemplo.test/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456/view?usp=sharing',
+      LARGO = 'Fluorescente LED de 120 cm luz fría 18 W',
+      errs = [],
+      sigue = (c) => { errs.push(...c.errs); return c.close(); };
+    {
+      const [c, p] = await of(b, 'VGO', 'incidencias/t-techo', { ancho: 390 }), F = ficha(p), cuerpo = () => F.locator('.cuerpo').evaluate((x) => [x.scrollWidth, x.clientWidth]);
+      await F.locator('.pes button', { hasText: 'Ejecución' }).click();
+      await F.locator('.escribe .ent').fill(`Mira esto ${URL_L}`);
+      await F.locator('.escribe button').click();
+      await F.locator('.msj', { hasText: 'ejemplo.test' }).waitFor();
+      let m = await cuerpo();
+      ok('Ficha: un enlace largo en la conversación no la ensancha', m[0] <= m[1] + 1, m.join());
+      await F.getByRole('button', { name: 'Añadir material' }).click();
+      await F.getByRole('combobox', { name: 'Material' }).or(F.getByLabel('Material', { exact: true })).first().fill(LARGO);
+      await F.getByLabel('Cantidad').fill('2');
+      await F.getByRole('button', { name: 'Apuntar' }).click();
+      const q = F.locator('.dl.mat dd').first();
+      await q.waitFor();
+      const caja = await q.evaluate((x) => { const g = document.createRange(); g.selectNodeContents(x.firstChild); return [g.getBoundingClientRect().height, x.clientWidth]; });
+      m = await cuerpo();
+      ok('Ficha: con un material de nombre largo la cantidad va en un renglón', caja[0] < 30 && caja[1] > 60 && m[0] <= m[1] + 1, caja.join());
+      await sigue(c);
+    }
+    {
+      const [c, p] = await of(b, 'VGO', 'calendario'), X = p.locator('#sin-hacer .tra', { hasText: 'Temperatura del agua caliente' });
+      await p.locator('.herr').getByRole('button', { name: 'Día', exact: true }).click();
+      await X.waitFor();
+      const t = (await X.innerText()).replace(/\s+/g, ' '), n = Number(/(\d+) sin técnico/.exec(t)?.[1] ?? 0);
+      ok('Día: la fila de varios días dice cuántos no tienen a nadie y en cuántos sitios', n > 0 && /\d+ lugares/.test(t), t);
+      await X.locator('button').nth(1).click();
+      ok('y dentro se ve cuáles', await hasta(async () => (await p.locator('dialog[open],section.ficha').last().innerText()).split('Sin técnico').length - 1 === n));
+      await sigue(c);
+    }
+    {
+      const [c, p] = await of(b, 'IBZ', 'planificacion', { mapa: true }), E = p.locator('.elegidos'), G = p.locator('.gente button');
+      await p.locator('.herr').getByRole('button', { name: 'Día', exact: true }).click();
+      await p.locator('[data-elegir]').first().click();
+      const libre = p.locator('.tra', { hasText: 'Sin técnico' }).locator('[role=checkbox]');
+      await libre.nth(0).click(); await libre.nth(1).click();
+      ok('Elegir: dos', await si(E.getByText('2 elegidos')));
+      await G.filter({ hasText: 'Neus' }).click();
+      ok('Elegir: lo que esconde el filtro no cuenta ni se puede quitar', (await si(E.getByText('Toca los trabajos'))) && (await E.getByRole('button', { name: 'Quitar' }).isDisabled()));
+      await G.filter({ hasText: 'Neus' }).click();
+      ok('y al quitar el filtro siguen elegidos', await si(E.getByText('2 elegidos')));
+      await p.keyboard.press('Escape');
+      const S = p.locator('section[aria-label="Parte de trabajos"]');
+      if (/Sin fotos/.test(await S.innerText())) {
+        await S.getByRole('button', { name: /Fotos/ }).first().click();
+        await p.getByRole('button', { name: 'Hacer foto' }).click();
+        ok('Parte de trabajos: con la foto queda hecho, y se puede deshacer', (await si(S.getByText('1 de 1'), 15000)) && (await si(toast(p, 'hecho').getByRole('button', { name: 'Deshacer' }))));
+      }
+      const d = p.locator('.tira button').last(), nom = (await d.innerText()).trim().split(/\n/)[0];
+      await d.click(); await L.quieta(p);
+      await p.getByRole('button', { name: /^Añadir en Desbroces/ }).click();
+      await ficha(p).getByRole('button', { name: 'En el plano' }).click();
+      await p.locator('.toca').waitFor();
+      await p.getByRole('button', { name: 'Terminar' }).click();
+      ok('Plano: al terminar se vuelve al día que se planificaba', (await hasta(() => /#\/planificacion/.test(p.url()))) && (await hasta(async () => (await p.locator('.tira [aria-current]').innerText()).startsWith(nom))), p.url());
+      await L.va(p, 'mapa');
+      await p.locator('.plano .mapa').waitFor();
+      for (const w of [744, 768, 1024, 1440]) {
+        await p.setViewportSize({ width: w, height: 900 });
+        await L.va(p, 'planificacion');
+        await p.locator('.herr').getByRole('button', { name: 'Mes', exact: true }).click();
+        await p.locator('.mes .ray').first().waitFor(); await L.quieta(p);
+        const pisa = await p.locator('.mes button:has(.ray)').evaluateAll((l) => l.filter((x) => { const n = x.querySelector('.sin-m'); if (!n || !n.getClientRects().length) return false; const g = document.createRange(); g.selectNodeContents(n); const a = g.getBoundingClientRect(), y = x.querySelector('.ray').getBoundingClientRect(); return a.right > y.left - 1 && a.top < y.bottom && a.bottom > y.top; }).length);
+        ok(`Mes a ${w}: el rayo no tapa la cuenta de sin técnico`, pisa === 0, String(pisa));
+      }
+      await sigue(c);
+    }
+    for (const w of [1024, 1280]) {
+      const c = await L.ctx(b, { ancho: w, alto: 900, movil: true }), p = await L.tecnico(c, 'Marta Souto'), cab = () => p.locator('.cab > *').evaluateAll((l) => { const c = l[0].parentElement.getBoundingClientRect(); return { fuera: l.some((x) => x.getBoundingClientRect().right > c.right + 1), anchos: l.filter((x) => x.classList.contains('bdeg')).map((x) => Math.round(x.getBoundingClientRect().width)) }; });
+      await c.setOffline(true);
+      await p.locator('.cab .bdeg.mal').waitFor();
+      const m = await cab();
+      ok(`Técnico a ${w}, sin red: la cabecera cabe y sus botones son iguales`, !m.fuera && m.anchos.every((x) => x === 48), JSON.stringify(m));
+      await c.setOffline(false);
+      await sigue(c);
+    }
+    {
+      const c = await L.ctx(b), p = await L.tecnico(c, 'Iago Pena');
+      await L.va(p, 'historico');
+      for (const t of ['Documentos', 'Histórico']) {
+        await p.locator('.pes button', { hasText: t }).click();
+        ok(`Técnico: la pestaña ${t} se abre y deja volver`, (await si(p.locator('h1', { hasText: t }))) && (await p.getByRole('button', { name: 'Volver' }).isVisible()));
+      }
+      await sigue(c);
+    }
+    return errs.filter((x) => !/ERR_|Could not reach|transport/.test(x));
+  },
 };
 (async () => {
   const b = await L.abre();

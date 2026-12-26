@@ -12,7 +12,7 @@ import { bajaInforme, cerradoEn, leeHistorico, QUE, sinRedNoHay } from './histor
 import { enHistorico } from './Historico.tsx';
 import type { EnPartes } from './Partes.tsx';
 
-const QUEHAY: Record<Modulo, string> = { incidencias: 'Las completadas entre dos fechas, con sus fotos', preventivos: 'La ficha de cada uno, con sus medidas y sus fotos', vegetacion: 'Cada trabajo entre dos fechas, con sus fotos', limpieza: 'Cada parte entre dos fechas, con sus fotos' };
+const QUEHAY: Record<Modulo, string> = { incidencias: 'Las completadas, con sus fotos', preventivos: 'La ficha de cada uno, con sus medidas y sus fotos', vegetacion: 'Cada trabajo, con sus fotos', limpieza: 'Cada parte, con sus fotos' };
 const Caja = ({ t, s, children }: { t: string; s: string; children: ReactNode }) => <section className="caja sec an-sec an-doc" aria-label={t}><h2>{t}</h2><p>{s}</p>{children}</section>;
 function DeModulo({ m }: { m: Modulo }) {
   const s = useEstado(), [f, pon] = useRecuerdo<{ desde: Dia; hasta: Dia }>(`doc-${m}`, { desde: primerDia(mesDe(s.hoy)), hasta: s.hoy }), [va, ponVa] = useState(false), mal = f.desde > f.hasta || diasEntre(f.desde, f.hasta) > 370;

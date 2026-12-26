@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { diaDe, enCorto, horaDe, SIN_HORA, type Dia } from '../../../comun/fechas.ts';
 import { fotosDe } from '../../../comun/operaciones.ts';
 import { MODULO } from '../../../comun/permisos.ts';
-import { corto, desdeCuando, llevaTabla, queHace, quienDe, seccionDe, TIPO_PARTE, type Grupo } from '../../../comun/plan.ts';
+import { corto, deNadie, desdeCuando, llevaTabla, queHace, quienDe, seccionDe, TIPO_PARTE, type Grupo } from '../../../comun/plan.ts';
 import { ALTURA, CATEGORIA, cifraZ, limiteDe, situa } from '../../../comun/vegetacion.ts';
 import { Ic, type Icono } from '../../iconos.tsx';
 import { conoce, lee, puedo, useEstado, zona, type Vista } from '../../nucleo.ts';
@@ -108,7 +108,7 @@ export function Extra({ t, ...x }: PropsT & { t: Vista }) {
 }
 /** El mismo mantenimiento sin hacer varios días: una fila, no una por día. */
 export function Varios({ g, abreG, ...x }: PropsT & { g: Grupo<Vista>; abreG: () => void }) {
-  const n = g.l.length, q = [...new Set(g.l.map(quienDe))], con = q.filter(Boolean), quien = con.length > 1 ? `${con.length} técnicos` : (con[0] ?? ''), on = !!x.elige && g.l.every((t) => x.elige!.on(t.id)), l = [`${n} sin hacer`, g.l[0]!.lugar], d = `Desde el ${corta(desdeCuando(g.l))}`;
+  const n = g.l.length, q = [...new Set(g.l.map(quienDe))], con = q.filter(Boolean), sin = g.l.filter(deNadie).length, L = new Set(g.l.map((t) => t.lugar).filter(Boolean)), quien = con.length > 1 ? `${con.length} técnicos` : (con[0] ?? ''), on = !!x.elige && g.l.every((t) => x.elige!.on(t.id)), l = [`${n} sin hacer`, L.size > 1 ? `${L.size} lugares` : [...L][0], quien && sin > 0 && <span className="t-ambar">{sin} sin técnico</span>], d = `Desde el ${corta(desdeCuando(g.l))}`;
   return (
     <article className={`tra k-rojo${on ? ' eleg' : ''}`} data-k={g.k}>
       {x.elige ? <button type="button" className="hecho" role="checkbox" aria-checked={on} aria-label={`Elegir ${g.t}, ${n} días`} onClick={() => x.elige!.toca(g.l)}><Marcada on={on} /></button> : <button type="button" className="hecho va" aria-label={`Ver los ${n} días de ${g.t}`} onClick={abreG}><i><Ic n="der" /></i></button>}

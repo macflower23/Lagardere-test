@@ -74,4 +74,4 @@ export const CAMPO = ['hoy', 'semana', 'buscar', 'mas', 'plano', 'revisa'];
 /** Lleva al plano y lo centra en una zona o en un punto. */
 export const alPlano = (que: string) => { sessionStorage.setItem('plano', que); ve(CAMPO.includes(parte()[0] ?? '') ? 'plano' : 'mapa'); };
 /** Lo que un técnico puede mirar de la oficina, sin cambiar nada. */
-export const CONSULTA = ['historico', 'partes', 'estadisticas'];
+export const CONSULTA = ['historico', 'partes', 'documentos', 'estadisticas'];

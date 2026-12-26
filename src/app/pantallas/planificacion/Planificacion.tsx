@@ -91,7 +91,8 @@ export function Planificacion({ de: desde, vis, sueltas: deFuera }: { de?: Modul
   if (!enDia) for (let d = lunesDe(de); d <= a || dias.length % 7; d = sumaDias(d, 1)) dias.push(d);
 
   /* ---------- Elegir varios ---------- */
-  const [el, ponEl] = useState<Map<string, Vista> | null>(null), ult = useRef(''), L = el ? [...el.values()].map((t) => todo.find((y) => y.id === t.id) ?? t).filter((t) => t.abierto) : [], orde = enDia ? base.filter((t) => cumple(t, f)) : [];
+  // Solo cuenta lo que se ve: lo que esconde un filtro no se mueve ni se quita sin querer.
+  const [el, ponEl] = useState<Map<string, Vista> | null>(null), ult = useRef(''), L = el ? [...el.values()].map((t) => todo.find((y) => y.id === t.id) ?? t).filter((t) => t.abierto && cumple(t, f)) : [], orde = enDia ? base.filter((t) => cumple(t, f)) : [];
   /** Con el teclado, el sitio donde queda el foco se trae a la vista; con el ratón o con el dedo nada debe saltar. */
   const aFila = (k: string | undefined, tecla: boolean) => setTimeout(() => {
     if (k && tecla) return aTarjeta(k);

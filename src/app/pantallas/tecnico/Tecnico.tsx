@@ -22,7 +22,7 @@ import { Semana } from './Semana.tsx';
 import { Red, Titulo } from './Titulo.tsx';
 
 /** Lo de la oficina que se puede consultar. Se abre desde Más, y Más sigue marcado abajo. */
-const VER: Record<string, string> = { historico: 'Histórico', partes: 'Partes', estadisticas: 'Análisis' };
+const VER: Record<string, string> = { historico: 'Histórico', partes: 'Partes', documentos: 'Documentos', estadisticas: 'Análisis' };
 const sitios = new Map<string, number>();
 export function Tecnico() {
   const s = useEstado(), r = useRuta(), mapa = !!ficha(s)?.modulos.includes('vegetacion'), v0 = r[0] || 'hoy', mira = !CONSULTA.includes(v0) ? '' : v0 === 'partes' && !deCampo(ficha(s)) ? 'historico' : v0, v = mira || (['semana', 'buscar', 'mas'].includes(v0) || (mapa && (v0 === 'plano' || v0 === 'revisa')) ? v0 : v0 === 'envios' ? 'mas' : 'hoy'), [crea, ponCrea] = useState(false), [avisos, ponAvisos] = useState(false), avisa = puedeAvisar(s);

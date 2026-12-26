@@ -7,7 +7,7 @@ import { puede } from '../../../comun/permisos.ts';
 import type { Envio } from '../../cola.ts';
 import { direccion } from '../../fotos.ts';
 import { Ic } from '../../iconos.tsx';
-import { conRed, descarta, di, haSalido, lee, nuevoId, opera, oye, ponLoMio, quien, reintenta, trabajoEn, trae, useEstado, type Vista } from '../../nucleo.ts';
+import { callaToast, conRed, descarta, di, haSalido, lee, nuevoId, opera, oye, ponLoMio, quien, reintenta, trabajoEn, trae, useEstado, type Vista } from '../../nucleo.ts';
 import { cierraHoja, Datos, Hoja, Nota, Pregunta, recuerda, Total, Trozos, Vacio } from '../../piezas.tsx';
 import { CAMPO, capas, ruta, ve } from '../../ruta.ts';
 import { Foto } from '../ficha/Fotos.tsx';
@@ -59,12 +59,14 @@ function EnGrande({ l, i, pon, cierra }: { l: Uno[]; i: number; pon: (i: number)
   useEffect(() => { let v = true; ponUrl(undefined); void direccion(op.trabajo, archivo, undefined, op.ap).then((u) => v && ponUrl(u)); return () => { v = false; }; }, [archivo]);
   return <Grande i={i} n={l.length} pie={momentoCorto(op.momento)} url={url} alt={`Foto ${i + 1} sin enviar`} falla={() => ponUrl(null)} pon={pon} cierra={cierra} />;
 }
+/** El rechazo llega antes que la lectura que lo explica: hasta pasados unos segundos, que el trabajo parezca abierto no quiere decir nada. */
+const usaFirme = () => { const [si, pon] = useState(false); useEffect(() => { const t = setTimeout(() => pon(true), 5000); return () => clearTimeout(t); }, []); return si; };
 /** Lo de un trabajo que no ha entrado: por qué, todo lo que se escribió y qué se puede hacer. Si ya lo admitiría, reintentar; si está cerrado, mandarlo como mensaje, que sí llega; si está de baja, recuperarlo antes. */
 function Rechazado({ t, g, dentro, cierra }: { t: string; g: Uno[]; /** Se ve desde la ficha de ese trabajo */ dentro: boolean; cierra: () => void }) {
   const s = useEstado(), [quita, ponQuita] = useState(false), [ver, ponVer] = useState<number | null>(null), { x, ficha } = g[0]!, { ap, trabajo } = x.op, tr = trabajoEn(trabajo, ap), m = s.fichas[ap] ?? null, q = quien({ ...s, ap }), n = g.length, alta = x.op.tipo === 'crear', haz = (f: () => unknown) => { cierraHoja(); void f(); };
   // Lo cerrado hace días no va en las listas: se trae para saber cómo está.
   useEffect(() => { if (!tr && ap === s.ap && !alta) trae(trabajo); }, [!tr]);
-  const fijo = g.some((e) => seguira(e.x.mensaje)), crudo = ap === s.ap ? s.crudos[trabajo] : undefined, van = crudo ? caben(crudo, g.map((e) => e.x.op), q) : 0, entra = alta || (crudo ? van > 0 : !fijo && !tr?.baja), deBaja = tr ? !!tr.baja : g.some((e) => /de baja$/.test(e.x.mensaje ?? '')), recupera = puede(m, 'planificar') || esSuyo(tr, q.uid);
+  const fijo = g.some((e) => seguira(e.x.mensaje)), firme = usaFirme(), crudo = ap === s.ap ? s.crudos[trabajo] : undefined, van = crudo ? caben(crudo, g.map((e) => e.x.op), q) : 0, entra = alta || (crudo ? van > 0 && (firme || !fijo) : !fijo && !tr?.baja), deBaja = tr ? !!tr.baja : g.some((e) => /de baja$/.test(e.x.mensaje ?? '')), recupera = puede(m, 'planificar') || esSuyo(tr, q.uid);
   const fotos = g.filter((e) => e.x.op.tipo === 'foto'), textos = enMensajes(tr, g.map((e) => e.x.op)), habla = !entra && !!tr && !tr.baja && textos.length > 0 && puede(m, 'trabajar');
   const mensaje = async () => {
     let op: string | null = null;
@@ -102,6 +104,8 @@ function Choque({ e, dentro, cierra }: { e: Uno; dentro: boolean; cierra: () => 
 }
 export function ListaEnvios({ solo, de }: { /** Solo los de una clase */ solo?: Situ | undefined; /** Solo los de un trabajo, desde su ficha */ de?: string }) {
   const s = useEstado(), l = useEnvios().filter((e) => !de || e.x.op.trabajo === de), [ver, ponVer] = useState(0), abierto = enFilas(l).find((g) => g.some((e) => e.x.orden === ver && e.k === 'mal')), viejo = l.length > 0 && Date.now() - Math.min(...l.map((e) => e.x.creado)) > 86_400_000;
+  // Aquí ya se ve: el aviso que ofrece «Ver» taparía la fila.
+  useEffect(() => { if (lee().toast?.accion?.nombre === 'Ver') callaToast(); }, []);
   const grupo = (t: string, G: Uno[]) => G.length > 0 && <><h2 className="tit">{t}</h2><div className="filas envs">{enFilas(G).map((g) => { const e = g.at(-1)!, que = nombreDe(g); return (
     <div className="per envi" key={e.x.orden}><span className={`cuad p-${SITU[e.k][1]}`}><Ic n={e.k === 'mal' ? 'alerta' : 'nube'} /></span>
       <span className="una"><b className="dosl">{que}</b><Trozos l={[<span className={`t-${SITU[e.k][1]}`}>{e.parado ? 'Espera al alta' : e.k === 'va' ? 'Enviando' : e.k === 'mal' ? 'Rechazado' : 'Por enviar'}</span>, momentoCorto(e.x.op.momento)]} /><Trozos l={e.nom} />{e.k === 'mal' && <small className="dosl t-rojo">{e.x.conflictos?.length ? 'Otra persona lo cambió antes' : motivoDe(g)}</small>}</span>

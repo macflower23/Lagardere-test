@@ -8,11 +8,12 @@ import { corto, cuentaEn, deNadie, fijoDe, pasoA, sigueEn } from '../../../comun
 import { DIAS } from '../../../comun/series.ts';
 import { guardaFoto } from '../../fotos.ts';
 import { Ic } from '../../iconos.tsx';
-import { conoce, conRed, descarta, di, ficha, lee, opera, puedo, trabajos, useEstado, type Vista } from '../../nucleo.ts';
+import { conoce, conRed, descarta, di, ficha, lee, opera, puedo, trabajo, trabajos, useEstado, type Vista } from '../../nucleo.ts';
 import { Ava, capaCierra, cierraHoja, Hoja, Hueco, Marcada, Menu, Nota, Radios, vaTarde, type OpcionM } from '../../piezas.tsx';
 import { abre, alPlano, ve } from '../../ruta.ts';
 import { usePrevistos } from '../../vivo.ts';
 import { Camara, fotosT, type FotoHecha } from '../ficha/Camara.tsx';
+import { completa } from '../estados.tsx';
 import { creaParte } from './crear.ts';
 
 /** Los abiertos hasta esta distancia ya están en el aparato. */
@@ -88,6 +89,7 @@ export function useMando({ dia: visto, varios, lista, hecho, elige }: { dia: Dia
     sessionStorage.setItem('plano-dia', z.previsto); ve('mapa');
   };
   const foto = (t: Vista) => { conoce(t); pon({ que: 'foto', t }); };
+  // La foto es todo el parte: al ponerla queda hecho, con su «Deshacer».
   const alParte = async (a: { d: Dia; id: string }, f: FotoHecha) => {
     if (!a.id) { const x = await creaParte(a.d, s.ap); if (!x || x === 'sin') { if (x) di('Este aeropuerto no tiene la ficha del parte de trabajos', 'alerta'); return false; } a.id = x.id; }
     return guardaFoto(a.id, f);
@@ -109,7 +111,7 @@ export function useMando({ dia: visto, varios, lista, hecho, elige }: { dia: Dia
     menu: (l, junto) => { if (opciones(l).length) pon({ que: 'menu', l, junto }); }, tecnico: (l) => pon({ que: 'tec', l }), cambiaDia: alDia, aDia, quita, foto, fotoDe: (d) => pon({ que: 'parte', d, id: '' }), plano,
     capa: !p ? null : p.que === 'menu' ? <Menu t={p.l.length > 1 ? cuantos(p.l.length) : corto(p.l[0]!)} l={opciones(p.l)} junto={p.junto} cierra={() => pon((x) => (x === p ? null : x))} />
       : p.que === 'foto' ? <Camara t={p.t.titulo} cierra={fin} hecha={(f) => guardaFoto(p.t.id, f)} fin={(n) => { fin(); di(fotosT(n), 'foto'); }} />
-      : p.que === 'parte' ? <Camara t="Parte de trabajos" cierra={fin} hecha={(f) => alParte(p, f)} fin={(n) => { fin(); di(`${fotosT(n)} al parte de trabajos`, 'foto'); }} />
+      : p.que === 'parte' ? <Camara t="Parte de trabajos" cierra={fin} hecha={(f) => alParte(p, f)} fin={(n) => { fin(); const t = n > 0 && p.d <= s.hoy && trabajo(p.id); if (t) void completa(t, p.d < s.hoy ? p.d : undefined); else di(`${fotosT(n)} al parte de trabajos`, 'foto'); }} />
         : p.que === 'tec' ? <VentanaTecnico l={p.l} dia={diaDeL(p.l)} lista={lista} haz={(u, n, si) => asigna(si, u, n, p.l.filter((t) => !si.includes(t)))} cierra={fin} /> : <VentanaDia l={p.l} queda={p.queda} dia={diaDeL(p.l)} haz={(d) => aDia(p.l, d)} cierra={fin} />,
   };
 }

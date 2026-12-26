@@ -89,7 +89,7 @@ function Ficha({ z }: { z: Zona }) {
         area && q.altura && ['Medida el', enCorto(q.altura.dia)],
         q.ritmo !== null && ['Crece', `${numero(Math.round(q.ritmo * 10) / 10)} cm al día`],
         !!q.previsto && ['Llega al límite', `En ${q.previsto} ${q.previsto === 1 ? 'día' : 'días'}`],
-        q.quedan !== null && ['Toca repasar', `En ${q.quedan} ${q.quedan === 1 ? 'día' : 'días'}`],
+        q.quedan !== null && ['Toca repasar', q.altura && q.altura.cm > q.limite ? 'Ya' : `En ${q.quedan} ${q.quedan === 1 ? 'día' : 'días'}`],
         ...(senal ? [] : suyos.length ? suyos.map((t, i): [string, React.ReactNode] => [i ? 'Y después' : 'Previsto', <button type="button" className="enl" onClick={() => abre(t.id)}>{relativo(t.previsto, s.hoy)} · {tecnicosDe(t) || 'Sin técnico'}</button>]) : [['Previsto', 'Sin planificar'] as [string, string]]),
       ]} />{z.descripcion && <p className="desc-z">{z.descripcion}</p>}</Apt>
       {!senal && <Apt i="hora" t="Historial" n={l.length || undefined} c="filas">{l.length ? <ListaLarga l={l} paso={3} mas={40} c="filas">{(r) => <Fa key={r.id + r.t} k={r.k} t={r.t} s={`${enCorto(r.dia)} · ${r.nombre}`} haz={() => void abreUno(r.id)} />}</ListaLarga> : <Nadie>Sin registros en el último año</Nadie>}</Apt>}

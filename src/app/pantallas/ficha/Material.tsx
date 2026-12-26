@@ -23,7 +23,7 @@ export function Material({ t, fijo }: { t: Vista; fijo: boolean }) {
   if (!l.length && fijo) return null;
   return (
     <Apt i="caja" t="Material usado" c="suelto"><div className="filas" ref={caja}>
-      {l.length > 0 && <Datos c="p" l={l.map(([k, g]) => [g.nombre, <>{numero(g.cantidad)} ud{!fijo && <button type="button" className="quita-d" aria-label={`Quitar ${g.nombre}`} onClick={() => ponQuita([k, g])}><Ic n="x" /></button>}</>])} />}
+      {l.length > 0 && <Datos c="p mat" l={l.map(([k, g]) => [g.nombre, <>{numero(g.cantidad)} ud{!fijo && <button type="button" className="quita-d" aria-label={`Quitar ${g.nombre}`} onClick={() => ponQuita([k, g])}><Ic n="x" /></button>}</>])} />}
       {!fijo && (abre ? <div className="panel"><Sugiere t="Material" v={n} mal={mal?.[0] === 'n' ? mal[1] : ''} pon={(v) => { ponN(v); ponMal(null); }} busca={(v) => M.map(([, x]) => x.nombre).filter((x) => llano(x).includes(llano(v)) && x !== v)} elige={ponN} texto={(x) => x} />
         <Campo t="Cantidad" mal={mal?.[0] === 'c' ? mal[1] : ''}>{(id) => <input id={id} inputMode="decimal" autoComplete="off" value={c} onChange={(e) => { ponC(e.target.value); ponMal(null); }} onKeyDown={(e) => { if (e.key === 'Enter') void mete(); }} />}</Campo>
         <div className="dos"><button type="button" className="b2" onClick={() => { ponMal(null); ponN(''); ponC('1'); pasa(false); }}>Cancelar</button><button type="button" className="b1" onClick={() => void mete()}>Apuntar</button></div></div>

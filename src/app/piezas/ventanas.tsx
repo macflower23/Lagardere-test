@@ -5,7 +5,7 @@ import { leeImporte } from '../../comun/dinero.ts';
 import { corto } from '../../comun/plan.ts';
 import { Ic, Tile, type Icono } from '../iconos.tsx';
 import { callaToast, di, lee, paraToast, sigueToast, trabajo, useEstado } from '../nucleo.ts';
-import { abreCapa, capas, quitaCapa, type Capa } from '../ruta.ts';
+import { abreCapa, CAMPO, capas, quitaCapa, useRuta, type Capa } from '../ruta.ts';
 import { Campo } from './campos.tsx';
 import { aTarjeta, origen, tocables, vuelve } from './foco.ts';
 import { Trozos } from './trozos.tsx';
@@ -244,6 +244,10 @@ export function Avisito() {
     if (deshacer && !lee().toast) di(a!.que ? `Deshecho: ${a!.que}` : x ? `Deshecho: ${x.modulo === 'vegetacion' || x.modulo === 'limpieza' ? corto(x) : (x.numero ?? x.titulo)}` : 'Deshecho', 'volver');
     if (tecla && a!.id) aTarjeta(a!.id);
   };
+  // En el campo, al abrir la ficha de otro trabajo el aviso del anterior taparía lo que hay que rellenar, con «Deshacer» debajo del dedo.
+  const r = useRuta(), nace = useRef<[number, string]>([0, '']);
+  if (nace.current[0] !== t?.id) nace.current = [t?.id ?? 0, r[1] ?? ''];
+  useEffect(() => { if (deshacer && r[1] && r[1] !== nace.current[1] && r[1] !== a!.id && CAMPO.includes(r[0] || 'hoy')) callaToast(); }, [r[1]]);
   // Seis segundos no dan para llegar con el tabulador: Ctrl Z hace lo mismo desde cualquier sitio. En un campo sigue siendo lo suyo.
   useEffect(() => {
     if (!deshacer) return;

@@ -6,7 +6,7 @@ import { Ic, type Icono } from '../../iconos.tsx';
 import { COLOR_C, ICONO_N, Mapa, useSitio, type Pin, type Por } from '../../Mapa.tsx';
 import { di, puedo, trabajos, useEstado, vuelveACargar, zonas } from '../../nucleo.ts';
 import { Ajuste, Hoja, Hueco, Interruptor, Menu, Pregunta, Seg, useRecuerdo, Vacio } from '../../piezas.tsx';
-import { abre, abreCapa, CAMPO, ponFreno, quitaCapa, useRuta, type Capa } from '../../ruta.ts';
+import { abre, abreCapa, CAMPO, ponFreno, quitaCapa, useRuta, ve, type Capa } from '../../ruta.ts';
 import { crea } from '../marco/Crear.tsx';
 import { EditaZona } from './EditaZona.tsx';
 import { abreZona } from './labor.ts';
@@ -33,7 +33,9 @@ export function PantallaMapa() {
   const [hoja, ponHoja] = useState<'capas' | 'reglas' | 'salir' | null>(null), [dibuja, ponDibuja] = useState<ClaseZ | null>(null), nuevo = useRef<HTMLButtonElement>(null), [menu, ponMenu] = useState(false);
   useEffect(() => { if (yo.mal) { di(yo.mal, 'alerta'); ponMira(false); } }, [yo.mal]);
   // Planificar un día es un paso: «atrás» sale de ahí, no del plano. Con algo elegido, irse por cualquier lado pregunta lo mismo que «Terminar».
-  const paso = useRef<Capa>(null), luego = useRef<(() => void) | undefined>(undefined), termina = (f?: () => void) => { ponFreno(null); if (paso.current) quitaCapa(paso.current); rep.limpia(); ponAsigna(false); f?.(); }, sal = (f?: () => void) => { if (!rep.n) return termina(f); luego.current = f; ponHoja('salir'); }, ult = useRef(sal);
+  // Si se vino desde la hoja de un día, al acabar se vuelve a ella.
+  const alDia = () => { if (pedido) ve('planificacion'); };
+  const paso = useRef<Capa>(null), luego = useRef<(() => void) | undefined>(undefined), termina = (f?: () => void) => { ponFreno(null); if (paso.current) quitaCapa(paso.current); rep.limpia(); ponAsigna(false); (f ?? alDia)(); }, sal = (f?: () => void) => { if (!rep.n) return termina(f); luego.current = f; ponHoja('salir'); }, ult = useRef(sal);
   ult.current = sal;
   useEffect(() => { if (!asigna) return; const c: Capa = { el: () => null, cierra: () => ult.current(), paso: true, dialogo: true }; paso.current = c; abreCapa(c); ponFreno((f) => ult.current(f)); return () => { ponFreno(null); quitaCapa(c); }; }, [asigna]);
   const cerca = (k: string, q: { lat: number; lng: number }, m = 0.0014) => ponCentro({ k, puntos: [q.lat - m, q.lng - m, q.lat + m, q.lng + m] });
@@ -63,7 +65,7 @@ export function PantallaMapa() {
         </div>
         {!asigna && <div className={`leyp${ley.length > 4 ? ' muchas' : ''}`} role="group" aria-label={por === 'estado' ? 'Filtrar por estado' : 'Filtrar por categoría'} style={{ '--cols': ley.length < 6 ? ley.length : Math.ceil(ley.length / 2) } as React.CSSProperties}>{ley.map((x) => <button type="button" key={x.k} aria-pressed={x.k === f} disabled={!x.n} onClick={() => ponV({ ...v, f: x.k === f ? '' : x.k })}>{x.i}<span className="una">{x.t}</span><b>{x.n}</b></button>)}</div>}
       </div>
-      {asigna && <BarraReparto Z={Z} r={rep} cierra={() => ponAsigna(false)} />}
+      {asigna && <BarraReparto Z={Z} r={rep} cierra={() => { ponAsigna(false); alDia(); }} />}
       {menu && nuevo.current && <Menu t="Nuevo" junto={nuevo.current} cierra={() => ponMenu(false)} l={[{ t: 'Aviso', i: 'campana', haz: () => crea('aviso') }, { t: 'Peligro', i: 'alerta', haz: () => crea('peligro') }, ...(plan ? [{ t: 'Zona', i: 'verde' as const, haz: () => ponDibuja('area') }, { t: 'Vallado', i: 'regla' as const, haz: () => ponDibuja('vallado') }, { t: 'Señal', i: 'nota' as const, haz: () => ponDibuja('senal') }] : [])]} />}
       {hoja === 'capas' && <Hoja t="Capas" sub="Qué se ve en el plano" c="auto" cierra={() => ponHoja(null)}><div className="panel capas">{CAPAS.map(([k, t]) => <Ajuste key={k} t={t}><Interruptor t={t} on={capas[k]} pon={(on) => ponV({ ...v, capas: { ...capas, [k]: on } })} /></Ajuste>)}</div>
         {plan && <button type="button" className="b2 quita" onClick={() => ponHoja('reglas')}><Ic n="regla" />Reglas de desbroce</button>}</Hoja>}

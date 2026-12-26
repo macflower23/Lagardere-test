@@ -7,7 +7,7 @@ import { agrupa, breve, corto, cuantosHechos, deNadie, desdeCuando, diaCerrado, 
 import { DIAS } from '../../../comun/series.ts';
 import { cifraZ } from '../../../comun/vegetacion.ts';
 import { Ic, Tile, type Icono } from '../../iconos.tsx';
-import { di, ficha, opera, puedo, trabajos, useEstado, type Vista } from '../../nucleo.ts';
+import { di, ficha, opera, puedo, trabajo, trabajos, useEstado, type Vista } from '../../nucleo.ts';
 import { Apt, Ava, desdeEl, Fa, Hoja, NoCoincide, QUIETO, situacion, Trozos, useMudanza, VerMas } from '../../piezas.tsx';
 import { abre } from '../../ruta.ts';
 import { usePrevistos } from '../../vivo.ts';
@@ -33,7 +33,7 @@ function detalle(t: Vista, hoy: Dia, conDia = false): ReactNode[] {
 }
 /** `fecha`: en la lista de un mismo mantenimiento lo que distingue una fila de otra es el día, no el nombre. */
 export function Fila({ t, conDia, fecha }: { t: Vista; conDia?: boolean; fecha?: boolean }) {
-  const s = useEstado(), e = situacion(t, s.hoy, true), dia = diaCerrado(t), d = fecha ? [t.lugar, quienDe(t)] : detalle(t, s.hoy, conDia);
+  const s = useEstado(), e = situacion(t, s.hoy, true), dia = diaCerrado(t), d = fecha ? [t.lugar, quienDe(t) || (t.abierto && 'Sin técnico')] : detalle(t, s.hoy, conDia);
   return <Fa id={t.id} k={e[1]} t={!fecha ? (conDia ? t.titulo : corto(t)) : `${DIAS[diaSemana(dia) - 1]!.replace(/^./, (x) => x.toUpperCase())} ${enCorto(dia)}`} s={[t.numero, ...d, e[2]]} haz={() => abre(t.id)} />;
 }
 /** Lo que quedó sin hacer, junto por clase. Abre la lista de días. */
@@ -76,7 +76,7 @@ export function HojaDia({ dia, l, h, mensual, busca, parte: medio, pasa, quitaFi
   const p = { dia, mando, reabre, elige }, si = (t: Vista) => !pasa || pasa(t), G = agrupa(h.tarde.filter(si)), g = G.find((x) => x.k === k1), solos = G.filter((x) => x.l.length === 1).flatMap((x) => x.l).filter((t) => !fijoDe(t)), C = h.secciones.flatMap((x) => x.suyo), R = repartoDe(C, [...h.duran, ...h.extras]);
   // Un doble toque no lo hace dos veces.
   const una = async (que: string, f: () => Promise<void>) => { if (va) return; ponVa(que); try { await f(); } catch (e) { di((e as Error).message, 'alerta'); } finally { ponVa(''); } };
-  const control = () => una('mensual', async () => { const x = await creaControl(mesDe(dia)); if (x === 'sin') ponCrea('mensual'); else if (x && x.ya) { di('El de este mes ya estaba', 'info'); abre(x.id); } else if (x) di(`${x.nombre}: creado`, 'ok', { nombre: 'Deshacer', id: x.id, haz: () => void deshazTodo([{ id: x.id, vuelve: () => opera('baja', x.id, { motivo: 'Quitado de la planificación' }) }]) }); });
+  const control = () => una('mensual', async () => { const x = await creaControl(mesDe(dia)); if (x === 'sin') ponCrea('mensual'); else if (x && x.ya) { di('El de este mes ya estaba', 'info'); abre(x.id); } else if (x) { const t = trabajo(x.id); di(`${x.nombre}: creado`, 'ok', { nombre: 'Deshacer', id: x.id, haz: () => void deshazTodo([{ id: x.id, vuelve: () => opera('baja', x.id, { motivo: 'Quitado de la planificación' }) }]) }); if (t) mando.tecnico([t]); } });
   // El parte de trabajos es uno por día: las fotos van al que haya, abierto o cerrado, y si no lo hay nace con la primera.
   const partes = h.secciones.find((x) => x.k === 'parte')?.l ?? [], parte = partes.find((t) => t.abierto) ?? partes[0];
   const mas = (k: Seccion) => (k === 'parte' && puedo('trabajar', s) ? (parte ? mando.foto(parte) : mando.fotoDe(dia)) : k === 'mensual' ? void control() : k === 'desbroce' ? ponPone('area') : k === 'vallado' ? ponPone('vallado') : ponCrea(k));

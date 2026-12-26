@@ -117,7 +117,8 @@ export function Personas() {
   const piden = usePiden(true), vista = useRef<number | null>(null);
   useEffect(() => { if (!l) return; if (piden === l.solicitudes.length) vista.current = null; else if (piden !== vista.current) { vista.current = piden; carga(true); } }, [piden, l]);
   usaCrear(l ? [{ i: 'persona', t: 'Nueva persona', s: 'Con correo o con PIN', haz: () => ponEd(nueva()) }] : []);
-  if (mal && !l) return <Vacio i={s.enLinea ? 'candado' : 'sinred'} t={s.enLinea ? 'No se puede enseñar la lista' : 'Sin conexión'} b="Reintentar" haz={() => carga()} mal={s.enLinea && mal.motivo !== 'cancelado'}>{mal.motivo === 'cancelado' ? 'Para ver las personas hace falta confirmar con el código de 6 cifras.' : mal.message}</Vacio>;
+  if (mal && !l && (mal.motivo === 'red' || mal.motivo === 'servicio')) return <Vacio mal i="alerta" t="No se han podido cargar las personas" b="Reintentar" haz={() => carga()}>Comprueba la conexión. No significa que no haya ninguna.</Vacio>;
+  if (mal && !l) return <Vacio i="candado" t="No se puede enseñar la lista" b="Reintentar" haz={() => carga()} mal={mal.motivo !== 'cancelado'}>{mal.motivo === 'cancelado' ? 'Para ver las personas hace falta confirmar con el código de 6 cifras.' : mal.message}</Vacio>;
   if (!l) return <Hueco altos={[48, 86, 68, 76, 76, 76, 76]} />;
   const campos: FiltroF[] = [{ k: 'perfil', t: 'Perfil', ops: [['', 'Todos'], ...PERFILES.map((k) => [k, corto(k)] as const)] }, { k: 'modulo', t: 'Módulo', ops: [['', 'Todos'], ...mods.map((k) => [k, MODULO[k].nombre] as const)] }, { k: 'acceso', t: 'Acceso', ops: [['', 'Todas'], ['si', 'Con acceso'], ['no', 'Sin acceso']] }];
   const suena = (...x: string[]) => llano(x.join(' ')).includes(llano(v.q.trim())), clase = (p: P) => (p.perfil === 'tecnico' ? 'tecnico' : 'oficina');
