@@ -257,7 +257,12 @@ const R = {
     if (HOY.endsWith('-01')) ok('Control: hoy ya está puesto', await sinEl(crea));
     else if (await si(crea, 6000)) {
       await crea.click();
-      ok('Control: se crea de un toque y dice su nombre', await si(toast(p, /RGS03: creado/)));
+      const Q = ficha(p);
+      await Q.getByText('¿Quién lo hace?').first().waitFor();
+      ok('Control: ningún aviso tapa la ventana que pregunta quién lo hace', !(await toast(p, 'RGS03').count()));
+      await Q.getByRole('radio', { name: /Marta Souto/ }).click();
+      await Q.getByRole('button', { name: 'Asignar' }).click();
+      ok('Control: se crea de un toque y dice su nombre y a quién le toca', await si(toast(p, /RGS03: creado, Marta Souto/)));
       // Con el puntero encima, el mensaje espera a que se compruebe lo demás
       await toast(p, /RGS03/).hover();
       const id = await apt('Checklist mensual').locator('article.tra').getAttribute('data-k');

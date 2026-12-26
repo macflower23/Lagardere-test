@@ -64,13 +64,13 @@ const empezado = (t: Vista) => !t.abierto || !!fotosDe(t).length || !!t.pasada |
 const sitioDe = (t: Vista) => t.zonaId || t.punto;
 
 export interface Mando {
-  menu: (l: Vista[], junto: HTMLElement) => void; tecnico: (l: Vista[], /** Recién creado: al cerrar, el teclado sigue en su fila */ nuevo?: boolean) => void; cambiaDia: (l: Vista[]) => void; /** `era`: de qué día vienen, si se lleva el día entero */ aDia: (l: Vista[], d: Dia, era?: Dia) => void;
+  menu: (l: Vista[], junto: HTMLElement) => void; tecnico: (l: Vista[], /** Recién creado: al cerrar se dice con quién se queda, de una vez, y el teclado sigue en su fila */ nuevo?: (quien: string) => void) => void; cambiaDia: (l: Vista[]) => void; /** `era`: de qué día vienen, si se lleva el día entero */ aDia: (l: Vista[], d: Dia, era?: Dia) => void;
   quita: (l: Vista[]) => void; foto: (t: Vista) => void; /** Las fotos de un día que aún no tiene su parte: nace al guardar la primera */ fotoDe: (d: Dia) => void; plano: (l: Vista[]) => void; /** Se pinta al final */ capa: ReactNode;
 }
-type Pide = { que: 'menu'; l: Vista[]; junto: HTMLElement } | { que: 'tec'; l: Vista[]; nuevo?: boolean | undefined } | { que: 'dia'; l: Vista[]; /** Lo elegido que se queda en su fecha */ queda: string } | { que: 'foto'; t: Vista } | { que: 'parte'; d: Dia; /** El parte, cuando ya ha nacido */ id: string };
+type Pide = { que: 'menu'; l: Vista[]; junto: HTMLElement } | { que: 'tec'; l: Vista[]; nuevo?: ((quien: string) => void) | undefined } | { que: 'dia'; l: Vista[]; /** Lo elegido que se queda en su fecha */ queda: string } | { que: 'foto'; t: Vista } | { que: 'parte'; d: Dia; /** El parte, cuando ya ha nacido */ id: string };
 /** `dia`, el que se está viendo; `varios`, se ven varios días y manda el de cada trabajo; `lista`, todo lo de alrededor, sin filtros, para decir cuánto lleva cada uno; `hecho`, qué queda sin hacer tras una tanda. */
 export function useMando({ dia: visto, varios, lista, hecho, elige }: { dia: Dia; varios?: boolean; lista: Vista[]; hecho?: (que: 'tec' | 'dia' | 'quita', quedan: Vista[]) => void; elige?: ((l: Vista[]) => void) | undefined }): Mando {
-  const s = useEstado(), plan = puedo('planificar', s), [p, pon] = useState<Pide | null>(null), va = useRef(false), fin = () => pon(null), diaDeL = (l: Vista[]): Dia => { const d = l[0]?.previsto; return !varios ? visto : !d || l[0]!.sinFecha || d < s.hoy ? s.hoy : d; };
+  const s = useEstado(), plan = puedo('planificar', s), [p, pon] = useState<Pide | null>(null), va = useRef(false), dado = useRef(''), fin = () => pon(null), diaDeL = (l: Vista[]): Dia => { const d = l[0]?.previsto; return !varios ? visto : !d || l[0]!.sinFecha || d < s.hoy ? s.hoy : d; };
   const alDia = (l: Vista[]) => { const m = l.filter(mueve1), queda = seQuedan(l); if (m.length) pon({ que: 'dia', l: m, queda }); else di(queda, 'info'); };
   // Un doble toque no lo manda dos veces.
   const una = async (que: 'tec' | 'dia' | 'quita', f: () => Promise<Vista[]>) => { if (va.current) return; va.current = true; try { hecho?.(que, await f()); } finally { va.current = false; } };
@@ -109,11 +109,11 @@ export function useMando({ dia: visto, varios, lista, hecho, elige }: { dia: Dia
     ];
   };
   return {
-    menu: (l, junto) => { if (opciones(l).length) pon({ que: 'menu', l, junto }); }, tecnico: (l, nuevo) => pon({ que: 'tec', l, nuevo }), cambiaDia: alDia, aDia, quita, foto, fotoDe: (d) => pon({ que: 'parte', d, id: '' }), plano,
+    menu: (l, junto) => { if (opciones(l).length) pon({ que: 'menu', l, junto }); }, tecnico: (l, nuevo) => { dado.current = ''; pon({ que: 'tec', l, nuevo }); }, cambiaDia: alDia, aDia, quita, foto, fotoDe: (d) => pon({ que: 'parte', d, id: '' }), plano,
     capa: !p ? null : p.que === 'menu' ? <Menu t={p.l.length > 1 ? cuantos(p.l.length) : corto(p.l[0]!)} l={opciones(p.l)} junto={p.junto} cierra={() => pon((x) => (x === p ? null : x))} />
       : p.que === 'foto' ? <Camara t={p.t.titulo} cierra={fin} hecha={(f) => guardaFoto(p.t.id, f)} fin={(n) => { fin(); di(fotosT(n), 'foto'); }} />
       : p.que === 'parte' ? <Camara t="Parte de trabajos" cierra={fin} hecha={(f) => alParte(p, f)} fin={(n) => { fin(); const t = n > 0 && p.d <= s.hoy && trabajo(p.id); if (t) void completa(t); else di(`${fotosT(n)} al parte de trabajos`, 'foto'); }} />
-        : p.que === 'tec' ? <VentanaTecnico l={p.l} dia={diaDeL(p.l)} lista={lista} haz={(u, n, si) => asigna(si, u, n, p.l.filter((t) => !si.includes(t)))} cierra={() => { fin(); if (p.nuevo) aSuTarjeta(p.l[0]!.id); }} /> : <VentanaDia l={p.l} queda={p.queda} dia={diaDeL(p.l)} haz={(d) => aDia(p.l, d)} cierra={fin} />,
+        : p.que === 'tec' ? <VentanaTecnico l={p.l} dia={diaDeL(p.l)} lista={lista} haz={(u, n, si) => { if (!p.nuevo) return asigna(si, u, n, p.l.filter((t) => !si.includes(t))); if (u && si[0]) { dado.current = n; void opera('editar', si[0].id, { cambios: { tecnicos: { [u]: n } }, antes: { tecnicos: si[0].tecnicos } }); } }} cierra={() => { fin(); if (p.nuevo) { p.nuevo(dado.current); aSuTarjeta(p.l[0]!.id); } }} /> : <VentanaDia l={p.l} queda={p.queda} dia={diaDeL(p.l)} haz={(d) => aDia(p.l, d)} cierra={fin} />,
   };
 }
 
