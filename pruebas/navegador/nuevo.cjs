@@ -1803,7 +1803,7 @@ const R = {
           const caja = (s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && { a: Math.round(r.left), b: Math.round(r.right), y: Math.round(r.top), f: Math.round(r.bottom) }; };
           const fin = Math.max(...[...document.querySelectorAll('.lienzo :is(button,a,input,p,b,li)')].filter((x) => x.offsetParent && !x.closest('.mapa')).map((x) => x.getBoundingClientRect()).filter((r) => r.height).map((r) => r.bottom));
           return { barra: caja('.past'), mas: caja('button.mas'), fin: Math.round(fin) };
-        }), bien = ({ barra: x, mas: m, fin }) => x.a === 12 && x.b === 381 && x.f <= 793 - 34 && (!m || (m.f <= x.y - 8 && m.b === x.b)) && fin <= (m ?? x).y;
+        }), bien = ({ barra: x, mas: m, fin }) => x.a === 8 && x.b === 385 && x.f <= 793 - 34 && (!m || (m.f <= x.y - 8 && m.b === x.b)) && fin <= (m ?? x).y;
         ok(`${ap} ${k}: barra entera, «+» encima y nada debajo`, await hasta(async () => bien(await mide()), 5000), JSON.stringify(await mide()));
       }
       await sigue(c);

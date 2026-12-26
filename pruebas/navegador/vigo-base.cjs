@@ -467,6 +467,7 @@ const sinFoto = async (p, motivo) => {
           for (const k of K) {
             await L.va(p, k);
             await p.locator('.total .cel').first().waitFor();
+            await L.quieta(p); // la letra ya puesta: hasta entonces un rótulo puede pedir otro renglón
             const x = await p.evaluate(() => {
               const C = [...document.querySelectorAll('.total .cel')].map((c) => ({ y: Math.round(c.getBoundingClientRect().y), h: Math.round(c.getBoundingClientRect().height), b: Math.round(c.querySelector('b').getBoundingClientRect().y) })),
                 V = [...document.querySelectorAll('.lienzo .vis button')].map((v) => ({ w: v.offsetWidth, i: !!v.querySelector('.ic')?.getClientRects().length }));
