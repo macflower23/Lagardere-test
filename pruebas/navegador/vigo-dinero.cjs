@@ -64,7 +64,7 @@ const R = {
     for (const [ap, otro, sigla, t, suyo] of [['VGO', 'Ibiza', 'IBZ', 'Incidencias', 'Incidencias completadas en Vigo'], ['VGO', 'Ibiza', 'IBZ', 'Preventivos', 'Aeropuerto de Vigo'], ['IBZ', 'Vigo', 'VGO', 'Vegetación', 'Aeropuerto de Ibiza'], ['IBZ', 'Vigo', 'VGO', 'Limpieza', 'Aeropuerto de Ibiza']]) {
       await L.aer(p, ap);
       await L.va(p, 'documentos');
-      const [n, x] = await pideYcambia(t, otro);
+      const [n, x] = await pideYcambia(t, sigla);
       ok(`${t}: con el otro aeropuerto ya a la vista`, await si(p.locator(`.aer [data-ap=${sigla}][aria-pressed=true]:visible`), 5000));
       ok(`${t}: el PDF es del aeropuerto en que se pidió`, x.includes(suyo) && !x.includes(ap === 'VGO' ? 'Ibiza' : 'Vigo'), x.slice(0, 90));
       if (ap === 'IBZ') ok(`${t}: se titula como su apartado de Ibiza`, x.trim().startsWith(t) && !x.includes('Preventivos'), `${n} · ${x.slice(0, 40)}`);
