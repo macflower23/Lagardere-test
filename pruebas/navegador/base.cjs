@@ -238,7 +238,8 @@ exports.corre = async (b, pruebas, r, seguidas = false) => {
     },
     l = Object.entries(pruebas).filter(([k]) => !q.length || q.includes(k));
   if (seguidas) for (const x of l) await una(x);
-  else await Promise.all(l.map(una));
+  // Seis a la vez: con más, el equipo no da para tantas pantallas y se agotan las esperas
+  else await Promise.all(Array.from({ length: 6 }, async () => { while (l.length) await una(l.shift()); }));
   console.log('fallos', r.mal);
   await b.close();
 };
