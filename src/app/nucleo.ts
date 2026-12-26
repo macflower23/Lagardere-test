@@ -312,7 +312,7 @@ setInterval(() => hoy() !== e.hoy && despierta(), 30_000);
 
 /* ---------- Entrar y salir ---------- */
 /** El móvil autorizado y quién entra en él. `pide`: la solicitud que espera respuesta de la oficina. */
-export interface Movil { id: string; secreto: string; personas: { uid: string; nombre: string }[]; pide?: { id: string; nombre: string; codigo: string } }
+export interface Movil { id: string; secreto: string; personas: { uid: string; nombre: string; donde?: string }[]; pide?: { id: string; nombre: string; codigo: string } }
 export const movil = (): Movil | null => { try { return JSON.parse(guarda.lee('movil') ?? 'null'); } catch { return null; } };
 const ponMovil = (m: Movil) => guarda.pon('movil', JSON.stringify(m));
 /** `ya`: ese correo tenía cuenta y sigue con su contraseña. `mandado`: le ha salido el correo para confirmarlo. */
@@ -330,10 +330,10 @@ export async function pideConMovil(nombre: string, pin: string) {
 export async function miraSolicitud(): Promise<{ estado: 'espera' | 'no' } | { estado: 'dada'; uid: string }> {
   const m = movil();
   if (!m?.pide) return { estado: 'no' };
-  const r = await pide<{ estado: 'espera' | 'no' } | { estado: 'dada'; uid: string; nombre: string }>('solicitud/estado', { id: m.pide.id, dispositivo: { id: m.id, secreto: m.secreto } });
+  const r = await pide<{ estado: 'espera' | 'no' } | { estado: 'dada'; uid: string; nombre: string; donde: string }>('solicitud/estado', { id: m.pide.id, dispositivo: { id: m.id, secreto: m.secreto } });
   if (r.estado === 'espera') return r;
   const { pide: _, ...resto } = m;
-  ponMovil(r.estado === 'dada' ? { ...resto, personas: [...m.personas.filter((p) => p.uid !== r.uid), { uid: r.uid, nombre: r.nombre }] } : resto);
+  ponMovil(r.estado === 'dada' ? { ...resto, personas: [...m.personas.filter((p) => p.uid !== r.uid), { uid: r.uid, nombre: r.nombre, donde: r.donde }] } : resto);
   return r;
 }
 export async function entraConPin(uid: string, pin: string) {

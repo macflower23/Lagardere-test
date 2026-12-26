@@ -116,6 +116,48 @@ const mas = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
       ok(await si(r.locator('.app'), 45000), 'y entra con la contraseña que eligió al pedirlo');
       await cr.close();
     },
+    // Un técnico de Vigo pide otro PIN y la oficina está mirando Ibiza: es la misma persona, no una nueva.
+    otroap: async () => {
+      const pide = (pin) => p.evaluate((pin) => fetch('/api/solicitud', { method: 'POST', body: JSON.stringify({ nombre: 'Iago Pena', pin }) }).then((r) => r.json()), pin),
+        tarjeta = p.locator('.per.sol', { hasText: 'Iago Pena' }),
+        abre = async () => {
+          await L.va(p, 'inicio');
+          await L.va(p, 'personas');
+          await seguro();
+          await tarjeta.getByRole('button', { name: 'Dar acceso' }).click();
+          await f.getByLabel('Quién es').waitFor();
+        },
+        donde = async () => (await L.fs('personas/iago')).fields.aeropuertos.arrayValue.values.map((x) => x.stringValue).join(),
+        miembro = 'aeropuertos/IBZ/miembros/iago';
+      await L.aer(p, 'IBZ');
+      await pide('730915');
+      await abre();
+      ok((await f.getByLabel('Quién es').locator('option:checked').innerText()) === 'Iago Pena' && (await si(f.getByText('Ya entra en Vigo'))), 'propone a quien ya entra en Vigo, y lo dice');
+      ok(await L.sinEl(f.getByLabel('Nombre y apellidos *')), 'sin pedir los datos de una persona nueva');
+      await foto(p, 'otroap');
+      await f.getByRole('button', { name: 'Autorizar su móvil' }).click();
+      await seguro();
+      await limpio();
+      ok(await L.sinEl(tarjeta), 'autorizar su móvil la atiende');
+      ok((await donde()) === 'VGO' && !(await L.fs(miembro)).fields, 'y sigue entrando solo en Vigo');
+      await pide('730916');
+      await abre();
+      await f.getByText('Que entre también en Ibiza').click();
+      ok(await si(f.getByText('Qué puede hacer')), 'para que entre también aquí, se eligen sus permisos');
+      await foto(p, 'otroap-tambien');
+      await f.getByRole('button', { name: 'Dar acceso' }).click();
+      await seguro();
+      await limpio();
+      ok(await si(p.locator('.per[data-k="iago"]')), 'sale en la lista de Ibiza siendo la misma persona');
+      ok((await donde()) === 'IBZ,VGO', 'y entra en los dos');
+      await p.locator('.per[data-k="iago"]').click();
+      await f.getByRole('button', { name: 'Quitar acceso' }).click();
+      await dlg.getByRole('button', { name: 'Quitar' }).click();
+      await seguro();
+      await limpio();
+      ok(await hasta(async () => (await donde()) === 'VGO'), 'quitarlo de Ibiza no le quita Vigo');
+      await L.aer(p, 'VGO');
+    },
     papelera: async () => {
       await L.aer(p, 'VGO');
       await L.va(p, 'incidencias');

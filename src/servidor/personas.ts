@@ -1,4 +1,4 @@
-import { MODULOS, revisaMiembro, type Miembro, type Modulo } from '../comun/permisos.ts';
+import { MODULOS, puede, revisaMiembro, type Miembro, type Modulo } from '../comun/permisos.ts';
 import type { Aeropuerto } from '../comun/tipos.ts';
 import { base, ruta } from './base.ts';
 import { azar } from './claves.ts';
@@ -10,18 +10,28 @@ export const apVale = (v: unknown): string => (typeof v === 'string' && /^[A-Z]{
 const apunta = (ap: string, s: Sesion, que: string, sobre: string, detalle: unknown) =>
   base().db.doc(ruta.registro(ap, azar(12))).set({ que, sobre, detalle, por: s.uid, nombre: s.nombre, en: new Date().toISOString() });
 
+/** Técnicos con PIN que ya entran en otro aeropuerto y no en este: al pedir acceso, que no salgan como personas nuevas.
+ *  Aprobar su móvil les cambia el PIN en todos los suyos, así que solo los ve quien da permisos en todos ellos. */
+async function deOtros(s: Sesion, ap: string) {
+  const { db } = base(), l = (await db.collection('personas').where('acceso', '==', 'pin').get()).docs.map((x) => ({ uid: x.id, ...(x.data() as { nombre: string; activa: boolean; aeropuertos?: string[] }) })).filter((p) => p.activa && p.aeropuertos?.length && !p.aeropuertos.includes(ap));
+  const aps = [...new Set(l.flatMap((p) => p.aeropuertos!))], [yo, ...mios] = aps.length ? await db.getAll(db.doc(ruta.persona(s.uid)), ...aps.map((a) => db.doc(ruta.miembro(a, s.uid)))) : [];
+  const los = aps.filter((_, i) => yo!.data()?.direccion || puede(mios[i]!.data() as Miembro | undefined, 'personas'));
+  return l.filter((p) => p.aeropuertos!.every((a) => los.includes(a))).map((p) => ({ uid: p.uid, nombre: p.nombre, ap: p.aeropuertos![0]! }));
+}
+
 export async function lista(s: Sesion, d: { ap?: unknown }) {
   const { db } = base(), ap = apVale(d.ap);
   await exige(s, ap, 'personas');
   const ms = (await db.collection(`aeropuertos/${ap}/miembros`).get()).docs;
   const ps = ms.length ? await db.getAll(...ms.map((m) => db.doc(ruta.persona(m.id)))) : [];
+  const solicitudes = await pendientes(ap);
   return {
     personas: ms.map((m, i) => { const p = ps[i]!.data() ?? {}; return { uid: m.id, ...(m.data() as Miembro), acceso: p.acceso, correo: p.correo ?? '', segundo: !!p.segundo }; }),
-    solicitudes: await pendientes(ap),
+    solicitudes, otros: solicitudes.some((x) => 'codigo' in x) ? await deOtros(s, ap) : [],
   };
 }
 
-/** Alta o cambio de permisos en un aeropuerto. */
+/** Alta o cambio de permisos en un aeropuerto. `uid` y `solicitud` a la vez: quien ya entra en otro aeropuerto con PIN y va a entrar también en este. */
 export async function guarda(s: Sesion, d: { ap?: unknown; uid?: unknown; correo?: unknown; miembro?: Miembro; solicitud?: unknown; codigo?: unknown; aSabiendas?: unknown }) {
   const { db } = base(), ap = apVale(d.ap);
   await exige(s, ap, 'personas');
@@ -33,16 +43,19 @@ export async function guarda(s: Sesion, d: { ap?: unknown; uid?: unknown; correo
   if (m.modulos.some((k) => !a.modulos.includes(k))) throw new Fallo('datos', 'Ese módulo no está activo en este aeropuerto');
   const uid = typeof d.uid === 'string' ? d.uid : '', id = idVale(d.solicitud) ? d.solicitud : '';
   if (uid === s.uid) throw new Fallo('permiso', PROPIOS);
-  if (uid && id) throw new Fallo('datos', 'Solicitud no válida');
-  if (uid && !(await db.doc(ruta.miembro(ap, uid)).get()).exists) throw new Fallo('noexiste', 'Esa persona no está en este aeropuerto');
+  const deFuera = uid && id ? (await deOtros(s, ap)).find((p) => p.uid === uid) : undefined;
+  if (uid && id && !deFuera) throw new Fallo('datos', 'Solicitud no válida');
+  if (deFuera) m.nombre = deFuera.nombre;
+  if (uid && !id && !(await db.doc(ruta.miembro(ap, uid)).get()).exists) throw new Fallo('noexiste', 'Esa persona no está en este aeropuerto');
   const correo = !uid && d.correo ? String(d.correo).trim().toLowerCase() : '';
   if (correo && !correoVale(correo)) throw new Fallo('datos', 'El correo no es válido');
   if (!uid && !correo && m.perfil !== 'tecnico') throw new Fallo('datos', 'La oficina entra con correo: escríbelo');
   if (!id) return pone(s, ap, m, { uid, correo });
   const sol = await reserva(id, d.codigo);
   try {
+    if (uid && !sol.dispositivo) throw new Fallo('datos', 'Solicitud no válida');
     if (sol.dispositivo ? correo : id !== idDeCorreo(correo)) throw new Fallo('datos', sol.dispositivo ? 'Ha pedido entrar con PIN: déjalo sin correo' : 'El correo tiene que ser el de la solicitud');
-    return await pone(s, ap, m, { uid: '', correo, id, sol, aSabiendas: d.aSabiendas === true });
+    return await pone(s, ap, m, { uid, correo, id, sol, aSabiendas: d.aSabiendas === true });
   } catch (e) { await suelta(id); throw e; }
 }
 const PROPIOS = 'No puedes cambiar tus propios permisos. Que lo haga otra persona con ese permiso';

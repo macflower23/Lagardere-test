@@ -15,6 +15,8 @@ interface P extends Miembro { uid: string; correo: string; acceso: 'pin' | 'corr
 const parte = (c: string) => { const [a, b] = c.split('@'); return b ? <>{a}<wbr />@{b}</> : c; };
 /** Con correo, pide la oficina; con `codigo`, un técnico desde su móvil, y es el número que está viendo. */
 interface Solicitud { id: string; nombre: string; en: string; correo?: string; confirmado?: boolean; dentro?: boolean; codigo?: string }
+/** Técnico con PIN que ya entra en otro aeropuerto, y no en este. */
+interface DeOtro { uid: string; nombre: string; ap: string }
 type Ed = Partial<P> & Miembro & { solicitud?: Solicitud };
 /** A quien se da de alta sin que lo haya pedido le falta un paso suyo. */
 interface Alta { nombre: string; correo: string; falta: 'correo' | 'movil'; mandado?: boolean }
@@ -44,22 +46,22 @@ function Yo({ p, cierra }: { p: P; cierra: () => void }) {
 type Mal = Partial<Record<'nombre' | 'correo' | 'permisos' | 'todo', string>>;
 /** A qué campo toca lo que dice el servidor. */
 const deQuien = (t: string): Mal => (/importes/.test(t) ? { permisos: t } : /correo/i.test(t) ? { correo: t } : /nombre/i.test(t) ? { nombre: t } : { todo: t });
-/** `gente`: quienes ya entran con PIN, por si quien pide es uno de ellos con otro móvil o con el PIN olvidado. */
-function Editor({ p, gente, cierra, fin }: { p: Ed; gente: P[]; cierra: () => void; fin: (a?: Alta) => void }) {
-  const sol = p.solicitud, [quien, ponQuien] = useState(() => (sol?.codigo && gente.find((x) => llano(x.nombre) === llano(sol.nombre))?.uid) || ''), [fiarse, ponFiarse] = useState(false);
+/** `gente`: quienes ya entran con PIN, por si quien pide es uno de ellos con otro móvil o con el PIN olvidado. `otros`: los que entran en otro aeropuerto. */
+function Editor({ p, gente, otros, cierra, fin }: { p: Ed; gente: P[]; otros: DeOtro[]; cierra: () => void; fin: (a?: Alta) => void }) {
+  const sol = p.solicitud, [quien, ponQuien] = useState(() => (sol?.codigo && [...gente, ...otros].find((x) => llano(x.nombre) === llano(sol.nombre))?.uid) || ''), [tambien, ponTambien] = useState(false), [fiarse, ponFiarse] = useState(false), fuera = otros.find((x) => x.uid === quien), soloMovil = !!quien && !(fuera && tambien);
   const s = useEstado(), mods = s.aeropuertos[s.ap]?.modulos ?? [], [ini] = useState<Ed>(() => (p.uid ? p : { ...p, modulos: [...mods] })), [d, ponD] = useState(ini), [mal, ponMal] = useState<Mal>({}), [va, ponVa] = useState(false), [baja, ponBaja] = useState(false), caja = useRef<HTMLDivElement>(null);
   const pon = (x: Partial<Ed>) => { ponMal({}); ponD({ ...d, ...x }); }, firma = (x: Ed) => JSON.stringify([x.nombre.trim(), x.correo ?? '', x.perfil, enOrden(MODULOS, x.modulos), enOrden(PERMISOS, x.permisos)]), alterna = <T,>(l: T[], k: T, on: boolean) => (on ? [...l, k] : l.filter((x) => x !== k));
   useEffect(() => { const x = caja.current?.querySelector<HTMLElement>('[aria-invalid=true],[role=alert]'); x?.scrollIntoView({ block: 'center' }); x?.focus({ preventScroll: true }); }, [mal]);
   const haz = async (f: () => Promise<void>) => { if (va) return; ponVa(true); ponMal({}); try { await f(); } catch (e) { if ((e as FalloApi).motivo !== 'cancelado') ponMal(deQuien((e as Error).message)); } finally { ponVa(false); } };
   const guarda = (aSabiendas = false) => {
-    if (sol && quien) return void haz(async () => { await pideSeguro('persona/movil', { ap: s.ap, uid: quien, solicitud: sol.id, codigo: sol.codigo }); di('Móvil autorizado', 'movil'); fin(); });
+    if (sol && soloMovil) return void haz(async () => { await pideSeguro('persona/movil', { ap: fuera?.ap ?? s.ap, uid: quien, solicitud: sol.id, codigo: sol.codigo }); di('Móvil autorizado', 'movil'); fin(); });
     const m: Miembro = { nombre: d.nombre.trim(), perfil: d.perfil, activo: true, modulos: enOrden(MODULOS, d.modulos), permisos: enOrden(PERMISOS, d.permisos) }, correo = (d.correo ?? '').trim(), no = revisaMiembro(m);
     if (no) return ponMal(deQuien(no));
     if (!p.uid && !correo && d.perfil !== 'tecnico') return ponMal({ correo: 'La oficina entra con correo: escríbelo' });
     if (!p.uid && correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return ponMal({ correo: 'El correo no es válido' });
     if (sol?.confirmado === false && !aSabiendas) return ponFiarse(true);
     void haz(async () => {
-      const r = await pideSeguro<{ uid: string; falta?: Alta['falta'] }>('persona/guardar', { ap: s.ap, uid: p.uid, solicitud: sol?.id, codigo: sol?.codigo, correo, miembro: m, ...(aSabiendas && { aSabiendas }) });
+      const r = await pideSeguro<{ uid: string; falta?: Alta['falta'] }>('persona/guardar', { ap: s.ap, uid: p.uid ?? (quien || undefined), solicitud: sol?.id, codigo: sol?.codigo, correo, miembro: m, ...(aSabiendas && { aSabiendas }) });
       const mandado = r.falta === 'correo' && await recuerdaClave(correo);
       if (!r.falta) di(p.uid ? (p.activo ? 'Permisos guardados' : 'Vuelve a tener acceso') : 'Ya tiene acceso');
       fin(r.falta && { nombre: m.nombre, correo, falta: r.falta, mandado });
@@ -67,12 +69,13 @@ function Editor({ p, gente, cierra, fin }: { p: Ed; gente: P[]; cierra: () => vo
   };
   return (
     <><Hoja t={p.uid ? p.nombre : sol ? 'Dar acceso' : 'Nueva persona'} sub={p.uid && !p.activo ? 'Sin acceso' : `En ${s.aeropuertos[s.ap]?.nombre ?? s.ap}`} cierra={cierra} sucia={firma(d) !== firma(ini)}
-      pie={<><button type="button" className="b2" onClick={() => capaCierra()}>Cancelar</button><button type="button" className="b1" disabled={va} aria-busy={va} onClick={() => guarda()}>{p.uid ? (p.activo ? 'Guardar' : 'Volver a dar acceso') : quien ? 'Autorizar su móvil' : sol ? 'Dar acceso' : 'Dar de alta'}</button></>}>
+      pie={<><button type="button" className="b2" onClick={() => capaCierra()}>Cancelar</button><button type="button" className="b1" disabled={va} aria-busy={va} onClick={() => guarda()}>{p.uid ? (p.activo ? 'Guardar' : 'Volver a dar acceso') : soloMovil ? 'Autorizar su móvil' : sol ? 'Dar acceso' : 'Dar de alta'}</button></>}>
       <div className="form" ref={caja}>
         {mal.todo && <p className="nota i c p-rojo" role="alert" tabIndex={-1}><Ic n="alerta" />{mal.todo}</p>}
         {sol?.codigo && <Nota i="movil" k="ambar">Comprueba con <b>{sol.nombre}</b> que en su móvil sale el número <b>{sol.codigo}</b>. Si no coincide, no le des acceso.</Nota>}
-        {sol?.codigo && gente.length > 0 && <Campo t="Quién es" ayuda={quien ? 'Entrará desde ese móvil con el PIN que acaba de elegir. Sus permisos no cambian.' : 'Si ya entraba y ha cambiado de móvil o de PIN, elige su nombre.'}>{(id) => <select id={id} value={quien} onChange={(e) => ponQuien(e.target.value)}><option value="">Una persona nueva</option>{gente.map((x) => <option key={x.uid} value={x.uid}>{x.nombre}</option>)}</select>}</Campo>}
-        {!quien && <><Campo t="Nombre y apellidos *" mal={mal.nombre}>{(id) => <input id={id} value={d.nombre} maxLength={60} autoComplete="off" aria-invalid={!!mal.nombre} onChange={(e) => pon({ nombre: e.target.value })} />}</Campo>
+        {sol?.codigo && gente.length + otros.length > 0 && <Campo t="Quién es" ayuda={fuera ? `Ya entra en ${s.aeropuertos[fuera.ap]?.nombre ?? fuera.ap}. Usará este móvil con el PIN que acaba de elegir.` : quien ? 'Entrará desde ese móvil con el PIN que acaba de elegir. Sus permisos no cambian.' : 'Si ya entraba y ha cambiado de móvil o de PIN, elige su nombre.'}>{(id) => <select id={id} value={quien} onChange={(e) => ponQuien(e.target.value)}><option value="">Una persona nueva</option>{gente.map((x) => <option key={x.uid} value={x.uid}>{x.nombre}</option>)}{[...new Set(otros.map((x) => x.ap))].map((a) => <optgroup key={a} label={`Ya entran en ${s.aeropuertos[a]?.nombre ?? a}`}>{otros.filter((x) => x.ap === a).map((x) => <option key={x.uid} value={x.uid}>{x.nombre}</option>)}</optgroup>)}</select>}</Campo>}
+        {fuera && <Casilla t={`Que entre también en ${s.aeropuertos[s.ap]?.nombre ?? s.ap}`} on={tambien} pon={ponTambien} />}
+        {!soloMovil && <>{!quien && <Campo t="Nombre y apellidos *" mal={mal.nombre}>{(id) => <input id={id} value={d.nombre} maxLength={60} autoComplete="off" aria-invalid={!!mal.nombre} onChange={(e) => pon({ nombre: e.target.value })} />}</Campo>}
         <div><span className="rot">Perfil</span><Seg<Perfil> nombre="Perfil" c="solo" v={d.perfil} pon={(k) => pon({ perfil: k, permisos: [...PERFIL[k].permisos] })} ops={PERFILES.map((k) => [k, corto(k)] as const)} /></div>
         {p.uid || sol?.codigo ? <Datos l={[['Entra con', p.correo || 'PIN en su móvil']]} />
           : <Campo t={d.perfil === 'tecnico' ? 'Correo' : 'Correo *'} mal={mal.correo} ayuda={sol ? 'Entrará con este correo' : d.perfil === 'tecnico' ? 'Déjalo vacío y entrará con PIN en su móvil' : 'Con este correo entrará'}>{(id) => <input id={id} type="email" value={d.correo ?? ''} maxLength={120} autoComplete="off" readOnly={!!sol} aria-invalid={!!mal.correo} onChange={(e) => pon({ correo: e.target.value })} />}</Campo>}
@@ -91,9 +94,9 @@ function Editor({ p, gente, cierra, fin }: { p: Ed; gente: P[]; cierra: () => vo
 type Celda = '' | 'oficina' | 'tecnico' | 'piden';
 const VER: { q: string; celda: Celda; f: Filtros } = { q: '', celda: '', f: {} };
 export function Personas() {
-  const s = useEstado(), nombreAp = s.aeropuertos[s.ap]?.nombre ?? s.ap, mods = s.aeropuertos[s.ap]?.modulos ?? [], [l, pon] = useState<{ personas: P[]; solicitudes: Solicitud[] } | null>(null), [mal, ponMal] = useState<FalloApi | null>(null), [v, ponV] = useRecuerdo('personas', VER);
+  const s = useEstado(), nombreAp = s.aeropuertos[s.ap]?.nombre ?? s.ap, mods = s.aeropuertos[s.ap]?.modulos ?? [], [l, pon] = useState<{ personas: P[]; solicitudes: Solicitud[]; otros: DeOtro[] } | null>(null), [mal, ponMal] = useState<FalloApi | null>(null), [v, ponV] = useRecuerdo('personas', VER);
   const [ed, ponEd] = useState<Ed | null>(null), [alta, ponAlta] = useState<Alta | null>(null), [fuera, ponFuera] = useState<Solicitud | null>(null), [filtros, ponFiltros] = useState(false);
-  const carga = useCallback(() => { ponMal(null); pideSeguro<{ personas: P[]; solicitudes: Solicitud[] }>('persona/lista', { ap: s.ap }).then(pon, ponMal); }, [s.ap]);
+  const carga = useCallback(() => { ponMal(null); pideSeguro<{ personas: P[]; solicitudes: Solicitud[]; otros: DeOtro[] }>('persona/lista', { ap: s.ap }).then(pon, ponMal); }, [s.ap]);
   useEffect(carga, [carga]);
   // Al volver la conexión, sola.
   useEffect(() => { if (s.enLinea && !l && mal && mal.motivo !== 'cancelado') carga(); }, [s.enLinea]);
@@ -120,7 +123,7 @@ export function Personas() {
         <div className="bts">{x.dentro ? <button type="button" className="b1" onClick={() => reenvia(x)}>Mandar contraseña</button> : <button type="button" className="b1" onClick={() => ponEd({ ...nueva(x.codigo ? 'tecnico' : 'oficina'), solicitud: x, nombre: x.nombre, correo: x.correo ?? '' })}>Dar acceso</button>}<button type="button" className="b2" onClick={() => ponFuera(x)}>Descartar</button></div></article>)}</div></>}
       {grupo('Con acceso', V.filter((p) => p.activo))}{grupo('Sin acceso', V.filter((p) => !p.activo))}
       {!V.length && !P1.length && (v.celda === 'piden' && !v.q && !n ? <Vacio i="ok" t="Nadie pide acceso">Cuando alguien lo pida desde la entrada, saldrá aquí.</Vacio> : <NoCoincide quita={limpia} />)}
-      {ed && (ed.uid && ed.uid === s.yo?.uid ? <Yo p={ed as P} cierra={() => ponEd(null)} /> : <Editor key={ed.uid ?? ed.solicitud?.id ?? 'nueva'} p={ed} gente={hay.filter((p) => p.acceso === 'pin')} cierra={() => ponEd(null)} fin={(a) => { ponEd(null); if (a) ponAlta(a); carga(); }} />)}
+      {ed && (ed.uid && ed.uid === s.yo?.uid ? <Yo p={ed as P} cierra={() => ponEd(null)} /> : <Editor key={ed.uid ?? ed.solicitud?.id ?? 'nueva'} p={ed} gente={hay.filter((p) => p.acceso === 'pin')} otros={l.otros} cierra={() => ponEd(null)} fin={(a) => { ponEd(null); if (a) ponAlta(a); carga(); }} />)}
       {alta && <YaDeAlta {...alta} cierra={() => ponAlta(null)} />}
       {filtros && <VentanaFiltros campos={campos} v={v.f} pon={(f) => ponV({ ...v, f, ...(v.celda === 'piden' && { celda: '' }) })} cuenta={(f) => filtra(f).length} cierra={() => ponFiltros(false)} />}
       {fuera && <Pregunta t={`¿Descartar la solicitud de ${fuera.nombre}?`} texto="Si la necesita, puede volver a pedirla." b="Descartar" haz={() => void pideSeguro('solicitud/descartar', { ap: s.ap, id: fuera.id }).then(carga, (e: Error) => di(e.message, 'alerta'))} cierra={() => ponFuera(null)} />}</>

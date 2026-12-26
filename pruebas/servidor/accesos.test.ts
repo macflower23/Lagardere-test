@@ -106,7 +106,7 @@ describe('personas y permisos', () => {
 
     const a = await jefe.pide('persona/guardar', alta({ solicitud: sol.id, codigo: sol.codigo })), uid = a.d.uid;
     expect(a.d).toEqual({ uid });
-    expect(await mira()).toEqual({ estado: 'dada', uid, nombre: 'Uxía Rey' });
+    expect(await mira()).toEqual({ estado: 'dada', uid, nombre: 'Uxía Rey', donde: 'Vigo' });
     expect((await jefe.pide('persona/guardar', alta({ solicitud: sol.id, codigo: sol.codigo }))).estado).toBe(404); // vale una vez
     expect((await base().db.doc(`secretos/sol-${sol.id}`).get()).exists).toBe(false);
     const r = await pide('entrar', { uid, pin: '805317', dispositivo });
@@ -147,6 +147,26 @@ describe('personas y permisos', () => {
     expect(otra.dispositivo).toEqual(dispositivo);
     expect((await jefe.pide('persona/movil', { ap: 'VGO', uid: 'iago', solicitud: otra.id, codigo: otra.codigo })).estado).toBe(200);
     for (const [uid, pin] of [['neus', '730915'], ['iago', '730916']]) expect((await pide('entrar', { uid, pin, dispositivo })).estado, uid).toBe(200);
+  });
+  it('un técnico que ya entra en otro aeropuerto no sale como persona nueva', async () => {
+    const db = base().db, sol = (await pide('solicitud', { nombre: 'Neus', pin: '730917' })).d, da = (c: object = {}) => jefe.pide('persona/guardar', { ...alta({ solicitud: sol.id, codigo: sol.codigo }), uid: 'neus', ...c });
+    const otros = async () => (await jefe.pide('persona/lista', { ap: 'VGO' })).d.otros;
+    expect((await otros()).find((x: { uid: string }) => x.uid === 'neus')).toEqual({ uid: 'neus', nombre: 'Neus Ferrer', ap: 'IBZ' });
+    // Quien no da permisos en el otro no lo ve ni puede tocarlo: le cambiaría el PIN allí.
+    const pr = db.doc('personas/jefe'), mr = db.doc('aeropuertos/IBZ/miembros/jefe'), p = (await pr.get()).data()!, m = (await mr.get()).data()!;
+    await pr.update({ direccion: false }); await mr.update({ permisos: ['trabajar'] });
+    expect(await otros()).toEqual([]);
+    expect((await da()).estado).toBe(400);
+    await pr.set(p); await mr.set(m);
+    // Entra también aquí: la misma persona, con su nombre de siempre y sin tocar lo del otro aeropuerto.
+    const antes = (await db.doc('aeropuertos/IBZ/miembros/neus').get()).data(), nombre = (await db.doc('personas/neus').get()).data()!.nombre;
+    expect((await da({ codigo: '0' })).estado).toBe(409);
+    expect((await da({ miembro: { nombre: 'Otro nombre', perfil: 'tecnico', modulos: ['incidencias'], permisos: ['trabajar'] } })).d).toEqual({ uid: 'neus' });
+    expect((await db.doc('personas/neus').get()).data()).toMatchObject({ nombre, aeropuertos: ['IBZ', 'VGO'] });
+    expect((await db.doc('aeropuertos/VGO/miembros/neus').get()).data()).toMatchObject({ nombre, activo: true, modulos: ['incidencias'] });
+    expect((await db.doc('aeropuertos/IBZ/miembros/neus').get()).data()).toEqual(antes);
+    expect((await pide('entrar', { uid: 'neus', pin: '730917', dispositivo: sol.dispositivo })).estado).toBe(200);
+    expect((await jefe.pide('persona/baja', { ap: 'VGO', uid: 'neus' })).d.cuentaCerrada).toBe(false);
   });
   it('descartar la de un móvil no deja nada, y el móvil se entera', async () => {
     const sol = (await pide('solicitud', { nombre: 'Nadie', pin: '730915' })).d;

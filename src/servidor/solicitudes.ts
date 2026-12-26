@@ -99,7 +99,9 @@ export async function estado(d: { id?: unknown; dispositivo?: unknown }) {
   if (!dis || !idVale(id)) return { estado: 'no' as const };
   if ((await db.doc(ruta.solicitud(id)).get()).data()?.dispositivo === dis.id) return { estado: 'espera' as const };
   if (dis.dada?.solicitud !== id || !dis.personas.includes(dis.dada.uid)) return { estado: 'no' as const };
-  return { estado: 'dada' as const, uid: dis.dada.uid, nombre: String((await db.doc(ruta.persona(dis.dada.uid)).get()).data()?.nombre ?? '') };
+  const p = (await db.doc(ruta.persona(dis.dada.uid)).get()).data(), aps: string[] = p?.aeropuertos ?? [], l = aps.length ? await db.getAll(...aps.map((a) => db.doc(ruta.aeropuerto(a)))) : [];
+  // `donde`: para distinguir en el móvil a dos personas con el mismo nombre.
+  return { estado: 'dada' as const, uid: dis.dada.uid, nombre: String(p?.nombre ?? ''), donde: l.map((a, i) => String(a.data()?.nombre ?? aps[i])).join(' y ') };
 }
 
 /** De quién es la cuenta que hay con ese correo: de una persona de la app, de quien hizo la solicitud, o de nadie que se sepa. */

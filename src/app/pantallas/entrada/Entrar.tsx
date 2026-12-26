@@ -147,7 +147,7 @@ function Tecnico({ ir }: { ir: Ir }) {
   if (ver === 'espera') return <Espera vuelve={vuelve} otros={l.length ? () => ponVer('lista') : undefined} otra={() => pideOtra()} dada={(u) => { ponUid(u); ponVer('lista'); }} />;
   if (ver === 'pedir' || !l.length) return <PedirMovil key={olvido} de={olvido} vuelve={vuelve} fin={() => ponVer('espera')} />;
   if (!yo) return (
-    <Marco i="llave" t="Acceso de técnicos" sub="¿Quién eres?" vuelve={vuelve}><div className="filas">{l.map((p) => <button type="button" key={p.uid} className="ent-p" onClick={() => ponUid(p.uid)}><Ava n={p.nombre} /><b className="una">{p.nombre}</b><Ic n="der" /></button>)}</div>
+    <Marco i="llave" t="Acceso de técnicos" sub="¿Quién eres?" vuelve={vuelve}><div className="filas">{l.map((p) => <button type="button" key={p.uid} className="ent-p" onClick={() => ponUid(p.uid)}><Ava n={p.nombre} /><span className="una"><b className="una">{p.nombre}</b>{p.donde && l.some((x) => x !== p && x.nombre === p.nombre) && <small className="una">{p.donde}</small>}</span><Ic n="der" /></button>)}</div>
       {movil()?.pide ? <button type="button" className="b2" onClick={() => ponVer('espera')}><Ic n="hora" />Ver mi solicitud</button> : <button type="button" className="b2" onClick={() => pideOtra()}><Ic n="mas" />No estoy en la lista</button>}</Marco>
   );
   return (

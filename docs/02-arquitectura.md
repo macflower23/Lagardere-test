@@ -91,7 +91,7 @@ La entrada es una sola para todos: correo y contraseña, «¿Olvidaste la contra
 1. **Oficina.** Pide acceso con su nombre, su correo y la contraseña que quiere usar. Le llega un correo para confirmar que la dirección es suya. Aprobada, entra con eso.
 2. **Técnico.** En su móvil toca «Acceso de técnicos», pone su nombre y elige un **PIN personal de 6 cifras**. El móvil le enseña un número de cuatro cifras, y la oficina ve el mismo junto a su nombre: así se sabe que es él. Aprobado, ese móvil queda autorizado.
 3. La sesión se mantiene. En un móvil compartido se toca el nombre y se escribe el PIN.
-4. **Móvil nuevo o PIN olvidado:** se pide otra vez y la oficina elige a la persona que ya estaba. Sus permisos no cambian.
+4. **Móvil nuevo o PIN olvidado:** se pide otra vez y la oficina elige a la persona que ya estaba. Sus permisos no cambian. Si solo entra en el otro aeropuerto, también sale, y se decide si va a entrar en los dos.
 
 Pedir acceso no da nada: ni permisos, ni datos. Si alguien pide con el correo de otra persona, la oficina ve «Correo sin confirmar» y tiene que decir expresamente que sabe quién es. Si no se sabe quién abrió la cuenta de ese correo, al aprobar se tira y la contraseña se pone desde el buzón: así nadie entra adelantándose con el correo de otro. Aprobar tampoco cambia los permisos de quien ya estaba. Hay un límite de solicitudes por conexión y hora, y lo que sigue sin aprobar no va en las copias. Solo queda una invitación, la del primer jefe de proyecto al montar la app, porque todavía no hay nadie que le apruebe.
 
