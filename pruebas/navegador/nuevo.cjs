@@ -2005,7 +2005,7 @@ const R = {
       const S = p.locator('section[aria-label="Parte de trabajos"]');
       if (/Sin fotos/.test(await S.innerText())) {
         await S.getByRole('button', { name: /Fotos/ }).first().click();
-        await p.getByRole('button', { name: 'Hacer foto' }).click();
+        await p.getByRole('button', { name: 'Hacer la foto' }).click();
         ok('Parte de trabajos: con la foto queda hecho, y se puede deshacer', (await si(S.getByText('1 de 1'), 15000)) && (await si(toast(p, 'hecho').getByRole('button', { name: 'Deshacer' }))));
       }
       const d = p.locator('.tira button').last(), nom = (await d.innerText()).trim().split(/\n/)[0];
