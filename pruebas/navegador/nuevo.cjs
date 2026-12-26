@@ -1810,6 +1810,32 @@ const R = {
     }));
     return errs.filter((x) => !/ERR_|Could not reach|transport/.test(x));
   },
+  async planofotos(b) {
+    // Un iPhone cierra la página si las fotos del plano se dibujan a miles de píxeles y se encogen después, o si cada una lleva su propia capa
+    const errs = [];
+    await Promise.all([true, false].map(async (movil) => {
+      const c = await VG.nuevo(b, { ancho: movil ? 393 : 1440, alto: 793, movil }),
+        p = await L.oficina(c);
+      await L.aer(p, 'IBZ');
+      if (movil) await p.locator('.past button[aria-label=Plano]').click();
+      else await L.va(p, 'mapa');
+      await p.locator('.fotos-m img').first().waitFor({ state: 'attached' });
+      const mide = () => p.evaluate(() => {
+          const f = document.querySelector('.fotos-m'), l = [...f.querySelectorAll('img')], e = (x) => getComputedStyle(x);
+          return { n: l.length, listas: l.every((x) => x.naturalWidth && e(x).opacity === '1'), lado: Math.max(...l.map((x) => x.offsetWidth)), capas: [f, ...l].filter((x) => e(x).filter !== 'none' || e(x).willChange !== 'auto' || (e(x).transitionDuration !== '0s' && e(x).transitionProperty !== 'none')).length };
+        }), bien = (m) => m.n > 1 && m.listas && m.lado <= 1100 && !m.capas;
+      const mira = async (t) => ok(`${movil ? 'móvil' : 'ordenador'}, ${t}: fotos puestas y ligeras`, await hasta(async () => bien(await mide()), 8000), JSON.stringify(await mide()));
+      await mira('al abrir');
+      for (const [q, veces] of [['Alejar', 5], ['Acercar', 11]]) {
+        const x = p.getByRole('button', { name: q, exact: true });
+        for (let i = 0; i < veces && (await x.isEnabled()); i++) await x.click();
+        await mira(q.toLowerCase());
+      }
+      errs.push(...c.errs);
+      await c.close();
+    }));
+    return errs.filter((x) => !/ERR_|Could not reach|transport/.test(x));
+  },
   async globo(b) {
     const errs = [], sigue = async (c) => { errs.push(...c.errs); await c.close(); };
     // Móvil: todas las zonas en la barra, la cuenta en el globo con las iniciales y los aeropuertos con su nombre, a un toque

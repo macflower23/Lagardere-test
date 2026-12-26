@@ -54,7 +54,7 @@ const R = {
     await p.waitForTimeout(600); // el plano termina de encuadrar
     await p.screenshot({ path: __dirname + '/capturas/r6_cont.png' });
     const pt = await p.evaluate(() => {
-      const c = [...document.querySelectorAll('.plena .mapa svg circle[fill="#3C9000"]')].map((e) => e.getBoundingClientRect()); // los puntos del contorno, no los letreros
+      const c = [...document.querySelectorAll('.plena .mapa svg circle[fill="#488B53"]')].map((e) => e.getBoundingClientRect()); // los puntos del contorno, no los letreros
       const m = c[0];
       return m && [m.x + m.width / 2, m.y + m.height / 2, c.length];
     });

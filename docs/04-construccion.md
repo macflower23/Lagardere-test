@@ -291,7 +291,7 @@ Cambia el aspecto y el orden de las pantallas, no lo que hace la app. Las reglas
 
 ### Sin probar
 
-- La foto aérea real de fondo del plano. Aquí la red no llega a ella.
+- La foto aérea real de fondo del plano. Aquí la red no llega a ella. Se prueba con fotos simuladas del mismo tamaño, también en el motor de Safari: cada foto mide en la página como mucho 1024 px, sin filtro ni fundido, porque un iPhone cierra la página si se dibujan a miles de píxeles. Lo fija `nuevo.cjs planofotos`.
 - Un móvil de verdad: pellizcar en el plano, pintar con el dedo, guantes, sol y la letra grande del teléfono.
 - Lectores de pantalla. Se ha revisado el teclado, los nombres y los avisos, pero no con uno de verdad.
 - Los correos de confirmar la dirección y de cambiar la contraseña, con un buzón de verdad. Los manda Firebase.

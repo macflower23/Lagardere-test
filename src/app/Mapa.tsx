@@ -33,10 +33,11 @@ const capa = (z: number, x: number, y: number) => `https://www.ign.es/wmts/pnoa-
 let conCors = true;
 const lado = (z: number) => 256 * 2 ** (Z0 - z);
 const cuales = ([x0, y0, x1, y1]: [number, number, number, number], z: number): [number, number][] => { const l = lado(z), r: [number, number][] = []; for (let y = Math.floor(y0 / l); y <= Math.floor(y1 / l); y++) for (let x = Math.floor(x0 / l); x <= Math.floor(x1 / l); x++) r.push([x, y]); return r; };
-const Loseta = memo(function Loseta({ z, x, y, o }: { z: number; x: number; y: number; o: XY }) {
-  const [mal, ponMal] = useState(0), l = lado(z);
+/** Cada foto mide en la página lo que se ve: 256 px, y 1024 la de debajo. Dibujada a tamaño de mapa y encogida después mediría miles, y un iPhone cierra la página. */
+const Loseta = memo(function Loseta({ z, x, y, o, n }: { z: number; x: number; y: number; o: XY; /** El detalle de encima, en el que se mide */ n: number }) {
+  const [mal, ponMal] = useState(0), l = 256 * 2 ** (n - z), f = 2 ** (n - Z0);
   if (mal > 1) return null;
-  return <img src={capa(z, x, y)} alt="" draggable={false} {...(conCors && !mal && { crossOrigin: 'anonymous' as const })} style={{ left: x * l - o[0], top: y * l - o[1], width: l * 1.002, height: l * 1.002 }} onLoad={(e) => e.currentTarget.classList.add('ya')} onError={() => { if (!mal && navigator.onLine) conCors = false; ponMal(mal + 1); }} />;
+  return <img src={capa(z, x, y)} alt="" draggable={false} {...(conCors && !mal && { crossOrigin: 'anonymous' as const })} style={{ left: x * l - o[0] * f, top: y * l - o[1] * f, width: l * 1.002, height: l * 1.002 }} onLoad={(e) => e.currentTarget.classList.add('ya')} onError={() => { if (!mal && navigator.onLine) conCors = false; ponMal(mal + 1); }} />;
 });
 /** Deja en el móvil las fotos de todas las zonas, del aeropuerto entero hasta poder ver un vallado. */
 export async function llevaFotos(Z: Zona[]) {
@@ -186,10 +187,10 @@ export function Mapa({ zonas, por = 'estado', sel = null, marcadas, pines = [], 
   const ayuda = modo === 'punto' ? 'Las flechas mueven el plano. Intro pone un punto en la cruz y Retroceso quita el último' : modo === 'pinta' ? `Las flechas mueven el plano. Intro ${pinta!.con} en la cruz y, con Mayúsculas, las flechas ${pinta!.con === 'pinta' ? 'pintan' : 'borran'} al pasar` : modo === 'aqui' ? `Las flechas mueven el plano. Intro ${aqui} en la cruz` : cogido === null ? 'Las flechas mueven el plano. Intro coge el punto más cercano a la cruz y, sobre uno claro, añade otro' : `Punto ${cogido + 1} de ${l.length}. Las flechas lo mueven e Intro lo suelta`;
 
   // La foto: el detalle que toca y, debajo, uno más basto que ya suele estar.
-  const losetas = useMemo(() => {
+  const nf = Math.min(19, Math.max(12, Math.round(v.z + (W < 700 ? 0.3 : 0)))), ef = 2 ** (nf - Z0), losetas = useMemo(() => {
     if (!W || !v0) return [];
-    const E = ([[0, 0], [W, 0], [W, A], [0, A]] as XY[]).map(([x, y]) => aLocal(x, y)), c: [number, number, number, number] = [Math.min(...E.map((q) => q[0])) + o[0], Math.min(...E.map((q) => q[1])) + o[1], Math.max(...E.map((q) => q[0])) + o[0], Math.max(...E.map((q) => q[1])) + o[1]], z = Math.min(19, Math.max(12, Math.round(v.z + (W < 700 ? 0.3 : 0))));
-    return [Math.max(11, z - 3), z].flatMap((n) => cuales(c, n).slice(0, 90).map(([x, y]) => ({ z: n, x, y })));
+    const E = ([[0, 0], [W, 0], [W, A], [0, A]] as XY[]).map(([x, y]) => aLocal(x, y)), c: [number, number, number, number] = [Math.min(...E.map((q) => q[0])) + o[0], Math.min(...E.map((q) => q[1])) + o[1], Math.max(...E.map((q) => q[0])) + o[0], Math.max(...E.map((q) => q[1])) + o[1]];
+    return [Math.max(11, nf - 2), nf].flatMap((n) => cuales(c, n).slice(0, 90).map(([x, y]) => ({ z: n, x, y })));
   }, [W, A, v0, o]);
   const kt = 2 ** (Math.round(v.z) - Z0), cerca = v.z >= 16.2;
   const chin = pines.map((p) => aPant(p.sitio));
@@ -224,7 +225,7 @@ export function Mapa({ zonas, por = 'estado', sel = null, marcadas, pines = [], 
   const px = l.map(aPant), yoP = yo && aPant(yo.sitio);
   return (
     <div className={`mapa ${modo && modo !== 'coge' ? 'cruz' : ''}${conT ? ' con-t' : ''}`} ref={caja} role={modo ? 'application' : 'group'} aria-label={`${nombre}. Se mueve con las flechas y se acerca con más y menos`} aria-describedby={modo ? idA : undefined} tabIndex={quieto ? -1 : 0} onKeyDown={teclas} onBlur={(e) => { if (e.target === caja.current) { ponConT(false); ponCogido(null); } }} onPointerDown={baja} onPointerMove={muevete} onPointerUp={sube} onPointerCancel={sube}>
-      <div className="fotos-m" style={{ transform: `translate(${W / 2}px,${A / 2}px) rotate(${cfg.giro}deg) scale(${k}) translate(${-v.x}px,${-v.y}px)` }}>{losetas.map((q) => <Loseta key={`${q.z}/${q.x}/${q.y}`} {...q} o={o} />)}</div>
+      <div className="fotos-m" style={{ transform: `translate(${W / 2}px,${A / 2}px) rotate(${cfg.giro}deg) scale(${k / ef}) translate(${-v.x * ef}px,${-v.y * ef}px)` }}>{losetas.map((q) => <Loseta key={`${q.z}/${q.x}/${q.y}`} {...q} o={o} n={nf} />)}</div>
       {v0 && <svg className="formas" aria-hidden="true"><g transform={`translate(${W / 2} ${A / 2}) rotate(${cfg.giro}) scale(${k}) translate(${-v.x} ${-v.y})`}>
         <Formas zonas={zonas} por={por} sel={sel} marcadas={marcadas} o={o} hoy={s.hoy} cuadros={!pinta && cerca} kt={kt} apaga={!!pinta || !!dibujo} tenues={tenues} />
         {pinta && <Pintado p={pinta} o={o} n={`${trazo}|${pinta.S.size}`} />}
