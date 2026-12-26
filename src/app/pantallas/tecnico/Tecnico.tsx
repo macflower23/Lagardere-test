@@ -13,7 +13,7 @@ import { Informes } from '../informes/Informes.tsx';
 import { Creando } from '../marco/Crear.tsx';
 import { Prueba } from '../marco/Oficina.tsx';
 import { deCampo, puedeAvisar } from '../marco/estructura.ts';
-import { Notificaciones } from '../paneles/Notificaciones.tsx';
+import { avisosDe, Notificaciones } from '../paneles/Notificaciones.tsx';
 import { PantallaMapa } from '../plano/Plano.tsx';
 import { Buscar } from './Buscar.tsx';
 import { Hoy } from './Hoy.tsx';
@@ -28,7 +28,7 @@ export function Tecnico() {
   const s = useEstado(), r = useRuta(), mapa = !!ficha(s)?.modulos.includes('vegetacion'), v0 = r[0] || 'hoy', mira = !CONSULTA.includes(v0) ? '' : v0 === 'partes' && !deCampo(ficha(s)) ? 'historico' : v0, v = mira || (['semana', 'buscar', 'mas'].includes(v0) || (mapa && (v0 === 'plano' || v0 === 'revisa')) ? v0 : v0 === 'envios' ? 'mas' : 'hoy'), [crea, ponCrea] = useState(false), [avisos, ponAvisos] = useState(false), avisa = puedeAvisar(s);
   useEffect(() => { if (s.enLinea && s.zonas?.length) { const t = setTimeout(() => void llevaFotos(s.zonas!), 4000); return () => clearTimeout(t); } }, [s.ap, s.enLinea, !!s.zonas?.length]);
   useEffect(() => { if (s.enLinea) void llevaPlanos(s.ap, ficha(s)?.modulos ?? []); }, [s.ap, s.enLinea, ficha(s)?.modulos.join()]);
-  const sitio = `${s.ap}|${v}`, pend = s.envios.length, mal = s.envios.some((x) => x.estado === 'rechazado'), red = sitRed(s), nA = s.avisos.length;
+  const sitio = `${s.ap}|${v}`, pend = s.envios.length, mal = s.envios.some((x) => x.estado === 'rechazado'), red = sitRed(s), nA = avisosDe(s).length;
   useLayoutEffect(() => { scrollTo(0, sitios.get(sitio) ?? 0); const f = () => sitios.set(sitio, scrollY); addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f); }, [sitio]);
   const B: (readonly [string, string, Icono])[] = [['hoy', 'Hoy', 'lista'], ['semana', 'Semana', 'plan'], ...(mapa ? [['plano', 'Plano', 'mapa'], ['revisa', 'Revisiones', 'regla']] as const : []), ...(avisa ? [['avisar', 'Avisar', 'mas']] as const : []), ['buscar', 'Buscar', 'buscar'], ['mas', 'Más', 'menu']];
   usaTitulo((mira && VER[mira]) || B.find(([k]) => k === v)?.[1] || '');

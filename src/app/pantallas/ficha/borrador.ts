@@ -1,7 +1,7 @@
-// Lo que se está escribiendo en una ficha y aún no se ha guardado. Pasar a otra con ‹ › o cerrarla no lo pierde: al volver sigue ahí.
+// Lo que se está escribiendo en una ficha o en un aviso nuevo y aún no se ha guardado. Pasar a otra con ‹ › o cerrarla no lo pierde: al volver sigue ahí.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { lee } from '../../nucleo.ts';
+import { lee, nuevoId } from '../../nucleo.ts';
 
 /** Lo que queda a medias también se copia en la pestaña: recargar la página no lo pierde, esté su ficha abierta o cerrada. Es de una cuenta: al entrar otra se empieza de cero, y al cerrar sesión se borra (`olvida`, en firebase.ts). */
 const COPIA = 'a-medias';
@@ -27,6 +27,14 @@ export function ponBorrador<T>(clave: string, x: T, ini: T) { if (JSON.stringify
 
 /** ¿Hay algo a medias en este trabajo? */
 export const conBorrador = (id: string) => [...suyo().keys()].some((k) => k.startsWith(`${id}|`));
+
+/* Las fotos de un formulario a medias no caben en la copia de la pestaña: van en un almacén aparte, que también se borra al cerrar sesión (`olvida`). Las que se queden sin dueño, porque la pestaña no volvió, se van a los dos días. */
+const FOTOS = 'fotos-a-medias', DURAN = 2 * 86_400_000, sitio = (id: string) => `/${FOTOS}/${id}`, enFotos = async <T>(f: (c: Cache) => Promise<T>): Promise<T | undefined> => { try { return await f(await caches.open(FOTOS)); } catch { return undefined; /* Sin almacén o lleno: siguen en el formulario mientras no se recargue */ } };
+/** La clave lleva cuándo se hizo. */
+export const claveFoto = () => `${Date.now()}-${nuevoId()}`;
+export const guardaMedia = (id: string, bytes: ArrayBuffer) => enFotos(async (c) => { await c.put(sitio(id), new Response(bytes)); for (const k of await c.keys()) if (Date.now() - parseInt(k.url.split('/').at(-1)!) > DURAN) await c.delete(k); });
+export const leeMedia = (id: string) => enFotos(async (c) => (await c.match(sitio(id)))?.arrayBuffer());
+export const sueltaMedias = (ids: Iterable<string>) => enFotos((c) => Promise.all([...ids].map((id) => c.delete(sitio(id)))));
 
 /** Guarda lo que haya sin tener que salir del campo: al cerrar la ficha con «atrás», al plegar su fila al cambiar de aeropuerto o al dejar la app en segundo plano. Si entretanto se ha cambiado de aeropuerto no guarda nada, que iría al otro: se queda como borrador. */
 export function useAlIrse(guarda: () => void) {

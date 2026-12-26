@@ -1,7 +1,7 @@
 // La hoja de cada día: qué hay que cubrir y en qué apartado va. Oficina y móvil usan la misma.
 import { diaDe, diasEntre, sumaDias, type Dia } from './fechas.ts';
 import { vacias } from './fichas.ts';
-import { estaAtrasado, falta, fotosDe, visibles } from './operaciones.ts';
+import { estaAtrasado, falta, fotosDe, visibles, type Datos } from './operaciones.ts';
 import type { Modulo } from './permisos.ts';
 import type { Trabajo } from './tipos.ts';
 
@@ -95,6 +95,18 @@ export function llevaTabla(t: Pick<Trabajo, 'bloques' | 'respuestas'>): { n: num
 }
 /** Mover un trabajo de varios días mueve también su último día: si no, encoge o da error. */
 export const cambiosDeDia = (t: Pick<Trabajo, 'previsto' | 'hasta'>, dia: Dia): { previsto: Dia; hasta?: Dia } => (t.hasta ? { previsto: dia, hasta: sumaDias(dia, diasEntre(t.previsto, t.hasta)) } : { previsto: dia });
+/** Pasar un trabajo a otro día y su vuelta exacta: el día, el último si dura varios, y sin día si no lo tenía. `tec`: a quién se le da de paso, si no es de nadie. */
+export function pasoA(t: Pick<Trabajo, 'previsto' | 'hasta' | 'tecnicos' | 'abierto' | 'sinFecha'>, dia: Dia, tec: Record<string, string> = {}): { ida: Datos['editar']; vuelta: Datos['editar'] } {
+  const de = cambiosDeDia(t, dia), da = deNadie(t) && Object.keys(tec).length > 0, cambios = { ...de, ...(da && { tecnicos: tec }) }, antes = { previsto: t.previsto, ...(de.hasta && { hasta: t.hasta! }), ...(da && { tecnicos: t.tecnicos }) };
+  return { ida: { cambios, antes }, vuelta: { cambios: antes, antes: cambios, ...(t.sinFecha && { sinFecha: true }) } };
+}
+/** Empezó antes de ese día y sigue sin acabar: lo ocupa hasta el último, también ese. */
+export const enMarcha = (t: Trabajo, d: Dia): boolean => t.abierto && !t.sinFecha && t.previsto < d && d <= (t.hasta || '');
+/** Lo que tiene cada zona y cada tramo, visto desde un día. `suyo`: lo que ya lo ocupa, empiece en él o esté en marcha. De varios, el que empieza en él, que es el que se puede quitar. `otros`: lo abierto en otros días; de varios, el más antiguo. */
+export function zonasEn<T extends Trabajo>(l: readonly T[], d: Dia): { suyo: Map<string, T>; otros: Map<string, T> } {
+  const L = l.filter((t) => t.zonaId && (t.labor === 'desbroce' || t.labor === 'corte') && !t.baja && t.estado !== 'noaplica' && !t.sinFecha), va = (t: T) => (t.previsto !== d ? 1 : t.abierto ? 2 : 0), mapa = (x: T[]) => new Map(x.map((t) => [t.zonaId!, t]));
+  return { suyo: mapa(L.filter((t) => t.previsto === d || enMarcha(t, d)).sort((a, b) => va(a) - va(b))), otros: mapa(L.filter((t) => t.abierto && t.previsto !== d && !enMarcha(t, d)).sort((a, b) => b.previsto.localeCompare(a.previsto))) };
+}
 /** Un parte oficial es de su fecha: el RGS03, de su mes, y el de limpieza, de su día. Informes los busca por ahí, así que no se mueven. El RGS02 sí: vale el día en que se mide. */
 export const fijoDe = (t: Pick<Trabajo, 'bloques'>): 'mes' | 'dia' | '' => (t.bloques.some((b) => b.modelo === 'rgs03') ? 'mes' : t.bloques.some((b) => b.modelo === 'limpieza') ? 'dia' : '');
 /** Si la casilla lo da por hecho de un toque o abre la ficha donde falta algo. Un desbroce se pinta siempre y un parte sin fotos no es un parte. */

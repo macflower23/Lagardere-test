@@ -1,7 +1,7 @@
 // Pestaña Datos: qué es, dónde, cuándo y de quién. Desde aquí se edita y se da de baja.
 import { useState, type ReactNode } from 'react';
 import type { Tipo } from '../../../comun/fichas.ts';
-import { conHora, diaDe, enCorto, nombreMes } from '../../../comun/fechas.ts';
+import { enCorto, horaHecho, nombreMes } from '../../../comun/fechas.ts';
 import { PASO } from '../../../comun/importes.ts';
 import { aperturaDe, PEDIDO } from '../../../comun/operaciones.ts';
 import { nombreRegla, turno, type Serie } from '../../../comun/series.ts';
@@ -49,7 +49,7 @@ export function FichaDatos({ t, cambia, alPresupuesto }: { t: Vista; /** Puede e
   const l: [ReactNode, ReactNode][] = ([
     ['Estado', <><Est s={situacion(t, t.abierto ? '' : s.hoy, true)} />{vaTarde(t, s.hoy) && <Pil c="rojo" i="alerta">Atrasado</Pil>}</>],
     ['Técnico', tecnicosDe(t) || 'Sin técnico'],
-    c && ['Completado', `${enCorto(c.dia)}${diaDe(c.movil ?? c.en) === c.dia ? conHora(c.movil ?? c.en, ', ') : ''}`], c && ['Lo hizo', c.nombre], ['Previsto', previstoDe(t)],
+    c && ['Completado', `${enCorto(c.dia)}${horaHecho(c, ', ')}`], c && ['Lo hizo', c.nombre], ['Previsto', previstoDe(t)],
     z ? ['Zona', <button type="button" className="enl" onClick={() => abreZona(z.id)}>{z.codigo} {z.nombre}</button>] : ['Lugar', t.lugar || 'Sin lugar'], !t.zonaId && t.zona && ['Zona', t.zona],
     t.punto && ['En el plano', <button type="button" className="enl" onClick={() => alPlano(t.punto!)}>Ver en el plano</button>],
     t.categoria && !t.zonaId && t.categoria !== t.titulo && [t.tipo ? 'Tipo' : 'Categoría', t.categoria],

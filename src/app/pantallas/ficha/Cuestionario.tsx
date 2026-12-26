@@ -108,9 +108,11 @@ function CeldaN({ k, v, c, f, fijo, pon, mira }: { k: string; v: number | string
 function Opciones({ v, c, f, fijo, pon }: { v: number | string | null; c: Columna; f: Fila; fijo: boolean; pon: (v: string | null) => void }) {
   return <span className="ops-t" role="group" aria-label={`${f.a}: ${c.texto}`}>{c.opciones!.map((o, i) => { if (fijo && v !== o) return null; const n = c.nombres?.[i] ?? o, icono = c.opciones!.length === 2 && c.opciones!.some((k) => k.length > 1); return <button type="button" key={o} className={o === c.malo ? 'mal' : i ? 'neutro' : 'bien'} disabled={fijo} aria-pressed={v === o} aria-label={`${f.a}, ${c.texto.toLowerCase()}: ${n}`} title={n} onClick={() => pon(v === o ? null : o)}>{icono ? <Ic n={o === c.malo ? 'x' : 'ok'} /> : o}</button>; })}</span>;
 }
+type Ver = 'todas' | 'faltan' | 'mal';
+const NINGUNA: ReadonlySet<string> = new Set();
 /** Con pocas columnas se rellena en la misma línea. Con más, cada fila se abre al tocarla. */
 export function Tabla({ t, b, fijo }: { t: Vista; b: Bloque; fijo: boolean }) {
-  const s = useEstado(), F = b.filas ?? [], C = b.columnas ?? [], notas = C.filter((c) => c.clase === 'corto'), cols = C.filter((c) => c.clase !== 'corto'), junto = cols.reduce((a, c) => a + (c.clase === 'numero' ? 2 : c.opciones!.length), 0) <= 4, [ab, ponAb] = useState(''), [avisa, ponAvisa] = useState<Fila | null>(null), [ver, ponVer] = useState<'todas' | 'faltan' | 'mal'>('todas'), caja = useRef<HTMLDivElement>(null), [, mira] = useReducer((n: number) => n + 1, 0);
+  const s = useEstado(), F = b.filas ?? [], C = b.columnas ?? [], notas = C.filter((c) => c.clase === 'corto'), cols = C.filter((c) => c.clase !== 'corto'), junto = cols.reduce((a, c) => a + (c.clase === 'numero' ? 2 : c.opciones!.length), 0) <= 4, [ab, ponAb] = useState(''), [avisa, ponAvisa] = useState<Fila | null>(null), [ver, ponVer] = useState<Ver>('todas'), [fijas, ponFijas] = useState<ReadonlySet<string>>(NINGUNA), caja = useRef<HTMLDivElement>(null), [, mira] = useReducer((n: number) => n + 1, 0);
   // La fila que se abre se ve entera, también la última antes del pie.
   useEffect(() => { if (ab) caja.current?.querySelector('.fila-t:has(.mas-t)')?.scrollIntoView({ block: 'nearest' }); }, [ab]);
   const r = (f: Fila, c: Columna) => claveR(t.respuestas[celda(b, f.id, c.id)]), de = (f: Fila) => C.filter((c) => lleva(f, c)), VA = vacias(b, t.respuestas), MA = malas(b, t.respuestas), sin = new Set(VA.map((x) => x.f.id)), mal = new Set(MA.map((x) => x.f.id)), puedeAvisar = puedo('trabajar', s) && !!ficha(s)?.modulos.includes(t.modulo === 'limpieza' ? 'limpieza' : 'vegetacion');
@@ -128,8 +130,11 @@ export function Tabla({ t, b, fijo }: { t: Vista; b: Bloque; fijo: boolean }) {
   };
   /** Para cada casilla escrita a mano: su borrador, que es donde sigue lo que no vale. */
   const escrita = (f: Fila, c: Columna) => { const k = `${t.id}|${celda(b, f.id, c.id)}`; return { key: c.id, k, c, f, fijo, mira, v: r(f, c), pon: (v: number | string | null) => pon(f, c, v) }; }, rara = (f: Fila) => (fijo ? undefined : cols.find((c) => lleva(f, c) && noVale(c, leeBorrador(escrita(f, c).k, ''))));
+  // Las filas de un filtro se fijan al tocarlo: si la completada se quitara, la siguiente subiría debajo del dedo y un doble toque la marcaría sin mirarla. La cuenta del botón sí va al momento.
+  const son = (k: Ver) => (k === 'faltan' ? sin : k === 'mal' ? mal : NINGUNA), filtra = (k: Ver) => { ponVer(k); ponFijas(son(k)); };
+  if (!fijas.size && son(ver).size) ponFijas(son(ver));
   const G: { g: string; l: Fila[] }[] = [];
-  for (const f of F.filter((x) => ver === 'todas' || x.id === ab || (ver === 'faltan' ? sin : mal).has(x.id))) { const g = f.grupo ?? ''; if (G.at(-1)?.g !== g) G.push({ g, l: [] }); G.at(-1)!.l.push(f); }
+  for (const f of F.filter((x) => ver === 'todas' || fijas.has(x.id))) { const g = f.grupo ?? ''; if (G.at(-1)?.g !== g) G.push({ g, l: [] }); G.at(-1)!.l.push(f); }
   const pendiente = (f: Fila) => (cols.every((c) => !lleva(f, c) || r(f, c) === null) ? 'Sin mirar' : `Falta: ${VA.filter((x) => x.f.id === f.id).map((x) => x.c.texto.toLowerCase()).join(', ')}`);
   /** Solo lo que no está como debe: con todo escrito, las filas no se distinguen. */
   const resumen = (f: Fila) => {
@@ -139,7 +144,7 @@ export function Tabla({ t, b, fijo }: { t: Vista; b: Bloque; fijo: boolean }) {
   };
   return (
     <div className="tabla-p" data-tabla={b.id} ref={caja}>
-      <Seg nombre="Qué filas se ven" v={ver} pon={ponVer} ops={[['todas', `Todas ${F.length}`], ['faltan', `Faltan ${sin.size}`], ['mal', `Mal ${mal.size}`]]} />
+      <Seg nombre="Qué filas se ven" v={ver} pon={filtra} ops={[['todas', `Todas ${F.length}`], ['faltan', `Faltan ${sin.size}`], ['mal', `Mal ${mal.size}`]]} />
       {!fijo && V.length > 1 && <button type="button" className="b2" onClick={() => void todas()}><Ic n="ok" />Marcar lo que falta como bien</button>}
       {G.map(({ g, l }) => <div className="grupo-t" key={g}>{g && <h3 className="subt">{g}</h3>}{l.map((f) => {
         const m = mal.has(f.id), falta = sin.has(f.id), nota = notas.map((c) => r(f, c)).filter(Boolean).join('. '), dentro = !junto || de(f).some((c) => c.clase === 'corto') || (!notas.length && !!f.sub) || (m && puedeAvisar), abierta = dentro && ab === f.id, no = rara(f);
@@ -151,7 +156,7 @@ export function Tabla({ t, b, fijo }: { t: Vista; b: Bloque; fijo: boolean }) {
             {!notas.length && f.sub && <p className="t-mut">{f.sub}</p>}{m && puedeAvisar && <button type="button" className="b2" onClick={() => ponAvisa(f)}><Ic n="alerta" />Crear un aviso de esto</button>}</div>}
         </div>; })}</div>)}
       {!G.length && <p className="t-mut">{ver === 'faltan' ? 'No falta ninguna.' : 'Ninguna está mal.'}</p>}
-      {avisa && <FormTrabajo con={{ categoria: t.modulo === 'limpieza' ? 'Limpieza' : 'FOVS', lugar: avisa.a, titulo: MA.filter((x) => x.f.id === avisa.id).map((x) => `${x.c.texto} de ${avisa.a}: ${(x.c.nombres?.[x.c.opciones!.indexOf(x.c.malo!)] ?? x.c.malo)!.toLowerCase()}`).join('. ').slice(0, 160) }} cierra={() => ponAvisa(null)} />}
+      {avisa && <FormTrabajo con={{ categoria: t.modulo === 'limpieza' ? 'Limpieza' : 'FOVS', lugar: avisa.a, titulo: MA.filter((x) => x.f.id === avisa.id).map((x) => `${x.c.texto} de ${avisa.a}: ${(x.c.nombres?.[x.c.opciones!.indexOf(x.c.malo!)] ?? x.c.malo)!.toLowerCase()}`).join('. ') }} cierra={() => ponAvisa(null)} />}
     </div>
   );
 }

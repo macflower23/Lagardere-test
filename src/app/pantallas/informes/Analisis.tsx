@@ -12,7 +12,7 @@ import { CATEGORIA, CATEGORIAS_Z, cuentaMes, type CuentaZ } from '../../../comun
 import { db } from '../../firebase.ts';
 import { Ic, Tile, type Icono } from '../../iconos.tsx';
 import { ficha, puedo, sinLeer, trabajos, useEstado, vuelveACargar, zonas } from '../../nucleo.ts';
-import { Et, Hueco, Meses, mueve, Nadie, Seg, useRecuerdo, Vacio } from '../../piezas.tsx';
+import { aLaPar, Et, Hueco, Meses, mueve, Nadie, Seg, useRecuerdo, Vacio } from '../../piezas.tsx';
 import { usaLejanas } from '../../vivo.ts';
 import { usePendiente, type Pendiente } from '../paneles/MisTareas.tsx';
 import { Economico, Sec } from './Economico.tsx';
@@ -79,7 +79,7 @@ function Superficie({ mes }: { mes: string }) {
   const de = (k: string) => suma(Z.filter((x) => x.z.clase === k).map((x) => x.c)), a = de('area'), v = de('vallado'), cats = CATEGORIAS_Z.map((k) => ({ k, l: Z.filter((x) => x.z.categoria === k) })).filter((x) => x.l.length);
   return (
     <Sec t={`Superficie desbrozada en ${enMes(mes, s.hoy)}`}>{!cats.length ? <Nadie>El plano no tiene ninguna zona.</Nadie> : <>
-      <div className="an-cels">{([[`${pc(a)} %`, 'Cubierto', 't-verde'], [`${ent(a.cubierta)} m²`, 'Cubiertos', ''], [`${ent(a.trabajada)} m²`, 'Trabajados', ''], [`${ent(v.trabajada)} m`, 'De vallado', '']] as const).map(([n, t, c]) => <div className="cel" key={t}><b className={c}>{n}</b><span>{t}</span></div>)}</div>
+      <div className="an-cels" ref={aLaPar}>{([[`${pc(a)} %`, 'Cubierto', 't-verde'], [`${ent(a.cubierta)} m²`, 'Cubiertos', ''], [`${ent(a.trabajada)} m²`, 'Trabajados', ''], [`${ent(v.trabajada)} m`, 'De vallado', '']] as const).map(([n, t, c]) => <div className="cel" key={t}><b className={c}>{n}</b><span>{t}</span></div>)}</div>
       <div className="an-zonas">{cats.map(({ k, l }) => { const u = k === 'vallado' ? 'm' : 'm²'; return <Fragment key={k}><Linea t={CATEGORIA[k]} c={suma(l.map((x) => x.c))} u={u} on={ab === k} toca={() => ponAb(ab === k ? '' : k)} />{ab === k && l.map((x) => <Linea key={x.z.id} t={`${x.z.codigo} ${x.z.nombre}`} c={x.c} u={u} />)}</Fragment>; })}</div>
       <p className="an-pie">Cubierto cuenta cada metro una vez. Trabajado suma todas las pasadas.</p></>}</Sec>
   );
@@ -138,7 +138,7 @@ export function Analisis() {
       <Sec t="Análisis interactivo">{mods.length > 1 && <Seg nombre="Qué se mide" c="an-mod" v={mod} pon={ponMod} ops={mods.map((m) => [m, <><Ic n={QUE[m][1]} />{QUE[m][0]}</>] as const)} />}<Carrusel key={d.mod} l={graficos} />{ABARCA[d.mod] && <p className="an-pie an-abarca">{ABARCA[d.mod]}</p>}</Sec>
       {d.mod === 'vegetacion' && <Superficie mes={d.mes} />}
       <Sec t="Rendimiento"><div className="rend an-rend">{rend.map(([i, t, v, p, k]) => <div key={t}><Tile n={i} /><h3>{t}</h3><Et c="quien">{QUE[d.mod][0]}</Et><b className={k ?? ''}>{v}</b><p>{p}</p></div>)}</div>
-        {inc && <div className="an-cels">{([[`Abiertas en ${cual}`, d.serie.at(-1)!.abiertas], ['Obra menor completada', n((t) => t.menor)]] as const).map(([t, x]) => <div className="cel" key={t}><b>{x}</b><span>{t}</span></div>)}</div>}</Sec>
+        {inc && <div className="an-cels" ref={aLaPar}>{([[`Abiertas en ${cual}`, d.serie.at(-1)!.abiertas], ['Obra menor completada', n((t) => t.menor)]] as const).map(([t, x]) => <div className="cel" key={t}><b>{x}</b><span>{t}</span></div>)}</div>}</Sec>
       {mods.includes('incidencias') && puedo('importes', s) && <Economico key={s.ap} mes={mes} />}
       <Sec t="Seis meses"><SeisMeses l={d.serie} sel={d.mes} elige={ponMes} uno={uno} hec={hec} /></Sec>
       <div className="junto an-junto">

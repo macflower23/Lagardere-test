@@ -28,10 +28,13 @@ const enVista = (x: HTMLElement) => {
   return r.top >= Math.max(0, arriba) - 1 && Math.min(r.bottom, r.top + 48) <= abajo + 1;
 };
 const deTarjeta = (k: string) => document.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"] .num,button[data-k="${CSS.escape(k)}"],.tra[data-k="${CSS.escape(k)}"]>button:nth-child(2)`);
+/** La tarjeta a la que se va después de deshacer. Mientras se recoloca, nadie lleva el foco a la de al lado. */
+let rumbo: { k: string } | null = null;
 /** Si nadie tiene el foco: a quien estaba, a su tarjeta, a la de al lado, a lo que haya cerca o a la ventana de encima; mejor a lo que se ve. Se repite un poco porque la lista puede cambiar al guardar. */
 export function vuelve(o: Origen | null, ya = true) {
   let puesto: Element | null = null;
   const va = () => {
+    if (rumbo) return;
     const a = document.activeElement as HTMLElement | null, v = capas.at(-1)?.el() ?? null;
     if (a && a !== document.body && !saliendo(a) && (!v || v.contains(a)) && !(a === puesto && a !== v && !enVista(a))) return;
     const l = o ? [o.el, ...[o.k, ...o.cerca].map((k) => k && deTarjeta(k)), ...o.padres.filter((p) => p.isConnected && !saliendo(p) && (!v || v.contains(p))).map((p) => tocables(p).find((y) => !y.matches('input,textarea,select') && (!v || v.contains(y))))].filter((x): x is HTMLElement => sirve(x || null) && (!v || v.contains(x as HTMLElement))) : [];
@@ -54,17 +57,28 @@ export function aCampo(x: HTMLElement | null | undefined) {
     if (!enVista(x)) x.scrollIntoView({ block: 'nearest' });
   }, 30);
 }
-/** Después de deshacer algo con el teclado: a la tarjeta de ese trabajo, cuando la lista ya se ha recolocado. Si el foco se ha ido a otro sitio, se respeta. */
+const aSuTarjeta = () => {
+  const x = rumbo && !capas.length && deTarjeta(rumbo.k);
+  if (!x || !sirve(x)) return false;
+  x.focus({ preventScroll: true });
+  if (!enVista(x)) x.scrollIntoView({ block: 'nearest' });
+  return true;
+};
+/** Después de deshacer algo con el teclado: a la tarjeta de ese trabajo, y con ella si la lista se recoloca. Al tocar otra tecla o la pantalla, se deja estar. */
 export function aTarjeta(k: string) {
-  let puesto: Element | null = null;
-  for (const ms of [30, 250, 700, 1500]) setTimeout(() => {
-    const x = deTarjeta(k), a = document.activeElement;
-    if (capas.length || !sirve(x) || (puesto && a !== puesto && a !== document.body)) return;
-    x.focus({ preventScroll: true });
-    puesto = x;
-    if (!enVista(x)) x.scrollIntoView({ block: 'nearest' });
-  }, ms);
+  const este = (rumbo = { k }), ratos = [30, 220, 450, 500, 600, 600, 600];
+  // Uno detrás de otro: en un aparato lento, todos de golpe se acabarían antes de que la lista cambie.
+  const mira = (i: number) => setTimeout(() => {
+    if (rumbo !== este) return;
+    const va = aSuTarjeta();
+    if (i < (va ? ratos.length - 1 : 4)) return void mira(i + 1);
+    rumbo = null;
+    // No se ve (su grupo está plegado, un filtro la quita): a lo de al lado, como siempre.
+    if (!va) vuelve(con ?? suya);
+  }, ratos[i]);
+  mira(0);
 }
+for (const t of ['keydown', 'pointerdown', 'wheel']) addEventListener(t, (e) => { if (!(e as KeyboardEvent).repeat) rumbo = null; }, { capture: true, passive: true });
 // Lo que tiene el foco puede quitarse mucho después de tocarlo: al contestar el servidor, el menú de estado de una tarjeta cerrada pasa a ser una pastilla. Entonces, a su tarjeta o a lo de al lado.
 let con: Origen | null = null, suya: Origen | null = null;
 addEventListener('focusin', (e) => {
@@ -75,6 +89,8 @@ addEventListener('focusin', (e) => {
 });
 addEventListener('pointerdown', () => { con = null; }, true);
 new MutationObserver(() => {
+  // Al pasar de columna, la tarjeta es otra: el foco va con ella sin esperar.
+  if (rumbo && document.activeElement === document.body) return void aSuTarjeta();
   if (!con || con.el.isConnected || document.activeElement !== document.body) return;
   const o = con;
   con = null;

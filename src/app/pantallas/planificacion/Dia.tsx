@@ -26,15 +26,15 @@ const NADA: Record<Seccion, string> = { extra: 'Ninguna', preventivos: 'Ninguno 
 const MAS: Record<Seccion, [string, Partial<{ mod: Modulo; clase: Clase }>]> = { extra: ['Otra', { mod: 'vegetacion', clase: 'extra' }], preventivos: ['Preventivo', { mod: 'preventivos' }], incidencias: ['Incidencia', { mod: 'incidencias' }], diario: ['Tarea', { mod: 'limpieza', clase: 'tipo' }], desbroce: ['Zonas', {}], avisos: ['Aviso', { clase: 'aviso' }], vallado: ['Tramos', {}], mensual: ['Control', { mod: 'vegetacion', clase: 'tipo' }], parte: ['Fotos', { mod: 'vegetacion', clase: 'tipo' }], puntual: ['Actuación', { mod: 'vegetacion', clase: 'actuacion' }] };
 
 /* ---------- Filas cortas: ventanas y otras pantallas ---------- */
-/** Lo que se dice de un trabajo en una línea, sin huecos rellenados con «sin». */
-export function detalle(t: Vista, hoy: Dia, conDia = false): string {
+/** Lo que se dice de un trabajo en una línea, dato a dato y sin huecos rellenados con «sin». */
+function detalle(t: Vista, hoy: Dia, conDia = false): ReactNode[] {
   const q = quienDe(t), p = t.pasada;
-  return [desdeEl(t, hoy) || (conDia || (t.abierto && !t.sinFecha && (t.hasta || t.previsto) < hoy) ? enCorto(t.previsto).slice(0, 5) : t.abierto && t.hora), t.lugar, p && t.zonaId ? `${Math.round((p.m2 / (p.total || 1)) * 100)} %, ${cifraZ({ clase: t.labor === 'corte' ? 'vallado' : 'area' }, p.m2)}` : '', q || (t.abierto && t.modulo === 'incidencias' ? 'Sin técnico' : '')].filter(Boolean).join(' · ');
+  return [desdeEl(t, hoy) || (conDia || (t.abierto && !t.sinFecha && (t.hasta || t.previsto) < hoy) ? enCorto(t.previsto).slice(0, 5) : t.abierto && t.hora), t.lugar, p && t.zonaId ? `${Math.round((p.m2 / (p.total || 1)) * 100)} %, ${cifraZ({ clase: t.labor === 'corte' ? 'vallado' : 'area' }, p.m2)}` : '', q || (t.abierto && t.modulo === 'incidencias' ? 'Sin técnico' : '')];
 }
 /** `fecha`: en la lista de un mismo mantenimiento lo que distingue una fila de otra es el día, no el nombre. */
 export function Fila({ t, conDia, fecha }: { t: Vista; conDia?: boolean; fecha?: boolean }) {
-  const s = useEstado(), e = situacion(t, s.hoy, true), dia = diaCerrado(t), d = fecha ? [t.lugar, quienDe(t)].filter(Boolean).join(' · ') : detalle(t, s.hoy, conDia);
-  return <Fa id={t.id} k={e[1]} t={!fecha ? (conDia ? t.titulo : corto(t)) : `${DIAS[diaSemana(dia) - 1]!.replace(/^./, (x) => x.toUpperCase())} ${enCorto(dia)}`} s={[t.numero, d, e[2]].filter(Boolean).join(' · ')} haz={() => abre(t.id)} />;
+  const s = useEstado(), e = situacion(t, s.hoy, true), dia = diaCerrado(t), d = fecha ? [t.lugar, quienDe(t)] : detalle(t, s.hoy, conDia);
+  return <Fa id={t.id} k={e[1]} t={!fecha ? (conDia ? t.titulo : corto(t)) : `${DIAS[diaSemana(dia) - 1]!.replace(/^./, (x) => x.toUpperCase())} ${enCorto(dia)}`} s={[t.numero, ...d, e[2]]} haz={() => abre(t.id)} />;
 }
 /** Lo que quedó sin hacer, junto por clase. Abre la lista de días. */
 export function FilaGrupo({ g, haz }: { g: Grupo<Vista>; haz: (g: Grupo<Vista>) => void }) {
@@ -86,7 +86,9 @@ export function HojaDia({ dia, l, h, mensual, busca, parte: medio, pasa, quitaFi
   const S = h.secciones.map((x) => { const M = x.k === 'mensual' ? [...x.l, ...mensual.filter((t) => !x.l.some((y) => y.id === t.id))] : null; return { k: x.k, suyo: (M ?? x.suyo).filter(si), otros: M ? [] : x.otros.filter(si), cuenta: x.suyo.filter(si), L: M ?? x.l }; }), nada = !!pasa && !S.some((x) => x.suyo.length + x.otros.length) && !G.length;
   // Lo que sigue abierto de otros días no entra en «Faltan», pero hay que verlo desde arriba.
   const deAntes = (k: Seccion, r: keyof typeof OTROS) => h.secciones.find((x) => x.k === k)?.otros.filter((t) => t.abierto && porQueSale(t, dia) === r) ?? [];
-  const siguen = ([['avisos', 'antes', 'aviso sigue abierto', 'avisos siguen abiertos'], ['incidencias', 'marcha', 'en curso sin día', 'en curso sin día']] as const).map(([k, r, uno, varios]) => { const x = deAntes(k, r); return { k, id: `g-${k}-${r}`, n: x.length, t: `${x.length} ${x.length === 1 ? uno : varios}`, sin: nadie(x).length, l: x }; }).filter((x) => x.n), sinT = nadie(h.tarde), resto = [...siguen.flatMap((x) => nadie(x.l)), ...sinT];
+  const siguen = ([['avisos', 'antes', 'aviso sigue abierto', 'avisos siguen abiertos'], ['incidencias', 'marcha', 'en curso sin día', 'en curso sin día']] as const).map(([k, r, uno, varios]) => { const x = deAntes(k, r); return { k, id: `g-${k}-${r}`, n: x.length, t: `${x.length} ${x.length === 1 ? uno : varios}`, sin: nadie(x).length, l: x }; }).filter((x) => x.n), sinT = nadie(h.tarde), resto = [...siguen.flatMap((x) => nadie(x.l)), ...sinT],
+    // De dónde salen: si son de varios sitios, solo se puede decir que vienen de antes.
+    deResto = resto.length === sinT.length ? 'sin hacer' : resto.every((t) => t.sinFecha) ? 'en curso' : 'de antes';
   // Lo de varios días que hoy está a medias: no suma, pero ocupa. Quien no tiene técnico ya entra en «sin técnico».
   const dura = h.duran.length, enDura = h.secciones.find((x) => x.otros.some((t) => h.duran.includes(t)))?.k;
   const n = h.sinTecnico.length, tarde = h.sinHacer.length, deTarde = [h.extras.length > 0 && tarde > 1 && `${h.extras.length} ${h.extras.length === 1 ? 'extraordinaria' : 'extraordinarias'}`, sinT.length > 0 && (sinT.length === tarde ? 'Sin técnico' : `${sinT.length} sin técnico`)].filter(Boolean).join(' · '), hoy = dia === s.hoy, quedan = tarde + siguen.length + dura > 0, reparte = (x: Vista[]) => { empieza(x); mando.tecnico(x); };
@@ -114,7 +116,7 @@ export function HojaDia({ dia, l, h, mensual, busca, parte: medio, pasa, quitaFi
           {siguen.map((x) => <button type="button" key={x.id} className={`ojo p-${x.sin ? 'ambar' : 'gris'} ancho`} onClick={() => baja(x.id)}><Ic n={ICONO_S[x.k]} /><span>{x.t}{x.sin > 0 && <small>{x.sin === x.n ? 'Sin técnico' : `${x.sin} sin técnico`}</small>}</span></button>)}
           {enDura && <button type="button" className="ojo p-azul ancho" onClick={() => baja(`g-${enDura}-dura`)}><Ic n="plan" /><span>{cuantosSiguen(dura)} otros días</span></button>}
           {vacio.mas && <button type="button" className="ojo mas-o ancho" aria-label={`Además, ${vacio.mas} ${hoy ? 'hoy' : 'ese día'}. Ver todo`} onClick={verTodo}><Ic n={vacio.mod === 'preventivos' || vacio.mod === 'incidencias' ? ICONO_S[vacio.mod] : 'plan'} /><span>Además, {vacio.mas}</span><Ic n="der" /></button>}
-          {plan && !n && resto.length > 0 && !elige && <button type="button" className="b2 ancho" onClick={() => reparte(resto)}><Ic n="personas" />Repartir {resto.length} {vigo ? 'en curso' : 'de antes'}</button>}</div>}
+          {plan && !n && resto.length > 0 && !elige && <button type="button" className="b2 ancho" onClick={() => reparte(resto)}><Ic n="personas" />Repartir {resto.length} {deResto}</button>}</div>}
         {plan && vigo && !elige && [...h.secciones.flatMap((x) => x.l), ...h.tarde].some((t) => t.abierto) && <button type="button" className="b2 t7" data-elegir onClick={() => empieza([])}><Ic n="elige" />Seleccionar</button>}</section>
         {R.length > 0 && <section className="caja gente" aria-label="Quién lleva qué"><h2>Quién lleva qué</h2><div>{R.map((r) => { const k = r.uid || '-'; return <button type="button" key={k} aria-pressed={quien === k} aria-label={`${r.nombre}${medio ? '' : `, ${llevaR(r, ' hechos').join(' · ')}`}. ${quien === k ? 'Ver todo' : 'Ver solo lo suyo'}`} onClick={() => ponQuien(quien === k ? '' : k)}><Ava n={r.uid ? r.nombre : '?'} c={r.uid ? 'p' : 'p sin'} /><span><b className="dosl">{breve(r.nombre)}</b>{!medio && <Trozos l={llevaR(r)} />}</span></button>; })}</div></section>}</aside>
       {crea && <FormTrabajo dia={dia} {...MAS[crea][1]} cierra={() => ponCrea(null)} />}

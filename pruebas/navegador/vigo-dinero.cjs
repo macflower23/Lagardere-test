@@ -216,6 +216,34 @@ const R = {
     ok('rechazado con motivo', await ve(ficha(p), 'Falta desglose'));
     return c;
   },
+  async nuevo(b) {
+    // «Crear presupuesto» lo deja abierto, en «Preparar» y en su lista; también si se crea sin conexión y se cierra la app antes de que salga
+    const [c, p] = await of(b, 'presupuestos'),
+      crea = async (t) => { await L.mas(p, 'Presupuesto'); await ficha(p).getByLabel(/^Qué pasa/).fill(t); await ficha(p).getByRole('button', { name: 'Crear presupuesto' }).click(); },
+      carta = (q, t) => q.locator('.fact[data-k]', { hasText: t }),
+      suyo = async (t) => { const x = (await L.lista('aeropuertos/VGO/trabajos')).find((y) => val(y, 'titulo') === t); return x && val(x, 'presupuesto'); };
+    await crea('Presupuesto con red');
+    ok('se abre su ficha en Económica, ya con sus pasos', await si(ficha(p).getByRole('region', { name: 'Pasos' }), 15000), (await ficha(p).innerText()).replace(/\s+/g, ' ').slice(0, 160));
+    ok('nadie tiene que abrirlo a mano', !(await ficha(p).getByRole('button', { name: 'Abrir presupuesto' }).count()));
+    ok('y se dice', await si(p.locator('.toast', { hasText: 'Presupuesto creado' }), 5000), await p.locator('.toast').innerText({ timeout: 500 }).catch(() => 'nada'));
+    await L.foto(p, 'e-nuevo');
+    await L.cierra(p);
+    ok('sale en la lista, por preparar', (await si(carta(p, 'Presupuesto con red'), 10000)) && /Preparar/i.test(await carta(p, 'Presupuesto con red').innerText()));
+    await c.setOffline(true);
+    await crea('Presupuesto sin red');
+    ok('sin conexión se dice qué va a pasar', await si(p.locator('.toast', { hasText: 'El presupuesto se creará solo al enviarse' }), 8000), await p.locator('.toast').innerText({ timeout: 500 }).catch(() => 'nada'));
+    await L.foto(p, 'e-nuevo-sinred');
+    await p.close();
+    const q = await c.newPage();
+    await q.goto(L.URLB + '#/presupuestos');
+    await q.waitForSelector('.app', { timeout: 45000 });
+    await q.waitForTimeout(1500);
+    ok('todavía no ha salido', (await suyo('Presupuesto sin red')) === undefined);
+    await c.setOffline(false);
+    ok('al volver la conexión se crea y se abre solo', await hasta(async () => (await suyo('Presupuesto sin red')) === 'oferta', 30000), `${await suyo('Presupuesto sin red')}`);
+    ok('y sale en la lista', await si(carta(q, 'Presupuesto sin red'), 15000));
+    return c;
+  },
   async certificacion(b) {
     const [c, p] = await of(b, 'certificacion'),
       B = (n, exact = true) => p.getByRole('button', { name: n, exact }),

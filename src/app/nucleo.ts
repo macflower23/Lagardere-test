@@ -49,14 +49,18 @@ export interface Estado {
   vuelta: number;
 }
 export const guarda = { lee: (k: string) => { try { return localStorage.getItem(`saidres-${k}`); } catch { return null; } }, pon: (k: string, v: string) => { try { localStorage.setItem(`saidres-${k}`, v); } catch { /* sin sitio: no es grave */ } } };
+/** El aeropuerto que se ve es de cada pestaña: recargar una no la lleva al de otra. Una nueva abre en el último elegido. */
+const suyo = { lee: () => { try { return sessionStorage.getItem('saidres-ap'); } catch { return null; } }, pon: (ap: string) => { try { sessionStorage.setItem('saidres-ap', ap); } catch { /* sin almacén, el último elegido */ } } };
 
 let e: Estado = {
-  fase: 'arranque', yo: null, ap: guarda.lee('ap') ?? '', aeropuertos: {}, fichas: {}, equipo: [], crudos: {}, carga: 'cargando', leidos: [], zonas: null, cfgVeg: CFG_VEG, faltan: [], avisos: [], envios: [], confirmados: [],
+  fase: 'arranque', yo: null, ap: suyo.lee() || guarda.lee('ap') || '', aeropuertos: {}, fichas: {}, equipo: [], crudos: {}, carga: 'cargando', leidos: [], zonas: null, cfgVeg: CFG_VEG, faltan: [], avisos: [], envios: [], confirmados: [],
   hoy: hoy(), enLinea: navigator.onLine, memoria: false, visto: '', tema: (guarda.lee('tema') as Tema) ?? 'auto', toast: null, segundo: null, vuelta: 0,
 };
 const oyen = new Set<() => void>();
 export function pon(c: Partial<Estado>) { e = { ...e, ...c }; for (const f of oyen) f(); }
 export const lee = () => e;
+/** Avisa de cada cambio, fuera de una pantalla. */
+export const oye = (f: () => void) => { oyen.add(f); };
 export const useEstado = () => useSyncExternalStore((f) => { oyen.add(f); return () => oyen.delete(f); }, lee);
 
 /* ---------- Avisos breves ---------- */
@@ -134,8 +138,8 @@ export function apunta(ap: string, ids: Iterable<string>) { for (const id of ids
 /** El aeropuerto de un trabajo. De lo que no se sabe, el que se está viendo ahora: hay que preguntarlo al empezar, antes de esperar a nada. */
 export const apDe = (id: string) => deAp.get(id) ?? e.ap;
 const dejado = (ap: string) => dejados.get(ap) ?? dejados.set(ap, { crudos: {}, conf: [] }).get(ap)!;
-/** Al irse de un aeropuerto se guarda cómo estaba, para acabar lo que estuviera a medias. */
-function deja(ap: string) { Object.assign(dejado(ap).crudos, e.crudos); for (const c of e.confirmados) { const l = dejado(c.op.ap).conf; if (!l.includes(c)) l.push(c); } }
+/** Al irse de un aeropuerto se guarda cómo estaba, para acabar lo que estuviera a medias y para seguir viéndolo igual al volver. */
+function deja(ap: string) { Object.assign(dejado(ap).crudos, e.crudos); for (const c of e.confirmados) dejado(c.op.ap).conf.push(c); }
 /** Un trabajo de cualquier aeropuerto, con lo pendiente encima. */
 export function trabajoEn(id: string, ap = apDe(id)): Vista | null {
   const aqui = ap === e.ap ? (trabajo(id) ?? trabajoDeBaja(id)) : undefined;
@@ -221,7 +225,10 @@ function escuchaAeropuerto() {
   corta(cortesAp);
   // Lo del otro se quita siempre, también si aquí aún no se sabe qué puede ver.
   if (!mismoAp) lejanas = {};
-  if (!mismoAp) pon({ crudos: {}, leidos: [], equipo: [], confirmados: [], faltan: [], zonas: null, cfgVeg: CFG_VEG, visto: /^20/.exec(guarda.lee(`visto-${s.yo?.uid}-${s.ap}`) ?? '')?.input ?? '' });
+  // Lo confirmado que las listas aún no traían vuelve con su aeropuerto: sin él se vería, y se corregiría, lo de antes.
+  const conf = mismoAp ? [] : dejado(s.ap).conf.splice(0).filter((c) => (dejado(s.ap).crudos[c.op.trabajo]?.version ?? 0) < c.version);
+  if (!mismoAp) suyo.pon(s.ap);
+  if (!mismoAp) pon({ crudos: {}, leidos: [], equipo: [], confirmados: conf, faltan: [], zonas: null, cfgVeg: CFG_VEG, visto: /^20/.exec(guarda.lee(`visto-${s.yo?.uid}-${s.ap}`) ?? '')?.input ?? '' });
   if (!s.yo || !m?.activo) return;
   const raiz = collection(db, `aeropuertos/${s.ap}/trabajos`), trozos: Record<string, Record<string, Trabajo>> = {}, faltan = new Set<string>();
   pon({ carga: m.modulos.length ? 'cargando' : 'lista', memoria: false });
@@ -267,6 +274,9 @@ function escuchaAeropuerto() {
     sueltos.add(id);
     cortesAp.push(onSnapshot(doc(raiz, id), (x) => { if (x.exists()) { apunta(s.ap, [id]); trozos[`uno-${id}`] = { [id]: x.data() as Trabajo }; pon({ crudos: { ...e.crudos, [id]: x.data() as Trabajo } }); } else if (!x.metadata.fromCache) pon({ faltan: [...e.faltan, id] }); }, () => pon({ faltan: [...e.faltan, id] })));
   };
+  // Lo que con conexión no ha venido en ninguna lista ya no está en ellas (mientras tanto alguien lo ha dado de baja): se deja de enseñar.
+  const tc = setTimeout(() => { if (conf.length && e.enLinea && e.carga === 'lista') pon({ confirmados: e.confirmados.filter((c) => !conf.includes(c) || e.crudos[c.op.trabajo]) }); }, ESPERA);
+  cortesAp.push(() => clearTimeout(tc));
   cortesAp.push(onSnapshot(collection(db, `aeropuertos/${s.ap}/miembros`), (d) => pon({ equipo: d.docs.map((x) => ({ uid: x.id, ...(x.data() as Miembro) })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')) }), () => {}));
 }
 /** Cambia de aeropuerto. El «Deshacer» que estuviera a la vista es del otro: se quita con él. */

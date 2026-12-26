@@ -39,7 +39,7 @@ export const SitioParcial = () => <div id="sitio-parcial" />;
 export function Parcial({ haz = vuelveACargar }: { haz?: () => void }) {
   const s = useEstado(), [en, pon] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => pon(document.getElementById('sitio-parcial')), []);
-  return en && createPortal(<div className="sinred parte" role="status"><Ic n="sinred" /><span>Solo sale lo guardado en este aparato. Puede faltar algo</span>{s.enLinea && <button type="button" className="enl" onClick={haz}>Actualizar</button>}</div>, en);
+  return en && createPortal(<div className="sinred parte" role="status"><Ic n="sinred" /><span><span className="largo">Solo sale lo guardado en este aparato. Puede faltar algo</span><span className="corto">Solo lo guardado. Puede faltar algo</span></span>{s.enLinea && <button type="button" className="enl" onClick={haz}>Actualizar</button>}</div>, en);
 }
 /** Con datos guardados: se ven, y arriba se dice que pueden no estar al día. */
 export function Atrasada() {

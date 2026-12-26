@@ -2,7 +2,8 @@
 //   node pruebas/navegador/medidas.cjs <grupo> [ancho]
 //   m entrada y técnico de Vigo · t sus fichas · i técnico de Ibiza · o marco de la oficina · e dinero e informes
 //   q planificación y mantenimientos de Vigo · v Ibiza · c Configuración · p Personas, copias y uso (piden el código)
-//   b el menú de abajo en los tres móviles, con cada sitio elegido · l la portada y los totales con la letra del móvil grande
+//   b el menú de abajo en los tres móviles, con cada sitio elegido · l la portada con la letra del móvil grande
+//   s los totales están quietos y sus cifras a la par, también con la letra grande
 const L = require('./base.cjs'),
   VG = require('./mapa.cjs'),
   fs = require('fs'),
@@ -147,6 +148,52 @@ const G = {
         await cabe('pinnuevo');
         await c.close();
       }
+    },
+  },
+  /** Los totales, quietos: ni su alto ni el de sus celdas cambia en 40 cuadros. Lo que se mide para alinear las cifras no puede depender de cómo hayan quedado */
+  s: {
+    anchos: [
+      [1024, 768],
+      [820, 1180],
+      [768, 1024],
+      [744, 1133],
+      [712, 1000],
+      [390, 844],
+      [360, 740],
+    ],
+    async haz(b, w, h) {
+      const c = await L.ctx(b, { ancho: w, alto: h, extra: { isMobile: true, hasTouch: true } }),
+        p = await L.oficina(c);
+      p.setDefaultTimeout(30000);
+      await L.aer(p, 'VGO');
+      for (const x of ['certificacion', 'incidencias', 'preventivos', 'presupuestos', 'estadisticas'])
+        for (const letra of [100, 115, 130]) {
+          await L.va(p, x);
+          await p.locator(x === 'estadisticas' ? '.an-cels' : '.total').first().waitFor();
+          await p.evaluate((z) => document.documentElement.style.setProperty('-webkit-text-size-adjust', z + '%', 'important'), letra);
+          await p.waitForTimeout(400);
+          const r = await p.evaluate(async () => {
+            const alto = (e) => Math.round(e.getBoundingClientRect().height),
+              A = [];
+            for (let i = 0; i < 40; i++) {
+              A.push([...document.querySelectorAll('.total,.celdas,.an-cels')].map(alto).join());
+              await new Promise((f) => requestAnimationFrame(f));
+            }
+            const impar = [];
+            for (const g of document.querySelectorAll('.celdas,.an-cels')) {
+              const filas = {};
+              for (const e of g.querySelectorAll('.cel')) (filas[Math.round(e.getBoundingClientRect().top)] ??= new Set()).add(Math.round(e.querySelector('b').getBoundingClientRect().top));
+              for (const f of Object.values(filas)) if (Math.max(...f) - Math.min(...f) > 1) impar.push([...f].join('/'));
+            }
+            return { cambios: A.filter((x, i) => i && x !== A[i - 1]).length, valores: [...new Set(A)].slice(0, 3), impar };
+          });
+          n++;
+          if (r.cambios || r.impar.length) {
+            tot++;
+            console.log(`s${w} ${x} al ${letra} %:`, r.cambios ? `TIEMBLA, ${r.cambios} cambios en 40 cuadros` : 'CIFRAS DESIGUALES', JSON.stringify(r));
+          }
+        }
+      await c.close();
     },
   },
   /** El menú de abajo: el rótulo elegido va en negrita y es el que más ocupa */

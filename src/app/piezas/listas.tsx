@@ -66,12 +66,19 @@ export const Meses = ({ mes, pon, max, hoy, nota }: { mes: string; pon: (m: stri
 
 /* ---------- Total y celdas que filtran ---------- */
 export interface Celda<K extends string = string> { k: K; n: number | string; t: string; /** Color de la cifra. Un cero no lleva */ c?: string }
-/** Las cifras de un total, a la misma altura: si el rótulo de alguna pide dos renglones, todas empiezan por arriba. Si no, cada una va en medio de su celda. */
+/** Las cifras de unas celdas, a la misma altura: `--ren` dice cuántos renglones pide el rótulo más largo, y todos guardan ese sitio. Va por `ref`.
+ *  Se cuenta sin lo que se puso la vez anterior: así lo que se decide no depende de lo ya decidido y no puede ir y venir. */
 export const aLaPar = (x: HTMLElement | null) => {
   if (!x) return;
-  const o = new ResizeObserver(() => { const r = document.createRange(); x.classList.toggle('dos', [...x.querySelectorAll('.cel>span')].some((y) => { r.selectNodeContents(y); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size > 1; })); });
-  o.observe(x);
-  return () => o.disconnect();
+  const r = document.createRange(), rot = () => [...x.querySelectorAll('.cel:not(.toda)>span')], cuenta = () => {
+    x.style.removeProperty('--ren');
+    const n = Math.max(1, ...rot().map((y) => { r.selectNodeContents(y); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; }));
+    if (n > 1) x.style.setProperty('--ren', String(n));
+  };
+  // Con el ancho, y también con cada rótulo: al llegar la letra o al pasar de «Sobre mayo» a «Sobre noviembre», las celdas siguen midiendo lo mismo.
+  const o = new ResizeObserver(cuenta), mira = () => { o.disconnect(); for (const y of [x, ...rot()]) o.observe(y); }, m = new MutationObserver(mira);
+  mira(); m.observe(x, { subtree: true, childList: true, characterData: true });
+  return () => { o.disconnect(); m.disconnect(); };
 };
 export const Celdas = <K extends string>({ l, on, pon, m, nombre }: { l: readonly Celda<K>[]; on: (k: K) => boolean; pon: (k: K) => void; /** Columnas en móvil */ m?: number; nombre?: string }) => (
   <div className="celdas" ref={aLaPar} role="group" aria-label={nombre ?? 'Filtrar'} style={{ '--c': l.length, '--m': m ?? l.length } as React.CSSProperties}>

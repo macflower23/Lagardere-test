@@ -1,11 +1,12 @@
 // Configuración › Personas: quién entra en este aeropuerto, con qué perfil y qué puede hacer. Aquí se da acceso a quien lo pide.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { momentoCorto } from '../../../comun/fechas.ts';
 import { MODULO, MODULOS, PERFIL, PERFILES, PERMISO, PERMISOS, revisaMiembro, SENSIBLES, type Miembro, type Perfil } from '../../../comun/permisos.ts';
-import { FalloApi } from '../../api.ts';
+import { pide, type FalloApi } from '../../api.ts';
 import { Ic } from '../../iconos.tsx';
 import { di, pideSeguro, recuerdaClave, useEstado } from '../../nucleo.ts';
-import { Apt, Ava, Busca, Campo, capaCierra, Casilla, cuantos, Datos, enPuestos, Et, Hoja, Hueco, llano, NoCoincide, Nota, PasoL, Pregunta, Puestos, Seg, Total, Trozos, useRecuerdo, Vacio, VentanaFiltros, type FiltroF, type Filtros } from '../../piezas.tsx';
+import { Apt, Ava, Busca, Campo, capaCierra, Casilla, cuantos, Datos, enPuestos, Et, Franja, Hoja, Hueco, llano, NoCoincide, Nota, PasoL, Pregunta, Puestos, Seg, Total, Trozos, useRecuerdo, Vacio, VentanaFiltros, type FiltroF, type Filtros } from '../../piezas.tsx';
+import { usePiden } from '../comun.tsx';
 import { Qr } from '../entrada/Qr.tsx';
 import { usaCrear } from '../marco/Crear.tsx';
 import { junta } from './Cuenta.tsx';
@@ -93,15 +94,22 @@ function Editor({ p, gente, otros, cierra, fin }: { p: Ed; gente: P[]; otros: De
 
 type Celda = '' | 'oficina' | 'tecnico' | 'piden';
 const VER: { q: string; celda: Celda; f: Filtros } = { q: '', celda: '', f: {} };
+interface Lista { personas: P[]; solicitudes: Solicitud[]; otros: DeOtro[] }
 export function Personas() {
-  const s = useEstado(), nombreAp = s.aeropuertos[s.ap]?.nombre ?? s.ap, mods = s.aeropuertos[s.ap]?.modulos ?? [], [l, pon] = useState<{ personas: P[]; solicitudes: Solicitud[]; otros: DeOtro[] } | null>(null), [mal, ponMal] = useState<FalloApi | null>(null), [v, ponV] = useRecuerdo('personas', VER);
+  const s = useEstado(), nombreAp = s.aeropuertos[s.ap]?.nombre ?? s.ap, mods = s.aeropuertos[s.ap]?.modulos ?? [], [l, pon] = useState<Lista | null>(null), [mal, ponMal] = useState<FalloApi | null>(null), [v, ponV] = useRecuerdo('personas', VER);
   const [ed, ponEd] = useState<Ed | null>(null), [alta, ponAlta] = useState<Alta | null>(null), [fuera, ponFuera] = useState<Solicitud | null>(null), [filtros, ponFiltros] = useState(false);
-  const carga = useCallback(() => { ponMal(null); pideSeguro<{ personas: P[]; solicitudes: Solicitud[]; otros: DeOtro[] }>('persona/lista', { ap: s.ap }).then(pon, ponMal); }, [s.ap]);
-  useEffect(carga, [carga]);
+  // Ha llegado algo, pero para verlo hay que confirmar otra vez con el código.
+  const sinVer = mal?.motivo === 'segundo' || mal?.motivo === 'cancelado';
+  // `sola`: nadie la ha pedido, así que no saca el código; si hace falta, lo dice y se elige cuándo. Una respuesta vieja no pisa otra más nueva ni la del aeropuerto al que se ha pasado.
+  const vez = useRef(0), puesta = useRef(0), carga = (sola = false) => { const yo = ++vez.current; if (!sola) ponMal(null); (sola ? pide<Lista> : pideSeguro<Lista>)('persona/lista', { ap: s.ap }).then((x) => { if (yo <= puesta.current) return; puesta.current = yo; ponMal(null); pon(x); }, (e: FalloApi) => { if (yo === vez.current) ponMal(e); }); };
+  useEffect(() => { carga(); return () => { puesta.current = vez.current; }; }, [s.ap]);
   // Al volver la conexión, sola.
-  useEffect(() => { if (s.enLinea && !l && mal && mal.motivo !== 'cancelado') carga(); }, [s.enLinea]);
+  useEffect(() => { if (s.enLinea && mal && !sinVer) carga(!!l); }, [s.enLinea]);
+  // Lo que llega o atiende otra persona, también: lo dice el mismo contador que el globo. Una vez por cada cifra nueva.
+  const piden = usePiden(true), vista = useRef<number | null>(null);
+  useEffect(() => { if (!l) return; if (piden === l.solicitudes.length) vista.current = null; else if (piden !== vista.current) { vista.current = piden; carga(true); } }, [piden, l]);
   usaCrear(l ? [{ i: 'persona', t: 'Nueva persona', s: 'Con correo o con PIN', haz: () => ponEd(nueva()) }] : []);
-  if (mal && !l) return <Vacio i={s.enLinea ? 'candado' : 'sinred'} t={s.enLinea ? 'No se puede enseñar la lista' : 'Sin conexión'} b="Reintentar" haz={carga} mal={s.enLinea && mal.motivo !== 'cancelado'}>{mal.motivo === 'cancelado' ? 'Para ver las personas hace falta confirmar con el código de 6 cifras.' : mal.message}</Vacio>;
+  if (mal && !l) return <Vacio i={s.enLinea ? 'candado' : 'sinred'} t={s.enLinea ? 'No se puede enseñar la lista' : 'Sin conexión'} b="Reintentar" haz={() => carga()} mal={s.enLinea && mal.motivo !== 'cancelado'}>{mal.motivo === 'cancelado' ? 'Para ver las personas hace falta confirmar con el código de 6 cifras.' : mal.message}</Vacio>;
   if (!l) return <Hueco altos={[48, 86, 68, 76, 76, 76, 76]} />;
   const campos: FiltroF[] = [{ k: 'perfil', t: 'Perfil', ops: [['', 'Todos'], ...PERFILES.map((k) => [k, corto(k)] as const)] }, { k: 'modulo', t: 'Módulo', ops: [['', 'Todos'], ...mods.map((k) => [k, MODULO[k].nombre] as const)] }, { k: 'acceso', t: 'Acceso', ops: [['', 'Todas'], ['si', 'Con acceso'], ['no', 'Sin acceso']] }];
   const suena = (...x: string[]) => llano(x.join(' ')).includes(llano(v.q.trim())), clase = (p: P) => (p.perfil === 'tecnico' ? 'tecnico' : 'oficina');
@@ -114,16 +122,16 @@ export function Personas() {
       <Et c={p.perfil === 'tecnico' ? 'quien' : 'az'}>{corto(p.perfil)}</Et><span className="mods">{enOrden(MODULOS, p.modulos).map((k) => <Et key={k} c="gr">{MODULO[k].nombre}</Et>)}</span><Ic n="der" /></button>); })}</div></>;
   return (
     <><Nota i="info">Quién entra en <b>{nombreAp}</b>, con qué <b>perfil</b> y en qué módulos trabaja. Aquí das acceso a quien lo pide.</Nota>
-      {mal && <Nota i="alerta" k="ambar">La lista puede no estar al día: {mal.message}</Nota>}
+      {mal && (sinVer ? <Franja i="persona" k="ambar" t="Hay cambios en las solicitudes" haz={() => carga()} /> : <Nota i="alerta" k="ambar">La lista puede no estar al día: {mal.message}</Nota>)}
       <Total<Exclude<Celda, ''>> n={hay.length} t="Personas" m={3} on={(k) => k === v.celda} pon={(k) => ponV({ ...v, celda: k === v.celda ? '' : k })} limpia={limpia}
-        grupos={[{ l: [{ k: 'oficina', n: hay.filter((p) => clase(p) === 'oficina').length, t: 'Oficina' }, { k: 'tecnico', n: hay.filter((p) => clase(p) === 'tecnico').length, t: 'Técnicos' }, { k: 'piden', n: l.solicitudes.length, t: 'Solicitudes', c: 'ambar' }] }]} />
+        grupos={[{ l: [{ k: 'oficina', n: hay.filter((p) => clase(p) === 'oficina').length, t: 'Oficina' }, { k: 'tecnico', n: hay.filter((p) => clase(p) === 'tecnico').length, t: 'Técnicos' }, { k: 'piden', n: sinVer ? piden : l.solicitudes.length, t: 'Solicitudes', c: 'ambar' }] }]} />
       <Busca hay={V.length + P1.length} v={v.q} pon={(q) => ponV({ ...v, q })} que="Buscar persona…" n={n} filtros={() => ponFiltros(true)} />
       <Puestos l={enPuestos(campos, v.f, (f) => ponV({ ...v, f }))} todo={() => ponV({ ...v, f: {} })} />
       {P1.length > 0 && <><h2 className="tit">Piden acceso</h2><div className="lista">{P1.map((x) => <article className="per sol" key={x.id} data-k={x.id}><Ava n={x.nombre} /><div className="una"><b className="dosl">{x.nombre}</b><Trozos l={[x.correo ? parte(x.correo) : `Desde su móvil, número ${x.codigo}`, momentoCorto(x.en), x.dentro ? 'Ya tiene acceso aquí' : x.confirmado === false && <span className="t-ambar">Correo sin confirmar</span>]} /></div>
         <div className="bts">{x.dentro ? <button type="button" className="b1" onClick={() => reenvia(x)}>Mandar contraseña</button> : <button type="button" className="b1" onClick={() => ponEd({ ...nueva(x.codigo ? 'tecnico' : 'oficina'), solicitud: x, nombre: x.nombre, correo: x.correo ?? '' })}>Dar acceso</button>}<button type="button" className="b2" onClick={() => ponFuera(x)}>Descartar</button></div></article>)}</div></>}
       {grupo('Con acceso', V.filter((p) => p.activo))}{grupo('Sin acceso', V.filter((p) => !p.activo))}
       {!V.length && !P1.length && (v.celda === 'piden' && !v.q && !n ? <Vacio i="ok" t="Nadie pide acceso">Cuando alguien lo pida desde la entrada, saldrá aquí.</Vacio> : <NoCoincide quita={limpia} />)}
-      {ed && (ed.uid && ed.uid === s.yo?.uid ? <Yo p={ed as P} cierra={() => ponEd(null)} /> : <Editor key={ed.uid ?? ed.solicitud?.id ?? 'nueva'} p={ed} gente={hay.filter((p) => p.acceso === 'pin')} otros={l.otros} cierra={() => ponEd(null)} fin={(a) => { ponEd(null); if (a) ponAlta(a); carga(); }} />)}
+      {ed && (ed.uid && ed.uid === s.yo?.uid ? <Yo p={ed as P} cierra={() => ponEd(null)} /> : <Editor key={ed.uid ?? ed.solicitud?.id ?? 'nueva'} p={ed} gente={hay.filter((p) => p.acceso === 'pin')} otros={l.otros} cierra={() => { ponEd(null); if (ed.solicitud) carga(true); }} fin={(a) => { ponEd(null); if (a) ponAlta(a); carga(); }} />)}
       {alta && <YaDeAlta {...alta} cierra={() => ponAlta(null)} />}
       {filtros && <VentanaFiltros campos={campos} v={v.f} pon={(f) => ponV({ ...v, f, ...(v.celda === 'piden' && { celda: '' }) })} cuenta={(f) => filtra(f).length} cierra={() => ponFiltros(false)} />}
       {fuera && <Pregunta t={`¿Descartar la solicitud de ${fuera.nombre}?`} texto="Si la necesita, puede volver a pedirla." b="Descartar" haz={() => void pideSeguro('solicitud/descartar', { ap: s.ap, id: fuera.id }).then(() => { di('Solicitud descartada'); carga(); }, (e: Error) => di(e.message, 'alerta'))} cierra={() => ponFuera(null)} />}</>

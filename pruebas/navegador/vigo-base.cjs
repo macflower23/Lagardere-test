@@ -337,6 +337,11 @@ const sinFoto = async (p, motivo) => {
       await cm.fill('99');
       ok('por encima, lo dice', await hasta(async () => /Sobre el límite: 99 de \d+ cm/.test(await dice.innerText())), await dice.innerText());
       ok('y va con su campo', ((await cm.getAttribute('aria-describedby')) ?? '').split(' ').some(Boolean) && (await p.evaluate(() => { const e = document.activeElement; return (e.getAttribute('aria-describedby') ?? '').split(' ').some((x) => /límite/.test(document.getElementById(x)?.innerText ?? '')); })));
+      for (const x of ['-5', '900']) {
+        await cm.fill(x);
+        await p.getByRole('dialog').getByRole('button', { name: 'Guardar' }).click();
+        ok(`${x} no vale, y dice entre qué valores`, await hasta(async () => /Escribe la altura en cm, entre 0 y 500/.test(await p.locator('dialog[open] [role=alert]').innerText()), 4000), await p.locator('dialog[open] [role=alert]').innerText().catch(() => 'nada'));
+      }
       await cm.fill('5');
       ok('por debajo, también', await hasta(async () => /Dentro del límite/.test(await dice.innerText())), await dice.innerText());
       await p.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
@@ -619,6 +624,169 @@ const sinFoto = async (p, motivo) => {
       await Q.getByRole('button', { name: 'Descartar' }).click();
       ok('y se va todo', await hasta(async () => !(await p.locator('.cab .bdeg.mal').count()) && !(await X.filter({ hasText: '0973' }).count()), 10000));
       await L.quita(R);
+      return c.errs;
+    },
+    async vuelta() {
+      // Lo recién guardado aquí se sigue viendo al ir al otro aeropuerto y volver, también si entre medias se va la red. Y se puede corregir encima sin chocar con uno mismo
+      const R = 'aeropuertos/VGO/trabajos/r-vuelta',
+        t = (await fs('aeropuertos/VGO/trabajos/t-luz')).fields;
+      await L.ponfs(R, { ...t, id: { stringValue: 'r-vuelta' }, numero: { stringValue: '0974' }, titulo: { stringValue: 'Ida y vuelta' }, estado: { stringValue: 'previsto' }, abierto: { booleanValue: true }, fotos: { mapValue: {} }, informe: { stringValue: 'Nota de antes' } });
+      const c = await L.ctx(b, { ancho: 1440, alto: 900 }),
+        p = await L.oficina(c),
+        nota = () => ficha(p).getByPlaceholder('Escribe lo que haga falta'),
+        envios = () => p.locator('.cab [aria-label^="Envíos"]').first().getAttribute('aria-label'),
+        abre = async () => { await L.va(p, 'incidencias/r-vuelta'); await L.pes(p, 'Ejecución'); await nota().waitFor(); };
+      await L.aer(p, 'VGO');
+      await abre();
+      ok('parte de la nota de antes', (await nota().inputValue()) === 'Nota de antes');
+      await nota().fill('Nota de ahora');
+      await L.cierra(p);
+      await L.aer(p, 'IBZ');
+      ok('en el servidor ya está', await hasta(async () => val(await fs(R), 'informe') === 'Nota de ahora'));
+      await hasta(async () => /enviado/.test(await envios()), 10000);
+      await c.setOffline(true);
+      await L.aer(p, 'VGO');
+      await abre();
+      const vistas = new Set();
+      for (let i = 0; i < 20; i++) { vistas.add(await nota().inputValue().catch(() => '')); await p.waitForTimeout(150); }
+      ok('sin red, al volver se ve lo que se guardó', vistas.size === 1 && vistas.has('Nota de ahora'), [...vistas].join(' / '));
+      await nota().fill('Nota corregida');
+      await L.cierra(p);
+      // Ir y volver otra vez con lo confirmado y lo pendiente mezclados
+      await L.aer(p, 'IBZ');
+      await L.aer(p, 'VGO');
+      await abre();
+      ok('lo pendiente va encima de lo confirmado', (await nota().inputValue()) === 'Nota corregida', await nota().inputValue());
+      await L.cierra(p);
+      await c.setOffline(false);
+      ok('y la corrección llega sin chocar', (await hasta(async () => val(await fs(R), 'informe') === 'Nota corregida')) && !/rechazad/i.test(await envios()), await envios());
+      await L.quita(R);
+      return c.errs.filter((x) => !/ERR_INTERNET|Could not reach|webchannel/i.test(x));
+    },
+    async pestanas() {
+      // Cada pestaña del navegador sigue en su aeropuerto al recargarla; una nueva abre en el último elegido
+      const c = await L.ctx(b, { ancho: 1440, alto: 900 }),
+        p = await L.oficina(c),
+        en = (x) => x.locator('.barra .aer [aria-pressed=true] b').innerText({ timeout: 60000 });
+      await L.aer(p, 'VGO');
+      await L.va(p, 'incidencias');
+      const q = await c.newPage();
+      await q.goto(L.URLB + '#/incidencias');
+      ok('una pestaña nueva abre en el último elegido', (await en(q)) === 'VGO');
+      await L.aer(q, 'IBZ');
+      await p.reload();
+      ok('recargar la primera la deja en Vigo', (await en(p)) === 'VGO', await en(p));
+      ok('y en su pantalla', await hasta(async () => /#\/incidencias$/.test(p.url()), 5000), p.url());
+      await q.reload();
+      ok('y la segunda en Ibiza', (await en(q)) === 'IBZ', await en(q));
+      // Una que no ha cambiado nunca de aeropuerto también guarda el suyo
+      const s = await c.newPage();
+      await s.goto(L.URLB + '#/avisos');
+      ok('la tercera abre en Ibiza', (await en(s)) === 'IBZ');
+      await L.aer(p, 'IBZ');
+      await L.aer(p, 'VGO');
+      await s.reload();
+      ok('y ahí sigue, aunque nadie la haya tocado', (await en(s)) === 'IBZ', await en(s));
+      return c.errs.filter((x) => !/reading 'waiting'/.test(x));
+    },
+    async quitado() {
+      // Una notificación de un aeropuerto que ya no se tiene: se dice, se da por vista y no se sale de donde se está
+      const texto = (x) => ({ stringValue: x }), A = 'personas/marta/avisos/r-quitado', M = 'aeropuertos/IBZ/miembros/marta', P = 'personas/marta', lista = (...l) => ({ aeropuertos: { arrayValue: { values: l.map(texto) } } }),
+        c = await L.ctx(b),
+        p = await L.tecnico(c, 'Marta Souto', 'VGO'),
+        donde = () => p.locator('.cab').innerText().then((x) => x.replace(/\s+/g, ' '));
+      await L.ponfs(A, { tipo: texto('mencion'), ap: texto('IBZ'), trabajo: texto('i-avispas'), titulo: texto('Avispero en la arqueta'), texto: texto('Mira esto'), por: texto('Jefe de proyecto'), en: texto(new Date().toISOString()), modulo: texto('vegetacion') });
+      try {
+        await L.pon(M, { activo: { booleanValue: false } });
+        await L.pon(P, lista('VGO'));
+        ok('sin Ibiza, ya no hay selector', await L.sinEl(p.locator('.aer button')));
+        await p.getByRole('button', { name: /^Notificaciones,/ }).click();
+        const X = p.locator('.cajon .opt', { hasText: 'Avispero' });
+        ok('la notificación dice de dónde es', /Ibiza/.test(await X.innerText()), (await X.innerText()).replace(/\s+/g, ' '));
+        // Se mira desde antes de tocar: el aviso dura seis segundos
+        const sale = si(p.locator('.toast', { hasText: 'Ya no entras en Ibiza' }), 20000);
+        await X.click();
+        ok('se dice que ya no se entra', await sale, await p.locator('.toast').innerText({ timeout: 500 }).catch(() => 'nada'));
+        await L.foto(p, 'r-quitado');
+        ok('y se sigue en Vigo, sin abrir nada', /Vigo/.test(await donde()) && !(await p.locator('section.ficha').count()) && /#\/hoy$/.test(p.url()), `${await donde()} ${p.url()}`);
+        ok('queda vista', await hasta(async () => !(await L.lista('personas/marta/avisos')).some((x) => /r-quitado$/.test(x.name)), 10000));
+      } finally {
+        await L.pon(M, { activo: { booleanValue: true } });
+        await L.pon(P, lista('IBZ', 'VGO'));
+        await L.quita(A);
+      }
+      return c.errs.filter((x) => !/permission|PERMISSION/.test(x));
+    },
+    async anillo() {
+      // Con el teclado: deshacer vuelve a la misma tarjeta, el anillo es el de su tarjeta y el punto entre datos no cuelga
+      const mia = (i) => `r-foco-${i}`,
+        t = (await fs('aeropuertos/VGO/trabajos/t-luz')).fields;
+      for (let i = 0; i < 5; i++) await L.ponfs(`aeropuertos/VGO/trabajos/${mia(i)}`, { ...t, id: { stringValue: mia(i) }, numero: { stringValue: `098${i}` }, titulo: { stringValue: `Vuelve con el foco ${i}` }, estado: { stringValue: 'previsto' }, abierto: { booleanValue: true }, fotos: { mapValue: {} } });
+      const c = await L.ctx(b, { ancho: 1440, alto: 720 }),
+        p = await L.oficina(c),
+        en = () => p.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(); return { k: a.closest('[data-k]')?.dataset.k ?? '', ve: r.top >= 60 && r.bottom <= innerHeight, t: (a.innerText || a.tagName).slice(0, 40) }; });
+      await L.aer(p, 'VGO');
+      await L.va(p, 'incidencias');
+      await p.locator('.vis').getByRole('button', { name: 'Kanban', exact: true }).click();
+      // Solo las suyas: los demás recorridos mueven otras a la vez
+      await p.locator('.busca input').fill('vuelve con el foco');
+      await p.getByRole('button', { name: /^Ver .*más$/ }).first().click();
+      for (let i = 0; i < 5; i++) {
+        const k = mia(i),
+          x = L.de(p, k);
+        await x.getByRole('button', { name: /^Pasar a En curso/ }).focus();
+        await p.keyboard.press('Enter');
+        await p.locator('.toast', { hasText: 'en curso' }).waitFor();
+        await p.keyboard.press('Control+z');
+        await p.locator('.toast', { hasText: /^Deshecho/ }).waitFor();
+        await p.waitForTimeout(2600);
+        await hasta(async () => (await en()).ve, 2000);
+        const y = await en();
+        ok(`deshacer con el teclado en ${k}: el foco vuelve a ella y se ve`, y.k === k && y.ve, JSON.stringify(y));
+      }
+      for (let i = 0; i < 5; i++) await L.quita(`aeropuertos/VGO/trabajos/${mia(i)}`);
+      await L.aer(p, 'IBZ');
+      await L.va(p, 'planificacion');
+      await p.locator('.tra[data-k]').first().waitFor();
+      /** Lo que rodea el anillo de lo que tiene el foco: su caja, su radio y cuánto se separa */
+      const anillo = (sel) => p.locator(sel).first().evaluate((x) => {
+        x.focus();
+        const T = x.closest('.tra'), con = [x, T, ...x.children].find((y) => y && parseFloat(getComputedStyle(y).outlineWidth) >= 3 && getComputedStyle(y).outlineStyle === 'solid'), s = con && getComputedStyle(con);
+        return { en: con?.className ?? con?.tagName ?? 'nada', radio: s ? parseFloat(s.borderTopLeftRadius) : 0, tag: con?.tagName };
+      });
+      await p.keyboard.press('Tab');
+      const f = await anillo('.tra[data-k]>button:nth-child(2)'), h = await anillo('.tra[data-k]>button.hecho');
+      ok('el anillo de una fila es el de su tarjeta, redondeado', /\btra\b/.test(f.en) && f.radio >= 10, JSON.stringify(f));
+      await L.foto(p, 'r-anillo-hecho');
+      ok('y el del botón redondo, un círculo', h.tag === 'I' && h.radio >= 15, JSON.stringify(h));
+      await p.locator('.tra[data-k]>button:nth-child(2)').nth(1).focus();
+      await L.foto(p, 'r-anillo-fila');
+      await L.va(p, 'inicio');
+      await p.locator('.barr>button').first().waitFor();
+      await p.keyboard.press('Tab');
+      ok('en las barras del Resumen también es redondeado', (await anillo('.barr>button')).radio >= 8);
+      // Las filas cortas, a 390: el punto nunca acaba ni empieza un renglón
+      await p.setViewportSize({ width: 390, height: 844 });
+      let n = 0;
+      for (const [ap, k] of [['VGO', 'mantenimientos'], ['IBZ', 'mantenimientos']]) {
+        await L.va(p, 'inicio');
+        await L.aer(p, ap);
+        await L.va(p, k);
+        await p.locator('.man[data-k]').first().waitFor();
+        const M = await p.locator('.man[data-k]').evaluateAll((l) => l.map((x) => x.dataset.k));
+        for (const m of M.slice(0, 6)) {
+          await L.va(p, `${k}/m:${m}`);
+          await p.locator('section.ficha .fa,section.ficha .vac').first().waitFor({ timeout: 8000 }).catch(() => {});
+          for (const t of await p.locator('section.ficha').last().getByRole('tab').all()) {
+            await t.click();
+            await L.quieta(p);
+            const x = await p.evaluate(() => { const l = [...document.querySelectorAll('section.ficha .fa small')].filter((y) => y.offsetParent); return { n: l.length, sueltos: l.filter((y) => !y.classList.contains('trz') && / · /.test(y.textContent)).map((y) => y.textContent) }; });
+            n += x.n;
+            if (x.sueltos.length) ok(`${ap} ${m}, ${await t.innerText()}: los datos van con su pieza`, false, x.sueltos[0]);
+          }
+        }
+      }
+      ok('las filas de los mantenimientos van con Trozos', n > 0, `${n} filas`);
       return c.errs;
     },
   };

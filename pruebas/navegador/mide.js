@@ -109,14 +109,14 @@ window.mide = () => {
     }
     for (const h of G.values()) if (h.size > 1) R.push('DESIGUAL ' + s + ' ' + [...h]);
   }
-  // Las cifras de un total: en medio de su celda o, si un rótulo pide dos renglones, todas a la misma altura
-  for (const x of top.querySelectorAll('.total .cel')) {
+  // Las cifras de unas celdas: en medio de la suya, contando el sitio que guarda su rótulo, y todas a la misma altura
+  for (const x of top.querySelectorAll('.cel')) {
     if (!vis(x)) continue;
     const r = x.getBoundingClientRect(),
       b = x.querySelector('b').getBoundingClientRect(),
       s = x.querySelector('span').getBoundingClientRect(),
       junto = [...x.parentElement.children].filter((y) => Math.abs(y.getBoundingClientRect().top - r.top) < 2);
-    if (!x.closest('.dos') && Math.abs(b.top - r.top - (r.bottom - s.bottom)) > 2) R.push(`DESCENTRADA ${Math.round(b.top - r.top)}/${Math.round(r.bottom - s.bottom)} ${s.width && x.textContent}`);
+    if (Math.abs(b.top - r.top - (r.bottom - s.bottom)) > 2) R.push(`DESCENTRADA ${Math.round(b.top - r.top)}/${Math.round(r.bottom - s.bottom)} ${s.width && x.textContent}`);
     if (junto.some((y) => Math.abs(y.querySelector('b').getBoundingClientRect().top - b.top) > 1)) R.push('CIFRAS DESIGUALES ' + x.textContent);
   }
   // Los rótulos de la pastilla, contra su curva y no contra su caja: 4 px de aire por lo menos, y entre uno y otro

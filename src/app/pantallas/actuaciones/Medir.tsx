@@ -7,13 +7,15 @@ import { nuevoId, opera, useEstado } from '../../nucleo.ts';
 import { Campo, Dialogo } from '../../piezas.tsx';
 import { diHecho } from '../estados.tsx';
 
+/** Lo más alto que se admite, en cm. */
+const TOPE = 500;
 /** Apuntar la altura media de una zona. Queda en su historial y en el RGS02. Según se escribe, dice si pasa del límite. */
 export function Medir({ z, cierra }: { z: Zona; cierra: () => void }) {
   const s = useEstado(), limite = situa(z, s.hoy, s.cfgVeg).limite, [t, pon] = useState(''), [dia, ponDia] = useState(s.hoy), [mal, ponMal] = useState<{ cm?: string; dia?: string }>({}), [va, ponVa] = useState(false);
-  const cm = t.trim() ? leeNumero(t) : null, vale = cm !== null && cm >= 0 && cm <= 500, pasa = vale && cm > limite;
+  const cm = t.trim() ? leeNumero(t) : null, vale = cm !== null && cm >= 0 && cm <= TOPE, pasa = vale && cm > limite;
   const guarda = async (fuera: () => void) => {
     if (va) return;
-    const m = !t.trim() ? { cm: 'Escribe la altura' } : !vale ? { cm: 'La altura no es válida' } : !dia ? { dia: 'Hace falta el día' } : dia > s.hoy ? { dia: 'No puede ser una fecha futura' } : null;
+    const m = !vale ? { cm: `Escribe la altura en cm, entre 0 y ${TOPE}` } : !dia ? { dia: 'Hace falta el día' } : dia > s.hoy ? { dia: 'No puede ser una fecha futura' } : null;
     if (m) { ponMal(m); return document.getElementById(m.cm ? 'med-cm' : 'med-dia')?.focus(); }
     ponVa(true);
     const id = nuevoId();

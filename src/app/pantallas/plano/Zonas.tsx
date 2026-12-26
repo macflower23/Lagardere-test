@@ -3,6 +3,7 @@ import { collection, getDocs, query, where } from 'firebase/firestore';
 import { useState } from 'react';
 import { numero } from '../../../comun/dinero.ts';
 import { diasEntre, enCorto, relativo } from '../../../comun/fechas.ts';
+import { enMarcha } from '../../../comun/plan.ts';
 import type { Trabajo } from '../../../comun/tipos.ts';
 import { CATEGORIA, cifraZ, NIVEL, situa, type CfgVeg, type Zona } from '../../../comun/vegetacion.ts';
 import { db } from '../../firebase.ts';
@@ -16,7 +17,7 @@ import { diHecho } from '../estados.tsx';
 import { Tecnicos } from '../mantenimientos/Repetir.tsx';
 import { EditaZona } from './EditaZona.tsx';
 import { empieza, haceDias, laborDe } from './labor.ts';
-import { CuandoOtro, ponEnDia, useDeOtroDia, YaPuesta } from './OtroDia.tsx';
+import { CuandoOtro, hastaT, ponEnDia, useDeOtroDia, YaPuesta } from './OtroDia.tsx';
 
 export { abreZona, empieza, laborDe, sueltaVacio } from './labor.ts';
 export { EnZona } from './Pintor.tsx';
@@ -41,7 +42,8 @@ function PonDia({ z, cierra: fin }: { z: Zona; cierra: () => void }) {
     if (va || O.espera) return;
     ponFalla('');
     if (!dia) return ponMal('Elige un día');
-    if (trabajos(s).some((t) => t.zonaId === z.id && t.labor === labor && t.abierto && t.previsto === dia)) return ponMal('Ya está puesta para ese día');
+    const ya = O.suyo.get(z.id);
+    if (ya?.abierto) return ponMal(enMarcha(ya, dia) ? hastaT(ya, s.hoy) : 'Ya está puesta para ese día');
     if (otro && pasa === undefined) return ponOfrece(() => fuera);
     ponVa(true);
     // El aviso de por qué no se ha guardado quedaría detrás de la ventana: se dice dentro.

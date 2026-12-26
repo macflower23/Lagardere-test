@@ -1,6 +1,6 @@
 // La tarjeta del técnico y sus apartados.
 import { useState, type ReactNode } from 'react';
-import { conHora, diasEntre, enCorto } from '../../../comun/fechas.ts';
+import { diasEntre, enCorto, horaHecho } from '../../../comun/fechas.ts';
 import { responde } from '../../../comun/fichas.ts';
 import { falta, fotosDe } from '../../../comun/operaciones.ts';
 import { agrupa, corto, desdeCuando, llevaTabla, SECCION, type Apartado, type Grupo } from '../../../comun/plan.ts';
@@ -19,7 +19,7 @@ const dm = (d: string, hoy: string) => (d.slice(0, 4) === hoy.slice(0, 4) ? enCo
 /** Abajo a la derecha: la hora si la tiene; si no, el día. De lo hecho hoy, a qué hora. `d`: el día que se está viendo. */
 function cuando(t: Vista, hoy: string, d: string): string {
   const dia = (x: string) => ({ '-1': 'Ayer', 0: 'Hoy', 1: 'Mañana' })[diasEntre(hoy, x)] ?? dm(x, hoy);
-  if (!t.abierto) { const x = t.completado?.dia ?? t.cerrado ?? t.previsto; return (x === hoy && t.completado && conHora(t.completado.en, '')) || dia(x); }
+  if (!t.abierto) { const x = t.completado?.dia ?? t.cerrado ?? t.previsto; return (x === hoy && t.completado && horaHecho(t.completado)) || dia(x); }
   if (t.sinFecha) return 'Sin fecha';
   if (t.hasta && t.hasta > t.previsto && t.hasta >= hoy && t.previsto <= hoy) return `Hasta el ${dm(t.hasta, hoy)}`;
   return desdeEl(t, hoy) || (vaTarde(t, hoy, false) ? `Era el ${dm(t.previsto, hoy)}` : t.previsto === d && t.hora ? t.hora : dia(t.previsto));

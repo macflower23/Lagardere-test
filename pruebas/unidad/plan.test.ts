@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fijoDe, agrupa, cambiosDeDia, corto, cuentaEn, enDia, hojaDe, llevaTabla, porQueSale, quedoMal, queHace, quienDe, repartoDe, seccionDe, seccionesDe, sigueEn, tramosDe, vaTarde } from '../../src/comun/plan.ts';
+import { fijoDe, agrupa, cambiosDeDia, corto, cuentaEn, enDia, enMarcha, hojaDe, llevaTabla, pasoA, porQueSale, quedoMal, queHace, quienDe, repartoDe, seccionDe, seccionesDe, sigueEn, tramosDe, vaTarde, zonasEn } from '../../src/comun/plan.ts';
 import { sumaDias } from '../../src/comun/fechas.ts';
 import type { Trabajo } from '../../src/comun/tipos.ts';
 
@@ -129,6 +129,23 @@ it('un parte oficial es de su mes o de su día; el de alturas se puede mover', (
   expect([fijoDe(con('rgs03')), fijoDe(con('limpieza')), fijoDe(con('rgs02')), fijoDe({ bloques: [] })]).toEqual(['mes', 'dia', '', '']);
 });
 it('mover uno de tres días mantiene los tres', () => { expect(cambiosDeDia({ previsto: '2026-12-15', hasta: '2026-12-17' }, '2026-12-30')).toEqual({ previsto: '2026-12-30', hasta: '2027-01-01' }); expect(cambiosDeDia({ previsto: '2026-12-15' }, H)).toEqual({ previsto: H }); });
+it('pasar a otro día y volver deja lo que había: el último día y de quién era', () => {
+  const ana = { a: 'Ana' }, x = t({ previsto: '2026-12-15', hasta: '2026-12-17' });
+  expect(pasoA(x, '2026-12-30', ana)).toEqual({ ida: { cambios: { previsto: '2026-12-30', hasta: '2027-01-01', tecnicos: ana }, antes: { previsto: '2026-12-15', hasta: '2026-12-17', tecnicos: {} } }, vuelta: { cambios: { previsto: '2026-12-15', hasta: '2026-12-17', tecnicos: {} }, antes: { previsto: '2026-12-30', hasta: '2027-01-01', tecnicos: ana } } });
+  // Lo que ya es de alguien lo sigue siendo
+  expect(pasoA(t({ tecnicos: { b: 'Bea' } }), '2026-12-30', ana).ida.cambios).toEqual({ previsto: '2026-12-30' });
+  expect(pasoA(t({ sinFecha: true }), '2026-12-30').vuelta.sinFecha).toBe(true);
+});
+describe('qué tiene cada zona, visto desde un día', () => {
+  const des = (id: string, x: Partial<Trabajo>) => t({ id, labor: 'desbroce', zonaId: 'z', ...x }), ve = (l: Trabajo[], d: string) => { const { suyo, otros } = zonasEn(l, d); return [suyo.get('z')?.id, otros.get('z')?.id]; };
+  const largo = des('largo', { previsto: '2026-12-15', hasta: '2026-12-17' });
+  it('uno de varios días la ocupa todos, también el de en medio y el último', () => { expect(['2026-12-14', '2026-12-15', H, '2026-12-17', '2026-12-18'].map((d) => ve([largo], d))).toEqual([[undefined, 'largo'], ['largo', undefined], ['largo', undefined], ['largo', undefined], [undefined, 'largo']]); expect(['2026-12-15', H, '2026-12-17', '2026-12-18'].map((d) => enMarcha(largo, d))).toEqual([false, true, true, false]); });
+  it('con otro más adelante sigue diciendo el que está en marcha', () => expect(ve([largo, des('luego', { previsto: '2026-12-29' })], H)).toEqual(['largo', 'luego']));
+  it('de dos ese día, el que empieza en él, que es el que se puede quitar', () => { expect(ve([des('uno', {}), largo], H)[0]).toBe('uno'); expect(ve([des('hecho', { abierto: false, estado: 'completado' }), largo], H)[0]).toBe('largo'); });
+  it('lo cerrado de otros días, lo que no aplica, lo dado de baja y las medidas no la ocupan', () => expect(ve([des('a', { abierto: false, estado: 'completado', previsto: '2026-12-15', hasta: '2026-12-17' }), des('b', { estado: 'noaplica', abierto: false }), des('c', { baja: { ...firma, motivo: '' } as never }), des('d', { labor: 'altura' })], H)).toEqual([undefined, undefined]));
+  it('de varios en otros días, el más antiguo', () => expect(ve([des('n', { previsto: '2026-12-29' }), des('v', { previsto: '2026-12-10' })], H)[1]).toBe('v'));
+  it('un tramo igual que una zona', () => expect(ve([des('t', { labor: 'corte', previsto: '2026-12-15', hasta: '2026-12-17' })], H)).toEqual(['t', undefined]));
+});
 it('una tabla avanza por filas acabadas, no por casillas', () => {
   const b = { id: 'b', clase: 'tabla' as const, texto: '', modelo: 'rgs03' as const, filas: ['1', '2', '3'].map((id) => ({ id, a: id })), columnas: [{ id: 'x', a: 'X', clase: 'corto' }, { id: 'y', a: 'Y', clase: 'corto' }] as never }, v = { valor: 'bien', ...firma };
   expect(llevaTabla({ bloques: [b], respuestas: { 'b.1.x': v, 'b.1.y': v, 'b.2.x': v } } as never)).toEqual({ n: 1, de: 3, que: 'elementos' });

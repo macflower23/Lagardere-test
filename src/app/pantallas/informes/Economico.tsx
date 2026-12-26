@@ -6,7 +6,7 @@ import { eur } from '../../../comun/dinero.ts';
 import type { Importe } from '../../../comun/importes.ts';
 import type { Trabajo } from '../../../comun/tipos.ts';
 import { useEstado } from '../../nucleo.ts';
-import { Hueco, Nadie, Nota, Pil, Seg, useRecuerdo, Vacio } from '../../piezas.tsx';
+import { aLaPar, Hueco, Nadie, Nota, Pil, Seg, useRecuerdo, Vacio } from '../../piezas.tsx';
 import { useDoc, useLista } from '../../vivo.ts';
 import { enMes } from './historial.ts';
 
@@ -25,7 +25,7 @@ export function Economico({ mes }: { mes: string }) {
   return (
     <Sec t="Análisis económico"><div className="an-cab"><Seg nombre="Periodo" c="an-mod" v={v} pon={pon} ops={[['mes', 'Mensual'], ['ano', 'Anual']]} />{listo && !mal && <Pil c={v === 'ano' || em ? 'verde' : 'ambar'}>{v === 'ano' ? 'Solo lo emitido' : em ? 'Emitida' : 'Borrador'}</Pil>}</div>
       {mal ? <Vacio mal i="sinred" t="No se ha podido calcular">Con datos a medias el total sería falso, así que no se enseña. Comprueba la conexión.</Vacio> : !listo || !t ? <Hueco altos={[214, 148]} /> : v === 'ano' && !E.length ? <Nadie>Ninguna certificación emitida en {ano}.</Nadie> : <>
-        <div className="an-cels"><div className="cel toda"><b>{eur(t.total)}</b><span>Total sin IVA</span></div>{LINEAS.map(([k, n, c]) => <div className="cel" key={k}><b className={t[k] ? `t-${c}` : ''}>{eur(t[k])}</b><span>{n}</span></div>)}<div className="cel"><b>{cuarta[0]}</b><span>{cuarta[1]}</span></div></div>
+        <div className="an-cels" ref={aLaPar}><div className="cel toda"><b>{eur(t.total)}</b><span>Total sin IVA</span></div>{LINEAS.map(([k, n, c]) => <div className="cel" key={k}><b className={t[k] ? `t-${c}` : ''}>{eur(t[k])}</b><span>{n}</span></div>)}<div className="cel"><b>{cuarta[0]}</b><span>{cuarta[1]}</span></div></div>
         <div className="eco" aria-hidden="true">{LINEAS.map(([k, n, , g]) => <div key={k}><span><i style={{ background: `var(--${g})` }} />{n}</span><u><i style={{ width: `${(Math.max(0, t[k]) / max) * 100}%`, background: `var(--${g})` }} /></u><b>{eur(t[k])}</b></div>)}</div>
         {t.ajustes !== 0 && <p className="an-pie">El fijo lleva {eur(t.ajustes)} de penalizaciones y regularizaciones.</p>}
         {v === 'ano' ? <p className="an-pie">Suma de {E.length === 1 ? 'un mes emitido' : `${E.length} meses emitidos`} de {ano}.</p> : faltan > 0 && <Nota i="info" k="ambar">{faltan === 1 ? 'Falta un importe' : `Faltan ${faltan} importes`} por poner: el total todavía puede cambiar.</Nota>}</>}</Sec>

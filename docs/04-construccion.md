@@ -266,6 +266,7 @@ Cambia el aspecto y el orden de las pantallas, no lo que hace la app. Las reglas
 - Un aeropuerto que no se ha cargado nunca en ese aparato lo dice. Antes, con una sola cosa creada sin conexión, enseñaba ceros que no eran ciertos.
 - Un técnico que ya entra en un aeropuerto y pide acceso no sale como persona nueva en el otro: se autoriza su móvil o se le da entrada también allí.
 - Lo que se deja a medias en una ficha aguanta recargar la página y cerrar la ficha. Se borra al guardar o al cerrar sesión.
+- Un aviso o un alta a medias, con sus fotos, aguanta recargar la página: sigue ahí al volver a abrirlo desde el mismo botón. Se borra al enviarlo, al descartarlo o al cerrar sesión.
 - Tocar una notificación del otro aeropuerto cambia de aeropuerto y abre el trabajo.
 - Lo escrito en Contrato sigue ahí al volver de otra pantalla.
 - Cerrar sesión pregunta siempre y, sin conexión, avisa de que no se podrá volver a entrar hasta tenerla.

@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { diaSemana, enLargo, mesDe, sumaDias, type Dia } from '../../../comun/fechas.ts';
 import { fotosDe } from '../../../comun/operaciones.ts';
 import { MODULO, puede, type Modulo } from '../../../comun/permisos.ts';
-import { cambiosDeDia, corto, cuentaEn, fijoDe, sigueEn } from '../../../comun/plan.ts';
+import { corto, cuentaEn, deNadie, fijoDe, pasoA, sigueEn } from '../../../comun/plan.ts';
 import { DIAS } from '../../../comun/series.ts';
 import { guardaFoto } from '../../fotos.ts';
 import { Ic } from '../../iconos.tsx';
@@ -44,15 +44,14 @@ async function tanda(l: Vista[], haz: (t: Vista) => Promise<string | null | fals
   else if (si.length) di(`${dicho(si)}${red ? '' : '. Se enviará solo'}`, red ? 'ok' : 'nube', accion);
   return no;
 }
-const pasaA = (t: Vista, d: Dia) => cambiosDeDia(t, d), eraDe = (t: Vista, d: Dia) => ({ previsto: t.previsto, ...(pasaA(t, d).hasta && { hasta: t.hasta! }) });
 const mueve1 = (t: Vista) => !fijoDe(t);
 /** Por qué no se mueven los partes oficiales que haya entre esos. Sin ninguno, nada. */
 export const seQuedan = (l: Vista[]): string => { const F = l.map(fijoDe).filter(Boolean), m = F.includes('mes'), n = F.filter((x) => x === 'dia').length; return m && n ? 'Los partes oficiales se quedan en su fecha' : m ? 'El control del mes no cambia de fecha' : n ? (n === 1 ? 'El parte de limpieza se queda en su día' : 'Los partes de limpieza se quedan en su día') : ''; };
-/** Pasa trabajos a otro día. Si dura varios, corre también el último. Un parte oficial se queda en su fecha, y se dice. */
-export async function cambiaDe(l: Vista[], d: Dia): Promise<Vista[]> {
+/** Pasa trabajos a otro día y, si se dice, le da a alguien los que no sean de nadie: un solo envío y una sola vuelta. Si dura varios, corre también el último. Un parte oficial se queda en su fecha, y se dice. */
+export async function cambiaDe(l: Vista[], d: Dia, tec: Record<string, string> = {}): Promise<Vista[]> {
   const O = l.filter((t) => t.previsto !== d || t.sinFecha), m = O.filter(mueve1), queda = seQuedan(O), { hoy } = lee();
   if (!m.length) { if (queda) di(queda, 'info'); return []; }
-  return tanda(m, (t) => opera('editar', t.id, { cambios: pasaA(t, d), antes: eraDe(t, d) }), (t) => opera('editar', t.id, { cambios: eraDe(t, d), antes: pasaA(t, d) }), ([t, ...r]) => { const h = pasaA(t!, d).hasta; return `${r.length ? `${r.length + 1} trabajos pasan ${alDe(d, hoy)}` : `${corto(t!)}: ${h ? `del ${diaT(d, hoy).toLowerCase()} al ${diaT(h, hoy).toLowerCase()}` : `pasa ${alDe(d, hoy)}`}`}${queda && `. ${queda}`}`; });
+  return tanda(m, (t) => opera('editar', t.id, pasoA(t, d, tec).ida), (t) => opera('editar', t.id, pasoA(t, d, tec).vuelta), ([t, ...r]) => { const h = pasoA(t!, d).ida.cambios.hasta, q = Object.values(tec).join(' y '); return `${r.length ? `${r.length + 1} trabajos pasan ${alDe(d, hoy)}` : `${corto(t!)}: ${h ? `del ${diaT(d, hoy).toLowerCase()} al ${diaT(h, hoy).toLowerCase()}` : `pasa ${alDe(d, hoy)}`}`}${q && [t!, ...r].every(deNadie) ? `, ${q}` : ''}${queda && `. ${queda}`}`; });
 }
 /** Quitar algo ya empezado perdería lo hecho: eso se hace desde su ficha. */
 const empezado = (t: Vista) => !t.abierto || !!fotosDe(t).length || !!t.pasada || Object.keys(t.respuestas).length > 0;

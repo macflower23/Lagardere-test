@@ -7,13 +7,13 @@ import { conoce, di, ficha, opera, trabajos, useEstado, type Vista } from '../..
 import { Ava, Campo, capaCierra, cierraHoja, Elegidos, Hoja, Hueco, ListaLarga, Marcada, Nota, Radios, Trozos } from '../../piezas.tsx';
 import { abre } from '../../ruta.ts';
 import { puede } from '../../../comun/permisos.ts';
-import { cuentaEn, sigueEn } from '../../../comun/plan.ts';
+import { cuentaEn, enMarcha, sigueEn } from '../../../comun/plan.ts';
 import { usePrevistos } from '../../vivo.ts';
 import { diHecho } from '../estados.tsx';
 import { useDia } from '../planificacion/Dia.tsx';
 import { cuantos, cuantosSiguen, deshazTodo, type Hecho } from '../planificacion/Mando.tsx';
 import { conHecho } from './labor.ts';
-import { CuandoOtro, luego, ponEnDia, useDeOtroDia, YaPuesta } from './OtroDia.tsx';
+import { CuandoOtro, diEnMarcha, Dura, luego, ponEnDia, useDeOtroDia, YaPuesta } from './OtroDia.tsx';
 
 type Gente = Record<string, string>;
 const diaCorto = (d: Dia) => { const [w, n] = enLargo(d).split(' '); return `${w!.slice(0, 3)} ${n}`; };
@@ -24,10 +24,9 @@ const deClases = (l: Pick<Zona, 'clase'>[]) => { const v = l.filter((z) => z.cla
 
 /** Lo elegido y lo que ya estaba puesto ese día. Nada se guarda hasta «Asignar». */
 export function usaReparto(Z: Zona[], on: boolean, ini: Dia) {
-  const s = useEstado(), [dia, ponDia0] = useState(ini), [tec, ponTec] = useState<Gente | null>(null), [mas, ponMas] = useState(NADA), [menos, ponMenos] = useState(NADA), [va, ponVa] = useState(false), T = trabajos(s), d = useDia(on ? dia : s.hoy), l = d.l ?? T, O = useDeOtroDia(dia, on), [ofrece, ponOfrece] = useState<Zona | null>(null), [pasan, ponPasan] = useState(NADA);
+  const s = useEstado(), [dia, ponDia0] = useState(ini), [tec, ponTec] = useState<Gente | null>(null), [mas, ponMas] = useState(NADA), [menos, ponMenos] = useState(NADA), [va, ponVa] = useState(false), d = useDia(on ? dia : s.hoy), O = useDeOtroDia(dia, on, d.l), puestos = O.suyo, [ofrece, ponOfrece] = useState<Zona | null>(null), [pasan, ponPasan] = useState(NADA);
   // Las dos semanas que vienen ya están en el aparato. Más allá hay que leer antes lo que ese día tiene puesto.
   const lee = !d.l && !d.mal && dia > sumaDias(s.hoy, 14);
-  const puestos = useMemo(() => new Map(l.filter((t) => t.zonaId && t.previsto === dia && (t.labor === 'desbroce' || t.labor === 'corte') && t.estado !== 'noaplica' && !t.baja).map((t) => [t.zonaId!, t])), [l, dia]);
   const marcadas = useMemo(() => new Set([...[...puestos.keys()].filter((k) => !menos.has(k)), ...mas]), [puestos, mas, menos]);
   const nuevas = Z.filter((z) => mas.has(z.id) && !puestos.has(z.id)), fuera = [...puestos].filter(([k]) => menos.has(k)).map(([, t]) => t);
   // Quien ya tenía a alguien se queda como está: lo elegido aquí es para lo nuevo y lo que estaba por repartir.
@@ -42,6 +41,7 @@ export function usaReparto(Z: Zona[], on: boolean, ini: Dia) {
       if (pasa === undefined && O.otros.has(z.id)) return ponOfrece(z);
       ponPasan(con(pasan, z.id, !!pasa)); ponMas(con(mas, z.id, true)); return;
     }
+    if (t && enMarcha(t, dia)) return diEnMarcha(z, t);
     if (t && conHecho(t)) return di(`${z.codigo} ya tiene trabajo hecho ese día`, 'alerta', { nombre: 'Abrir', haz: () => abre(t.id) });
     ponMas(con(mas, z.id, false));
     if (t) ponMenos(con(menos, z.id, true));
@@ -66,7 +66,7 @@ export type Reparto = ReturnType<typeof usaReparto>;
 /** Lo mismo que tocar en el plano, por orden de urgencia y, al final, lo que ya está puesto otro día. `busca`: al marcar una, el plano va a ella. */
 export function LoQueToca({ Z, r, busca }: { Z: Zona[]; r: Reparto; busca: (id: string) => void }) {
   const s = useEstado(), { otros, espera, solo } = r.O, otro = (z: Zona) => (r.puestos.has(z.id) ? undefined : otros.get(z.id)), l = useMemo(() => Z.filter((z) => z.clase !== 'senal').sort((a, b) => Number(luego(otro(a), s.hoy)) - Number(luego(otro(b), s.hoy)) || situa(b, s.hoy, s.cfgVeg).peso - situa(a, s.hoy, s.cfgVeg).peso || a.codigo.localeCompare(b.codigo, 'es', { numeric: true })), [Z, s.hoy, s.cfgVeg, otros, r.puestos]);
-  const Una = (z: Zona) => { const n = NIVEL[situa(z, s.hoy, s.cfgVeg).nivel], on = r.marcadas.has(z.id), o = otro(z); return <button type="button" key={z.id} className="opt" role="checkbox" aria-checked={on} onClick={() => { r.toca(z); if (!on) busca(z.id); }}><Marcada on={on} /><span><b className="dosl">{z.codigo} {z.nombre}</b><Trozos l={[o && <CuandoOtro t={o} va={z.clase === 'vallado'} hoy={s.hoy} />, <span className={`t-${n.c}`}>{n.nombre}</span>, cifraZ(z, z.medida)]} /></span></button>; };
+  const Una = (z: Zona) => { const n = NIVEL[situa(z, s.hoy, s.cfgVeg).nivel], on = r.marcadas.has(z.id), o = otro(z), ya = r.puestos.get(z.id); return <button type="button" key={z.id} className="opt" role="checkbox" aria-checked={on} onClick={() => { r.toca(z); if (!on) busca(z.id); }}><Marcada on={on} /><span><b className="dosl">{z.codigo} {z.nombre}</b><Trozos l={[ya && Dura({ t: ya, dia: r.dia, hoy: s.hoy }), o && <CuandoOtro t={o} va={z.clase === 'vallado'} hoy={s.hoy} />, <span className={`t-${n.c}`}>{n.nombre}</span>, cifraZ(z, z.medida)]} /></span></button>; };
   return <aside className="caja toca" aria-label="Lo que toca antes"><h2>Lo que toca antes</h2>{solo && <Nota i="info">Solo se sabe lo que hay puesto en este aparato</Nota>}<div className="rueda">{espera ? <Hueco altos={Array(6).fill(76)} /> : <ListaLarga l={l} paso={12} mas={60} c="filas">{Una}</ListaLarga>}</div></aside>;
 }
 /** Cuánto se lleva elegido, para qué día y con quién. */

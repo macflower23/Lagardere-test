@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { eur, leeImporte, leeNumero, porCantidad } from '../../src/comun/dinero.ts';
-import { diaDe, diasEntre, enLargo, esDia, horaDe, lunesDe, relativo, sumaDias, ultimoDia } from '../../src/comun/fechas.ts';
+import { diaDe, diasEntre, enLargo, esDia, horaDe, horaHecho, lunesDe, relativo, sumaDias, ultimoDia } from '../../src/comun/fechas.ts';
 import { PERFIL, puede, revisaMiembro, ve, type Miembro } from '../../src/comun/permisos.ts';
 
 describe('dinero', () => {
@@ -21,6 +21,13 @@ describe('dinero', () => {
   it('escribe importes', () => { expect(eur(488000).replace(/\u00a0/g, ' ')).toBe('4.880,00 €'); expect(eur(-12000).replace(/\u00a0/g, ' ')).toBe('−120,00 €'); });
 });
 describe('fechas en hora de España', () => {
+  it('lo cerrado sin cobertura, a la hora del aparato; de otro día o sin hora, nada', () => {
+    const c = { dia: '2026-12-16', en: '2026-12-16T13:40:00.000Z', movil: '2026-12-16T05:32:00.000Z' };
+    expect(horaHecho(c, ', ')).toBe(', 06:32');
+    expect(horaHecho({ dia: c.dia, en: c.en })).toBe('14:40');
+    expect(horaHecho({ ...c, dia: '2026-12-15' }, ', ')).toBe('');
+    expect(horaHecho({ dia: c.dia, en: '2026-12-16T10:00:00.000Z' }, ', ')).toBe('');
+  });
   it('de madrugada es el día de aquí, no el de Londres', () => {
     expect(diaDe('2026-07-14T22:30:00Z')).toBe('2026-07-15');
     expect(diaDe('2026-12-24T23:30:00Z')).toBe('2026-12-25');

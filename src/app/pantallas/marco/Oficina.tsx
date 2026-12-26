@@ -16,7 +16,7 @@ import { Informes } from '../informes/Informes.tsx';
 import { Mantenimientos } from '../mantenimientos/Mantenimientos.tsx';
 import { Buscador } from '../paneles/Buscador.tsx';
 import { MisTareas, Pendientes, tareasDe, usaPendiente } from '../paneles/MisTareas.tsx';
-import { Notificaciones } from '../paneles/Notificaciones.tsx';
+import { avisosDe, Notificaciones } from '../paneles/Notificaciones.tsx';
 import { Planificacion } from '../planificacion/Planificacion.tsx';
 import { Plano } from '../plano/Plano.tsx';
 import { Resumen } from '../Resumen.tsx';
@@ -56,7 +56,7 @@ function Menu({ nombre, en, children }: { nombre: string; /** Dónde se está */
 }
 
 export function Oficina() {
-  const s = useEstado(), r = useRuta(), x = sitioDe(s, r[0] ?? ''), m = ficha(s), { boton, dialogo } = usaSalida('sale'), piden = usePiden(puedo('personas', s)), viejo = useAlgoViejo();
+  const s = useEstado(), r = useRuta(), x = sitioDe(s, r[0] ?? ''), m = ficha(s), { boton, dialogo } = usaSalida('sale'), piden = usePiden(puedo('personas', s)), viejo = useAlgoViejo(), nA = avisosDe(s).length;
   const [panel, ponPanel] = useState<'' | 'tareas' | 'avisos' | 'busca' | 'mas'>(''), P = usaPendiente(), T = tareasDe(s, P), { c: color, i: icono, t: texto } = sitRed(s), quieto = color === 'verde', sitio = `${s.ap}|${x?.k}`;
   const sub = x?.zona && x.zona.subs.length > 1 ? x.zona.subs.find((y) => y.k === x.k)?.t : '', nombre = !x ? '' : x.conf ? configuracion(s).flatMap((g) => g.l).find((y) => y.k === x.k)!.t : x.zona!.t;
   usaTitulo([nombre, sub].filter(Boolean).join(' · '));
@@ -100,7 +100,7 @@ export function Oficina() {
           <button type="button" className="lupa solo-o" onClick={() => ponPanel('busca')}><Ic n="buscar" />Buscar…<kbd>{/Mac|iP/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd></button><Logo c="solo-m" /><Aeropuertos c="solo-m" /><span className="hueco" />
           <button type="button" className="redo solo-m" aria-label="Buscar" onClick={() => ponPanel('busca')}><Ic n="buscar" /></button>
           <button type="button" className="bdeg t3" aria-label={`Mis tareas, ${T.dice}`} onClick={() => ponPanel('tareas')}><Ic n="tarea" /><span className="solo-o">Mis tareas</span>{T.n > 0 && <span className={`globo${T.urge ? ' r' : ''}`}>{tope(T.n)}</span>}</button>
-          <button type="button" className="bdeg" aria-label={`Notificaciones, ${s.avisos.length || 'ninguna'} sin ver`} onClick={() => ponPanel('avisos')}><Ic n="campana" /><span className="solo-o">Notificaciones</span>{s.avisos.length > 0 && <span className="globo">{tope(s.avisos.length)}</span>}</button>
+          <button type="button" className="bdeg" aria-label={`Notificaciones, ${nA || 'ninguna'} sin ver`} onClick={() => ponPanel('avisos')}><Ic n="campana" /><span className="solo-o">Notificaciones</span>{nA > 0 && <span className="globo">{tope(nA)}</span>}</button>
           <button type="button" className={quieto ? 'bdeg q t7' : `bdeg mal ${color === 'rojo' ? '' : 'suave'}`} aria-label={`Envíos: ${texto.toLowerCase()}`} onClick={() => ve('envios')}><Ic n={icono} />{!quieto && <span className="solo-o">{texto}</span>}</button>
           <button type="button" className="ava yo solo-m t7" aria-label="Tu cuenta" onClick={() => ve('cuenta')}>{iniciales(m?.nombre ?? '')}</button>
         </header>

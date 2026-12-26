@@ -9,6 +9,7 @@ import { Ic } from '../../iconos.tsx';
 import { apDe, di, nuevoId, puedo, useEstado } from '../../nucleo.ts';
 import { Apt, Datos, Fallida, Formulario, Hueco, Menu, PasoL, Pil, Pregunta, Vacio } from '../../piezas.tsx';
 import { manda, subeArchivo, useDoc, useLista } from '../../vivo.ts';
+import { seAbre } from '../dinero/estrena.ts';
 import { Adjuntos } from './Documento.tsx';
 
 export const enCaja = (v: number | null | undefined) => (v === null || v === undefined ? '' : (v / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, useGrouping: false }));
@@ -39,6 +40,7 @@ export function Economica({ t }: { t: Trabajo }) {
   useEffect(() => { if (anade.current && anade.current === document.activeElement) anade.current.scrollIntoView({ block: 'nearest' }); }, [cuantos]);
   if (mal) return <Fallida t="No se ha podido cargar">Comprueba la conexión.</Fallida>;
   if (i === undefined) return s.enLinea ? <Hueco altos={[34, 440, 34, 260]} /> : <Vacio i="sinred" t="Sin conexión">Los importes se ven al volver la conexión.</Vacio>;
+  if (!i?.presupuesto && seAbre(t.id)) return <Vacio i="euro" t="Creando el presupuesto">Se abre en cuanto la obra llegue al servidor.</Vacio>;
   const p = i?.presupuesto, cerrado = !!(p?.interno || p?.aena), obra = esObra(t), gastos = gastosDe(t), m = margenes(i?.coste ?? null, i?.venta ?? null), emitidos = new Set((certs ?? []).filter((c) => c.estado === 'emitida').map((c) => c.id));
   const docs = (c: Clase) => documentosDe(p, c).map(([id, x]) => ({ id, archivo: x.archivo, nombre: x.nombre, tipo: x.tipo, pie: `${CLASE[c].replace(' de subcontrata', '')} · ${enCorto(diaDe(x.en))}`, fijo: fijo || (cerrado && c !== 'pedido') }));
   const sinAena = apr && obra && !p?.aena && !i?.excepcion, D = [...docs('oferta'), ...docs('propio'), ...docs('pedido')], cabe = !p || fijo ? [] : (['oferta', 'propio', 'pedido'] as const).filter((c) => (c === 'pedido' ? !!p.interno : !cerrado && !(c === 'oferta' && p.sinOferta)));

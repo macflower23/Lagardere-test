@@ -2,7 +2,7 @@
 import { AVISABLES } from '../../../comun/operaciones.ts';
 import type { Miembro } from '../../../comun/permisos.ts';
 import type { Icono } from '../../iconos.tsx';
-import { ficha, lee, manda, ponAp, puedo, useEstado, type Estado } from '../../nucleo.ts';
+import { di, ficha, lee, manda, ponAp, puedo, useEstado, type Estado } from '../../nucleo.ts';
 import { abre, CAMPO, ruta, ve, type PesFicha } from '../../ruta.ts';
 
 export interface Sub { /** La dirección: `#/<k>` */ k: string; t: string; i: Icono }
@@ -63,8 +63,16 @@ export const primera = (s: Estado) => estructura(s)[0]?.subs[0]?.k ?? 'inicio';
 /** Dónde se quedó cada uno, sin contar Configuración. `salto`: adónde se fue a parar por no existir allí la pantalla que se veía; si nadie se ha movido de ahí, al volver se deshace. */
 const quedo = new Map<string, { zona: string; k: string }>();
 let salto: { ap: string; k: string; de: string } | null = null;
+/** Un aviso, un envío o un enlace pueden ser de un aeropuerto que ya no se tiene: se dice y se sigue donde se está. */
+export function entraEn(ap: string): boolean {
+  const s = lee();
+  if (s.yo?.aeropuertos.includes(ap)) return true;
+  di(`Ya no entras en ${s.aeropuertos[ap]?.nombre ?? ap}`, 'alerta');
+  return false;
+}
 /** Va al otro aeropuerto: a la misma pantalla si allí existe; si no, a donde se quedó o a su primera pantalla. */
 export function cambiaAp(ap: string) {
+  if (!entraEn(ap)) return;
   const s = lee(), n = { ...s, ap }, r = ruta()[0] ?? '', x = CAMPO.includes(r) ? null : sitioDe(s, r), y = x && sitioDe(n, x.k);
   if (ap === s.ap) return;
   // Lo que se esté escribiendo en una ficha se guarda antes, en su aeropuerto.
@@ -84,6 +92,7 @@ let enlace: { k: string; id: string } | null = null;
 export const apuntaEnlace = (k: string, id: string) => { enlace = id ? { k, id } : null; };
 /** Abre algo de un aeropuerto, esté o no elegido: un trabajo, `z:` una zona o `m:` un mantenimiento. */
 export function abreEn(ap: string, id: string, en: PesFicha | null = null) {
+  if (!entraEn(ap)) return;
   // El técnico sigue en su pantalla: si ya está abierto encima, basta con cambiar de aeropuerto. Otro paso haría falta cerrarlo dos veces.
   const x = enlace, ya = !en && CAMPO.includes(ruta()[0] ?? '') && ruta()[1] === id;
   cambiaAp(ap);

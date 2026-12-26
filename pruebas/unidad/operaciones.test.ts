@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { aplica, conPendientes, ErrorOp, estaAtrasado, falta, fotosDe, type Datos, type Operacion, type Quien, type TipoOp } from '../../src/comun/operaciones.ts';
+import { pasoA } from '../../src/comun/plan.ts';
 import type { Bloque } from '../../src/comun/fichas.ts';
 import { PERFIL, type Perfil } from '../../src/comun/permisos.ts';
 import type { Trabajo } from '../../src/comun/tipos.ts';
@@ -172,5 +173,24 @@ describe('un trabajo sin fecha', () => {
     expect(r.cambios[0]!.antes).toBe('Sin fecha');
     expect(r.trabajo.sinFecha).toBe(false);
     expect(estaAtrasado(r.trabajo, '2026-12-24')).toBe(true);
+  });
+  it('sin día, a mañana y deshecho: otra vez sin día', () => {
+    const t = { ...nuevo({ previsto: '2026-10-28', tecnicos: {} }), sinFecha: true }, { ida, vuelta } = pasoA(t, '2026-12-27'), a = aplica(t, op('editar', ida), JEFE, EN).trabajo, r = aplica(a, op('editar', vuelta), JEFE, EN);
+    expect(a).toMatchObject({ previsto: '2026-12-27', sinFecha: false });
+    expect(r.trabajo).toMatchObject({ previsto: '2026-10-28', sinFecha: true });
+    expect(r.cambios).toEqual([{ campo: 'Previsto', antes: '27/12/2026', despues: 'Sin fecha' }]);
+    // Quien no lo conozca hace lo de siempre: vuelve la fecha y no falla
+    const { sinFecha: _, ...viejo } = vuelta;
+    expect(aplica(a, op('editar', viejo), JEFE, EN).trabajo).toMatchObject({ previsto: '2026-10-28', sinFecha: false });
+  });
+  it('ponerle el mismo día que llevaba guardado también es ponérselo, y se deshace', () => {
+    const t = { ...nuevo({ previsto: '2026-12-24', tecnicos: {} }), sinFecha: true }, { ida, vuelta } = pasoA(t, '2026-12-24'), a = aplica(t, op('editar', ida), JEFE, EN).trabajo;
+    expect(a.sinFecha).toBe(false);
+    expect(aplica(a, op('editar', vuelta), JEFE, EN).trabajo.sinFecha).toBe(true);
+  });
+  it('nadie deja sin día algo que siempre lo ha tenido, ni lo ya cerrado', () => {
+    const mueve = op('editar', { cambios: { previsto: '2026-12-20' }, antes: { previsto: '2026-01-02' }, sinFecha: true }), t = nuevo({ previsto: '2026-01-02' });
+    expect(aplica(t, mueve, JEFE, EN).trabajo.sinFecha).toBeUndefined();
+    expect(aplica({ ...t, sinFecha: false, abierto: false, estado: 'completado' }, mueve, JEFE, EN).trabajo.sinFecha).toBe(false);
   });
 });

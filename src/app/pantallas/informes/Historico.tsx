@@ -1,6 +1,6 @@
 // Informes › Histórico: lo abierto y lo cerrado, por días. Un número de aviso o de trabajo se busca en todo.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { conHora, diaDe, diasEntre, enCorto, enLargo, mesDe, primerDia, sumaDias, ultimoDia, type Dia } from '../../../comun/fechas.ts';
+import { diasEntre, enCorto, enLargo, horaHecho, mesDe, primerDia, sumaDias, ultimoDia, type Dia } from '../../../comun/fechas.ts';
 import { aperturaDe, estaFuera, gastosDe } from '../../../comun/operaciones.ts';
 import type { Modulo } from '../../../comun/permisos.ts';
 import { ANTERIOR, type Trabajo } from '../../../comun/tipos.ts';
@@ -46,7 +46,7 @@ export function Historico() {
   const lejos = x.q.trim() ? exacto.filter((e) => !T.some((t) => t.id === e.id)) : [], B = x.q.trim() ? [...lejos, ...T.filter((t) => exacto.some((e) => e.id === t.id) || coincide(t, x.q))] : T;
   // Una incidencia abierta en un mes y resuelta en otro sale en los dos, pero solo cuenta como completada en el segundo.
   const pasa = (t: Vista, f: F, m: Pick<Mira, 'cat' | 'baja'>) => !!t.baja === m.baja && (!m.cat || t.categoria === m.cat) && (!f || (FI[f][1](t) && (f !== 'hechos' || t.modulo !== 'incidencias' || exacto.some((e) => e.id === t.id) || cerradoEn(t, desde, hasta))));
-  const dia = (t: Trabajo) => (cerradoEn(t, desde, hasta) ? t.cerrado! : t.modulo === 'incidencias' ? aperturaDe(t) : t.previsto), fuera = new Set(lejos.map((t) => t.id)), en = (t: Trabajo) => t.completado?.en ?? '';
+  const dia = (t: Trabajo) => (cerradoEn(t, desde, hasta) ? t.cerrado! : t.modulo === 'incidencias' ? aperturaDe(t) : t.previsto), fuera = new Set(lejos.map((t) => t.id)), en = (t: Trabajo) => t.completado?.movil ?? t.completado?.en ?? '';
   const V = B.filter((t) => pasa(t, x.f, x)).map((t) => ({ t, g: fuera.has(t.id) ? '' : dia(t) })).sort((a, b) => Number(!!a.g) - Number(!!b.g) || b.g.localeCompare(a.g) || en(b.t).localeCompare(en(a.t)) || (b.t.numero ?? '').localeCompare(a.t.numero ?? '', 'es', { numeric: true }));
   usaOrden(V.map(({ t }) => t.id));
   // De lo que solo hay trozos no se dan cuentas: parecerían las del mes.
@@ -55,7 +55,7 @@ export function Historico() {
   const informe = async (mod: Modulo) => { if (va) return; ponVa(true); await bajaInforme(s.ap, mod, V.map(({ t }) => t).filter((t) => mod !== 'incidencias' || pasa(t, 'hechos', x)), desde, hasta, x.cat); ponVa(false); };
   const linea = (t: Vista, g: string) => {
     const [, c, e] = situacion(t, s.hoy, true), hecho = t.estado === 'completado', despues = hecho && !!g && !cerradoEn(t, desde, hasta), quien = !t.completado ? tecnicosDe(t) : t.completado.nombre === ANTERIOR ? 'Sin firmar' : t.completado.nombre;
-    const r = t.baja ? [t.numero, `Lo dio de baja ${t.baja.nombre}`, t.baja.motivo] : t.estado === 'noaplica' ? [t.numero, t.motivo ? `No aplica: ${t.motivo}` : 'No aplica'] : [t.numero, estaFuera(t) && 'Fuera de límite', t.maximo && 'MÁXIMO', e !== 'Completado' && e !== 'Fuera de límite' && e, t.lugar, despues ? `Completada el ${enCorto(t.completado!.dia)}` : `${quien}${hecho && diaDe(t.completado!.en) === t.completado!.dia ? conHora(t.completado!.en, ', ') : ''}`];
+    const r = t.baja ? [t.numero, `Lo dio de baja ${t.baja.nombre}`, t.baja.motivo] : t.estado === 'noaplica' ? [t.numero, t.motivo ? `No aplica: ${t.motivo}` : 'No aplica'] : [t.numero, estaFuera(t) && 'Fuera de límite', t.maximo && 'MÁXIMO', e !== 'Completado' && e !== 'Fuera de límite' && e, t.lugar, despues ? `Completada el ${enCorto(t.completado!.dia)}` : `${quien}${hecho ? horaHecho(t.completado!, ', ') : ''}`];
     return <button type="button" data-k={t.id} className={`fa k-${t.baja ? 'gris' : c}`} onClick={() => { if (t.baja || fuera.has(t.id)) conoce(t); abre(t.id); }}><i /><span className="una"><b className="una">{t.titulo}</b>{hecho && !despues && !t.baja && <span className="sr">Completado. </span>}<Trozos l={[!g && enCorto(t.cerrado ?? t.previsto), ...r]} /></span><Ic n="der" /></button>;
   };
   return (

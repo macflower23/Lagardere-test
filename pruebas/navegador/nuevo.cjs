@@ -471,6 +471,116 @@ const R = {
       for (const k of ['np-rgs', 'np-viejo', 'np-t4', 'np-t2']) await L.quita(ruta + k);
     }
   },
+  async marcha(b) {
+    // Una zona en marcha no se pone dos veces; pasar y deshacer deja lo que había; y la semana y el día, sin nada cortado ni descolocado
+    const ruta = 'aeropuertos/IBZ/trabajos/', texto = (v) => ({ stringValue: v }), errs = [], nadie = { mapValue: { fields: {} } }, d0 = dia(150), mas = (n) => new Date(Date.parse(d0) + n * 864e5).toISOString().slice(0, 10),
+      pon = async (p, d) => { await p.locator('.fecha input[type=date]').evaluate((x, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(x, v); x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); }, d); await p.waitForTimeout(300); await L.quieta(p); },
+      modo = async (p, t) => { await p.locator('.herr').getByRole('button', { name: t, exact: true }).click(); await L.quieta(p); },
+      todos = await L.lista('aeropuertos/IBZ/trabajos'), base = todos.find((x) => val(x, 'labor') === 'desbroce' && val(x, 'abierto')), rgs = todos.find((x) => val(x, 'abierto') && /"rgs03"/.test(JSON.stringify(x.fields.bloques))),
+      zonas = (await L.lista('aeropuertos/IBZ/zonas')).filter((x) => !val(x, 'baja')), con = new Set(todos.filter((x) => val(x, 'abierto')).map((x) => val(x, 'zonaId'))), libre = (k) => zonas.find((x) => val(x, 'clase') === k && !con.has(val(x, 'id'))),
+      Z = libre('area'), V = libre('vallado'), alta = (id, z, labor, a, h) => L.ponfs(ruta + id, { ...base.fields, id: texto(id), zonaId: texto(val(z, 'id')), labor: texto(labor), titulo: texto(`${labor === 'corte' ? 'Corte' : 'Desbroce'} ${val(z, 'codigo')}`), previsto: texto(a), hasta: texto(h), hora: texto(''), tecnicos: nadie }),
+      fila = (p, z) => ficha(p).getByRole('checkbox').filter({ hasText: new RegExp(`^${val(z, 'codigo')}\\b`) }), nuevos = async () => (await L.lista('aeropuertos/IBZ/trabajos')).filter((x) => !todos.some((y) => val(y, 'id') === val(x, 'id')) && !/^nm-/.test(val(x, 'id')));
+    await alta('nm-zona', Z, 'desbroce', d0, mas(2));
+    await alta('nm-tramo', V, 'corte', d0, mas(2));
+    try {
+      let [c, p] = await of(b, 'IBZ', 'planificacion');
+      await p.locator('.dia').waitFor();
+      for (const [ap, z] of [['Desbroces', Z], ['Tramos de vallado', V]]) for (const [n, cual] of [[1, 'un día de en medio'], [2, 'el último']]) {
+        await pon(p, mas(n));
+        await p.getByRole('button', { name: new RegExp(`^Añadir en ${ap}`) }).click();
+        const F = fila(p, z);
+        ok(`${ap}, ${cual}: dice que está en marcha y sale marcada`, (await si(F.filter({ hasText: /En marcha hasta el/ }), 15000)) && (await F.getAttribute('aria-checked')) === 'true', await F.innerText().catch(() => ''));
+        await F.click();
+        ok('y al tocarla no crea otra', (await si(toast(p, /está en marcha hasta el/), 5000)) && !(await nuevos()).length);
+        await p.keyboard.press('Escape');
+        await sinEl(p.locator('section.ficha'));
+      }
+      // En el plano, lo mismo
+      await p.evaluate((d) => sessionStorage.setItem('plano-dia', d), mas(1));
+      await L.va(p, 'mapa');
+      const O = p.locator('.toca .opt').filter({ hasText: new RegExp(`^${val(Z, 'codigo')}\\b`) });
+      await p.locator('.toca .opt').first().waitFor();
+      for (let i = 0; i < 5 && !(await O.count()); i++) await p.locator('.toca').getByRole('button', { name: /^Ver/ }).click();
+      ok('Plano, un día de en medio: dice que está en marcha y sale marcada', (await si(O.filter({ hasText: /En marcha hasta el/ }), 15000)) && (await O.getAttribute('aria-checked')) === 'true', await O.innerText().catch(() => ''));
+      await O.click();
+      ok('y al tocarla no la quita', (await si(toast(p, /está en marcha hasta el/), 5000)) && (await O.getAttribute('aria-checked')) === 'true' && (await p.locator('.elegidos').getByRole('button', { name: 'Asignar' }).isDisabled()));
+      await p.locator('.elegidos').getByRole('button', { name: 'Cancelar' }).click();
+      // Pasarla con un técnico elegido: un solo Deshacer lo devuelve todo
+      await alta('nm-zona', Z, 'desbroce', d0, '');
+      await L.va(p, 'planificacion');
+      await p.locator('.dia').waitFor();
+      await pon(p, mas(1));
+      await p.getByRole('button', { name: /^Añadir en Desbroces/ }).click();
+      await ficha(p).getByLabel('Técnico', { exact: true }).selectOption({ label: 'Marta Souto' });
+      await fila(p, Z).filter({ hasText: /Ya puesta/ }).click();
+      await p.getByRole('button', { name: /^Pasarla al/ }).click();
+      ok('Zonas, pasarla con técnico: el mensaje lo dice', await si(toast(p, /pasa al .*, Marta Souto/)), await p.locator('.toast').last().innerText().catch(() => ''));
+      ok('y se guardan los dos', await hasta(async () => (await previsto('IBZ', 'nm-zona')) === mas(1) && (await tecnicos('IBZ', 'nm-zona')).join() === 'marta'));
+      await p.locator('.toast').last().getByRole('button', { name: 'Deshacer' }).click();
+      ok('Deshacer devuelve el día y la deja sin técnico', await hasta(async () => (await previsto('IBZ', 'nm-zona')) === d0 && !(await tecnicos('IBZ', 'nm-zona')).length));
+      errs.push(...c.errs);
+      await c.close();
+      // Los títulos de los apartados, tengan algo o no, en la misma vertical; y el día elegido enseña el carril de su barra
+      for (const ancho of [360, 375, 390, 1440]) {
+        [c, p] = await of(b, 'IBZ', 'planificacion', { ancho });
+        await p.locator('.dia .renglon h2').first().waitFor();
+        const x = await p.evaluate(() => [...new Set([...document.querySelectorAll('.dia .ap h2,.dia .renglon h2')].map((y) => Math.round(y.getBoundingClientRect().left)))]);
+        ok(`Día a ${ancho}: todos los títulos empiezan a la vez`, x.length === 1, x.join());
+        if (ancho === 1440) ok('Tira: el carril del día elegido no es el de los demás, que en su fondo no se ve', await p.evaluate(() => { const f = (s) => getComputedStyle(document.querySelector(s)).backgroundColor; return f('.tira [aria-current] u') !== f('.tira button:not([aria-current]) u'); }));
+        errs.push(...c.errs);
+        await c.close();
+      }
+      // Las franjas de la semana, iguales entre ellas
+      const m1 = HOY.slice(0, 8) + '01', m2 = new Date(Date.UTC(Number(HOY.slice(0, 4)), Number(HOY.slice(5, 7)), 0)).toISOString().slice(0, 10);
+      if (!HOY.endsWith('-01')) await L.ponfs(ruta + 'nm-rgs', { ...rgs.fields, id: texto('nm-rgs'), previsto: texto(m1), hasta: texto(m2) });
+      [c, p] = await of(b, 'IBZ', 'planificacion');
+      await modo(p, 'Semana');
+      await si(p.locator('.frs .franja').nth(2));
+      const FR = [];
+      for (const w of [1200, 1280, 1440]) { await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(200); FR.push(await p.locator('.frs .franja').evaluateAll((l) => l.map((x) => { const y = x.getBoundingClientRect(); return `${Math.round(y.width)}×${Math.round(y.height)}`; }))); }
+      ok('Semana: las franjas, del mismo ancho y del mismo alto', FR.every((l) => l.length >= 3 && Math.max(...l.map(parseFloat)) - Math.min(...l.map(parseFloat)) <= 1 && new Set(l.map((x) => x.split('×')[1])).size === 1), JSON.stringify(FR));
+      errs.push(...c.errs);
+      await c.close();
+      // Vigo: la semana sin «Sin técnico» ni horas que corten el nombre; el botón de repartir dice de dónde salen; y algo sin día vuelve a quedarse sin él
+      const S = (await L.lista('aeropuertos/VGO/trabajos')).filter((x) => val(x, 'modulo') === 'incidencias' && val(x, 'abierto') && !val(x, 'baja')), s0 = S.find((x) => val(x, 'sinFecha') && val(x, 'estado') === 'curso');
+      await L.ponfs('aeropuertos/VGO/trabajos/nm-max', { ...S.find((x) => !val(x, 'sinFecha')).fields, id: texto('nm-max'), titulo: texto('Fuga en la fachada'), maximo: { booleanValue: true }, hora: texto('10:00'), previsto: texto(HOY), tecnicos: nadie });
+      await L.ponfs('aeropuertos/VGO/trabajos/nm-sin', { ...s0.fields, id: texto('nm-sin'), titulo: texto('Sin día de prueba'), previsto: texto(dia(-59)), tecnicos: { mapValue: { fields: { iago: texto('Iago Pena') } } } });
+      [c, p] = await of(b, 'VGO', 'incidencias');
+      await p.locator('.vis button', { hasText: 'Calendario' }).click();
+      await modo(p, 'Semana');
+      const que = (t) => p.getByRole('group', { name: 'Qué se ve' }).getByRole('button', { name: t, exact: true }).click(), corta = [];
+      await que('Todo');
+      await p.locator('.carta[data-k="nm-max"]').waitFor();
+      for (const w of [1200, 1280, 1366, 1440]) {
+        await p.setViewportSize({ width: w, height: 900 });
+        await p.waitForTimeout(200);
+        corta.push(...(await p.evaluate(() => [...document.querySelectorAll('.sems .carta')].flatMap((x) => { const n = x.querySelector('b.dosl'), y = x.querySelector('.una'), g = document.createRange(); g.selectNodeContents(y); return [...(n.scrollHeight > n.clientHeight + 1 ? [n.innerText] : []), ...(/Sin técnico/.test(y.innerText) && g.getBoundingClientRect().width > y.getBoundingClientRect().width + 0.2 ? ['Sin técnico en ' + n.innerText] : [])]; }))).map((x) => `${w}: ${x}`));
+      }
+      ok('Vigo, Semana de 1200 a 1440: nombres con hora y «Sin técnico», enteros', !corta.length, corta.join(' · '));
+      await modo(p, 'Día');
+      const dice = {};
+      for (const t of ['Todo', 'Incidencias', 'Preventivos']) { await que(t); await L.quieta(p); dice[t] = (await p.locator('.falta').innerText()).replace(/\n/g, ' '); }
+      const reparte = (t) => /Repartir \d+ (.*?)(?: Seleccionar|$)/.exec(dice[t])?.[1];
+      ok('Vigo: con Preventivos, el botón de repartir no dice «en curso»', reparte('Preventivos') === 'sin hacer' && !/en curso/.test(dice.Preventivos), dice.Preventivos);
+      await que('Todo');
+      const A = p.locator('article.tra[data-k="nm-sin"]'), mas9 = p.locator('#g-incidencias-marcha').getByRole('button', { name: /^Ver/ });
+      if (await mas9.count()) await mas9.click();
+      await A.locator('.punt').click();
+      await p.locator('.menu').getByText('Pasar a mañana').click();
+      ok('Sin día puesto: pasa a mañana', await hasta(async () => (await previsto('VGO', 'nm-sin')) === dia(1)));
+      await p.locator('.toast').last().getByRole('button', { name: 'Deshacer' }).click();
+      let y;
+      ok('y Deshacer lo deja otra vez sin día', await hasta(async () => { y = await T('VGO', 'nm-sin'); return val(y, 'previsto') === dia(-59) && val(y, 'sinFecha') === true; }), `${val(y, 'previsto')} ${val(y, 'sinFecha')}`);
+      ok('y sigue en su grupo, no en «Quedó sin hacer»', (await si(p.locator('#g-incidencias-marcha'))) && !(await p.locator('#sin-hacer article[data-k="nm-sin"]').count()));
+      errs.push(...c.errs);
+      await c.close();
+      return errs.filter((x) => !/ERR_|Could not reach|transport/.test(x));
+    } finally {
+      for (const k of ['nm-zona', 'nm-tramo', 'nm-rgs']) await L.quita(ruta + k);
+      for (const x of await nuevos()) await L.quita(ruta + val(x, 'id'));
+      for (const k of ['nm-max', 'nm-sin']) await L.quita('aeropuertos/VGO/trabajos/' + k);
+    }
+  },
   async cierto(b) {
     // La planificación no afirma lo que aún no sabe, y cada cifra es la de lo que enseña
     const errs = [], ruta = 'aeropuertos/IBZ/trabajos/',
@@ -764,6 +874,34 @@ const R = {
       ok(`Personas: descartar a ${n} se dice`, (await si(o.locator('.toast', { hasText: 'Solicitud descartada' }), 15000)) && (await sinEl(S.filter({ hasText: n }))));
       await sinEl(o.locator('.toast'), 8000);
     }
+    // Con Personas abierta, lo que llega desde otro móvil sale solo, la cifra es la del globo y la ficha abierta no se toca
+    const pideSol = (nombre) => p.evaluate((n) => fetch('/api/solicitud', { method: 'POST', body: JSON.stringify({ nombre: n, pin: '730915' }) }).then((x) => x.ok), nombre),
+      cifra = async () => +(await o.locator('.total .cel', { hasText: 'Solicitudes' }).locator('b').innerText()),
+      globo = async () => ((await o.locator('aside.barra em[aria-label*="acceso"]').count()) ? +(await o.locator('aside.barra em[aria-label*="acceso"]').first().innerText()) : 0),
+      quedan = await cifra();
+    await o.setViewportSize({ width: 1440, height: 900 });
+    await o.locator('.per[data-k=iago]').click();
+    await ficha(o).getByLabel('Nombre y apellidos').fill('Iago a medias');
+    ok('Personas abierta: llega una solicitud y sale sola, sin tocar la ficha', (await pideSol('Llega Sola')) && (await si(S.filter({ hasText: 'Llega Sola' }), 15000)) && (await ficha(o).getByLabel('Nombre y apellidos').inputValue()) === 'Iago a medias');
+    ok('Personas abierta: la cifra es la del globo', await hasta(async () => (await cifra()) === quedan + 1 && (await globo()) === quedan + 1, 8000), `${await cifra()} y ${await globo()}`);
+    await ficha(o).getByRole('button', { name: 'Cancelar' }).click();
+    await capa(o).getByRole('button', { name: 'Salir', exact: true }).click();
+    await sinEl(o.locator('section.ficha'));
+    // Con el código caducado no salta la ventana que lo pide: se dice, y se confirma al tocarlo
+    for (const x of await L.lista('sesiones')) await L.pon(x.name.split('/documents/')[1], { hasta: { integerValue: '0' } });
+    await pideSol('Llega Tarde');
+    const hayMas = o.getByRole('button', { name: 'Hay cambios en las solicitudes' });
+    ok('Personas con el código caducado: lo dice sin pedirlo', (await si(hayMas, 15000)) && !(await o.getByRole('textbox', { name: 'Código', exact: true }).count()) && (await cifra()) === (await globo()));
+    await L.foto(o, 'n-personas-caducado');
+    await hayMas.click();
+    await L.codigo(o);
+    ok('Personas con el código caducado: al confirmar, está', (await si(S.filter({ hasText: 'Llega Tarde' }), 15000)) && (await sinEl(hayMas)));
+    for (const n of ['Llega Sola', 'Llega Tarde']) {
+      await S.filter({ hasText: n }).getByRole('button', { name: 'Descartar' }).click();
+      await o.locator('dialog[open]').getByRole('button', { name: 'Descartar' }).click();
+      await sinEl(S.filter({ hasText: n }), 15000);
+    }
+    ok('Personas: al descartarlas, la cifra vuelve a la de antes', await hasta(async () => (await cifra()) === quedan && (await globo()) === quedan, 10000));
     // Cuenta: quien entra con correo cambia su contraseña desde dentro; quien entra con PIN no tiene
     await L.va(o, 'cuenta');
     await o.getByRole('button', { name: 'Cambiar contraseña' }).click();
@@ -1438,14 +1576,14 @@ const R = {
         [c, p] = await of(b, ap, ap === 'IBZ' ? 'planificacion' : 'incidencias');
         if (ap === 'VGO') await p.locator('.vis button', { hasText: 'Calendario' }).click();
         const mal = [], sig = Number(HOY.slice(0, 4)) + 1;
-        for (const [t, l] of [['Día', [dia(1), `${sig}-02-24`, `${sig}-05-01`, `${sig}-01-03`]], ['Semana', [`${HOY.slice(0, 4)}-12-28`, `${sig}-09-22`]]]) {
+        for (const [t, l] of [['Día', [dia(1), `${sig}-02-24`, `${sig}-05-01`, `${sig}-01-03`]], ['Semana', [`${HOY.slice(0, 4)}-12-28`, `${sig}-09-22`, `${sig}-11-29`]]]) {
           await modo(p, t);
           for (const d2 of l) {
             await pon(p, d2);
-            for (const w of [360, 390, 701, 768, 820, 1024, 1040, 1200, 1210, 1280, 1366, 1440]) {
+            for (const w of [360, 390, 701, 768, 820, 1024, 1040, 1200, 1206, 1220, 1250, 1280, 1366, 1440, 1540, 1600]) {
               await p.setViewportSize({ width: w, height: 900 });
               await p.evaluate(() => new Promise((r) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(r)), 120)));
-              const y = await p.evaluate(() => { const q = document.querySelector('.herr .fecha'), h = q.querySelector('b'), s = q.querySelector('small'); return [h.getBoundingClientRect().height > 30 || h.scrollWidth > h.clientWidth + 1 ? h.innerText : '', s && s.scrollWidth > s.clientWidth ? s.innerText : '', (() => { const a = q.querySelector('.ahora')?.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(h); return a && r.getBoundingClientRect().right > a.left - 4 ? 'toca «Hoy»' : ''; })(), ...[...document.querySelectorAll('.col>header em,.col>header .una')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth).map((e) => e.innerText)].filter(Boolean).join('|'); });
+              const y = await p.evaluate(() => { const q = document.querySelector('.herr .fecha'), h = q.querySelector('b'), s = q.querySelector('small'), /* Solo lo que se ve: el año va también para el lector de pantalla */ t = [...h.children].find((e) => !e.matches('.sr') && e.getBoundingClientRect().width > 2), T = t.getBoundingClientRect(), H = h.getBoundingClientRect(); return [H.height > 30 || T.left < H.left - 1 || T.right > H.right + 1 ? t.innerText : '', s && s.scrollWidth > s.clientWidth ? s.innerText : '', (() => { const a = q.querySelector('.ahora')?.getBoundingClientRect(); return a && T.right > a.left - 4 ? 'toca «Hoy»' : ''; })(), ...[...document.querySelectorAll('.col>header em,.col>header .una')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth).map((e) => e.innerText)].filter(Boolean).join('|'); });
               if (y) mal.push(`${t} ${d2} a ${w}: ${y}`);
             }
           }

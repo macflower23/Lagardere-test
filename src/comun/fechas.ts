@@ -14,6 +14,8 @@ export const horaDe = (momento: string | number | Date): string => hora.format(n
 export const SIN_HORA = 'T10:00:00.000Z';
 /** La hora con lo que va delante, o nada si no se sabe. */
 export const conHora = (momento: string, antes: string): string => (momento.endsWith(SIN_HORA) ? '' : `${antes}${horaDe(momento)}`);
+/** A qué hora se hizo algo: la del aparato, que sin cobertura llega al servidor mucho después. Nada si se apuntó para otro día. */
+export const horaHecho = (c: { dia: Dia; en: string; movil?: string }, antes = ''): string => { const m = c.movil ?? c.en; return diaDe(m) === c.dia ? conHora(m, antes) : ''; };
 export const hoy = (ahora: Date = new Date()): Dia => diaDe(ahora);
 
 export function esDia(v: unknown): v is Dia {

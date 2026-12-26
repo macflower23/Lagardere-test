@@ -64,6 +64,14 @@ const buscaT = async (p, t) => {
   await L.va(p, 'buscar');
   await p.locator('input[type=search]').fill(t);
 };
+const tx = (stringValue) => ({ stringValue }),
+  mapa = (fields) => ({ mapValue: { fields } }),
+  foto = (p, n) => L.foto(p, 'ibz-' + n);
+/** Un trabajo de prueba, copiado de otro con lo que cambie. `tipo`: si el de copiar depende de la fecha, otro de esa ficha */
+const clona = async (de, id, x = {}, tipo) => {
+  const d = tipo ? (await L.lista('aeropuertos/IBZ/trabajos')).find((t) => val(t, 'tipo') === tipo && val(t, 'abierto')) : await L.fs('aeropuertos/IBZ/trabajos/' + de);
+  await L.ponfs('aeropuertos/IBZ/trabajos/' + id, { ...d.fields, id: tx(id), serie: tx(''), ...x });
+};
 const R = {
   async abandona(b) {
     const [p] = await te(b, 'Neus');
@@ -508,6 +516,190 @@ const R = {
     await capa(m).getByRole('button', { name: 'Planificar' }).click();
     const zid = val((await L.lista('aeropuertos/IBZ/zonas')).find((z) => val(z, 'codigo') === 'Z-15'), 'id');
     ok((await L.sinEl(m.locator('dialog[open]'))) && (await hasta(async () => (await L.lista('aeropuertos/IBZ/trabajos')).some((t) => val(t, 'zonaId') === zid && val(t, 'previsto') === HOY))), 'y la zona queda puesta');
+  },
+  /** Con «Faltan» puesto, lo que se completa no se va de debajo del dedo */
+  async faltan(b) {
+    const [p, c] = await te(b, 'Neus'),
+      quien = { por: tx('neus'), nombre: tx('Neus Ferrer'), en: tx(new Date().toISOString()) },
+      cm = Object.fromEntries([1, 2, 3, 4].map((n) => [`rgs02.f${n}.cm`, mapa({ ...quien, valor: { integerValue: '9' } })]));
+    await clona('', 'x-alturas', { previsto: tx(HOY), respuestas: mapa(cm) }, 'tv-rgs02');
+    await p.goto(L.URLB + '#/hoy/x-alturas');
+    const F = ficha(p),
+      filas = F.locator('.tabla-p .fila-t'),
+      filtro = F.getByRole('group', { name: 'Qué filas se ven' }).getByRole('button', { name: /^Faltan/ }),
+      n = async () => Number(/\d+/.exec(await filtro.innerText())[0]),
+      nombre = () => filas.first().locator('strong').innerText();
+    await filtro.click();
+    const antes = await n(),
+      visto = filas.first().locator('button.bien');
+    await visto.scrollIntoViewIfNeeded();
+    const caja = await visto.boundingBox(),
+      toca = () => p.touchscreen.tap(caja.x + caja.width / 2, caja.y + caja.height / 2);
+    await toca();
+    ok(await hasta(async () => (await n()) === antes - 1, 5000), `al completar una fila, la cuenta baja al momento: de ${antes} a ${await n()}`);
+    ok((await nombre()) === 'Franja 1' && (await visto.getAttribute('aria-pressed')) === 'true', 'y la fila sigue en su sitio, con su visto: ' + (await nombre()));
+    await p.waitForTimeout(250);
+    await toca();
+    await p.waitForTimeout(600);
+    ok((await filas.nth(1).locator('button.bien').getAttribute('aria-pressed')) === 'false' && (await nombre()) === 'Franja 1', 'un doble toque no marca la fila de al lado');
+    await toca();
+    await hasta(async () => (await n()) === antes - 1, 5000);
+    await foto(p, 'faltan');
+    await filtro.click();
+    ok((await hasta(async () => (await nombre()) === 'Franja 2', 5000)) && (await filas.count()) === antes - 1, 'al volver a tocar «Faltan» se quita lo ya hecho');
+    await L.quita('aeropuertos/IBZ/trabajos/x-alturas');
+    return c.errs;
+  },
+  /** El aviso a medias aguanta una recarga, con sus fotos, y lo largo no se corta */
+  async avisar(b) {
+    const [p, c] = await te(b, 'Neus'),
+      abre = async () => {
+        await p.locator('.pegada').getByRole('button', { name: 'Avisar', exact: true }).click();
+        await ficha(p).locator('textarea').first().waitFor();
+        await L.quieta(p);
+      },
+      que = () => ficha(p).getByLabel(/^Qué has visto/),
+      largo = 'Hay un socavón de más de un metro junto al camino perimetral, justo donde giran los camiones, y la tierra de alrededor está suelta y se va abriendo poco a poco hacia el cuadro de riego, hace falta vallarlo esta misma tarde antes de que pase la siguiente cuadrilla';
+    await abre();
+    await que().fill('x'.repeat(129));
+    ok(!(await ficha(p).getByText(/de 160/).count()), 'sin acercarse al tope no hay contador');
+    await que().fill('x'.repeat(130));
+    ok(await si(ficha(p).getByText('130 de 160 letras'), 3000), 'desde 130 letras dice cuántas van');
+    await que().fill('');
+    // Pegar o dictar mete el texto de una vez
+    await que().focus();
+    await p.evaluate((t) => document.execCommand('insertText', false, t), largo);
+    ok((await que().inputValue()) === largo, 'pegado de una vez, no se pierde nada');
+    ok(await si(ficha(p).getByText(/pasa a «Más detalle»/), 3000), 'y dice dónde irá lo que no cabe');
+    await ficha(p).getByRole('button', { name: 'Peligro', exact: true }).click();
+    await ficha(p).getByRole('button', { name: 'Aviso', exact: true }).click();
+    await ficha(p).getByRole('button', { name: 'FOVS', exact: true }).click();
+    await ficha(p).getByRole('button', { name: 'Hacer foto' }).click();
+    await p.locator('.disp:enabled').click();
+    await ficha(p).locator('.foto img').waitFor();
+    await foto(p, 'avisar-largo');
+    await p.waitForTimeout(300);
+    await p.reload();
+    await p.locator('.pegada').waitFor();
+    await abre();
+    ok((await que().inputValue()) === largo && (await ficha(p).getByRole('button', { name: 'FOVS', exact: true }).getAttribute('aria-pressed')) === 'true', 'tras recargar, el aviso sigue como estaba');
+    ok(await hasta(async () => ficha(p).locator('.foto img').evaluateAll((l) => l.length === 1 && l[0].naturalWidth > 0), 5000), 'y con su foto');
+    await L.aer(p, 'IBZ');
+    await ficha(p).getByRole('button', { name: 'Enviar aviso' }).click();
+    ok(await si(p.locator('.toast', { hasText: 'Aviso enviado' }), 20000), 'se envía');
+    const t = (await L.lista('aeropuertos/IBZ/trabajos')).find((x) => val(x, 'titulo').startsWith('Hay un socavón'));
+    const [ti, de] = [val(t, 'titulo'), val(t, 'descripcion')];
+    ok(ti.length <= 160 && ti.endsWith('…') && de.startsWith('…') && `${ti.slice(0, -1)} ${de.slice(1)}` === largo, `el título se corta por una palabra entera y lo demás va en el detalle: «${ti.slice(-24)}» «${de.slice(0, 24)}»`);
+    ok(await hasta(async () => Object.keys((await L.fs('aeropuertos/IBZ/trabajos/' + val(t, 'id'))).fields.fotos.mapValue.fields ?? {}).length === 1), 'con la foto');
+    await abre();
+    ok((await que().inputValue()) === '' && !(await ficha(p).locator('.foto').count()), 'y enviado, el siguiente empieza en blanco');
+    await que().fill('Algo que no se manda');
+    await ficha(p).locator('.cierra').click();
+    await capa(p).getByRole('button', { name: 'Salir' }).click();
+    await cerrada(p);
+    await abre();
+    ok((await que().inputValue()) === '', 'lo descartado no vuelve');
+    await que().fill('Sin mandar');
+    await p.waitForTimeout(200);
+    await p.reload();
+    await p.locator('.pegada').waitFor();
+    await L.va(p, 'mas');
+    await p.getByRole('button', { name: /Cerrar sesión/ }).click();
+    await capa(p).getByRole('button', { name: /Cerrar sesión/ }).click();
+    await p.getByRole('button', { name: 'Acceso de técnicos' }).waitFor();
+    ok(await p.evaluate(async () => !sessionStorage.length && !(await caches.keys()).includes('fotos-a-medias')), 'al cerrar sesión no queda nada del aviso en el móvil');
+    await L.quita('aeropuertos/IBZ/trabajos/' + val(t, 'id'));
+    return c.errs;
+  },
+  /** Lo que me asignaron y me han quitado no sigue diciendo que es mío */
+  async retirado(b) {
+    const av = (t, x) => L.ponfs('personas/neus/avisos/' + t, { ap: tx('IBZ'), trabajo: tx(t), modulo: tx('vegetacion'), tipo: tx('asignado'), texto: tx(''), titulo: tx(x), por: tx('Jefe de proyecto'), en: tx(new Date().toISOString()) });
+    await clona('i-fovs', 'x-suyo', { titulo: tx('Asignado de verdad'), tecnicos: mapa({ neus: tx('Neus Ferrer') }) });
+    await clona('i-fovs', 'x-quitado', { titulo: tx('Asignado y quitado') });
+    await av('x-suyo', 'Asignado de verdad');
+    await av('x-quitado', 'Asignado y quitado');
+    await av('x-lejos', 'De más adelante');
+    const [p, c] = await te(b, 'Neus'),
+      campana = p.locator('.cab').getByRole('button', { name: /^Notificaciones/ }),
+      hay = (await L.lista('personas/neus/avisos')).length,
+      cuantas = async () => Number(/\d+/.exec(await campana.getAttribute('aria-label'))?.[0] ?? 0);
+    ok(await hasta(async () => (await cuantas()) === hay - 1, 10000), `el globo no cuenta lo que ya no es suyo: ${await cuantas()} de ${hay}`);
+    await campana.click();
+    const l = p.locator('.cajon');
+    await l.locator('.opt').first().waitFor();
+    ok((await l.getByText('Asignado de verdad').count()) === 1 && (await l.getByText('De más adelante').count()) === 1, 'lo suyo sigue, y lo que no está cargado también');
+    ok(!(await l.getByText('Asignado y quitado').count()) && (await l.locator('header').innerText()).includes(`${hay - 1} sin ver`), 'la lista dice lo mismo que el globo');
+    await foto(p, 'retirado');
+    await L.pon('aeropuertos/IBZ/trabajos/x-quitado', { tecnicos: mapa({ neus: tx('Neus Ferrer') }) });
+    ok(await si(l.getByText('Asignado y quitado'), 10000), 'si se lo vuelven a dar, vuelve a salir');
+    for (const t of ['x-suyo', 'x-quitado', 'x-lejos']) await L.quita('personas/neus/avisos/' + t);
+    for (const t of ['x-suyo', 'x-quitado']) await L.quita('aeropuertos/IBZ/trabajos/' + t);
+    return c.errs;
+  },
+  /** Lo cerrado sin cobertura llega horas después: se enseña cuándo se hizo */
+  async hora(b) {
+    const cierra = (id, titulo, movil, en) => clona('i-fovs', id, { titulo: tx(titulo), estado: tx('completado'), abierto: { booleanValue: false }, cerrado: tx(HOY), tecnicos: mapa({ neus: tx('Neus Ferrer') }), completado: mapa({ por: tx('neus'), nombre: tx('Neus Ferrer'), dia: tx(HOY), movil: tx(movil), en: tx(en) }) }),
+      a = (h) => new Date(`${HOY}T${h}:00Z`).toISOString(),
+      dice = (h) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' }).format(new Date(a(h)));
+    await cierra('x-antes', 'Hecho a primera hora', a('06:10'), a('12:40'));
+    await cierra('x-luego', 'Hecho a media mañana', a('09:20'), a('12:39'));
+    const [p, c] = await te(b, 'Neus');
+    for (const [id, h] of [['x-antes', '06:10'], ['x-luego', '09:20']]) {
+      const t = L.de(p, id);
+      await si(t, 10000);
+      ok((await t.innerText()).includes(dice(h)), `la tarjeta dice cuándo se hizo, ${dice(h)}: ${(await t.innerText()).replace(/\s+/g, ' ')}`);
+    }
+    await L.de(p, 'x-antes').scrollIntoViewIfNeeded();
+    await foto(p, 'hora');
+    await L.va(p, 'historico');
+    const f = p.locator('.an-dias [data-k^="x-"]');
+    await hasta(async () => (await f.count()) === 2, 15000);
+    const l = await f.evaluateAll((x) => x.map((e) => [e.dataset.k, e.innerText.replace(/\s+/g, ' ')]));
+    ok(l.every(([k, x]) => x.includes(`Neus Ferrer, ${dice(k === 'x-antes' ? '06:10' : '09:20')}`)), 'Histórico, lo mismo: ' + l.map((x) => x[1]).join(' / '));
+    ok(l[0][0] === 'x-luego', 'y lo último que se hizo, lo primero');
+    await foto(p, 'hora-historico');
+    for (const t of ['x-antes', 'x-luego']) await L.quita('aeropuertos/IBZ/trabajos/' + t);
+    return c.errs;
+  },
+  /** Con la letra del móvil grande, «Hoy» no toca la cuenta del día; y los valores largos de Datos no dejan una palabra suelta */
+  async letra(b) {
+    await clona('i-fovs', 'x-largo', { lugar: tx('Aseo de llegadas internacionales junto a la cinta 3'), tecnicos: mapa({ neus: tx('María del Carmen Fernández Rodríguez'), marta: tx('Iago Pena') }) });
+    for (const [ancho, letra] of [[360, 100], [360, 130], [390, 130]]) {
+      const c = await V.nuevo(b, { ancho, alto: 800, extra: { isMobile: true } }),
+        p = await L.tecnico(c, 'Neus', 'IBZ');
+      await L.va(p, 'semana');
+      await p.evaluate((x) => document.documentElement.style.setProperty('-webkit-text-size-adjust', x + '%', 'important'), letra);
+      await L.quieta(p);
+      // Los siete nombres, cada uno con «Hoy» y la cuenta más ancha: cualquier día puede ser hoy
+      const aire = await p.locator('.dia-t.hoy').evaluate((e) =>
+        ['Lunes', 'Miércoles', 'Domingo'].map((d) => {
+          const b = e.querySelector('b'), i = e.querySelector('i');
+          b.firstChild.textContent = d; i.textContent = '10 de 10';
+          const x = i.getBoundingClientRect(), em = b.querySelector('em').getBoundingClientRect(), r = document.createRange();
+          r.selectNodeContents(b.firstChild);
+          return Math.round(x.left - Math.max(em.right, r.getBoundingClientRect().right));
+        }));
+      ok(aire.every((x) => x >= 8), `Semana a ${ancho} con la letra al ${letra} %: de «Hoy» a la cuenta, ${aire.join(', ')} px`);
+      const altos = await p.locator('.dia-t').evaluateAll((l) => [...new Set(l.map((e) => Math.round(e.getBoundingClientRect().height)))]);
+      ok(altos.length === 1, `y los siete días, igual de altos: ${altos}`);
+      if (letra === 130) await foto(p, `semana-letra-${ancho}`);
+      if (letra === 100) {
+        await p.goto(L.URLB + '#/hoy/x-largo');
+        await ficha(p).getByRole('tab', { name: 'Datos' }).click();
+        await L.quieta(p);
+        const mal = await ficha(p).locator('.dl dd').evaluateAll((l) => l.flatMap((e) => {
+          const r = document.createRange(); r.selectNodeContents(e);
+          const R = [...r.getClientRects()].filter((x) => x.width > 1), alto = [...new Set(R.map((x) => Math.round(x.top)))];
+          if (alto.length < 2 || e.querySelector('*')) return [];
+          const w = R.map((x) => x.width);
+          return Math.min(...w) / Math.max(...w) < 0.4 ? [e.textContent + ' ' + w.map(Math.round)] : [];
+        }));
+        ok(!mal.length, 'en Datos, ningún renglón se queda con una palabra suelta ' + mal);
+        await foto(p, 'datos-largos');
+      }
+      await c.close();
+    }
+    await L.quita('aeropuertos/IBZ/trabajos/x-largo');
   },
 };
 (async () => {

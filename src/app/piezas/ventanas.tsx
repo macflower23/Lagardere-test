@@ -8,6 +8,7 @@ import { callaToast, di, lee, paraToast, sigueToast, trabajo, useEstado } from '
 import { abreCapa, capas, quitaCapa, type Capa } from '../ruta.ts';
 import { Campo } from './campos.tsx';
 import { aTarjeta, origen, tocables, vuelve } from './foco.ts';
+import { Trozos } from './trozos.tsx';
 
 export const QUIETO = matchMedia('(prefers-reduced-motion:reduce)');
 export const mueve = (el: Element | null | undefined, k: Keyframe[], o: KeyframeAnimationOptions = {}) =>
@@ -100,11 +101,11 @@ export function Hoja({ t, sub, cierra, children, pie, nombre, sucia = false, c =
 }
 
 /** Panel a la derecha, para mirar y seguir: mis tareas, notificaciones. */
-export function Cajon({ t, i, sub, c = '', cierra, children, pie }: { t: string; i: Icono; /** Cuánto hay, bajo el título */ sub?: ReactNode; c?: string; cierra: () => void; children: ReactNode; pie?: ReactNode }) {
+export function Cajon({ t, i, sub, falta, c = '', cierra, children, pie }: { t: string; i: Icono; /** Cuánto hay, bajo el título. Con varios datos, la lista: si no caben se parten entre uno y otro */ sub?: ReactNode | readonly ReactNode[]; /** Lo que aún no se sabe: en su renglón, siempre entero */ falta?: string; c?: string; cierra: () => void; children: ReactNode; pie?: ReactNode }) {
   const yo = useRef<HTMLElement>(null), velo = useRef<HTMLDivElement>(null), { vete } = useVentana(yo, velo, cierra, () => ({ transform: 'translateX(100%)' }));
   return createPortal(
     <div className="velo der" ref={velo} onClick={(e) => { if (e.target === velo.current) vete(); }}><section className={`cajon ${c}`} ref={yo} role="dialog" aria-modal="true" aria-label={t} tabIndex={-1}>
-      <header><Tile n={i} /><div><h1>{t}</h1>{sub && <p className="una">{sub}</p>}</div><button type="button" className="cierra" onClick={vete} aria-label="Cerrar"><Ic n="x" /></button></header>
+      <header><Tile n={i} /><div><h1>{t}</h1>{Array.isArray(sub) ? <Trozos l={sub} /> : sub && <p className="una">{sub as ReactNode}</p>}{falta && <p className="t-ambar">{falta}</p>}</div><button type="button" className="cierra" onClick={vete} aria-label="Cerrar"><Ic n="x" /></button></header>
       <div className="cuerpo">{children}</div>{pie && <footer>{pie}</footer>}</section></div>, document.body);
 }
 

@@ -34,6 +34,6 @@ export async function olvida() {
   await auth.signOut();
   await terminate(db);
   await clearIndexedDbPersistence(db).catch(() => {});
-  await globalThis.caches?.delete('planos-saidres').catch(() => {});
+  for (const k of ['planos-saidres', 'fotos-a-medias']) await globalThis.caches?.delete(k).catch(() => {});
   try { sessionStorage.clear(); } catch { /* Sin almacén no hay nada que borrar */ }
 }

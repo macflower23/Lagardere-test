@@ -15,7 +15,8 @@ export type EstadoAMano = Exclude<Estado, 'completado'>;
 type OpcionalAlCrear = 'aviso' | 'maximo' | 'menor' | 'pedido' | 'hasta' | 'punto' | 'correctiva' | 'apertura';
 export interface Datos {
   crear: Omit<Editable, OpcionalAlCrear> & Partial<Pick<Editable, OpcionalAlCrear>> & { modulo: Modulo; tipo?: string; tipoVersion?: number; ficha?: Pick<Plantilla, 'bloques' | 'importante' | 'herramienta' | 'color' | 'fotoOpcional'>; aposta?: boolean; labor?: Labor; zonaId?: string };
-  editar: { cambios: Partial<Editable>; antes: Partial<Editable> };
+  /** `sinFecha`: se deshace un cambio de día de algo que no tenía ninguno puesto. Solo vale si se lo quitó ese cambio. */
+  editar: { cambios: Partial<Editable>; antes: Partial<Editable>; sinFecha?: boolean };
   estado: { estado: EstadoAMano; motivo?: string; antes: Estado };
   /** `dia`: se hizo otro día y se apunta ahora. Solo en Vegetación y Limpieza. */
   completar: { dia?: Dia };
@@ -328,16 +329,18 @@ export function aplica(t: Trabajo | null, op: Operacion, quien: Quien, en: strin
     case 'editar': {
       if (op.datos.cambios && 'menor' in op.datos.cambios && op.datos.cambios.menor !== v.menor) cobrado();
       const { cambios, antes } = op.datos;
-      const cs: Cambio[] = [], choques: Conflicto[] = [];
+      // `sinFecha: false` solo lo deja ponerle día a algo que no lo tenía: es lo único que se puede dejar otra vez sin él.
+      const cs: Cambio[] = [], choques: Conflicto[] = [], sin = op.datos.sinFecha === true && v.sinFecha === false && v.abierto;
       for (const k of Object.keys(cambios ?? {}) as (keyof Editable)[]) {
         if (!EDITABLES.includes(k)) return no('datos', 'Campo desconocido');
         const mio = editable(k, cambios[k]);
-        if (igual(valorDe(v, k), mio)) continue;
+        // Ponerle el mismo día que llevaba guardado sin enseñarlo también es ponérselo.
+        if (igual(valorDe(v, k), mio) && !(k === 'previsto' && (sin || v.sinFecha))) continue;
         if (!igual(valorDe(v, k), valorDe(antes ?? {}, k))) choques.push({ campo: k, actual: v[k], mio, ...autorDe(v, k) });
         else {
           toca(k);
-          Object.assign(n, { [k]: mio }, k === 'previsto' && v.sinFecha && { sinFecha: false });
-          cs.push({ campo: NOMBRE_CAMPO[k], antes: k === 'previsto' && v.sinFecha ? 'Sin fecha' : enTexto(k, v[k]), despues: enTexto(k, mio) });
+          Object.assign(n, { [k]: mio }, k === 'previsto' && (sin || v.sinFecha) && { sinFecha: sin });
+          cs.push({ campo: NOMBRE_CAMPO[k], antes: k === 'previsto' && v.sinFecha ? 'Sin fecha' : enTexto(k, v[k]), despues: k === 'previsto' && sin ? 'Sin fecha' : enTexto(k, mio) });
         }
       }
       if (choques.length) throw lioDe(choques);
