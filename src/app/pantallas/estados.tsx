@@ -1,7 +1,8 @@
 // Cambiar el estado de un trabajo desde cualquier sitio: menú de la tarjeta, flechas del Kanban y ficha. Una sola regla para todos.
 import { useState, type ReactNode } from 'react';
 import { esSuyo, falta, type EstadoAMano } from '../../comun/operaciones.ts';
-import { corto, llevaTabla } from '../../comun/plan.ts';
+import type { Dia } from '../../comun/fechas.ts';
+import { corto, llevaTabla, TIPO_PARTE } from '../../comun/plan.ts';
 import type { Estado as EstadoT, Trabajo } from '../../comun/tipos.ts';
 import { conRed, deshaz, di, lee, opera, puedo, trabajo, useEstado, type Vista } from '../nucleo.ts';
 import type { Icono } from '../iconos.tsx';
@@ -21,8 +22,10 @@ export function queFalta(t: Trabajo): { n: number; t: string } | null {
   const T = f.bloque.clase === 'tabla' ? llevaTabla(t) : null, n = T ? T.de - T.n : f.n, que = T?.que ?? 'respuestas';
   return { n, t: `${n} ${n === 1 ? que.slice(0, -1) : que}` };
 }
+/** El parte de trabajos de un día que ya pasó son las fotos de ese día: se apunta en él, no en hoy. */
+export const diaParte = (t: Vista): Dia | undefined => (t.tipo === TIPO_PARTE && !t.sinFecha && t.previsto < lee().hoy ? t.previsto : undefined);
 /** Completar con un toque. Si falta la foto o una respuesta, abre la ficha justo ahí y lo dice. */
-export async function completa(t: Vista, dia?: string, /** Detrás de «hecho» */ mas = ''): Promise<boolean> {
+export async function completa(t: Vista, dia = diaParte(t), /** Detrás de «hecho» */ mas = ''): Promise<boolean> {
   const f = queFalta(t);
   if (f) { abre(t.id, 'ejecucion'); di(`Para ${t.modulo === 'incidencias' ? 'completarla' : 'completarlo'} ${f.n === 1 ? 'falta' : 'faltan'} ${f.t}`, 'info'); return false; }
   const op = await opera('completar', t.id, dia ? { dia } : {});

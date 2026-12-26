@@ -6,7 +6,7 @@ import { deNadie, enMarcha, quienDe, zonasEn } from '../../../comun/plan.ts';
 import { cifraZ, NIVEL, situa, type Zona } from '../../../comun/vegetacion.ts';
 import { Ic, Tile } from '../../iconos.tsx';
 import { conoce, di, opera, trabajos, useEstado, zonas, type Vista } from '../../nucleo.ts';
-import { Busca, Campo, capaCierra, Fallida, Hoja, Hueco, llano, Marcada, NoCoincide, Nota, Seg, useRecuerdo, Vacio } from '../../piezas.tsx';
+import { Busca, Campo, capaCierra, cierraHoja, Fallida, Hoja, Hueco, llano, Marcada, NoCoincide, Nota, Seg, useRecuerdo, Vacio } from '../../piezas.tsx';
 import { ve } from '../../ruta.ts';
 import { usePrevistos } from '../../vivo.ts';
 import { empieza, laborDe } from '../plano/labor.ts';
@@ -38,12 +38,14 @@ export function PonZonas({ clase, dia, l, cierra }: { clase: 'area' | 'vallado';
     else { conoce(t); await deshazTodo([{ id: t.id, vuelve: () => opera('baja', t.id, { motivo: 'Quitado de la planificación' }) }]); }
     va.current.delete(z.id); pinta((x) => x + 1);
   };
+  // Desde el «+» la ventana vive en el marco: si no se cierra, tapa el plano.
+  const alMapa = () => { cierraHoja(); ve('mapa'); };
   const de = (k: Cuales) => (k === 'todas' ? Z.length : Z.filter((z) => nivel(z) === k).length);
   return (
-    <Hoja t={area ? 'Zonas para desbrozar' : 'Tramos de vallado'} sub={enLargo(dia)} cierra={cierra} pie={<><button type="button" className="b2" onClick={() => { sessionStorage.setItem('plano-dia', dia); ve('mapa'); }}><Ic n="mapa" />En el plano</button><button type="button" className="b1" onClick={() => capaCierra()}><Ic n="ok" />{n ? `Listo, ${n}` : 'Listo'}</button></>}
+    <Hoja t={area ? 'Zonas para desbrozar' : 'Tramos de vallado'} sub={enLargo(dia)} cierra={cierra} pie={<><button type="button" className="b2" onClick={() => { sessionStorage.setItem('plano-dia', dia); alMapa(); }}><Ic n="mapa" />En el plano</button><button type="button" className="b1" onClick={() => capaCierra()}><Ic n="ok" />{n ? `Listo, ${n}` : 'Listo'}</button></>}
       fijo={<div className="pon-z"><Campo t="Técnico">{(id) => <select id={id} value={yo ? tec : ''} onChange={(e) => ponTec(e.target.value)}><option value="">Sin técnico</option>{gente.map((p) => <option key={p.uid} value={p.uid}>{p.nombre}</option>)}</select>}</Campo><Busca hay={todas && sabe ? V.length : undefined} v={q} pon={ponQ} que={`Buscar ${uno}…`} /><Seg nombre="Cuáles" v={c} pon={ponC} ops={[['todas', <>{area ? 'Todas' : 'Todos'} <b>{de('todas')}</b></>], ['limite', <>Sobre límite <b>{de('limite')}</b></>], ['toca', <>Tocan ya <b>{de('toca')}</b></>]].map(([k, t]) => [k as Cuales, t] as const)} /><p aria-live="polite">{n ? <><b>{n} {n === 1 ? uno : `${uno}s`}</b> · {cifraZ({ clase }, suma)}{sin > 0 && <b className="t-ambar"> · {sin} sin técnico</b>}</> : 'Toca para poner o quitar. Arriba, lo que más falta hace.'}</p></div>}>
       {medio && sabe && !!todas && <Nota i="info">Solo se comprueba lo guardado en este aparato: {area ? 'alguna zona' : 'algún tramo'} puede tener ya otro día.</Nota>}
-      {!todas || !sabe ? (!todas && s.carga === 'error' ? <Fallida /> : <Hueco altos={[64, 64, 64, 64, 64]} />) : !Z.length ? <Vacio i="verde" t={area ? 'No hay zonas dibujadas' : 'No hay tramos dibujados'} b="Ir al plano" haz={() => ve('mapa')}>Se dibujan en el plano, y después se ponen aquí.</Vacio> : !V.length ? <NoCoincide uno={area ? 'Ninguna' : 'Ninguno'} quita={() => { ponQ(''); ponC('todas'); }} />
+      {!todas || !sabe ? (!todas && s.carga === 'error' ? <Fallida /> : <Hueco altos={[64, 64, 64, 64, 64]} />) : !Z.length ? <Vacio i="verde" t={area ? 'No hay zonas dibujadas' : 'No hay tramos dibujados'} b="Ir al plano" haz={alMapa}>Se dibujan en el plano, y después se ponen aquí.</Vacio> : !V.length ? <NoCoincide uno={area ? 'Ninguna' : 'Ninguno'} quita={() => { ponQ(''); ponC('todas'); }} />
         : <div className="filas z-el">{V.map((z) => { const x = situa(z, s.hoy, s.cfgVeg), si = puestos.has(z.id) !== va.current.has(z.id), p = puestos.get(z.id), o = !p && otros.get(z.id); return <button type="button" key={z.id} className="opt" role="checkbox" aria-checked={si} onClick={() => (o && !va.current.has(z.id) ? ponO({ z, t: o }) : void toca(z))}><Tile n={area ? 'verde' : 'puerta'} c="p" /><span><b className="dosl">{z.codigo} {z.nombre}</b><Trozos l={[p && Dura({ t: p, dia, hoy: s.hoy }), p && (quienDe(p) || <b className="t-ambar">Sin técnico</b>), o && <CuandoOtro t={o} va={!area} hoy={s.hoy} />, <b className={`t-${NIVEL[x.nivel].c}`}>{x.motivos[0] ?? NIVEL[x.nivel].nombre}</b>, !p && cifraZ(z, z.medida)]} /></span><Marcada on={si} /></button>; })}</div>}
       {ofrece && <YaPuesta z={ofrece.z} t={ofrece.t} dia={dia} elige={(pasa) => void toca(ofrece.z, pasa ? ofrece.t : undefined)} cierra={() => ponO(null)} />}
     </Hoja>

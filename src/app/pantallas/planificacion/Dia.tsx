@@ -8,19 +8,19 @@ import { DIAS } from '../../../comun/series.ts';
 import { cifraZ } from '../../../comun/vegetacion.ts';
 import { Ic, Tile, type Icono } from '../../iconos.tsx';
 import { di, ficha, opera, puedo, trabajo, trabajos, useEstado, type Vista } from '../../nucleo.ts';
-import { Apt, Ava, desdeEl, Fa, Hoja, NoCoincide, QUIETO, situacion, Trozos, useMudanza, VerMas } from '../../piezas.tsx';
+import { Apt, Ava, desdeEl, Fa, Hoja, ICONO_S, NoCoincide, QUIETO, situacion, Trozos, useMudanza, VerMas } from '../../piezas.tsx';
 import { abre } from '../../ruta.ts';
 import { usePrevistos } from '../../vivo.ts';
 import { VerDocumento } from '../ficha/Documento.tsx';
 import { FormTrabajo, type Clase } from '../ficha/FormTrabajo.tsx';
 import { Foto, Mete } from '../ficha/Fotos.tsx';
 import { resumenDelDia } from '../informes/diario.ts';
+import { deCampo } from '../marco/estructura.ts';
 import { creaControl } from './crear.ts';
 import { PonZonas } from './PonZonas.tsx';
 import { cuantosSiguen, deshazTodo, leeDesde, nadaA, type Mando, type Nada } from './Mando.tsx';
 import { Extra, Tra, Varios, type Elige } from './Trabajo.tsx';
 
-export const ICONO_S: Record<Seccion, Icono> = { extra: 'rayo', preventivos: 'escudo', incidencias: 'alerta', avisos: 'campana', mensual: 'regla', diario: 'limpio', desbroce: 'verde', vallado: 'puerta', puntual: 'llave', parte: 'foto' };
 const NADA: Record<Seccion, string> = { extra: 'Ninguna', preventivos: 'Ninguno este día', incidencias: 'Ninguna este día', avisos: 'Ninguno pendiente', mensual: 'Sin control previsto este mes', diario: 'Sin tareas', desbroce: 'Sin zonas', vallado: 'Sin tramos', puntual: 'Ninguna', parte: 'Sin fotos' };
 /** El botón de cada apartado y lo que abre. El control del mes no se añade a mano si ya lo hay. */
 const MAS: Record<Seccion, [string, Partial<{ mod: Modulo; clase: Clase }>]> = { extra: ['Extra', { mod: 'vegetacion', clase: 'extra' }], preventivos: ['Preventivo', { mod: 'preventivos' }], incidencias: ['Incidencia', { mod: 'incidencias' }], diario: ['Tarea', { mod: 'limpieza', clase: 'tipo' }], desbroce: ['Zonas', {}], avisos: ['Aviso', { clase: 'aviso' }], vallado: ['Tramos', {}], mensual: ['Control', { mod: 'vegetacion', clase: 'tipo' }], parte: ['Fotos', { mod: 'vegetacion', clase: 'tipo' }], puntual: ['Actuación', { mod: 'vegetacion', clase: 'actuacion' }] };
@@ -72,11 +72,11 @@ export interface PropsDia {
   /** Persona con la que se queda la vista */ quien: string; ponQuien: (k: string) => void; /** Abiertas que no salen por no tener día */ sueltas: { n: number; ve: () => void };
 }
 export function HojaDia({ dia, l, h, mensual, busca, parte: medio, pasa, quitaFiltros, mando, reabre, elige, empieza, nada: vacio, verTodo, quien, ponQuien, sueltas }: PropsDia) {
-  const s = useEstado(), mods = ficha(s)?.modulos ?? [], plan = puedo('planificar', s), vigo = mods.includes('incidencias'), [crea, ponCrea] = useState<Seccion | null>(null), [pone, ponPone] = useState<'area' | 'vallado' | null>(null), [k1, ponG] = useState<string | null>(null), [largos, ponLargos] = useState<string[]>([]), [doc, ponDoc] = useState<{ nombre: string; b: Uint8Array } | null>(null), [va, ponVa] = useState('');
+  const s = useEstado(), mods = ficha(s)?.modulos ?? [], plan = puedo('planificar', s), vigo = !deCampo(ficha(s)), [crea, ponCrea] = useState<Seccion | null>(null), [pone, ponPone] = useState<'area' | 'vallado' | null>(null), [k1, ponG] = useState<string | null>(null), [largos, ponLargos] = useState<string[]>([]), [doc, ponDoc] = useState<{ nombre: string; b: Uint8Array } | null>(null), [va, ponVa] = useState('');
   const p = { dia, mando, reabre, elige }, si = (t: Vista) => !pasa || pasa(t), G = agrupa(h.tarde.filter(si)), g = G.find((x) => x.k === k1), solos = G.filter((x) => x.l.length === 1).flatMap((x) => x.l).filter((t) => !fijoDe(t)), C = h.secciones.flatMap((x) => x.suyo), R = repartoDe(C, [...h.duran, ...h.extras]);
   // Un doble toque no lo hace dos veces.
   const una = async (que: string, f: () => Promise<void>) => { if (va) return; ponVa(que); try { await f(); } catch (e) { di((e as Error).message, 'alerta'); } finally { ponVa(''); } };
-  const control = () => una('mensual', async () => { const x = await creaControl(mesDe(dia)); if (x === 'sin') ponCrea('mensual'); else if (x && x.ya) { di('El de este mes ya estaba', 'info'); abre(x.id); } else if (x) { const t = trabajo(x.id); di(`${x.nombre}: creado`, 'ok', { nombre: 'Deshacer', id: x.id, haz: () => void deshazTodo([{ id: x.id, vuelve: () => opera('baja', x.id, { motivo: 'Quitado de la planificación' }) }]) }); if (t) mando.tecnico([t]); } });
+  const control = () => una('mensual', async () => { const x = await creaControl(mesDe(dia)); if (x === 'sin') ponCrea('mensual'); else if (x && x.ya) { di('El de este mes ya estaba', 'info'); abre(x.id); } else if (x) { const t = trabajo(x.id); di(`${x.nombre}: creado`, 'ok', { nombre: 'Deshacer', id: x.id, haz: () => void deshazTodo([{ id: x.id, vuelve: () => opera('baja', x.id, { motivo: 'Quitado de la planificación' }) }]) }); if (t) mando.tecnico([t], true); } });
   // El parte de trabajos es uno por día: las fotos van al que haya, abierto o cerrado, y si no lo hay nace con la primera.
   const partes = h.secciones.find((x) => x.k === 'parte')?.l ?? [], parte = partes.find((t) => t.abierto) ?? partes[0];
   const mas = (k: Seccion) => (k === 'parte' && puedo('trabajar', s) ? (parte ? mando.foto(parte) : mando.fotoDe(dia)) : k === 'mensual' ? void control() : k === 'desbroce' ? ponPone('area') : k === 'vallado' ? ponPone('vallado') : ponCrea(k));

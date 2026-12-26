@@ -37,7 +37,7 @@ export function usaPendiente(): Pendiente {
 /** Lo de hoy: la misma hoja que la planificación. `suyo`, lo que cuenta hoy y sigue sin hacer; lo demás que se enseña hoy sin contar, cada cosa en su grupo. */
 function deHoy(s: Estado) {
   const h = hojaDe(trabajos(s), s.hoy, s.hoy, ficha(s)?.modulos ?? []), pend = (l: Vista[]) => l.filter((t) => t.abierto).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99')), otros = pend(h.otros), fin = (t: Vista) => t.hasta || t.previsto;
-  return { suyo: pend(h.secciones.flatMap((x) => x.suyo)), otros: [[OTROS.antes, otros.filter((t) => !t.sinFecha && fin(t) < s.hoy)], [OTROS.marcha, otros.filter((t) => t.sinFecha)], [OTROS.dura, otros.filter((t) => !t.sinFecha && fin(t) > s.hoy)]] as [string, Vista[]][] };
+  return { suyo: h.secciones.flatMap((x) => pend(x.suyo)), otros: [[OTROS.antes, otros.filter((t) => !t.sinFecha && fin(t) < s.hoy)], [OTROS.marcha, otros.filter((t) => t.sinFecha)], [OTROS.dura, otros.filter((t) => !t.sinFecha && fin(t) > s.hoy)]] as [string, Vista[]][] };
 }
 /** Lo del globo: rojo si algo exige actuar; si solo queda lo de hoy, negro. */
 export function tareasDe(s: Estado, { n, falta, espera }: Pendiente): { n: number; urge: boolean; /** Con palabras, para quien no ve el globo */ dice: string } {
@@ -54,7 +54,7 @@ export function MisTareas({ cierra }: { cierra: () => void }) {
   return (
     <><Cajon t="Mis tareas" i="tarea" sub={sub} {...(sabe && P.falta && { falta: `Falta mirar ${P.falta}` })} cierra={cierra} {...(ficha(s)?.modulos.length && { pie: <button type="button" className="b2 ancho-t" onClick={() => va(() => alDia(s.ap, s.hoy))}><Ic n="plan" />Ver el calendario de hoy</button> })}>
       {carga ? <Hueco altos={[64, 64, 64, 64, 64]} /> : mal ? <NoLeido t="No se han podido cargar las tareas" fila={(t) => <Opt key={t.id} i={oficio(t)} t={t.titulo} s={['Por enviar', t.lugar]} haz={() => va(() => abre(t.id))} />} /> : nada ? <Vacio i="ok" t="Todo al día">{P.falta ? `Falta mirar ${P.falta}.` : `No hay nada pendiente en ${s.aeropuertos[s.ap]?.nombre ?? s.ap}.`}</Vacio> : <>
-        {l.length > 0 && <><Subt t="Requiere atención" n={l.length} /><div className="filas">{l.map((x) => <Opt key={x.k} i={x.i} t={x.t} s={x.s} k={x.c} haz={() => (x.ver ? ponVer(x.ver) : va(x.va!))} />)}</div></>}
+        {l.length > 0 && <><Subt t="Requiere atención" /><div className="filas">{l.map((x) => <Opt key={x.k} i={x.i} t={x.t} s={x.s} k={x.c} haz={() => (x.ver ? ponVer(x.ver) : va(x.va!))} />)}</div></>}
         {grupo('Para hoy', hoy)}{otros.map(([t, x]) => grupo(t, x))}</>}
     </Cajon>{ver && <HojaRazon k={ver} cierra={() => ponVer(null)} />}</>
   );

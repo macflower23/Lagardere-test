@@ -348,7 +348,7 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
 .mes button>b{font:700 16px/22px Sora;align-self:start}.mes em{display:flex;align-items:center;gap:5px;font-weight:600;font-size:15px;line-height:20px;padding-bottom:4px}.mes em .ic{width:15px;height:15px}.mes .corto{display:none}
 .mes u{height:7px;border-radius:4px;background:var(--pan2);overflow:hidden;text-decoration:none;display:block}.mes u i{display:block;height:100%;border-radius:4px;background:var(--g3)}
 /* Un día se arrastra a otro con lo que tiene por hacer */
-.mes button.sobre{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel);background:var(--pri-s)}.mueve-d{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;line-height:20px;color:var(--mut)}.mueve-d .ic{width:18px;height:18px;flex:none}@media not (pointer:fine){.mueve-d{display:contents}.mueve-d>:is(.ic,.raton){display:none}}
+.mes button.sobre{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel);background:var(--pri-s)}.mueve-d{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;line-height:20px;color:var(--mut)}.mueve-d .ic{width:18px;height:18px;flex:none}@media not (pointer:fine){.mueve-d{display:contents}.mueve-d>:is(.ic,.raton){display:none}}.mes:has(>button:focus-visible)+.mueve-d{display:flex}.mes:has(>button:focus-visible)+.mueve-d>.raton{display:none}.mes:has(>button:focus-visible)+.mueve-d>.sr{position:static;width:auto;height:auto;clip-path:none}
 .mes .fuera{background:none;border-color:transparent}.mes .fuera b{color:var(--mut);font-weight:500}.mes .hoy{background:var(--sel-f);border-color:var(--sel);box-shadow:inset 0 0 0 1px var(--sel)}
 .ray{position:absolute;right:9px;top:9px;width:24px;height:24px;border-radius:8px;background:#FF9A2E;color:#10201A;display:grid;place-items:center}.ray .ic{width:15px;height:15px}
 
@@ -609,7 +609,7 @@ b.test{margin-right:auto}
 .ancho-t{width:100%}.fl{flex:none}
 .t-mut{color:var(--mut)}:is(.saltos,.fechas){white-space:pre-line}.bajo{margin-top:8px!important;margin-bottom:0}.b2.bajo{width:100%}
 /* Fecha: la zona central es un botón que abre el calendario del sistema */
-.fecha .cen{position:relative;min-width:0;height:48px;display:grid;align-content:center}.fecha .cen>input{position:absolute;left:50%;bottom:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
+.fecha .cen>span{display:block;min-width:0}.fecha .cen{position:relative;min-width:0;height:48px;display:grid;align-content:center}.fecha .cen>input{position:absolute;left:50%;bottom:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
 .fecha .toca-f{position:absolute;inset:0;width:100%;background:none;border-color:transparent}.fecha .toca-f:hover{border-color:var(--bor3)}.fecha .corto,.sinred .corto{display:none}
 /* El nombre largo del día, solo si cabe en un renglón con «Hoy» al lado: lo dice el ancho de la caja, no el de la pantalla */
 .fecha{container:fecha/inline-size}@container fecha (max-width:455px){.fecha .largo{display:none}.fecha .corto{display:inline}}
@@ -619,7 +619,7 @@ b.test{margin-right:auto}
 @media (max-width:479px){.sinred.parte:has(.enl) .largo{display:none}.sinred.parte:has(.enl) .corto{display:inline}}
 /* «Hoy» va aparte, a la derecha, y a la izquierda se guarda lo mismo: el título no se mueve del centro */
 .fecha.no .cen{padding:0 64px}.fecha .ahora{position:absolute;right:56px;top:4px;width:56px;font-weight:700}
-@container fecha (max-width:340px){.fecha.no .cen{padding:0 56px 0 6px}.fecha .ahora{width:48px;right:54px}.fecha b{font-size:16px;letter-spacing:-.02em}}
+@container fecha (max-width:340px){.fecha.no .cen{padding:0;display:flex;align-items:center;justify-content:center}.fecha.no .cen:before{content:'';flex:0 9999 56px;min-width:6px}.fecha.no .cen:after{content:'';flex:0 0 56px}.fecha .ahora{width:48px;right:54px}.fecha b{font-size:16px;letter-spacing:-.02em}}
 /* Nota con el color de lo que cuenta */
 .nota.c{background:var(--ps);border-color:var(--pb);color:var(--tx)}.nota.i.c .ic{color:var(--pt);flex:none}.nota small{display:block;font-size:14px;line-height:19px;color:var(--mut)}
 /* Elegir entre varias cosas cortas */
@@ -1183,7 +1183,7 @@ textarea.ent{display:block;resize:vertical}textarea.ent::placeholder{color:var(-
 .an-dias h2{margin-top:14px}.an-dias>:first-child h2{margin-top:8px}
 @media (min-width:701px){.an-dias .trz>span{flex-wrap:nowrap}.an-dias .trz>span>span:not(:last-child){flex:none}}
 .an-docs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sep);align-items:stretch}.an-doc{margin:0;display:flex;flex-direction:column;gap:14px}.an-docs>:last-child:nth-child(odd){grid-column:1/-1}.an-textos textarea{field-sizing:content;min-height:84px}.an-doc>h2{margin:0}.an-doc>h2+p{margin-top:-10px;text-align:center;text-wrap:balance;color:var(--mut);line-height:21px}.an-doc .fecha{margin:0}.an-doc .an-pie{margin:auto 0;text-align:center}
-.an-bts{display:flex;gap:12px;margin-top:auto}.an-bts>*{flex:1 1 0}
+.an-bts{display:flex;flex-wrap:wrap;gap:12px;margin-top:auto}.an-bts>*{flex:1 1 0}
 .an-mes{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:var(--sep) 10px;margin-bottom:var(--sep)}.an-mes>*{margin:0}.an-mes .b2{height:58px;border-radius:var(--r3)}.an-doc6{padding:8px}
 .an-parte{grid-template-columns:44px minmax(0,1fr) 180px 150px 24px;text-align:left}.an-parte .ava{background:var(--degp);color:var(--deg-tx);border:0}.an-parte .cu{color:var(--mut);text-align:right}.an-parte .cor{display:none}.an-parte .pil{width:150px;padding:0 6px}.an-parte:disabled{background:var(--cel)}.an-parte:disabled:hover{border-color:var(--bor)}.an-parte:disabled .ava{background:var(--pan2);color:var(--mut);border:1px solid var(--bor)}.an-parte:disabled>.ic{visibility:hidden}
 .an-tit{display:block}.an-tit span{white-space:nowrap}.an-tit em{display:inline-block;margin-left:8px;vertical-align:middle}

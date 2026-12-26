@@ -5,6 +5,7 @@ import { ALTURA, CATEGORIA, LABOR, situa, tituloLabor, type Zona } from '../../.
 import { Ic } from '../../iconos.tsx';
 import { nuevoId, opera, useEstado } from '../../nucleo.ts';
 import { Campo, Dialogo } from '../../piezas.tsx';
+import { aSuTarjeta } from '../../piezas/foco.ts';
 import { diHecho } from '../estados.tsx';
 
 /** Lo más alto que se admite, en cm. */
@@ -22,8 +23,9 @@ export function Medir({ z, cierra }: { z: Zona; cierra: () => void }) {
     if (!(await opera('crear', id, { modulo: 'vegetacion', titulo: tituloLabor('altura', z), descripcion: '', lugar: CATEGORIA[z.categoria], zona: z.nombre, categoria: LABOR.altura.nombre, previsto: dia, hora: '', tecnicos: {}, labor: 'altura', zonaId: z.id }))) { ponVa(false); return ponMal({ cm: 'No se ha podido guardar' }); }
     await opera('responder', id, { bloque: ALTURA, valor: cm, antes: null });
     await opera('completar', id, dia === s.hoy ? {} : { dia });
-    diHecho(`${z.codigo}: ${numero(cm!)} cm`, 'ok', { nombre: 'Deshacer', haz: () => void opera('baja', id, { motivo: 'Deshacer' }) });
+    diHecho(`${z.codigo}: ${numero(cm!)} cm`, 'ok', { nombre: 'Deshacer', id: z.id, que: `${z.codigo}, ${numero(cm!)} cm`, haz: () => void opera('baja', id, { motivo: 'Deshacer' }) });
     fuera();
+    aSuTarjeta(z.id);
   };
   const dice = <span role="status" className={`med-l${vale ? (pasa ? ' t-rojo' : ' t-verde') : ''}`}>{vale ? <><Ic n={pasa ? 'alerta' : 'ok'} />{pasa ? 'Sobre el límite' : 'Dentro del límite'}: {numero(cm)} de {limite} cm</> : <><Ic n="info" />El límite es {limite} cm</>}</span>;
   return (

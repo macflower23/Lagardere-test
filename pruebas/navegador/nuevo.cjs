@@ -2047,6 +2047,72 @@ const R = {
     }
     return errs.filter((x) => !/ERR_|Could not reach|transport/.test(x));
   },
+  async novena(b) {
+    // El plano desde el «+», el parte de ayer hecho hoy, quien solo lleva preventivos, «Todo» en el móvil y el foco al medir
+    const errs = [], sigue = (c) => { errs.push(...c.errs); return c.close(); }, H = (t) => ({ stringValue: t });
+    {
+      const [c, p] = await of(b, 'IBZ', 'planificacion', { mapa: true, ancho: 1280 }), actual = () => p.locator('.tira [aria-current]').innerText();
+      await p.locator('.herr').getByRole('button', { name: 'Día', exact: true }).click();
+      await p.getByRole('button', { name: 'Día anterior' }).click();
+      const ayer = await actual();
+      await L.va(p, 'desbroce');
+      await p.locator('.mas').click();
+      await p.locator('.crear .opt', { hasText: 'Desbroce' }).first().click();
+      await ficha(p).getByRole('button', { name: 'En el plano' }).click();
+      await p.locator('.toca').waitFor();
+      ok('Plano desde el «+»: no queda ninguna ventana encima', await sinEl(p.locator('section.ficha'), 5000));
+      await p.getByRole('button', { name: 'Terminar' }).click();
+      ok('y al terminar se abre el día que se ha planificado, no el último que se miró', (await hasta(() => /#\/planificacion/.test(p.url()))) && (await hasta(async () => (await actual()) !== ayer && (await p.locator('.fecha small').innerText()).includes('Hoy'), 8000)), await actual());
+      // El foco, al medir con el teclado, se queda en la zona y a la vista
+      await L.va(p, 'revisiones');
+      const M = p.locator('article', { has: p.getByRole('button', { name: /^Medir / }) }), k = await M.last().getAttribute('data-k');
+      await M.last().getByRole('button', { name: /^Medir / }).focus();
+      await p.keyboard.press('Enter');
+      await p.locator('#med-cm').fill('41');
+      await p.keyboard.press('Enter');
+      const ve = () => p.evaluate((k) => { const a = document.activeElement, r = a.getBoundingClientRect(); return a.closest('[data-k]')?.dataset.k === k && r.top >= 0 && r.bottom <= innerHeight; }, k);
+      ok('Medir con el teclado: el foco queda en su zona y se ve', await hasta(async () => (await ve()) && (await p.waitForTimeout(1200), await ve()), 12000), k);
+      await L.va(p, 'resumen');
+      await p.getByRole('button', { name: /^Mis tareas/ }).first().click();
+      const F = p.locator('.cajon .opt', { hasText: 'Visita de inspección' }).first();
+      ok('Mis tareas: la extraordinaria va la primera de hoy', await hasta(async () => (await p.locator('.cajon .subt:has-text("Para hoy") ~ .filas .opt').first().innerText()).includes('Visita de inspección'), 8000), await F.innerText());
+      await sigue(c);
+    }
+    {
+      const [c, p] = await of(b, 'VGO', 'resumen', { ancho: 390 });
+      await p.locator('.acceso', { hasText: 'Hoy' }).first().click();
+      await p.locator('.fecha .cen b').waitFor(); await L.quieta(p);
+      ok('Calendario en el móvil: ver todo no cuenta como filtro', !(await p.getByRole('button', { name: 'Quitar todo' }).count()) && !/\d/.test(await p.getByRole('button', { name: /^Filtros/ }).innerText()));
+      await sigue(c);
+    }
+    {
+      const R = 'aeropuertos/VGO/miembros/oficina', era = (await fs(R)).fields.modulos;
+      try {
+        await L.pon(R, { modulos: { arrayValue: { values: [H('preventivos')] } } });
+        const [c, p] = await of(b, 'VGO', 'preventivos', { correo: 'oficina@ejemplo.test' });
+        await p.locator('.vis button', { hasText: 'Calendario' }).click();
+        await p.locator('.fecha .cen b').waitFor();
+        ok('Solo con preventivos: el calendario conserva el buscador y las vistas', (await si(p.locator('.vis button', { hasText: 'Kanban' }))) && (await p.locator('main .busca input').count()) === 1);
+        await p.locator('.vis button', { hasText: 'Lista' }).click();
+        ok('y se vuelve a la lista', await si(p.getByText('Flujo de actuaciones'), 8000));
+        await sigue(c);
+      } finally { await L.pon(R, { modulos: era }); }
+    }
+    {
+      const d = dia(-1), id = 'parte-de-ayer', x = (await L.lista('aeropuertos/IBZ/trabajos')).find((x) => val(x, 'tipo') === 'tv-fotos' && val(x, 'abierto') && val(x, 'previsto') > HOY);
+      await L.ponfs(`aeropuertos/IBZ/trabajos/${id}`, { ...x.fields, id: H(id), previsto: H(d) });
+      const c = await L.ctx(b), p = await L.tecnico(c, 'Neus Ferrer');
+      await L.va(p, `planificacion/${id}`);
+      ok('Parte de un día pasado: la ficha propone su día', await si(ficha(p).getByText(/^Se apunta el /)), await ficha(p).locator('.hecho-el').innerText().catch(() => ''));
+      await ficha(p).locator('footer .b1').click();
+      await p.getByRole('button', { name: 'Hacer la foto' }).click();
+      const F = ficha(p).locator('footer .b1', { hasText: 'Completar' });
+      if (await si(F, 8000)) await F.click();
+      ok('y queda hecho en su día, no en hoy', await hasta(async () => (await T('IBZ', id)).fields.completado?.mapValue?.fields?.dia?.stringValue === d, 15000), JSON.stringify((await T('IBZ', id)).fields.completado ?? '').slice(0, 120));
+      await sigue(c);
+    }
+    return errs.filter((x) => !/ERR_|Could not reach|transport/.test(x));
+  },
 };
 (async () => {
   const b = await L.abre();

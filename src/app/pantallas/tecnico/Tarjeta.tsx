@@ -7,11 +7,10 @@ import { agrupa, corto, desdeCuando, llevaTabla, SECCION, type Apartado, type Gr
 import { cifraZ } from '../../../comun/vegetacion.ts';
 import { Ic, type Icono } from '../../iconos.tsx';
 import { puedo, useEstado, type Vista } from '../../nucleo.ts';
-import { Apt, claseDe, desdeEl, Hoja, situacion, Tar, useMudanza, vaTarde, VerMas } from '../../piezas.tsx';
+import { Apt, claseDe, desdeEl, Hoja, ICONO_S, situacion, Tar, useMudanza, vaTarde, VerMas } from '../../piezas.tsx';
 import { abre } from '../../ruta.ts';
 import { completa } from '../estados.tsx';
 import { Foto, Mete } from '../ficha/Fotos.tsx';
-import { ICONO_S } from '../planificacion/Dia.tsx';
 import { conCamara, type GrupoT } from './mios.ts';
 
 /** «23/12», y con el año solo si es otro. */

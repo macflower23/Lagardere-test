@@ -6,8 +6,9 @@ import { Ic, type Icono } from '../../iconos.tsx';
 import { COLOR_C, ICONO_N, Mapa, useSitio, type Pin, type Por } from '../../Mapa.tsx';
 import { di, puedo, trabajos, useEstado, vuelveACargar, zonas } from '../../nucleo.ts';
 import { Ajuste, Hoja, Hueco, Interruptor, Menu, Pregunta, Seg, useRecuerdo, Vacio } from '../../piezas.tsx';
-import { abre, abreCapa, CAMPO, ponFreno, quitaCapa, useRuta, ve, type Capa } from '../../ruta.ts';
+import { abre, abreCapa, CAMPO, ponFreno, quitaCapa, useRuta, type Capa } from '../../ruta.ts';
 import { crea } from '../marco/Crear.tsx';
+import { vuelveA } from '../planificacion/Planificacion.tsx';
 import { EditaZona } from './EditaZona.tsx';
 import { abreZona } from './labor.ts';
 import { BarraReparto, LoQueToca, usaReparto } from './Planificar.tsx';
@@ -34,7 +35,7 @@ export function PantallaMapa() {
   useEffect(() => { if (yo.mal) { di(yo.mal, 'alerta'); ponMira(false); } }, [yo.mal]);
   // Planificar un día es un paso: «atrás» sale de ahí, no del plano. Con algo elegido, irse por cualquier lado pregunta lo mismo que «Terminar».
   // Si se vino desde la hoja de un día, al acabar se vuelve a ella.
-  const alDia = () => { if (pedido) ve('planificacion'); };
+  const alDia = () => { if (pedido) vuelveA(s.ap, rep.dia); };
   const paso = useRef<Capa>(null), luego = useRef<(() => void) | undefined>(undefined), termina = (f?: () => void) => { ponFreno(null); if (paso.current) quitaCapa(paso.current); rep.limpia(); ponAsigna(false); (f ?? alDia)(); }, sal = (f?: () => void) => { if (!rep.n) return termina(f); luego.current = f; ponHoja('salir'); }, ult = useRef(sal);
   ult.current = sal;
   useEffect(() => { if (!asigna) return; const c: Capa = { el: () => null, cierra: () => ult.current(), paso: true, dialogo: true }; paso.current = c; abreCapa(c); ponFreno((f) => ult.current(f)); return () => { ponFreno(null); quitaCapa(c); }; }, [asigna]);

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { estaAtrasado, estaFuera } from '../comun/operaciones.ts';
 import { enCorto, enLargo, relativo, type Dia } from '../comun/fechas.ts';
 import { MODULO } from '../comun/permisos.ts';
-import { SECCION, seccionDe, vaTarde } from '../comun/plan.ts';
+import { SECCION, seccionDe, vaTarde, type Seccion } from '../comun/plan.ts';
 import type { Trabajo } from '../comun/tipos.ts';
 import { LABOR } from '../comun/vegetacion.ts';
 import type { Icono } from './iconos.tsx';
@@ -78,7 +78,9 @@ export function situacion(t: Vista, hoy: Dia, oficina = false): Sit {
 }
 export const Est = ({ s }: { s: Sit }) => <Pil c={s[1]}>{s[2]}</Pil>;
 const OFICIO: [RegExp, Icono][] = [[/font|agua|grifo|ba[ñn]o|bomba/i, 'agua'], [/elect|lumin|alumb/i, 'luz'], [/temperatura|acs|clima|calef/i, 'calor'], [/puerta|carpint|cerraj|vallado|persiana/i, 'puerta'], [/pozo|fosa|grasas|arqueta|sanea/i, 'fosa'], [/limpi|aseo/i, 'limpio'], [/alba[ñn]il|techo|pintura|obra/i, 'obra']];
-export const oficio = (t: Trabajo): Icono => (t.modulo === 'vegetacion' ? 'verde' : (OFICIO.find(([r]) => r.test(t.categoria)) ?? OFICIO.find(([r]) => r.test(t.titulo)))?.[1] ?? (t.modulo === 'preventivos' ? 'plan' : 'lista'));
+/** El icono de cada apartado del día: el mismo en la planificación, el móvil y las listas. */
+export const ICONO_S: Record<Seccion, Icono> = { extra: 'rayo', preventivos: 'escudo', incidencias: 'alerta', avisos: 'campana', mensual: 'regla', diario: 'limpio', desbroce: 'verde', vallado: 'puerta', puntual: 'llave', parte: 'foto' };
+export const oficio = (t: Trabajo): Icono => (t.modulo === 'vegetacion' ? ICONO_S[seccionDe(t)] : (OFICIO.find(([r]) => r.test(t.categoria)) ?? OFICIO.find(([r]) => r.test(t.titulo)))?.[1] ?? (t.modulo === 'preventivos' ? 'plan' : 'lista'));
 export const tecnicosDe = (t: Trabajo) => Object.values(t.tecnicos).join(', ');
 export const cuando = (t: Trabajo, hoy: Dia) => t.sinFecha ? 'Sin fecha' : t.hasta && t.hasta > t.previsto ? `Hasta el ${enLargo(t.hasta).toLowerCase()}` : [relativo(t.previsto, hoy), t.hora].filter(Boolean).join(', ');
 export const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

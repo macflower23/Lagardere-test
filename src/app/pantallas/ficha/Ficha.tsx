@@ -15,7 +15,7 @@ import { useSitioDePes } from '../../piezas/sitio.ts';
 import { cambia as cambiaFicha, cierra, tomaPestana, type PesFicha } from '../../ruta.ts';
 import { useOrden } from '../comun.tsx';
 import { ListaEnvios } from '../config/Envios.tsx';
-import { diHecho, hechoDe, puedeReabrir, queFalta, useCambio } from '../estados.tsx';
+import { diaParte, diHecho, hechoDe, puedeReabrir, queFalta, useCambio } from '../estados.tsx';
 import { limpiaDe } from '../paneles/Notificaciones.tsx';
 import { sueltaVacio } from '../plano/Zonas.tsx';
 import { conBorrador, leeBorrador, ponBorrador } from './borrador.ts';
@@ -73,7 +73,7 @@ export function Ficha({ id, camara = false, oficina = false }: { id: string; cam
   useSitioDePes(pid, v, `${id}|${!!t}`);
   if (!t && deBaja) return <DeBaja t={deBaja} />;
   if (!t) return <Hoja t="Actuación" cierra={cierra} conRuta>{!s.faltan.includes(id) && (s.enLinea || buscado !== id) ? <Hueco altos={[34, 110, 34, 260]} /> : <NoEsta ruta={`trabajos/${id}`} id={id}>Puede que se haya dado de baja o que no esté en este aparato.</NoEsta>}</Hoja>;
-  const trab = puedo('trabajar', s), plan = puedo('planificar', s), mio = trab && esSuyo(t, s.yo!.uid), ok = !t.abierto, fotos = fotosDe(t), fijo = ok || !trab, corrige = (plan || mio) && t.estado === 'completado' && !t.certificado, dia = otroDia ?? t.hecho ?? s.hoy;
+  const trab = puedo('trabajar', s), plan = puedo('planificar', s), mio = trab && esSuyo(t, s.yo!.uid), ok = !t.abierto, fotos = fotosDe(t), fijo = ok || !trab, corrige = (plan || mio) && t.estado === 'completado' && !t.certificado, dia = otroDia ?? t.hecho ?? diaParte(t) ?? s.hoy;
   const pestanas = [['datos', 'Datos'], ...(eco ? [['economica', 'Económica']] : []), ['ejecucion', 'Ejecución']] as [PesFicha, string][];
   const lleno = conBorradores(t, borr), f = falta(lleno), i = oficina ? orden.indexOf(id) : -1, reabre = puedeReabrir(t);
   // Las fotos recién hechas: se dice y, con el teclado, se va a la primera. El botón de «Hacer foto» ya es otro.
@@ -114,7 +114,7 @@ export function Ficha({ id, camara = false, oficina = false }: { id: string; cam
       : <button type="button" className={`b1${hecho ? ' hecho' : ''}`} onClick={sigue}>{hecho ? <><svg className="hace" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" pathLength="100" /><path pathLength="100" d="m14 25 7 7 14-15" /></svg>{s.enLinea ? 'Hecho' : 'Guardado en el móvil'}</> : <>{!f ? <Ic n="ok" /> : f.que === 'foto' ? <Ic n="foto" /> : null}{texto}{f && f.que !== 'foto' && <Ic n="der" />}</>}</button>;
   const paso = (n: number, nombre: string, ic: 'izq' | 'der') => <button type="button" className="b2 paso" aria-label={nombre} disabled={!orden[i + n]} onClick={() => { ponPasando(true); ponHoja(v); cambiaFicha(orden[i + n]!); }}><Ic n={ic} /></button>;
   return (
-    <><Hoja t={t.titulo} nombre={`${queEs(t)}: ${t.titulo}`} sub={oficina ? `${queEs(t)}${i >= 0 && orden.length > 1 ? ` · ${i + 1} de ${orden.length}` : ''}` : [t.numero ?? 'Sin número hasta enviar', t.lugar].filter(Boolean).join(' · ')} cierra={cierra} conRuta
+    <><Hoja t={t.titulo} nombre={`${queEs(t)}: ${t.titulo}`} sub={oficina ? `${queEs(t)}${i >= 0 && orden.length > 1 ? ` · ${i + 1}\u00a0de\u00a0${orden.length}` : ''}` : [t.numero ?? 'Sin número hasta enviar', t.lugar].filter(Boolean).join(' · ')} cierra={cierra} conRuta
       fijo={<><Pes id={pid} nombre="Apartados de la ficha" v={v} pon={ponHoja} ops={pestanas} />{t.rechazados > 0 && <button type="button" className="franja-r" aria-haspopup="dialog" onClick={() => ponEnvios(true)}><Ic n="alerta" />No se ha podido enviar. Ver motivo</button>}<p className="sr" role="status">{pasando && i >= 0 && `${t.titulo}, ${i + 1} de ${orden.length}`}</p></>}
       pie={<>{i >= 0 && orden.length > 1 && <>{paso(-1, 'Anterior', 'izq')}{paso(1, 'Siguiente', 'der')}</>}{v === 'economica' ? <PieEconomica t={t} si={boton} /> : boton}</>}>
       <Panel key={`d${id}`} id={pid} k="datos" v={v}><FichaDatos t={t} cambia={plan || mio} alPresupuesto={eco ? () => ponHoja('economica') : undefined} /></Panel>

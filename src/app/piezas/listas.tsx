@@ -52,7 +52,7 @@ export function Fecha({ v, pon, hoy, p = 'd', nota, max }: { v: Dia; pon: (d: Di
     ano = p === 'm' || (de === este && a === este) ? '' : de === a ? a : `${de} a ${a}`, resto = nota ?? (aqui ? ya : '');
   return (
     <div className={`caja fecha${aqui ? '' : ' no'}`} role="group" aria-label={Que}><button type="button" aria-label={`${Que} anterior`} onClick={() => mueve(-1)}><Ic n="izq" /></button>
-      <span className="cen"><b aria-live="polite"><span className="largo">{nombreDe(v, p)}</span><span className="corto">{nombreDe(v, p, true)}</span>{ano && <span className="sr">, {ano}</span>}</b>{(ano || resto) && <small className="una">{ano && <span className={resto ? 'ano' : ''}>{ano}{resto && ' · '}</span>}{resto}</small>}
+      <span className="cen"><span><b aria-live="polite"><span className="largo">{nombreDe(v, p)}</span><span className="corto">{nombreDe(v, p, true)}</span>{ano && <span className="sr">, {ano}</span>}</b>{(ano || resto) && <small className="una">{ano && <span className={resto ? 'ano' : ''}>{ano}{resto && ' · '}</span>}{resto}</small>}</span>
         <input ref={campo} type="date" tabIndex={-1} aria-hidden="true" value={v} max={max} onChange={(e) => e.target.value && pon(e.target.value)} />
         <button type="button" className="toca-f" aria-label={`Elegir ${que}`} onClick={() => { try { campo.current?.showPicker(); } catch { campo.current?.focus(); } }} /></span>
       {!aqui && <button type="button" className="ahora" aria-label={`Ir a ${ya.toLowerCase()}`} onClick={() => pon(hoy)}>Hoy</button>}

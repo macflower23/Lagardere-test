@@ -12,6 +12,7 @@ import { abre, capas, dejaPaso, sueltaPaso, ve, vuelvePaso } from '../../ruta.ts
 import { usePrevistos, type Previstos } from '../../vivo.ts';
 import { Actuacion, coincide, lleva, NoLeido, usaOrden } from '../comun.tsx';
 import { useCambio } from '../estados.tsx';
+import { deCampo } from '../marco/estructura.ts';
 import { useFestivos } from '../mantenimientos/Repetir.tsx';
 import { crea, usaCrear, usaDia } from '../marco/Crear.tsx';
 import { HojaDia, Tira } from './Dia.tsx';
@@ -32,6 +33,12 @@ const ATRAS = 7;
 /** Abre la planificación en un día. */
 /** Por una dirección de antes, el calendario empieza con todo junto, como entonces; no filtrado por la pestaña en la que vive. Si ya se ha dicho a qué día va (`alDia`), no se toca. */
 export const conTodo = (ap: string, hoy: Dia) => { const p = previos.get(ap); if (p?.de !== '*') previos.set(ap, { ...(p ?? { ap, modo: innerWidth > 700 ? 's' : 'd', dia: hoy }), ...LIBRE, de: '*' }); };
+/** De vuelta del plano: a ese día. Si ya sale en la semana o el mes que se miraba, se deja como estaba. */
+export const vuelveA = (ap: string, dia: Dia) => {
+  const p = previos.get(ap), sale = p && (p.modo === 's' ? lunesDe(p.dia) === lunesDe(dia) : p.modo === 'm' && mesDe(p.dia) === mesDe(dia));
+  if (!sale) previos.set(ap, { ...(p ?? { ap, ...LIBRE }), modo: 'd', dia });
+  ve('planificacion');
+};
 export const alDia = (ap: string, dia: Dia) => { previos.set(ap, { ap, modo: 'd', dia, ...LIBRE, de: '*' }); ve('planificacion'); };
 
 const soloMes = (mes: string) => nombreMes(mes).split(' ')[0]!.toLowerCase();
@@ -52,7 +59,7 @@ function useControl(mes: string | null, T: Vista[], v: Previstos, de: Dia, a: Di
 
 /** `de`: el filtro de la pestaña de la que se viene. */
 export function Planificacion({ de: desde, vis, sueltas: deFuera }: { de?: Modulo; /** El cambio de vista de la pestaña: va debajo del buscador, como en la lista */ vis?: ReactNode; /** Cuántas abiertas no tienen día y dónde verlas: todas o, si las que están en curso ya salen aquí, las demás */ sueltas?: { n: number; ve: (quietas: boolean) => void } } = {}) {
-  const s = useEstado(), mods = ficha(s)?.modulos ?? [], plan = puedo('planificar', s), vigo = mods.includes('incidencias'), separa = vigo && mods.length > 1, veg = mods.includes('vegetacion');
+  const s = useEstado(), mods = ficha(s)?.modulos ?? [], plan = puedo('planificar', s), vigo = !deCampo(ficha(s)), separa = vigo && mods.length > 1, veg = mods.includes('vegetacion');
   const [x, ponX] = useState<Previo>(() => { const previo = previos.get(s.ap); return previo ? { ...previo, ...(desde && previo.de !== '*' && previo.de !== desde && { ...LIBRE, mod: desde }), de: desde ?? '' } : { ap: s.ap, de: desde ?? '', modo: desde && innerWidth > 700 ? 's' : 'd', dia: s.hoy, ...LIBRE, mod: desde ?? 'todo' }; });
   previos.set(x.ap, x);
   const pon = (c: Partial<Previo>) => ponX((a) => ({ ...a, ...c })), mod: Modulo | 'todo' = x.mod !== 'todo' && mods.includes(x.mod) ? x.mod : 'todo', suyos = useMemo(() => (mod === 'todo' ? mods : [mod]), [mod, mods]), fest = useFestivos()?.dias ?? {}, mes = mesDe(x.dia), lunes = lunesDe(x.dia), enDia = x.modo === 'd', hoy = x.dia === s.hoy;
@@ -84,7 +91,7 @@ export function Planificacion({ de: desde, vis, sueltas: deFuera }: { de?: Modul
   const suyoM = desde ?? 'todo', enF = separa && ESTRECHO.matches, modF = (m: Modulo | 'todo') => (m === suyoM ? '' : m), modos = [['todo', 'Todo'], ...mods.map((m) => [m, MODULO[m].nombre] as const)] as (readonly [Modulo | 'todo', string])[], ponMod = (m: Modulo | 'todo', g: Filtros) => { const { mod: _, ...r } = g; pon({ mod: m, f: m === mod ? r : { ...r, tipo: '' } }); };
   const campos: FiltroF[] = [...(enF ? [{ k: 'mod', t: 'Qué se ve', ops: [...modos].sort(([r]) => (r === suyoM ? -1 : 0)).map(([k, t]) => [modF(k), t] as const) }] : []), ...(vigo ? [{ k: 'est', t: 'Estado', ops: [['', parte ? 'Todos' : `Todos (${base.length})`], ...E.map(([k, t, si]) => [k, parte ? t : `${t} (${base.filter(si).length})`] as const)] as const }] : []), { k: 'tipo', t: 'Tipo', ops: [['', 'Todos'], ...tipos] }, { k: 'tec', t: 'Técnico', ops: [['', 'Todos'], ['-', 'Sin técnico'], ...gente, ...(x.f.tec && x.f.tec !== '-' && !gente.some(([k]) => k === x.f.tec) ? [[x.f.tec, nomTec ?? 'Otra persona'] as const] : [])] }];
   // En el día de Ibiza solo se filtra por persona: lo demás no tendría dónde verse ni quitarse.
-  const f: Filtros = enDia && !vigo ? { tec: x.f.tec ?? '' } : { ...x.f, ...(enF && { mod: modF(mod) }) }, puestos = cuantosF(campos, f), q = vigo ? x.q.trim() : '', cumple = (t: Vista, g: Filtros, est = true) => (!g.tipo || nombreT(t) === g.tipo) && (!g.tec || esDe(t, g.tec)) && (!est || !g.est || !!E.find(([k]) => k === g.est)?.[2](t)) && (!q || coincide(t, q)), filtra = puestos > (f.mod ? 1 : 0) || !!q || (!enDia && !!f.est);
+  const f: Filtros = enDia && !vigo ? { tec: x.f.tec ?? '' } : { ...x.f, ...(enF && { mod: mod === 'todo' ? '' : modF(mod) }) }, puestos = cuantosF(campos, f), q = vigo ? x.q.trim() : '', cumple = (t: Vista, g: Filtros, est = true) => (!g.tipo || nombreT(t) === g.tipo) && (!g.tec || esDe(t, g.tec)) && (!est || !g.est || !!E.find(([k]) => k === g.est)?.[2](t)) && (!q || coincide(t, q)), filtra = puestos > (f.mod ? 1 : 0) || !!q || (!enDia && !!f.est);
   const deF = (g: Filtros) => (enF ? ((g.mod || suyoM) as Modulo | 'todo') : mod), otroMod = (m: Modulo | 'todo') => { const M = m === 'todo' ? mods : [m], l = entero.filter((t) => M.includes(t.modulo)); return deVista(l, hojaDe(l, x.dia, s.hoy, M)); };
   const S = base.filter((t) => cumple(t, f, false)), V = base.filter((t) => cumple(t, f)), quita = () => pon({ f: {}, q: '', ...(f.mod && { mod: suyoM }) }), [ventana, ponVentana] = useState(false);
   const por = ordenS(SECCIONES, vigo), pre = enDia ? null : { todo: orden(S), ver: orden([...V].sort(por)) }, D = enDia ? [] : tramosDe(todo, de, a).filter((t) => cumple(t, f, false)), tramos = D.filter((t) => cumple(t, f)), dias: Dia[] = [];
@@ -159,7 +166,7 @@ export function Planificacion({ de: desde, vis, sueltas: deFuera }: { de?: Modul
           : <>{enDia && <Tira dia={x.dia} nada={nada} si={!!el} pon={(d) => pon({ dia: d })} hoja={(d) => ((v.d || d === s.hoy) && sabe(d) ? hoja(d) : null)} />}
             {parte && <Parcial />}
             {!enDia && !vigo && !parte && <Total n={S.length} t="Trabajos" m={2} on={(k) => x.f.est === k} pon={(k) => pon({ f: { ...x.f, est: x.f.est === k ? '' : k } })} limpia={() => pon({ f: { ...x.f, est: '' } })} grupos={[{ l: E.map(([k, t, si, c]) => ({ k, t, c, n: S.filter(si).length })) }]} />}
-            <Puestos l={[...enPuestos(campos.map((c) => (c.k === 'est' ? { ...c, ops: E.map(([k, t]) => [k, t] as const) } : c)), f, (g) => ponMod(g.mod ? (g.mod as Modulo) : enF ? suyoM : mod, { ...x.f, ...g }))]} todo={quita} />
+            <Puestos l={[...enPuestos(campos.map((c) => (c.k === 'est' ? { ...c, ops: E.map(([k, t]) => [k, t] as const) } : c)), f, (g) => ponMod(g.mod ? (g.mod as Modulo) : f.mod ? suyoM : mod, { ...x.f, ...g }))]} todo={quita} />
             {enDia ? <HojaDia key={x.dia} dia={x.dia} l={todo} h={h} mensual={mensual} busca={C1.busca} parte={parte} pasa={filtra ? (t) => cumple(t, f) : null} quitaFiltros={quita} mando={mando} reabre={(t) => cambia(t, 'previsto')} elige={elige} empieza={empieza} nada={nada(x.dia)} verTodo={() => ponMod('todo', x.f)} quien={x.f.tec ?? ''} ponQuien={(k) => pon({ f: { ...x.f, tec: k } })} sueltas={sueltas} />
               : filtra && !V.length && !tramos.length && base.length ? <NoCoincide uno="Ninguno" quita={quita} />
                 : x.modo === 's' ? <><div className="frs">{[C1, C2].map(({ l }, i) => { const t = l.find((y) => y.abierto) ?? l[0], ll = t && llevaTabla(t); return t && ll && cumple(t, f) && <Franja key={t.id} i="regla" k={t.abierto ? 'azul' : 'verde'} t={<>Checklist {meses[1] ? `de ${soloMes(meses[i]!)}` : 'mensual'} · <span>{t.abierto ? `${ll.n} de ${ll.de}` : 'hecho'}</span></>} s={t.abierto ? 'RGS03' : ''} haz={() => abre(t.id)} />; })}{viejos > 0 && <Franja i="campana" k="ambar" t={viejos === 1 ? '1 aviso sigue abierto' : `${viejos} avisos siguen abiertos`} s={luego ? 'De antes de esa semana' : 'De antes de hoy'} haz={() => (luego ? dia(de) : lleva('avisos', { celdas: ['avisos', 'antes'], f: { ...(f.tec && { tecnico: f.tec === '-' ? '-' : (nomTec ?? '') }), ...(f.tipo && { categoria: f.tipo }) } }))} />}{nadie > 0 && <Franja i="persona" k="ambar" t={`${nadie} sin técnico`} s="Ver solo esos" haz={() => { pon({ f: { ...x.f, tec: '-' } }); setTimeout(() => document.querySelector<HTMLElement>('.puestos button')?.focus({ preventScroll: true })); }} />}</div>
