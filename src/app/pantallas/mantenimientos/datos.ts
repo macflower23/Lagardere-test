@@ -4,7 +4,6 @@ import { numero } from '../../../comun/dinero.ts';
 import type { Bloque, Tipo } from '../../../comun/fichas.ts';
 import type { Modulo } from '../../../comun/permisos.ts';
 import { nombreRegla, type Serie } from '../../../comun/series.ts';
-import type { Icono } from '../../iconos.tsx';
 import { ficha, useEstado } from '../../nucleo.ts';
 import { useLista, type Vivo } from '../../vivo.ts';
 
@@ -19,10 +18,6 @@ export function useMantenimientos() {
   const T = [...(tv.d ?? [])].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), S = (sv.d ?? []).filter((x) => x.activa), de = (id: string) => T.find((t) => t.id === id);
   return { mods, T, S, de, listo: !!tv.d && !!sv.d, mal: tv.mal || sv.mal, /** Cómo se llama una serie */ nombre: (x: Serie) => x.titulo || de(x.tipo)?.nombre || 'Sin nombre' };
 }
-
-/** El dibujo de un mantenimiento sale de su nombre. El orden cuenta: «agua caliente» es calor antes que agua. */
-const DIBUJO: [RegExp, Icono][] = [[/temperatura|acs|caliente|calor|clima/i, 'calor'], [/pozo|fosa|grasa|arqueta|sanea/i, 'fosa'], [/foto/i, 'foto'], [/hierba|altura|jard[ií]n|siega|desbroce/i, 'verde'], [/ayuda|baliza|alumbrad|lumin|luces|el[eé]ctr/i, 'luz'], [/presi[oó]n|agua|bomba|grifo/i, 'agua'], [/infantil|sala|vestuario/i, 'casa'], [/puerta|persiana|vallado/i, 'puerta'], [/limpi|aseo|ba[ñn]o|papelera/i, 'limpio'], [/medi[dc]|nivel|control/i, 'regla']];
-export const iconoDe = (nombre: string): Icono => DIBUJO.find(([r]) => r.test(nombre))?.[1] ?? 'lista';
 
 /** Cada cuánto, en una frase. Dos series del mismo mes se leen juntas: «El segundo y el último miércoles, cada mes». */
 export function cadencia(S: Serie[]): string {

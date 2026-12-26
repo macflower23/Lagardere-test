@@ -7,10 +7,10 @@ import { MODULO, type Modulo } from '../../../comun/permisos.ts';
 import { ubicacion } from '../../../comun/series.ts';
 import { Ic, type Icono } from '../../iconos.tsx';
 import { di, nuevoId, useEstado } from '../../nucleo.ts';
-import { Apt, Busca, Campo, capaCierra, Casilla, cierraHoja, Et, Fallida, flechas, Hoja, Hueco, llano, NoCoincide, Nota, Pregunta, Seg, Vacio } from '../../piezas.tsx';
+import { iconoDe, Apt, Busca, Campo, capaCierra, Casilla, cierraHoja, Et, Fallida, flechas, Hoja, Hueco, llano, NoCoincide, Nota, Pregunta, Seg, Vacio } from '../../piezas.tsx';
 import { pideD, subeArchivo } from '../../vivo.ts';
 import { usaCrear } from '../marco/Crear.tsx';
-import { cuenta, entre, iconoDe, sin, useMantenimientos } from './datos.ts';
+import { cuenta, entre, sin, useMantenimientos } from './datos.ts';
 import { Marca } from './Marca.tsx';
 import { Fallo } from './Repetir.tsx';
 

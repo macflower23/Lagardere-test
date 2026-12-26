@@ -6,6 +6,7 @@ import { CATEGORIA, CATEGORIAS_Z, cifraZ, NIVEL, NIVELES, situa, type Nivel, typ
 import { ICONO_N } from '../../Mapa.tsx';
 import { puedo, useEstado, vuelveACargar, zonas } from '../../nucleo.ts';
 import { Busca, Chip, cuantos, enPuestos, Fact, Hueco, ListaLarga, llano, NoCoincide, Pil, Puestos, Total, useRecuerdo, Vacio, VentanaFiltros, Vis, type FiltroF, type Filtros } from '../../piezas.tsx';
+import { ve } from '../../ruta.ts';
 import { LISTA, type EnLista } from '../comun.tsx';
 import { cuentaN } from '../plano/Plano.tsx';
 import { abreZona } from '../plano/Zonas.tsx';
@@ -48,7 +49,7 @@ export function Revisiones({ tecnico = false }: { tecnico?: boolean }) {
       <Busca v={e.q} pon={(t) => ponE({ ...e, q: t })} que="Buscar zona…" n={cuantos(campos, e.f)} filtros={() => ponFiltra(true)} /><Puestos l={enPuestos(campos, e.f, (f) => ponE({ ...e, f }))} todo={() => ponE({ ...e, f: orden })} />
       <Vis v={vista} pon={ponVista} ops={[['lista', 'Lista', 'lista'], ['kanban', 'Kanban', 'kanban']]} />
       <p className="sr" role="status">{V.length} {V.length === 1 ? 'zona' : 'zonas'}</p>
-      {!V.length ? (Z.length ? <NoCoincide quita={() => ponE({ ...LISTA, f: orden })} /> : <Vacio i="mapa" t="El plano está vacío">Cuando la oficina dibuje las zonas, saldrán aquí.</Vacio>)
+      {!V.length ? (Z.length ? <NoCoincide quita={() => ponE({ ...LISTA, f: orden })} /> : puedo('planificar', s) ? <Vacio i="mapa" t="El plano está vacío" b="Ir al plano" haz={() => ve('mapa')}>Dibuja las zonas en el plano y saldrán aquí.</Vacio> : <Vacio i="mapa" t="El plano está vacío">Cuando la oficina dibuje las zonas, saldrán aquí.</Vacio>)
         : vista === 'kanban' ? <Tablero clave="revisiones" G={G} l={V} de={(z) => x(z).nivel} vuelve={clavos} ninguna="Ninguna">{(z) => <Carta key={z.id} z={z} cat mide={ponMide} />}</Tablero>
           : CATEGORIAS_Z.map((c) => { const l = V.filter((z) => z.categoria === c); return l.length > 0 && <section key={c} className="cat-z" aria-label={CATEGORIA[c]}><h2 className="tit">{CATEGORIA[c]} <em>{l.length}</em></h2><ListaLarga l={l} clave={clavos + c}>{(z) => <Carta key={z.id} z={z} mide={ponMide} />}</ListaLarga></section>; })}
       {filtra && <VentanaFiltros campos={campos} v={e.f} pon={(f) => ponE({ ...e, f })} cuenta={(f) => Z.filter((z) => pasa(z, f)).length} cierra={() => ponFiltra(false)} />}{mide && <Medir z={mide} cierra={() => ponMide(null)} />}</>

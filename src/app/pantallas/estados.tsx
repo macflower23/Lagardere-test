@@ -8,6 +8,7 @@ import { conRed, deshaz, di, lee, opera, puedo, trabajo, useEstado, type Vista }
 import type { Icono } from '../iconos.tsx';
 import { Menu, Pregunta, type OpcionM } from '../piezas.tsx';
 import { abre } from '../ruta.ts';
+import { leeBorrador, ponBorrador } from './ficha/borrador.ts';
 
 export const ESTADOS: readonly (readonly [EstadoT, string, string])[] = [['previsto', 'Pendiente', 'ambar'], ['curso', 'En curso', 'azul'], ['material', 'Sin material', 'gris'], ['completado', 'Completado', 'verde'], ['noaplica', 'No aplica', 'gris']];
 export const NOMBRE_E = Object.fromEntries(ESTADOS.map(([k, n]) => [k, n])) as Record<EstadoT, string>;
@@ -25,11 +26,12 @@ export function queFalta(t: Trabajo): { n: number; t: string } | null {
 /** El parte de trabajos de un día que ya pasó son las fotos de ese día: se apunta en él, no en hoy. */
 export const diaParte = (t: Vista): Dia | undefined => (t.tipo === TIPO_PARTE && !t.sinFecha && t.previsto < lee().hoy ? t.previsto : undefined);
 /** Completar con un toque. Si falta la foto o una respuesta, abre la ficha justo ahí y lo dice. */
-export async function completa(t: Vista, dia = diaParte(t), /** Detrás de «hecho» */ mas = ''): Promise<boolean> {
+export async function completa(t: Vista, dia: Dia | undefined = leeBorrador<Dia | null>(`dia|${t.id}`, null) ?? diaParte(t), /** Detrás de «hecho» */ mas = ''): Promise<boolean> {
   const f = queFalta(t);
   if (f) { abre(t.id, 'ejecucion'); di(`Para ${t.modulo === 'incidencias' ? 'completarla' : 'completarlo'} ${f.n === 1 ? 'falta' : 'faltan'} ${f.t}`, 'info'); return false; }
   const op = await opera('completar', t.id, dia ? { dia } : {});
   if (!op) return false;
+  ponBorrador<Dia | null>(`dia|${t.id}`, null, null);
   navigator.vibrate?.(25);
   diHecho(hechoDe(t) + mas, 'ok', { nombre: 'Deshacer', id: t.id, haz: () => void deshaz(op, t.id, t) });
   return true;

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { estaAtrasado, estaFuera } from '../comun/operaciones.ts';
 import { enCorto, enLargo, relativo, type Dia } from '../comun/fechas.ts';
 import { MODULO } from '../comun/permisos.ts';
-import { SECCION, seccionDe, vaTarde, type Seccion } from '../comun/plan.ts';
+import { SECCION, seccionDe, TIPO_PARTE, vaTarde, type Seccion } from '../comun/plan.ts';
 import type { Trabajo } from '../comun/tipos.ts';
 import { LABOR } from '../comun/vegetacion.ts';
 import type { Icono } from './iconos.tsx';
@@ -78,9 +78,13 @@ export function situacion(t: Vista, hoy: Dia, oficina = false): Sit {
 }
 export const Est = ({ s }: { s: Sit }) => <Pil c={s[1]}>{s[2]}</Pil>;
 const OFICIO: [RegExp, Icono][] = [[/font|agua|grifo|ba[ñn]o|bomba/i, 'agua'], [/elect|lumin|alumb/i, 'luz'], [/temperatura|acs|clima|calef/i, 'calor'], [/puerta|carpint|cerraj|vallado|persiana/i, 'puerta'], [/pozo|fosa|grasas|arqueta|sanea/i, 'fosa'], [/limpi|aseo/i, 'limpio'], [/alba[ñn]il|techo|pintura|obra/i, 'obra']];
+/** El dibujo de un mantenimiento sale de su nombre. El orden cuenta: «agua caliente» es calor antes que agua. */
+const DIBUJO: [RegExp, Icono][] = [[/temperatura|acs|caliente|calor|clima/i, 'calor'], [/pozo|fosa|grasa|arqueta|sanea/i, 'fosa'], [/foto/i, 'foto'], [/hierba|altura|jard[ií]n|siega|desbroce/i, 'verde'], [/ayuda|baliza|alumbrad|lumin|luces|el[eé]ctr/i, 'luz'], [/presi[oó]n|agua|bomba|grifo/i, 'agua'], [/infantil|sala|vestuario/i, 'casa'], [/puerta|persiana|vallado/i, 'puerta'], [/limpi|aseo|ba[ñn]o|papelera/i, 'limpio'], [/medi[dc]|nivel|control/i, 'regla']];
+export const iconoDe = (nombre: string): Icono => DIBUJO.find(([r]) => r.test(nombre))?.[1] ?? 'lista';
 /** El icono de cada apartado del día: el mismo en la planificación, el móvil y las listas. */
 export const ICONO_S: Record<Seccion, Icono> = { extra: 'rayo', preventivos: 'escudo', incidencias: 'alerta', avisos: 'campana', mensual: 'regla', diario: 'limpio', desbroce: 'verde', vallado: 'puerta', puntual: 'llave', parte: 'foto' };
-export const oficio = (t: Trabajo): Icono => (t.modulo === 'vegetacion' ? ICONO_S[seccionDe(t)] : (OFICIO.find(([r]) => r.test(t.categoria)) ?? OFICIO.find(([r]) => r.test(t.titulo)))?.[1] ?? (t.modulo === 'preventivos' ? 'plan' : 'lista'));
+/** De un mantenimiento, el dibujo de su nombre, como en Mantenimientos; lo demás del campo, el de su apartado. */
+export const oficio = (t: Trabajo): Icono => (t.tipo && t.modulo !== 'incidencias' && t.modulo !== 'preventivos' && t.tipo !== TIPO_PARTE ? iconoDe(t.categoria || t.titulo) : t.modulo === 'vegetacion' ? ICONO_S[seccionDe(t)] : (OFICIO.find(([r]) => r.test(t.categoria)) ?? OFICIO.find(([r]) => r.test(t.titulo)))?.[1] ?? (t.modulo === 'preventivos' ? 'plan' : 'lista'));
 export const tecnicosDe = (t: Trabajo) => Object.values(t.tecnicos).join(', ');
 export const cuando = (t: Trabajo, hoy: Dia) => t.sinFecha ? 'Sin fecha' : t.hasta && t.hasta > t.previsto ? `Hasta el ${enLargo(t.hasta).toLowerCase()}` : [relativo(t.previsto, hoy), t.hora].filter(Boolean).join(', ');
 export const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

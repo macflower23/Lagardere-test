@@ -204,11 +204,11 @@ export function puedeOperar(m: Miembro | null, uid: string, op: Operacion, t: Tr
   if (puede(m, PERMISO_OP[op.tipo])) return true;
   if (!puede(m, 'trabajar')) return false;
   if (op.tipo === 'crear') return AVISABLES.includes(op.datos.modulo) && op.datos.labor !== 'extra' && !op.datos.tipo && !op.datos.ficha && !Object.keys(op.datos.tecnicos ?? {}).length;
-  // «Deshacer»: quien lo completó puede reabrirlo ese mismo día.
+  // «Deshacer»: quien lo completó puede reabrirlo ese mismo día, también si lo apuntó en otro.
   if (op.tipo === 'baja' || op.tipo === 'recuperar') return esSuyo(t, uid);
   if (op.tipo === 'editar') return esSuyo(t, uid) && Object.keys(op.datos.cambios ?? {}).every((k) => SUYOS.includes(k));
   if (op.tipo === 'resuelto' || op.tipo === 'reabrir') { if (esSuyo(t, uid)) return true; }
-  if (op.tipo === 'reabrir') return t?.completado?.por === uid && diaDe(op.momento) === t.completado.dia;
+  if (op.tipo === 'reabrir') return t?.completado?.por === uid && [t.completado.dia, diaDe(t.completado.en)].includes(diaDe(op.momento));
   return false;
 }
 

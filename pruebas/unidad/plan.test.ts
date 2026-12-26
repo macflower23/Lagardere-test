@@ -152,6 +152,7 @@ it('al llevar un día entero no se junta dos veces lo de cada día', () => {
   const t = (id: string, previsto: string, mas = {}) => ({ id, previsto, modulo: 'limpieza', tipo: 'pap', lugar: 'Plataforma', serie: 's', ...mas }) as never as Trabajo;
   const l = [t('a', '2026-12-30'), t('b', '2026-12-30', { lugar: 'Acera' }), t('c', '2026-12-30', { serie: undefined }), t('d', '2026-12-30', { tipo: 'otro' })];
   expect(repetidos(l, [...l, t('x', '2026-12-31')], '2026-12-31').map((x) => x.id)).toEqual(['a']);
+  expect(repetidos([t('a', '2026-12-24'), t('b', '2026-12-25'), t('c', '2026-12-26')], [], '2026-12-26').map((x) => x.id)).toEqual(['b']);
   expect(repetidos(l, [...l, t('x', '2026-12-31', { baja: {} })], '2026-12-31')).toEqual([]);
 });
 it('mover uno de tres días mantiene los tres', () => { expect(cambiosDeDia({ previsto: '2026-12-15', hasta: '2026-12-17' }, '2026-12-30')).toEqual({ previsto: '2026-12-30', hasta: '2027-01-01' }); expect(cambiosDeDia({ previsto: '2026-12-15' }, H)).toEqual({ previsto: H }); });

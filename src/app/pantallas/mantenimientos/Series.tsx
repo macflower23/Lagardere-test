@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { enCorto } from '../../../comun/fechas.ts';
 import type { Serie } from '../../../comun/series.ts';
 import { Ic } from '../../iconos.tsx';
-import { Busca, Fallida, flechas, Hueco, llano, NoCoincide, Nota, Quien, Vacio } from '../../piezas.tsx';
+import { iconoDe, Busca, Fallida, flechas, Hueco, llano, NoCoincide, Nota, Quien, Vacio } from '../../piezas.tsx';
 import { usaCrear } from '../marco/Crear.tsx';
 import { FormTrabajo } from '../ficha/FormTrabajo.tsx';
-import { iconoDe, useMantenimientos } from './datos.ts';
+import { useMantenimientos } from './datos.ts';
 import { HojaSerie, lineaSerie } from './Repetir.tsx';
 
 export function Series() {

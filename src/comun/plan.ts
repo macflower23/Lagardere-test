@@ -114,10 +114,10 @@ export function zonasEn<T extends Trabajo>(l: readonly T[], d: Dia): { suyo: Map
 }
 /** Un parte es de su fecha: el RGS03, de su mes; el de limpieza y el de trabajos, de su día. Informes los busca por ahí, así que no se mueven. El RGS02 sí: vale el día en que se mide. */
 export const fijoDe = (t: Pick<Trabajo, 'bloques' | 'tipo'>): 'mes' | 'dia' | '' => (t.bloques.some((b) => b.modelo === 'rgs03') ? 'mes' : t.bloques.some((b) => b.modelo === 'limpieza') || t.tipo === TIPO_PARTE ? 'dia' : '');
-/** Al llevar un día entero a otro, lo de serie que el otro día ya tiene igual: las papeleras de cada día no se hacen dos veces en uno. */
+/** Al pasar trabajos a un día, lo de serie que ese día ya tiene igual, y de lo mismo atrasado varias veces, todo menos uno: las papeleras de cada día no se hacen dos veces en uno. */
 export function repetidos<T extends Trabajo>(l: readonly T[], todo: readonly Trabajo[], d: Dia): T[] {
-  const cual = (t: Trabajo) => [t.modulo, t.tipo, t.punto, t.zonaId, t.lugar].join('|'), ya = new Set(todo.filter((t) => t.tipo && !t.baja && !t.sinFecha && t.previsto === d).map(cual));
-  return l.filter((t) => t.serie && t.tipo && t.previsto !== d && ya.has(cual(t)));
+  const cual = (t: Trabajo) => [t.modulo, t.tipo, t.titulo, t.punto, t.zonaId, t.lugar].join('|'), ya = new Set(todo.filter((t) => t.tipo && !t.baja && !t.sinFecha && t.previsto === d).map(cual));
+  return l.filter((t) => { if (!t.serie || !t.tipo || t.previsto === d) return false; const k = cual(t), si = ya.has(k); ya.add(k); return si; });
 }
 /** Si la casilla lo da por hecho de un toque o abre la ficha donde falta algo. Un desbroce se pinta siempre y un parte sin fotos no es un parte. */
 export const queHace = (t: Trabajo): 'marca' | 'abre' => (t.labor === 'desbroce' || (t.tipo === TIPO_PARTE && !fotosDe(t).length) || falta(t) ? 'abre' : 'marca');

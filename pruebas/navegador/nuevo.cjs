@@ -2126,6 +2126,33 @@ const R = {
       const F = ficha(p).locator('footer .b1', { hasText: 'Completar' });
       if (await si(F, 8000)) await F.click();
       ok('y queda hecho en su día, no en hoy', await hasta(async () => (await T('IBZ', id)).fields.completado?.mapValue?.fields?.dia?.stringValue === d, 15000), JSON.stringify((await T('IBZ', id)).fields.completado ?? '').slice(0, 120));
+      await toast(p, 'hecho').getByRole('button', { name: 'Deshacer' }).click();
+      ok('y el técnico lo puede deshacer', await hasta(async () => !!val(await T('IBZ', id), 'abierto'), 15000));
+      await sigue(c);
+    }
+    {
+      // «Pasar a hoy» lo atrasado no repite lo de cada día que hoy ya está
+      const l = (await L.lista('aeropuertos/IBZ/trabajos')).filter((x) => /papelera/i.test(val(x, 'titulo') ?? '') && val(x, 'serie') && val(x, 'abierto')), x = l[0], pap = async () => (await L.lista('aeropuertos/IBZ/trabajos')).filter((y) => /^pap-/.test(val(y, 'id') ?? '') && val(y, 'previsto') === HOY).length;
+      for (const [k, d] of [['pap-hoy', 0], ['pap-1', -1], ['pap-2', -2]]) await L.ponfs(`aeropuertos/IBZ/trabajos/${k}`, { ...x.fields, id: H(k), previsto: H(dia(d)) });
+      const [c, p] = await of(b, 'IBZ', 'planificacion');
+      await p.locator('.herr').getByRole('button', { name: 'Día', exact: true }).click();
+      const F = p.locator('#sin-hacer .tra', { hasText: /papelera/i });
+      await F.getByRole('button', { name: /^Más/ }).or(F.locator('button').last()).first().click();
+      await p.getByRole('menuitem', { name: 'Pasar a hoy' }).or(p.getByRole('button', { name: 'Pasar a hoy', exact: true })).first().click();
+      ok('Pasar a hoy: lo de cada día que hoy ya está no se repite, y se dice', (await si(toast(p, 'no se repite'))) && (await pap()) === 1);
+      await sigue(c);
+    }
+    {
+      // En una tableta tumbada, el aviso no tapa la barra del técnico
+      const c = await L.ctx(b, { ancho: 1180, alto: 820, movil: true }), p = await L.tecnico(c, 'Iago Pena');
+      await L.va(p, 'hoy/t-techo');
+      await ficha(p).getByRole('button', { name: 'En curso', exact: true }).or(ficha(p).getByRole('radio', { name: 'En curso' })).first().click();
+      await toast(p, /en curso/i).waitFor();
+      await p.keyboard.press('Escape');
+      await sinEl(p.locator('section.ficha'));
+      await L.quieta(p);
+      const [a, z] = await Promise.all(['.toast', 'nav.pegada'].map((q) => p.locator(q).last().boundingBox()));
+      ok('Técnico a 1180: el aviso queda por encima de la barra', a.y + a.height <= z.y, `${a.y + a.height} y ${z.y}`);
       await sigue(c);
     }
     return errs.filter((x) => !/ERR_|Could not reach|transport/.test(x));

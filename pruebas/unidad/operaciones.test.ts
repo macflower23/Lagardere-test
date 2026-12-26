@@ -99,6 +99,10 @@ describe('completar', () => {
     expect(falla(() => pasa(t, [re(), BLAS])).codigo).toBe('permiso');
     expect(falla(() => aplica(t, re('2026-12-25T10:00:00Z'), ANA, '2026-12-25T10:00:00Z')).codigo).toBe('permiso');
     expect(pasa(t, [re(), JEFE]).abierto).toBe(true);
+    // Apuntado en otro día, también: cuenta cuándo se tocó
+    const ayer = { ...t, cerrado: '2026-12-23', completado: { ...t.completado!, dia: '2026-12-23' } };
+    expect(pasa(ayer, [re(), ANA]).abierto).toBe(true);
+    expect(falla(() => aplica(ayer, re('2026-12-25T10:00:00Z'), ANA, '2026-12-25T10:00:00Z')).codigo).toBe('permiso');
   });
   it('deshacer lo deja como estaba: sin día apuntado y sin técnico; lo de otra persona no se toca', () => {
     const libre = { ...nuevo(), tecnicos: {} }, des = (hecho: string, l = true) => op('reabrir', { motivo: 'Deshacer', deshacer: { hecho, libre: l } }), t = pasa(libre, [foto(), ANA], [op('completar', {}), ANA]);
