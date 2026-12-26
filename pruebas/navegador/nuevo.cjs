@@ -2109,6 +2109,8 @@ const R = {
       const d = dia(-1), id = 'parte-de-ayer', x = (await L.lista('aeropuertos/IBZ/trabajos')).find((x) => val(x, 'tipo') === 'tv-fotos' && val(x, 'abierto') && val(x, 'previsto') > HOY);
       await L.ponfs(`aeropuertos/IBZ/trabajos/${id}`, { ...x.fields, id: H(id), previsto: H(d) });
       {
+        // Si otra prueba ya dejó hecho el de hoy, se quita: aquí hace falta uno sin empezar
+        for (const y of await L.lista('aeropuertos/IBZ/trabajos')) if (val(y, 'tipo') === 'tv-fotos' && val(y, 'previsto') === HOY) await L.pon(`aeropuertos/IBZ/trabajos/${y.name.split('/').pop()}`, { baja: { mapValue: { fields: { por: H('jefe'), nombre: H('Jefe'), en: H(new Date().toISOString()), motivo: H('Prueba') } } } });
         await L.ponfs('aeropuertos/IBZ/trabajos/parte-de-hoy', { ...x.fields, id: H('parte-de-hoy'), previsto: H(HOY) });
         const [c, p] = await of(b, 'IBZ', 'planificacion', { mapa: true }), S = p.locator('section[aria-label="Parte de trabajos"]');
         await p.locator('.herr').getByRole('button', { name: 'Día', exact: true }).click();

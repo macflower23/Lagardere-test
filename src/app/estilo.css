@@ -916,7 +916,7 @@ span.add{visibility:hidden}.dia .ap>b{display:flex;align-items:center;gap:5px}.d
 .z-el,.filas[role=radiogroup]{grid-auto-rows:1fr}.pon-z .campo-f{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;align-items:center}.pon-z .campo-f .rot{margin:0}
 .pon-z{display:grid;gap:10px;padding:14px 20px 12px;border-bottom:1px solid var(--bor);flex:none}.pon-z>*{margin:0}.pon-z p{color:var(--mut);line-height:22px}.pon-z p b{color:var(--tx)}.pon-z .pes b{font-weight:700;margin-left:2px}
 .z-el .trz>span>span{white-space:normal}.opt small>b{display:inline;font-size:14px;line-height:18px}
-@media (min-width:1200px) and (max-width:1365px){.herr.cal:not(.dos-h){grid-template-columns:276px minmax(0,1fr) 352px}.herr.cal .fecha .largo{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.herr.cal .fecha .corto{display:inline}}
+@media (min-width:1200px) and (max-width:1365px){.herr.cal .fecha .largo{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.herr.cal .fecha .corto{display:inline}}
 @media (max-width:1365px){.herr.pla.dos-h,.herr.cal.dos-h{grid-template-columns:276px minmax(0,1fr)}.col .cartas{gap:5px}.mes button>b small{display:none}}
 /* En las columnas más estrechas, «Sin técnico» entero: menos aire entre las piezas del pie y, si además lleva avance, cada cosa en su renglón */
 @media (min-width:1200px) and (max-width:1439px){.carta small>.fl{padding-left:3px;gap:2px}.carta small>.marca-t{width:8px;height:8px;margin-right:4px}.carta.dos-p:not(.tramo){grid-template-rows:60px 40px}.carta.dos-p:not(.tramo) b.dosl{-webkit-line-clamp:3}.carta.dos-p:not(.tramo) small{flex-wrap:wrap}.carta.dos-p:not(.tramo) small>.una{flex-basis:calc(100% - 14px)}}
