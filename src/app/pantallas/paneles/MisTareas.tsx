@@ -26,7 +26,7 @@ export function usaPendiente(): Pendiente {
   const zonas = (k: 'limite' | 'toca', i: Icono, t: string, cuantas: number, c: string): Pide => { const x = s.zonas ? cuantas : null; return { k, i, t, n: x, c, s: uds(x, 'zona', 'zonas'), va: () => lleva('revisiones', { celdas: [k] }) }; }, solos = lista('avisos').filter((t) => !Object.keys(t.tecnicos).length).length;
   // Lo que no llega se espera solo un rato; después se cuenta lo que hay y se dice qué falta.
   const falta = veg && !s.zonas ? 'las zonas' : dinero && !meses ? 'la certificación' : lejos !== 'si' ? 'lo de más adelante' : '', clave = falta && `${s.ap}|${s.vuelta}`, [tarda, ponTarda] = useState('');
-  useEffect(() => { if (!clave) return; const t = setTimeout(() => ponTarda(clave), ESPERA); return () => clearTimeout(t); }, [clave]);
+  useEffect(() => { if (!clave) return ponTarda(''); const t = setTimeout(() => ponTarda(clave), ESPERA); return () => clearTimeout(t); }, [clave]);
   return { n, meses: meses?.length ?? 0, falta, lejos, espera: !!falta && !(falta === 'lo de más adelante' && lejos) && s.enLinea && tarda !== clave, l: [
     ...(veg ? [de('extra', 'trabajo', 'trabajos')] : []), de('tarde', 'trabajo', 'trabajos'), ...(M.some((x) => x !== 'incidencias') ? [de('fuera', 'trabajo', 'trabajos')] : []),
     ...(veg ? [zonas('limite', 'regla', 'Sobre el límite', sobre, 'rojo'), zonas('toca', 'verde', 'Toca ya', toca, 'ambar'), { ...de('avisos', 'aviso', 'avisos'), t: 'Avisos abiertos' }, { k: 'solos', i: 'persona' as const, t: 'Sin técnico', n: solos, c: 'ambar', s: uds(solos, 'aviso', 'avisos'), va: () => lleva('avisos', { celdas: ['avisos', 'nadie'] }) }] : []),
