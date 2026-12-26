@@ -67,7 +67,7 @@ Ninguna función se ha quitado. Estas han cambiado de sitio, y las direcciones g
 | Consola y colores antiguos | V-75, V-144 | No aportan al trabajo |
 | Visor de PDF y Excel dentro de un preventivo, y «Material utilizado» libre | P-103, P-105 | Ya no se podían abrir en la app actual |
 | Señales dibujadas por el técnico y su color | V-47, V-48 | Sin uso en la copia revisada. Las dibuja la oficina |
-| Fotos sueltas del parte del día | V-109 | Lo cubre el tipo «Fotos del parte de trabajos» |
+| Fotos sueltas del parte del día | V-109 | Lo cubre el tipo «Fotos del parte de trabajos»: nace con la primera foto y queda hecho, con su «Deshacer» |
 
 ## En parte
 
