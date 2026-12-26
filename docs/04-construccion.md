@@ -283,10 +283,10 @@ Cambia el aspecto y el orden de las pantallas, no lo que hace la app. Las reglas
 
 ### Probado
 
-- Tipos, 265 pruebas de cálculo y 98 de servidor y permisos.
+- Tipos, 266 pruebas de cálculo y 98 de servidor y permisos.
 - Todos los recorridos de `pruebas/navegador`: entrada, oficina y móvil de Vigo y de Ibiza, dinero, preventivos, planificación, sin conexión, permisos y lo que estrena el rediseño (`nuevo.cjs`).
 - Medidas de tamaños, alineación y contraste a 360, 375, 390, 412, 768, 820, 1024, 1200, 1280 y 1440, en claro y oscuro. Quedan dos avisos aceptados: filas de distinto alto entre apartados distintos de la Planificación en el móvil, y un lugar inventado larguísimo cortado con puntos.
-- Varias vueltas de revisión independiente contra las pantallas de referencia: parecido, alineación, funciones, contraste y teclado, móvil del técnico y mezcla de aeropuertos.
+- Diez vueltas de revisión independiente contra las pantallas de referencia: parecido, alineación, funciones, contraste y teclado, móvil del técnico y mezcla de aeropuertos.
 - La actualización desde la versión anterior con envíos pendientes en el móvil: llegan todos.
 
 ### Sin probar
