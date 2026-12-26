@@ -246,7 +246,7 @@ El reparto por día y apartado está en `src/comun/plan.ts`, con sus pruebas. Un
 
 ## Rediseño de todas las pantallas
 
-Cambia el aspecto y el orden de las pantallas, no lo que hace la app. El servidor, los permisos, los índices y la migración son los mismos. Las reglas están en `03-diseno.md` y dónde está ahora cada cosa, en `05-inventario.md`.
+Cambia el aspecto y el orden de las pantallas, no lo que hace la app. Las reglas de la base, los índices y la migración son los mismos. En el servidor cambian tres cosas: pedir y aprobar accesos, las copias, que son solo del jefe de proyecto, y el nombre de quien tocó antes un trabajo cuando dos personas cambian lo mismo. Las reglas están en `03-diseno.md` y dónde está ahora cada cosa, en `05-inventario.md`.
 
 | Qué | Cómo queda |
 |---|---|
@@ -264,6 +264,8 @@ Cambia el aspecto y el orden de las pantallas, no lo que hace la app. El servido
 
 - Deshacer un trabajo completado lo deja como estaba: sin día de hecho y, si no era de nadie, otra vez sin técnico. Antes se quedaba apuntado el día y a nombre de quien había tocado.
 - Un aeropuerto que no se ha cargado nunca en ese aparato lo dice. Antes, con una sola cosa creada sin conexión, enseñaba ceros que no eran ciertos.
+- Un técnico que ya entra en un aeropuerto y pide acceso no sale como persona nueva en el otro: se autoriza su móvil o se le da entrada también allí.
+- Lo que se deja a medias en una ficha aguanta recargar la página.
 - Tocar una notificación del otro aeropuerto cambia de aeropuerto y abre el trabajo.
 - Lo escrito en Contrato sigue ahí al volver de otra pantalla.
 - Cerrar sesión pregunta siempre y, sin conexión, avisa de que no se podrá volver a entrar hasta tenerla.
