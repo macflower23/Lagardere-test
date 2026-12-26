@@ -1787,6 +1787,28 @@ const R = {
     await c.close();
     return errs;
   },
+  async pastilla(b) {
+    // La barra de abajo, siempre de lado a lado; el «+», encima; y nada acaba debajo, tampoco con la franja del iPhone
+    await Promise.all([['IBZ', ['planificacion', 'mapa', 'desbroce', 'partes', 'cuenta']], ['VGO', ['resumen', 'incidencias', 'certificacion', 'historico', 'limites']]].map(async ([ap, l]) => {
+      const c = await L.ctx(b, { ancho: 393, alto: 793, movil: true }),
+        p = await L.oficina(c);
+      await (await c.newCDPSession(p)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 34, left: 0, right: 0 } });
+      await L.aer(p, ap);
+      for (const k of l) {
+        await L.va(p, k);
+        await L.quieta(p);
+        const mide = () => p.evaluate(() => {
+          scrollTo(0, 1e6);
+          const caja = (s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && { a: Math.round(r.left), b: Math.round(r.right), y: Math.round(r.top), f: Math.round(r.bottom) }; };
+          const fin = Math.max(...[...document.querySelectorAll('.lienzo :is(button,a,input,p,b,li)')].filter((x) => x.offsetParent && !x.closest('.mapa')).map((x) => x.getBoundingClientRect()).filter((r) => r.height).map((r) => r.bottom));
+          return { barra: caja('.past'), mas: caja('button.mas'), fin: Math.round(fin) };
+        }), bien = ({ barra: x, mas: m, fin }) => x.a === 12 && x.b === 381 && x.f <= 793 - 34 && (!m || (m.f <= x.y - 8 && m.b === x.b)) && fin <= (m ?? x).y;
+        ok(`${ap} ${k}: barra entera, «+» encima y nada debajo`, await hasta(async () => bien(await mide()), 5000), JSON.stringify(await mide()));
+      }
+      await sigue(c);
+    }));
+    return errs.filter((x) => !/ERR_|Could not reach|transport/.test(x));
+  },
   async barracambios(b) {
     // Al guardar o descartar, la barra desaparece y el teclado vuelve al último campo tocado
     const R = 'aeropuertos/VGO/reservado/contrato',

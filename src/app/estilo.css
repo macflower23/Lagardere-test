@@ -139,7 +139,7 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
 .lienzo{padding:29px var(--mar) 112px;min-width:0;flex:1}.lienzo:focus{outline:0}
 .pie-m{position:fixed;right:var(--mar);bottom:var(--mar);z-index:4;display:flex;align-items:center;gap:8px}
 .mas{width:58px;height:58px;border-radius:50%;background:var(--pri);color:var(--pri-tx);display:grid;place-items:center;box-shadow:var(--som-pri);flex:none}.mas .ic{width:26px;height:26px;stroke-width:2.4}.mas[aria-expanded=true] .ic{transform:rotate(45deg)}
-.past,.mas-h{display:none}
+.past{display:none}
 
 /* ---------- 4. Piezas comunes ---------- */
 .caja{background:var(--pan);border:1px solid var(--bor);border-radius:var(--r3)}
@@ -433,7 +433,7 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
 .conf-l,.conf-l>[role=group]{display:grid;gap:8px}.conf-l>.volm{margin:0}.conf-l .subt{margin:8px 4px 0}
 
 /* ---------- 13. Técnico ---------- */
-.tec{min-height:100vh}.tec .lienzo{width:min(100%,592px);margin:0 auto;padding:16px 16px 108px}.tec .cab{padding:0 max(16px,calc((100% - 560px)/2))}
+.tec{min-height:100vh}.tec .lienzo{width:min(100%,592px);margin:0 auto;padding:16px 16px calc(92px + env(safe-area-inset-bottom))}.tec .cab{padding:0 max(16px,calc((100% - 560px)/2))}
 .fijo{font-weight:600;color:var(--mut)}.fijo b{color:var(--tx)}
 .hoyt{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:52px;margin-bottom:12px}.hoyt h1{font:800 24px/30px Sora;letter-spacing:-.01em}.hoyt h1+span,.hoyt p{color:var(--mut);line-height:22px}
 /* Trabajo del técnico: 168 de alto; la cámara, en su sitio en todas */
@@ -500,16 +500,16 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
   .solo-o{display:none!important}.solo-m{display:grid!important}:is(.logo,.volm,.fijo).solo-m{display:flex!important}.fijo{align-items:center;gap:6px;white-space:nowrap}
   .cab{gap:6px}.lado .cab .hueco{display:none}.cab .redo{margin-left:auto}.cab .logo{padding:3px 5px}.cab .logo img{height:34px}.cab .aer{margin:0;height:54px;flex:none;grid-template-columns:48px 48px}.cab .aer span{display:none}.bdeg{width:48px;background:var(--degp)}
   .cab .ava{width:48px;height:48px;font-size:16px}
-  .lienzo{padding-top:16px;padding-bottom:108px}
+  .lienzo{padding-top:16px;padding-bottom:calc(92px + env(safe-area-inset-bottom))}html:has(.mas) .lienzo{padding-bottom:calc(162px + env(safe-area-inset-bottom))}
   .volm{display:flex;align-items:center;gap:12px;margin-bottom:var(--sep)}.volm b{font:800 20px/26px Sora}
-  /* Pastilla y «+» en la misma línea, sobre un velo que apaga la lista */
-  .pie-m{left:var(--mar);bottom:calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr) auto}.pie-m::before{content:"";position:fixed;inset:auto 0 0;height:104px;background:linear-gradient(transparent,var(--bg) 62%);pointer-events:none}
-  /* Huecos iguales y siempre en el mismo sitio, haya o no haya «+». Su letra no crece con la del móvil: no cabría */
+  /* La barra ocupa siempre todo el ancho, haya o no «+». El «+» va encima, a la derecha, y no le quita sitio. Todo cuenta la franja de abajo del iPhone */
+  .pie-m{left:var(--mar);bottom:calc(12px + env(safe-area-inset-bottom));display:block}.pie-m::before{content:"";position:fixed;inset:auto 0 0;height:calc(100px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 62%);pointer-events:none}
+  /* Huecos iguales y siempre en el mismo sitio. Su letra no crece con la del móvil: no cabría */
   .past{position:relative;height:64px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:4px;gap:2px;-webkit-text-size-adjust:100%;text-size-adjust:100%;border-radius:32px;background:var(--pan);border:1px solid var(--bor3);box-shadow:0 10px 30px rgba(20,50,24,.18)}
   .past button{position:relative;border-radius:28px;display:grid;place-content:center;justify-items:center;gap:3px;font-size:12px;line-height:15px;font-weight:600;color:var(--mut);white-space:nowrap}.past em{position:absolute;left:50%;top:3px;margin-left:5px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ambar-f);color:#1F1500;font:800 12px/18px Inter;text-align:center}
-  .mas,.mas-h{display:grid;width:60px;height:60px}.mas{position:relative}
-  .toast{bottom:92px}
-  .elegidos{left:12px;right:12px;bottom:12px}
+  .mas{position:absolute;right:0;bottom:calc(100% + 10px);width:60px;height:60px}
+  .toast{bottom:calc(88px + env(safe-area-inset-bottom))}html:has(.mas) .toast{bottom:calc(158px + env(safe-area-inset-bottom))}
+  .elegidos{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom))}
   .tira button{height:64px;justify-items:center;padding:9px 4px}.tira em{justify-content:center}.tira u{display:none}
   .mapa,.toca{height:calc(100dvh - 65px - 16px - 72px - 14px - 124px - 100px)}
   .reja{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -522,7 +522,7 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
   :root{--sep:12px}
   .t7,.cab:has(.mal) .t3{display:none!important}
   /* Los dos nombres largos, delante: huecos fijos, los mismos en los dos aeropuertos y en todas las pantallas */
-  .pie-m{left:12px;right:12px}/* «Planificación» llena su hueco: con la curva más cerrada y un poco más de aire a la izquierda, la «P» no la pisa */.past{padding:4px 2px 4px 6px;gap:0;border-radius:20px}.past button{border-radius:16px;letter-spacing:-.06em}
+  .pie-m{left:12px;right:12px}.past{gap:0;border-radius:22px}.past button{border-radius:18px;letter-spacing:-.02em}
   .pes button,.vis button{gap:6px;letter-spacing:-.03em}.pes .ic{display:none}.vis .ic{width:17px;height:17px}
   /* Panel del total: bloque a la izquierda, celdas de 48 en rejilla completa */
   .total{grid-template-columns:minmax(96px,max-content) minmax(0,1fr);gap:8px;padding:8px}.total .n b{font-size:30px;line-height:34px}.total .n span{letter-spacing:-.045em}
@@ -584,7 +584,7 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
   .celdas{column-gap:3px}.cel{padding-inline:4px}.cel span{letter-spacing:-.045em}.acceso b{letter-spacing:-.025em}
   .cont{gap:6px}.cont>span{gap:3px}.leyp button{font-size:15px}
   .aten .cuad{display:none}
-  .pie-m{left:8px;right:8px;gap:4px}.past button{letter-spacing:-.07em}.mas,.mas-h{width:48px;height:48px}.mas .ic{width:22px;height:22px}
+  .pie-m{left:8px;right:8px;}.mas{width:56px;height:56px}
   .mes,.tira{margin-inline:-10px;gap:2px}
   .pes button,.vis button{font-size:15px}.pegada .siete button{letter-spacing:-.035em}.cat{padding:0 7px;letter-spacing:0}.kan .cat{text-transform:none}
 }
@@ -688,9 +688,9 @@ dialog.ficha footer{padding:12px 20px 16px;border-top:1px solid var(--bor);displ
 .arranque{min-height:100dvh;display:grid;place-items:center;padding:24px 16px}.arranque .logo img{height:64px}.arranque .vac{width:min(100%,440px)}
 /* Pantallas aún sin rehacer: dos piezas de antes con el aspecto de ahora */
 .oculto{display:none}
-@media (max-width:1023px){.lienzo>b.test{display:inline-flex;margin-bottom:10px}html:has(.elegidos) .toast{bottom:104px}}
+@media (max-width:1023px){.lienzo>b.test{display:inline-flex;margin-bottom:10px}html:has(.elegidos) .toast{bottom:calc(104px + env(safe-area-inset-bottom))}}
 @media (max-width:700px){
-  html:has(.elegidos) .toast{bottom:140px}html:has(.velo) .toast{bottom:calc(92px + env(safe-area-inset-bottom))}
+  html:has(.elegidos) .toast{bottom:calc(140px + env(safe-area-inset-bottom))}html:has(.velo) .toast{bottom:calc(92px + env(safe-area-inset-bottom))}
   dialog.ficha{width:100%;max-width:100%;margin:auto 0 0;height:auto;max-height:calc(100dvh - 44px);border-radius:var(--r4) var(--r4) 0 0;border-width:1px 0 0}dialog.ficha footer{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
   .ficha>.franja-r{margin:12px 16px 0;width:calc(100% - 32px)}
   .asa::before{content:"";position:absolute;inset:-7px -60px -14px}:is(.asa,.ficha>header,.menu>header){touch-action:none}
@@ -704,7 +704,7 @@ dialog.ficha footer{padding:12px 20px 16px;border-top:1px solid var(--bor);displ
 :is(.fil-l,.fila-t) input,.pr{display:block;width:100%;height:48px;border-radius:var(--r2);border:1px solid var(--bor2);background:var(--pan);color:var(--tx);padding:0 14px}:is(.fil-l,.fila-t) input::placeholder{color:var(--mut);opacity:1}:is(.fil-l,.fila-t) [aria-invalid=true]{border:2px solid var(--rojo);padding-left:13px}
 /* Hay cambios sin guardar: siempre a la vista, por encima de la pastilla */
 .guarda-c{position:sticky;bottom:var(--mar);z-index:3;display:flex;align-items:center;gap:8px;padding:9px 9px 9px 16px;box-shadow:var(--som)}.guarda-c p{flex:1;display:flex;align-items:center;gap:10px;font-weight:600}.guarda-c :is(.b1,.b2){width:140px;padding:0}
-@media (max-width:1023px){.guarda-c{bottom:calc(88px + env(safe-area-inset-bottom))}}
+@media (max-width:1023px){.guarda-c{bottom:calc(88px + env(safe-area-inset-bottom))}html:has(.mas) .guarda-c{bottom:calc(158px + env(safe-area-inset-bottom))}}
 /* Botones de una fila. Lo tuyo y lo de otra persona, uno encima del otro */
 .bts{display:flex;gap:8px}.bts:empty{display:none}.choque{display:grid;gap:12px}
 @media (max-width:700px){
@@ -1283,7 +1283,7 @@ textarea.ent{display:block;resize:vertical}textarea.ent::placeholder{color:var(-
 .plena>.tres-b{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.plena>.tres-b>:only-child{grid-column:1/-1}.tres-b>*{padding:0 6px}
 @media(min-width:900px){.plena>footer{align-items:center}.plena>.tres-b{grid-template-columns:repeat(3,200px)}.plena>.tres-b>:only-child{width:200px;justify-self:center}}
 @media(max-width:1023px){
-  .lienzo:has(>.plano){padding-bottom:92px}.repartiendo{margin-bottom:20px}
+  .lienzo:has(>.plano){padding-bottom:calc(92px + env(safe-area-inset-bottom))}.repartiendo{margin-bottom:20px}
 }
 @media(max-width:700px){
   .lienzo>.plano{grid-template-rows:auto minmax(300px,1fr) auto;gap:12px}
