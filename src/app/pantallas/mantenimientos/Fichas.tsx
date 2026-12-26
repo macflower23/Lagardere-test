@@ -131,7 +131,7 @@ export function Fichas() {
       <span className="mt-col"><Marca c={t.color} />{COLORES[t.color]}</span><span className="mods">{t.activo ? <Et c={k ? 'quien' : 'gr'}>{k ? cuenta(k, 'serie') : 'Sin series'}</Et> : <Et c="sin">Retirada</Et>}<Et c="gr">Versión {t.version}</Et></span><Ic n="der" /></button>); };
   return (
     <><Nota i="info">Lo que el técnico mira, mide y fotografía en cada mantenimiento. El color es el que lleva en el calendario.</Nota>
-      {mal ? <Fallida t="No se han podido cargar las fichas" /> : !listo ? <Hueco altos={[68, ...Array(7).fill(76)]} /> : <><Busca v={q} pon={ponQ} que={ret ? 'Buscar ficha retirada…' : 'Buscar ficha…'} />
+      {mal ? <Fallida t="No se han podido cargar las fichas" /> : !listo ? <Hueco altos={[68, ...Array(7).fill(76)]} /> : <><Busca hay={V.length} v={q} pon={ponQ} que={ret ? 'Buscar ficha retirada…' : 'Buscar ficha…'} />
         {V.length > 0 && <div className="lista" role="group" aria-label={ret ? 'Fichas retiradas' : 'Fichas'} onKeyDown={flechas}>{V.map(Uno)}</div>}
         {!V.length && (q ? <NoCoincide quita={() => ponQ('')} /> : ret ? <Vacio i="doc" t="Ninguna retirada" b="Ver las que se usan" haz={() => ponRet(false)}>Las fichas que se retiren saldrán aquí.</Vacio> : <Vacio i="doc" t="Todavía no hay fichas" b="Crear la primera" haz={() => ponEd('nuevo')}>Una ficha dice qué tiene que mirar, medir y fotografiar el técnico.</Vacio>)}
         {(nR > 0 || ret) && (V.length > 0 || !!q || !ret) && <button type="button" className="b2 mas-l" onClick={() => { ponQ(''); ponRet(!ret); }}>{ret ? 'Ver las que se usan' : `Ver las retiradas (${nR})`}</button>}</>}

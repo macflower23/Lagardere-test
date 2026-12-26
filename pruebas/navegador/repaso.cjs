@@ -501,7 +501,81 @@ const mas = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
       ok(await hasta(async () => (await hay()) === 'Mirar la válvula y el filtro | Mañana sigo', 9000), 'al recargar la página, lo escrito sigue en su sitio: ' + (await hay()));
       await atras().catch(() => equis());
       ok(await hasta(async () => (await informe()) === 'Mirar la válvula y el filtro', 9000), 'y la nota se guarda al salir');
-      ok(!(await copia()), 'fuera de la ficha no queda copia en el navegador');
+      ok(!/filtro/.test(await copia()) && /Mañana sigo/.test(await copia()), 'de lo ya guardado no queda copia; del mensaje sin enviar, sí');
+      await t.reload();
+      await abre(calor);
+      const msj = h.locator('.escribe input');
+      ok((await msj.inputValue()) === 'Mañana sigo', 'y recargando con la ficha cerrada, el mensaje tampoco se pierde');
+      await msj.fill('');
+      await atras().catch(() => equis());
+      ok(!(await copia()), 'sin nada a medias no queda copia en el navegador');
+      // La oficina entra en Datos si está pendiente: con algo a medias, en Ejecución, que es donde se ve
+      await L.va(p, 'inicio');
+      for (const [ap, de, lista] of [
+        ['VGO', 't-techo', 'incidencias'],
+        ['IBZ', 'i-manchas', 'avisos'],
+      ]) {
+        const ruta = `aeropuertos/${ap}/trabajos/esc-nota`,
+          suya = async () => val(await L.fs(ruta), 'informe'),
+          cual = () => f.locator('[role=tab][aria-selected=true]').innerText(),
+          n = f.getByLabel('Nota', { exact: true });
+        await L.ponfs(ruta, { ...(await L.fs(`aeropuertos/${ap}/trabajos/${de}`)).fields, id: { stringValue: 'esc-nota' }, informe: { stringValue: 'De partida' }, estado: { stringValue: 'previsto' }, abierto: { booleanValue: true } });
+        await L.aer(p, ap);
+        await L.va(p, lista);
+        await L.abreF(p, 'esc-nota');
+        ok((await cual()) === 'Datos', `${ap}: la oficina entra en Datos en un trabajo pendiente`);
+        await L.pes(p, 'Ejecución');
+        await n.fill('De partida y algo más');
+        await p.reload();
+        ok((await si(n, 15000)) && (await cual()) === 'Ejecución' && (await n.inputValue()) === 'De partida y algo más', `${ap}: tras recargar vuelve a Ejecución, con lo escrito a la vista`);
+        await L.cierra(p);
+        ok(await hasta(async () => (await suya()) === 'De partida y algo más', 9000), `${ap}: y al cerrarla se guarda`);
+        await L.abreF(p, 'esc-nota');
+        ok((await cual()) === 'Datos', `${ap}: ya guardado, entra otra vez en Datos`);
+        await L.cierra(p);
+        ok(!(await p.evaluate(() => sessionStorage.getItem('a-medias'))), `${ap}: y no queda copia`);
+        await L.quita(ruta);
+      }
+      await L.aer(p, 'VGO');
+    },
+    /** Un aviso que se empieza a escribir antes de medianoche y se envía después es del día nuevo; si se eligió el día, de ese */
+    medianoche: async () => {
+      const hoy = new Intl.DateTimeFormat('sv', { timeZone: 'Europe/Madrid' }).format(new Date()),
+        otro = new Date(Date.parse(hoy) + 864e5).toISOString().slice(0, 10),
+        // Las doce de la noche en España, sea verano o invierno
+        doce = [1, 2].map((x) => Date.parse(otro) - x * 36e5).find((x) => new Date(x).toLocaleTimeString('sv', { timeZone: 'Europe/Madrid' }) === '00:00:00'),
+        /** El día con el que ha llegado al servidor, y se quita */
+        previsto = async (nombre) => {
+          let x;
+          await hasta(async () => (x = (await L.lista('aeropuertos/VGO/trabajos')).find((y) => val(y, 'titulo') === nombre)), 12000);
+          if (x) await L.quita(`aeropuertos/VGO/trabajos/${val(x, 'id')}`);
+          return x && val(x, 'previsto');
+        };
+      for (const [quien, que, dia, espera, dice] of [
+        ['tec', 'Gotea de noche', '', otro, 'un aviso enviado pasada la medianoche lleva el día en que se envía'],
+        ['ofi', 'Luz fundida de noche', '', otro, 'en la oficina, igual'],
+        ['ofi', 'Puerta que roza de noche', hoy, hoy, 'si se eligió el día, se queda el elegido'],
+      ]) {
+        const nombre = `${que} ${Date.now()}`,
+          c2 = await L.ctx(b, quien === 'ofi' ? { ancho: 1440, alto: 900 } : {}),
+          t = quien === 'ofi' ? await L.oficina(c2) : await L.tecnico(c2, 'Iago Pena', 'VGO'),
+          h = t.locator('section.ficha').last();
+        t.setDefaultTimeout(15000);
+        if (quien === 'ofi') {
+          await L.aer(t, 'VGO');
+          await L.va(t, 'incidencias');
+        }
+        await t.clock.setSystemTime(doce - 60e3);
+        if (quien === 'ofi') await L.mas(t, 'Incidencia');
+        else await t.locator('.pegada button', { hasText: 'Avisar' }).click();
+        await h.getByLabel(quien === 'ofi' ? /^Qué pasa/ : /^Qué has visto/).fill(nombre);
+        if (dia) for (const x of [otro, dia]) await h.getByLabel('Día', { exact: true }).fill(x);
+        await t.clock.setSystemTime(doce + 60e3);
+        await h.getByRole('button', { name: /^(Enviar aviso|Crear incidencia)$/ }).click();
+        const d = await previsto(nombre);
+        ok(d === espera, `${dice}: ${d}`);
+        await c2.close();
+      }
     },
     teclado: async () => {
       const foco = () => p.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.labels?.[0]?.innerText || document.activeElement?.innerText || ''),

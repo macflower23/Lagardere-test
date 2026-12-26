@@ -104,7 +104,7 @@ export function Albaranes() {
   const abierto = ed && (d.find((a) => a.id === ed.id) ?? ed), mesDeAqui = nombreMes(mes).split(' ')[0]!.toLowerCase();
   return (
     <><Total n={d.length} t="Albaranes" m={2} on={(k) => e.f.arch === k || e.celdas.includes(k)} pon={pon} limpia={limpia} grupos={[{ l: [{ k: 'con', t: 'Con archivo', c: 'verde', n: n('con') }, { k: 'sin', t: 'Sin archivo', c: 'ambar', n: n('sin') }, ...(dinero ? [{ k: 'mes', t: `De ${mesDeAqui}`, n: n('mes') }, { k: 'antes', t: 'De antes', n: n('antes') }] : [])] }]} />
-      <Busca v={e.q} pon={(x) => ponE({ ...e, q: x })} que="Buscar albarán…" n={cuantos(CAMPOS, e.f)} filtros={() => ponFiltra(true)} /><Puestos l={enPuestos(CAMPOS, e.f, (f) => ponE({ ...e, f }))} todo={limpia} />
+      <Busca hay={V.length} v={e.q} pon={(x) => ponE({ ...e, q: x })} que="Buscar albarán…" n={cuantos(CAMPOS, e.f)} filtros={() => ponFiltra(true)} /><Puestos l={enPuestos(CAMPOS, e.f, (f) => ponE({ ...e, f }))} todo={limpia} />
       {!d.length ? <Vacio i="albaran" t="No hay albaranes" {...(plan && { b: 'Crear uno', haz: () => crea('albaran') })}>{plan ? 'Crea el primero y añádele la foto o el PDF.' : 'Cuando la oficina cree uno, saldrá aquí.'}</Vacio> : !V.length ? <NoCoincide uno="Ninguno" quita={limpia} />
         : <ListaLarga l={V} paso={30} clave={JSON.stringify(['alb', e, s.ap])} nombre="Albaranes" c="lista por-mes">{(a, i) => <div key={a.id}>{(!i || mesDe(V[i - 1]!.fecha) !== mesDe(a.fecha)) && <h2 className="tit">{nombreMes(mesDe(a.fecha))}</h2>}{Carta(a)}</div>}</ListaLarga>}
       {d.length > 0 && <div className="al-final"><Acceso i="bajar" t="Informe de albaranes" s="En PDF, entre dos fechas" haz={() => ponInf(true)} /></div>}

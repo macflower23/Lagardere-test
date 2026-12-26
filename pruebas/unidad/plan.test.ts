@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fijoDe, agrupa, cambiosDeDia, corto, cuentaEn, enDia, hojaDe, llevaTabla, porQueSale, quedoMal, queHace, quienDe, repartoDe, seccionDe, seccionesDe, sigueEn, tramosDe } from '../../src/comun/plan.ts';
+import { fijoDe, agrupa, cambiosDeDia, corto, cuentaEn, enDia, hojaDe, llevaTabla, porQueSale, quedoMal, queHace, quienDe, repartoDe, seccionDe, seccionesDe, sigueEn, tramosDe, vaTarde } from '../../src/comun/plan.ts';
 import { sumaDias } from '../../src/comun/fechas.ts';
 import type { Trabajo } from '../../src/comun/tipos.ts';
 
@@ -61,6 +61,14 @@ describe('lo de varios días', () => {
 describe('la hoja', () => {
   const l = [t({ labor: 'desbroce', titulo: 'Desbroce Z-10' }), t({ labor: 'desbroce', titulo: 'Desbroce Z-9' }), hecho(H, { modulo: 'limpieza', titulo: 'A' }), t({ modulo: 'limpieza', titulo: 'B' }), t({ modulo: 'limpieza', previsto: '2026-12-14', tipo: 'x' })], h = hojaDe(l, H, H, ['vegetacion', 'limpieza']);
   it('cuenta lo de hoy, sin sumar lo atrasado', () => expect([h.hechos, h.total, h.tarde.length]).toEqual([1, 4, 1]));
+  it('una extraordinaria que quedó sigue arriba, y cuenta con lo atrasado, en lo que hay que cubrir y en el reparto', () => {
+    const x = t({ labor: 'extra', previsto: '2026-12-15' }), y = t({ previsto: '2026-12-14', modulo: 'limpieza' }), L = [x, y, t({ labor: 'extra' })], q = hojaDe(L, H, H, ['vegetacion', 'limpieza']);
+    expect([q.total, q.tarde, q.extras, q.sinHacer, q.sinOtros]).toEqual([1, [y], [x], [x, y], []]);
+    expect(q.sinTecnico).toContain(x); expect(q.secciones[0]!.otros).toEqual([x]);
+    expect(q.sinHacer.length).toBe(L.filter((z) => vaTarde(z, H)).length);
+    expect(repartoDe([], q.extras).map((r) => [r.uid, r.sigue])).toEqual([['', 1]]);
+    const m = hojaDe(L, '2026-12-17', H, ['vegetacion', 'limpieza']); expect(m.sinHacer.filter((z) => z === y)).toEqual([]);
+  });
   it('una incidencia en marcha desde hace meses se ve pero no baja el avance', () => { const x = hojaDe([hecho(H), t({ modulo: 'incidencias', sinFecha: true, estado: 'curso' })], H, H, ['incidencias']); expect([x.hechos, x.total, x.secciones.find((s) => s.k === 'incidencias')!.l.length]).toEqual([1, 1, 1]); });
   it('ordena como se lee, y lo hecho al final', () => { expect(h.secciones.find((s) => s.k === 'desbroce')!.l.map((x) => x.titulo)).toEqual(['Desbroce Z-9', 'Desbroce Z-10']); expect(h.secciones.find((s) => s.k === 'diario')!.l.map((x) => x.titulo)).toEqual(['B', 'A']); });
   it('la extraordinaria sale solo si la hay', () => { expect(h.secciones.some((s) => s.k === 'extra')).toBe(false); expect(hojaDe([t({ labor: 'extra' })], H, H, ['vegetacion']).secciones[0]!.k).toBe('extra'); });

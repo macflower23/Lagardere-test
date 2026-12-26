@@ -35,4 +35,5 @@ export async function olvida() {
   await terminate(db);
   await clearIndexedDbPersistence(db).catch(() => {});
   await globalThis.caches?.delete('planos-saidres').catch(() => {});
+  try { sessionStorage.clear(); } catch { /* Sin almacén no hay nada que borrar */ }
 }

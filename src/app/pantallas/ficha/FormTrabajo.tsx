@@ -2,7 +2,7 @@
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
 import type { Tipo } from '../../../comun/fichas.ts';
-import { enCorto } from '../../../comun/fechas.ts';
+import { enCorto, hoy } from '../../../comun/fechas.ts';
 import { aperturaDe, autorDe, EDITABLES, enTexto, nombresDe, NOMBRE_CAMPO, PEDIDO, valorDe, type Editable } from '../../../comun/operaciones.ts';
 import { MODULO, type Modulo } from '../../../comun/permisos.ts';
 import { fijoDe } from '../../../comun/plan.ts';
@@ -33,9 +33,11 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
   const s = useEstado(), plan = puedo('planificar', s) && !avisa, suyos = ficha(s)?.modulos ?? [], mods = plan && !con ? suyos : suyos.filter((m) => m === 'incidencias' || m === 'vegetacion' || (m === 'limpieza' && !suyos.includes('vegetacion')));
   const [mod, ponMod] = useState<Modulo>(t?.modulo ?? (de && mods.includes(de) ? de : dia && mods.includes('preventivos') ? 'preventivos' : mods[0]) ?? 'incidencias'), [mal, ponMal] = useState<Fallo>({}), [mas, ponMas] = useState(false), [cam, ponCam] = useState(false), [fotos, ponFotos] = useState<Hecha[]>([]), [ver, ponVer] = useState<number | null>(null);
   const [d, ponD] = useState<Editable>(() => ({ titulo: '', descripcion: '', lugar: '', zona: '', categoria: '', previsto: dia ?? s.hoy, hora: '', tecnicos: {}, aviso: '', maximo: false, menor: obra, pedido: '', hasta: '', punto: '', correctiva: false, apertura: '', ...con, ...(t && Object.fromEntries(EDITABLES.map((k) => [k, valorDe(t, k)]))) }));
-  const [clase, ponClase] = useState<Clase>(deClase ?? (plan && !con && dia ? 'tipo' : 'aviso')), [marca, ponMarca] = useState(false);
+  const [clase, ponClase] = useState<Clase>(deClase ?? (plan && !con && dia ? 'tipo' : 'aviso')), [marca, ponMarca] = useState(false), alDia = useRef(!t && !dia && !con?.previsto);
   const ibz = mod === 'vegetacion' || mod === 'limpieza', labor: Labor | undefined = t ? t.labor : ibz && clase !== 'tipo' ? clase : undefined, veg = suyos.includes('vegetacion'), clases = ((!veg ? ['aviso'] : ['aviso', 'peligro', 'actuacion', ...(plan ? ['extra'] : [])]) as Clase[]).concat(plan ? ['tipo'] : []), cats: readonly string[] = labor === 'peligro' ? PELIGROS : labor === 'aviso' ? AVISOS.filter((k) => suyos.includes(k === 'Limpieza' ? 'limpieza' : 'vegetacion')) : [], cat = cats.includes(d.categoria) ? d.categoria : cats.length === 1 || (labor === 'aviso' && mod === 'limpieza') ? (cats.at(-1) ?? '') : '';
   const [antes, ponAntes] = useState(d), [va, ponVa] = useState(false);
+  // Abierto al pasar la medianoche: si nadie ha elegido el día, sigue siendo hoy.
+  useEffect(() => { if (alDia.current) { ponD((x) => ({ ...x, previsto: s.hoy })); ponAntes((x) => ({ ...x, previsto: s.hoy })); } }, [s.hoy]);
   // Con más de un aeropuerto se dice a cuál va: el selector queda detrás de la ventana.
   const aqui = (s.yo?.aeropuertos.length ?? 0) > 1 ? (s.aeropuertos[s.ap]?.nombre ?? s.ap) : '';
   // Un tipo pone la ficha, el lugar y el nombre; aquí solo se escribe lo que cambie.
@@ -52,7 +54,7 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
   }, [t?.version]);
   const decide = (mio: boolean) => { if (!mio) ponD((x) => ({ ...x, ...deT(choques) })); ponAntes((x) => ({ ...x, ...deT(choques) })); };
   const fijo = t ? fijoDe(t) : '';
-  const pon = (c: Partial<Editable>) => { ponMal({}); ponD({ ...d, ...c }); };
+  const pon = (c: Partial<Editable>) => { if (c.previsto) alDia.current = false; ponMal({}); ponD({ ...d, ...c }); };
   const nuevo = ibz && clase !== 'tipo' ? CLASES_V[clase][0] : obra ? 'Obra menor' : MODULO[mod].uno;
   const sinTitulo = !d.titulo.trim() && !tipo && labor !== 'peligro', caja = useRef<HTMLDivElement>(null);
   // Aún no se ha enviado: se quita sin preguntar y se puede deshacer mientras siga abierto el formulario.
@@ -66,7 +68,7 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
     const m0: Fallo = { ...(cats.length && !cat && { cat: labor === 'peligro' ? 'Elige qué peligro es' : 'Elige de qué es el aviso' }), ...(deSerie && !tipo && { tipo: 'Elige qué ficha se repite' }), ...(sinTitulo && !deSerie && { titulo: 'Escribe qué pasa o qué hay que hacer' }) };
     if (Object.keys(m0).length) return falla(m0);
     if (va) return;
-    const { ap } = s, aqui = () => lee().ap === ap;
+    const { ap } = s, aqui = () => lee().ap === ap, previsto = alDia.current ? hoy() : d.previsto;
     if (choques.length) return caja.current?.querySelector('.choque')?.scrollIntoView({ block: 'center' });
     ponVa(true);
     if (t) {
@@ -75,16 +77,16 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
       return cierraHoja();
     }
     if (serie && tipo) {
-      const m = await creaSerie({ tipo: tipo.id, titulo: d.titulo, lugar: d.lugar, hora: d.hora, tecnicos: d.tecnicos, regla: reglaRep(rep, d.previsto)!, desde: d.previsto });
+      const m = await creaSerie({ tipo: tipo.id, titulo: d.titulo, lugar: d.lugar, hora: d.hora, tecnicos: d.tecnicos, regla: reglaRep(rep, previsto)!, desde: previsto });
       if (m) { ponVa(false); return falla({ todo: m }); }
       return cierraHoja();
     }
     if (tipo && !aposta) {
-      const l = await getDocs(query(collection(db, `aeropuertos/${s.ap}/trabajos`), where('modulo', '==', mod), where('tipo', '==', tipo.id), where('previsto', '==', d.previsto))).catch(() => null), x = l?.docs.map((y) => y.data() as Trabajo).find((y) => !y.baja);
+      const l = await getDocs(query(collection(db, `aeropuertos/${s.ap}/trabajos`), where('modulo', '==', mod), where('tipo', '==', tipo.id), where('previsto', '==', previsto))).catch(() => null), x = l?.docs.map((y) => y.data() as Trabajo).find((y) => !y.baja);
       if (x) { ponVa(false); return ponYa(`${x.numero}, ${tecnicosDe(x) || 'sin asignar'}`); }
     }
     const id = nuevoId();
-    const op = await opera('crear', id, { ...d, modulo: labor === 'aviso' ? (cat === 'Limpieza' ? 'limpieza' : 'vegetacion') : mod, ...(labor && { labor, categoria: cat || LABOR[labor].nombre, titulo: d.titulo.trim() || cat }), ...(tipo && { titulo: d.titulo.trim() || tipo.nombre, lugar: d.lugar.trim() || lugarT, descripcion: d.descripcion.trim() || tipo.descripcion, categoria: tipo.nombre, tipo: tipo.id, tipoVersion: tipo.version, aposta, ficha: { bloques: tipo.bloques, importante: tipo.importante, herramienta: tipo.herramienta, color: tipo.color, fotoOpcional: tipo.fotoOpcional } }) }, undefined, ap);
+    const op = await opera('crear', id, { ...d, previsto, modulo: labor === 'aviso' ? (cat === 'Limpieza' ? 'limpieza' : 'vegetacion') : mod, ...(labor && { labor, categoria: cat || LABOR[labor].nombre, titulo: d.titulo.trim() || cat }), ...(tipo && { titulo: d.titulo.trim() || tipo.nombre, lugar: d.lugar.trim() || lugarT, descripcion: d.descripcion.trim() || tipo.descripcion, categoria: tipo.nombre, tipo: tipo.id, tipoVersion: tipo.version, aposta, ficha: { bloques: tipo.bloques, importante: tipo.importante, herramienta: tipo.herramienta, color: tipo.color, fotoOpcional: tipo.fotoOpcional } }) }, undefined, ap);
     if (!op) return ponVa(false);
     for (const x of fotos) await guardaFoto(id, x.f);
     if (aqui()) { cierraHoja(); hecho?.(id); }

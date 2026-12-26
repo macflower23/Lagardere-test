@@ -21,7 +21,7 @@ export interface PropsL {
   /** `lista-<clave>` y `vista-<clave>` guardan lo elegido */ clave: string; /** «Incidencias», «incidencia», «Ninguna» */ nombre: string; uno: string; ninguna: 'Ninguna' | 'Ninguno'; l: Vista[];
   tipos: CeldaL[]; estados: CeldaL[]; /** Columnas del total en móvil */ m: number; grupos: GrupoL[]; /** Menor sale antes */ peso: (t: Vista) => number;
   flujo: { s: string; l: readonly PasoF[] }; vacio: { i: Icono; t: string; s: string; b?: string; haz?: () => void };
-  /** Preventivos: de qué mes son, entre el flujo y el buscador */ mes?: ReactNode; /** Lo que va en lugar de la lista si aún no se sabe qué hay ese mes */ falta?: ReactNode; /** Solo hay trozos guardados de ese mes: la lista sale, las cifras no */ parte?: boolean;
+  /** Preventivos: de qué mes son, entre el flujo y el buscador */ mes?: ReactNode; /** Lo que va en lugar de la lista si aún no se sabe qué hay ese mes */ falta?: ReactNode; /** Solo hay trozos guardados: la lista sale, las cifras no */ parte?: boolean;
   /** Con vista Calendario, y con qué filtro se abre */ calendario?: Modulo; /** Los que llevan «Solo MÁXIMO» */ maximo?: boolean; /** Un aviso no se atrasa */ sinTarde?: boolean;
   /** Lo que lleva la tarjeta en lugar del sitio y la zona */ chips?: (t: Vista) => ReactNode; /** En «Lo urgente», lo que se repite va en una sola tarjeta */ junta?: { si: (t: Vista) => boolean; pinta: (g: Grupo<Vista>) => ReactNode };
 }
@@ -56,7 +56,7 @@ export function Listado({ clave, nombre, uno, ninguna, l, tipos, estados, m, gru
   const flecha = (t: Vista, a: EstadoT | undefined, hacia: 'sube' | 'baja') => (a && puedeMover(t) ? { a: NOMBRE_E[a], haz: () => mueve(t, a, hacia) } : null), con = grupos.filter((g) => g.estado);
   const kan = (t: Vista, g: GrupoL): PropsAct['kan'] => { const i = con.indexOf(g); return t.estado === 'noaplica' ? (puedeMover(t) ? { paso: 'Volver a abrir', i: 'volver', haz: () => mueve(t, 'previsto', '') } : 'fija') : g.paso ? (g.paso.si === false ? 'fija' : { paso: g.paso.t, i: g.paso.i, haz: () => g.paso!.haz(t) }) : i < 0 ? 'fija' : { sube: flecha(t, g.estado === 'completado' ? 'curso' : con[i - 1]?.estado, 'sube'), baja: flecha(t, con[i + 1]?.estado, 'baja') }; };
   const filtros = cuantos(campos, e.f), clavos = JSON.stringify([clave, e, s.ap]), sinDia = l.filter((t) => t.abierto && t.sinFecha).length;
-  const nada = !V.length && (parte && !l.length ? <Nadie>No hay nada guardado de este mes</Nadie> : l.length ? <NoCoincide uno={ninguna} quita={limpia} /> : <Vacio i={vacio.i} t={vacio.t} {...(vacio.haz && { b: vacio.b, haz: vacio.haz })}>{vacio.s}</Vacio>);
+  const nada = !V.length && (parte && !l.length ? <Nadie>No hay nada guardado{mes && ' de este mes'}</Nadie> : l.length ? <NoCoincide uno={ninguna} quita={limpia} /> : <Vacio i={vacio.i} t={vacio.t} {...(vacio.haz && { b: vacio.b, haz: vacio.haz })}>{vacio.s}</Vacio>);
   // El Calendario lleva las vistas en otro sitio de la pantalla: quien las cambia con teclado sigue en la que ha elegido.
   const sigue = useRef(false), otra = (v: VistaL) => { sigue.current = true; ponVista(v); };
   useEffect(() => { if (sigue.current && (!document.activeElement || document.activeElement === document.body)) document.querySelector<HTMLElement>('.lienzo .vis [aria-pressed=true]')?.focus({ preventScroll: true }); sigue.current = false; }, [vista]);

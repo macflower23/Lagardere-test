@@ -65,6 +65,21 @@ export function aTarjeta(k: string) {
     if (!enVista(x)) x.scrollIntoView({ block: 'nearest' });
   }, ms);
 }
+// Lo que tiene el foco puede quitarse mucho después de tocarlo: al contestar el servidor, el menú de estado de una tarjeta cerrada pasa a ser una pastilla. Entonces, a su tarjeta o a lo de al lado.
+let con: Origen | null = null, suya: Origen | null = null;
+addEventListener('focusin', (e) => {
+  const x = e.target as Element;
+  con = x.matches(':focus-visible') && !x.matches('input,textarea,select') ? origen(x) : null;
+  // Mientras no se pase a otra tarjeta, las de al lado son las de cuando se llegó a ella: al cerrarla se va al final de la lista.
+  if (con?.k) { if (con.k === suya?.k) con.cerca = suya!.cerca; suya = con; }
+});
+addEventListener('pointerdown', () => { con = null; }, true);
+new MutationObserver(() => {
+  if (!con || con.el.isConnected || document.activeElement !== document.body) return;
+  const o = con;
+  con = null;
+  vuelve(o);
+}).observe(document.documentElement, { childList: true, subtree: true });
 // Con el teclado (`detail` 0), lo que se acaba de pulsar puede haberse quitado: un filtro, «Hoy», «Quitar filtros».
 addEventListener('click', (e) => {
   const b = e.isTrusted && (e.target as Element).closest('button,a,[role=button]');

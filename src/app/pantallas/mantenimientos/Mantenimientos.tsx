@@ -1,6 +1,6 @@
 // Cada mantenimiento: cada cuánto toca, cuándo se hizo, cuándo vuelve a tocar y qué quedó sin hacer. `#/mantenimientos/m:<id>` abre su detalle.
 import { collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { enCorto, enLargo, type Dia } from '../../../comun/fechas.ts';
 import { responde, type Bloque, type Tipo } from '../../../comun/fichas.ts';
 import { estaAtrasado } from '../../../comun/operaciones.ts';
@@ -22,6 +22,8 @@ import { HojaTipo } from './Fichas.tsx';
 import { HojaSerie, lineaSerie, useFestivos } from './Repetir.tsx';
 
 const ULTIMAS = 4;
+/** En los móviles «Buscar mantenimiento…» no cabe al lado de «Filtros · 2». */
+const ESTRECHO = matchMedia('(max-width:430px)'), oyeE = (f: () => void) => { ESTRECHO.addEventListener('change', f); return () => ESTRECHO.removeEventListener('change', f); };
 /** Las últimas veces que se hizo cada uno. Vacío, cargando; null, no ha llegado: decir «Nunca» sería mentira. */
 function useUltimos(ids: { id: string; modulo: Modulo }[]): Record<string, Trabajo[] | null | undefined> {
   const s = useEstado(), k = `${s.ap}|${s.enLinea}|${ids.map((x) => x.id).join()}`, [v, pon] = useState<{ ap: string; l: Record<string, Trabajo[] | null> }>({ ap: '', l: {} });
@@ -71,7 +73,7 @@ const ORDEN: Record<string, Cmp> = {
 
 export function Mantenimientos() {
   const s = useEstado(), r = useRuta(), { mods, T, S, listo, mal } = useMantenimientos(), M = usePrograma(T, S), [q, ponQ] = useRecuerdo('mant-q', ''), [f, ponF] = useRecuerdo<Filtros>('mant-f', vacio), [vista, ponVista] = useRecuerdo<'reja' | 'kanban'>('vista-mantenimientos', 'reja'), [pleg, ponPleg] = useRecuerdo<string[]>('mant-pleg', []), [pes, ponPes] = useRecuerdo<Pest>('mant-pes', 'datos');
-  const [filtra, ponFiltra] = useState(false), [ed, ponEd] = useState<Tipo | null>(null), [se, ponSe] = useState<Serie | null>(null);
+  const [filtra, ponFiltra] = useState(false), [ed, ponEd] = useState<Tipo | null>(null), [se, ponSe] = useState<Serie | null>(null), estrecho = useSyncExternalStore(oyeE, () => ESTRECHO.matches);
   const id = r[1]?.startsWith('m:') ? r[1].slice(2) : '', x = M.find((m) => m.t.id === id), gente = [...new Set(M.flatMap(quienes))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'es')), n = (g: Grupo) => M.filter((m) => es(m, g, s.hoy)).length;
   const campos: FiltroF[] = [
     { k: 'sit', t: 'Situación', ops: [['', 'Todas'], ...GRUPOS.map((g) => [g, `${GRUPO[g][0]} (${n(g)})`] as const)] },
@@ -95,7 +97,7 @@ export function Mantenimientos() {
   if (mal || sinLeer(s)) return <Fallida t="No se han podido cargar los mantenimientos">Comprueba la conexión. No significa que no haya ninguno.</Fallida>;
   if (!listo || s.carga === 'cargando') return <><Hueco altos={[68, 58]} /><Hueco c="reja mt-hue" altos={Array(8).fill(236)} /></>;
   return (
-    <><Busca v={q} pon={ponQ} que="Buscar mantenimiento…" n={cuantos(campos, f)} filtros={() => ponFiltra(true)} />
+    <><Busca hay={V.length} v={q} pon={ponQ} que="Buscar mantenimiento…" {...(estrecho && { corto: 'Buscar…' })} n={cuantos(campos, f)} filtros={() => ponFiltra(true)} />
       <Puestos l={enPuestos(campos, f, ponF)} todo={() => ponF({ ...vacio, orden: f.orden ?? '' })} />
       <Vis v={vista} pon={ponVista} ops={[['reja', 'Cuadrícula', 'grid'], ['kanban', 'Kanban', 'kanban']]} />
       {!M.length ? <Vacio i="repite" t="Todavía no hay mantenimientos" b="Ir a Fichas" haz={() => ve('fichas')}>Cada uno sale de su ficha: qué mirar, qué medir y qué fotografiar. Crea la primera en Configuración.</Vacio>
@@ -130,7 +132,7 @@ function Detalle({ m, v, pon, edita, plan }: { m: Mant; v: Pest; pon: (v: Pest) 
         <Apt i="lugar" t="Dónde y quién" c="filas"><Datos l={[t.ciclo ? ['Hoy toca', ubicacion(t.ciclo, s.hoy) || 'Sin lugar'] : ['Lugar', de(m.S.map((x) => x.lugar)) || t.lugar || 'Sin lugar'], ['Técnico', quien]]} /></Apt>
         {que.length > 0 && <Apt i="regla" t="Qué se hace" n={que.length} c="filas"><ul className="panel pasos mt-hace">{que.map((b) => <Hace key={b.id} b={b} />)}</ul></Apt>}</Panel>
       <Panel id={id} k="falta" v={v}>{m.falta.length ? <div className="filas" onKeyDown={flechas}>{m.falta.map((x) => <Fila key={x.id} t={x} fecha />)}</div> : <Nadie>Nada pendiente de días anteriores</Nadie>}</Panel>
-      <Panel id={id} k="hechos" v={v}>{hechos.length ? <><div className="filas" onKeyDown={flechas}>{hechos.map((x) => <Fila key={x.id} t={x} fecha />)}</div><button type="button" className="b2 mas-l" onClick={() => { buscaEnHistorico(s.ap, t.modulo, t.nombre, s.hoy); ve('historico'); }}><Ic n="libro" />Ver más en el histórico</button></>
+      <Panel id={id} k="hechos" v={v}>{hechos.length ? <><div className="filas" onKeyDown={flechas}>{hechos.map((x) => <Fila key={x.id} t={x} fecha />)}</div><button type="button" className="b2 mas-l ancha" onClick={() => { buscaEnHistorico(s.ap, t.modulo, t.nombre, s.hoy); ve('historico'); }}><Ic n="libro" />Ver más en el histórico</button></>
         : m.ultimos === undefined ? <Hueco altos={[60, 60, 60, 60]} /> : <Nadie>{m.ultimos ? 'Todavía no se ha hecho ninguna vez' : 'No se ha podido cargar. Hace falta conexión.'}</Nadie>}</Panel>
     </Hoja>
       {menu && <Menu t="¿Qué serie cambias?" junto={menu} cierra={() => ponMenu(null)} l={m.S.map((x) => ({ t: [x.titulo, lineaSerie(x)].filter(Boolean).join(': '), haz: () => plan(x) }))} />}</>

@@ -11,6 +11,8 @@ import { abreEn } from '../marco/estructura.ts';
 
 /** Lo que se hizo; detrás va el número del trabajo. */
 const QUE: Record<TipoOp, string> = { crear: 'Trabajo nuevo', editar: 'Datos de', estado: 'Estado de', completar: 'Completar', reabrir: 'Reabrir', resuelto: 'Fecha de resolución de', comentar: 'Mensaje en', borrarComentario: 'Mensaje borrado en', foto: 'Foto de', quitarFoto: 'Foto quitada de', sinFoto: 'Motivo sin foto de', responder: 'Respuesta de', baja: 'Baja de', recuperar: 'Recuperar', parte: 'Horas y nota de', gastar: 'Material de', tabla: 'Casillas de', pintar: 'Desbroce de' };
+/** Lo mismo, suelto: en la lista de lo apuntado en un trabajo, que ya está nombrado arriba. */
+const QUE_ES: Record<TipoOp, string> = { crear: 'Trabajo nuevo', editar: 'Cambio de datos', estado: 'Cambio de estado', completar: 'Completarlo', reabrir: 'Reabrirlo', resuelto: 'Fecha de resolución', comentar: 'Mensaje', borrarComentario: 'Mensaje borrado', foto: 'Foto', quitarFoto: 'Foto quitada', sinFoto: 'Motivo sin foto', responder: 'Respuesta', baja: 'Baja', recuperar: 'Recuperarlo', parte: 'Horas y nota', gastar: 'Material', tabla: 'Casillas', pintar: 'Lo desbrozado' };
 /** El nombre de lo que han cambiado los dos. Las preguntas de una ficha ya traen el suyo; una casilla, el de su columna. */
 const CAMBIA: Record<string, string> = { ...NOMBRE_CAMPO, ...NOMBRE_PARTE, informe: 'Nota', estado: 'Estado', resuelto: 'Fecha de resolución', pintar: 'Lo desbrozado' };
 /** De qué casilla de la ficha es: su fila, su columna y la unidad. */
@@ -22,6 +24,8 @@ function sitio(t: Vista | null, x: Envio): string {
   const K = Object.keys(x.op.datos.cambios), l = b ? casillas(b).filter((y) => K.includes(y.k)) : [], f = l[0]?.f.a, una = l.length > 0 && l.every((y) => y.f === l[0]!.f);
   return K.length === 1 ? (una ? `${f}, ${l[0]!.c.texto.toLowerCase()}` : '1 casilla') : `${una ? `${f}, ` : ''}${K.length} casillas`;
 }
+/** Lo que contesta el servidor a lo de un trabajo dado de baja: mientras siga así, volverá a decir que no. */
+const DE_BAJA = 'Este trabajo está dado de baja';
 type Situ = 'mal' | 'espera' | 'va';
 const SITU: Record<Situ, [t: string, c: string]> = { mal: ['Rechazados', 'rojo'], espera: ['Por enviar', 'ambar'], va: ['Enviando', 'azul'] };
 /** Cada envío con su nombre y cómo va. */
@@ -31,10 +35,30 @@ function useEnvios() {
   return s.envios.map((x) => {
     const t = trabajoEn(x.op.trabajo, x.op.ap), nuevo = x.op.tipo === 'crear', num = t?.numero ?? x.numero, de = num ?? (altasDe.has(x.op.trabajo) ? 'un trabajo nuevo' : 'un trabajo'), parado = altas.has(x.op.trabajo), donde = sitio(t, x);
     const k: Situ = x.estado === 'rechazado' ? 'mal' : s.enLinea && !x.intentos && !parado ? 'va' : 'espera';
-    return { x, t, k, que: nuevo ? QUE.crear : donde ? `${de.replace(/^u/, 'U')} · ${donde}` : `${QUE[x.op.tipo]} ${de}`, nom: [varios && (s.aeropuertos[x.op.ap]?.nombre ?? x.op.ap), (x.op.tipo === 'crear' ? x.op.datos.titulo : t?.titulo) || x.titulo], parado: parado && k !== 'mal', ficha: !nuevo && (!!t || x.op.ap !== s.ap) };
+    return { x, t, k, num, baja: k === 'mal' && x.mensaje === DE_BAJA, que: nuevo ? QUE.crear : donde ? `${de.replace(/^u/, 'U')} · ${donde}` : `${QUE[x.op.tipo]} ${de}`, nom: [varios && (s.aeropuertos[x.op.ap]?.nombre ?? x.op.ap), (x.op.tipo === 'crear' ? x.op.datos.titulo : t?.titulo) || x.titulo], parado: parado && k !== 'mal', ficha: !nuevo && (!!t || x.op.ap !== s.ap) };
   });
 }
 type Uno = ReturnType<typeof useEnvios>[number];
+const cosas = (n: number) => `${n} ${n === 1 ? 'cosa' : 'cosas'}`;
+/** Una fila por envío, salvo lo de un trabajo dado de baja: el motivo es el mismo para todo, así que va junto. */
+function enFilas(l: Uno[]): Uno[][] {
+  const m = new Map<string, Uno[]>();
+  for (const e of l) { const k = e.baja ? e.x.op.trabajo : String(e.x.orden); m.set(k, [...(m.get(k) ?? []), e]); }
+  return [...m.values()];
+}
+const nombreDe = (g: Uno[]) => (g.length > 1 ? `${g[0]!.num ?? 'Un trabajo'} · ${cosas(g.length)}` : g[0]!.que);
+/** Lo de un trabajo dado de baja: qué se había apuntado y qué hacer. Reintentar no sirve hasta que la oficina lo recupere, así que no es el botón principal. */
+function DeBaja({ g, dentro, cierra }: { g: Uno[]; dentro: boolean; cierra: () => void }) {
+  const [quita, ponQuita] = useState(false), { x, ficha } = g[0]!, n = g.length, haz = (f: () => unknown) => { cierraHoja(); void f(); };
+  return (
+    <><Hoja t={nombreDe(g)} sub={g[0]!.nom.filter(Boolean).join(' · ')} c="auto" cierra={cierra} pie={<><button type="button" className="b2" onClick={() => haz(() => reintenta(x.op.trabajo))}>Reintentar</button><button type="button" className="b2" onClick={() => ponQuita(true)}>Descartar</button></>}>
+      <Nota i="alerta" k="rojo">{DE_BAJA}. Habla con la oficina: si lo recupera, pulsa Reintentar.</Nota>
+      <ul className="env-l" aria-label="Lo que has apuntado">{g.map((e) => <li key={e.x.orden}><b>{QUE_ES[e.x.op.tipo]}</b><span>{momentoCorto(e.x.op.momento)}</span></li>)}</ul>
+      {ficha && !dentro && <button type="button" className="enl env-a" onClick={() => haz(() => abreEn(x.op.ap, x.op.trabajo))}>Abrir el trabajo</button>}
+    </Hoja>
+      {quita && <Pregunta t={n > 1 ? `¿Descartar las ${n} cosas?` : '¿Descartar este envío?'} texto={`${n > 1 ? 'Se borran de este aparato y no llegarán' : 'Se borra de este aparato y no llegará'} a la oficina. No se puede deshacer.`} b="Descartar" haz={() => haz(async () => { for (const e of g) await descarta(e.x); })} cierra={() => ponQuita(false)} />}</>
+  );
+}
 
 /** Uno rechazado: por qué y qué hacer. Si otra persona lo cambió antes, lo suyo y lo mío. Sin su alta, lo demás de un trabajo no puede llegar: se descarta con ella. */
 function Rechazado({ e, dentro, cierra }: { e: Uno; /** Se ve desde la ficha de ese trabajo */ dentro: boolean; cierra: () => void }) {
@@ -55,11 +79,11 @@ function Rechazado({ e, dentro, cierra }: { e: Uno; /** Se ve desde la ficha de 
   );
 }
 export function ListaEnvios({ solo, de }: { /** Solo los de una clase */ solo?: Situ | undefined; /** Solo los de un trabajo, desde su ficha */ de?: string }) {
-  const s = useEstado(), l = useEnvios().filter((e) => !de || e.x.op.trabajo === de), [ver, ponVer] = useState(0), abierto = l.find((e) => e.x.orden === ver && e.k === 'mal'), viejo = l.length > 0 && Date.now() - Math.min(...l.map((e) => e.x.creado)) > 86_400_000;
-  const grupo = (t: string, G: Uno[]) => G.length > 0 && <><h2 className="tit">{t}</h2><div className="filas envs">{G.map((e) => (
+  const s = useEstado(), l = useEnvios().filter((e) => !de || e.x.op.trabajo === de), [ver, ponVer] = useState(0), abierto = enFilas(l).find((g) => g.some((e) => e.x.orden === ver && e.k === 'mal')), viejo = l.length > 0 && Date.now() - Math.min(...l.map((e) => e.x.creado)) > 86_400_000;
+  const grupo = (t: string, G: Uno[]) => G.length > 0 && <><h2 className="tit">{t}</h2><div className="filas envs">{enFilas(G).map((g) => { const e = g.at(-1)!, que = nombreDe(g); return (
     <div className="per envi" key={e.x.orden}><span className={`cuad p-${SITU[e.k][1]}`}><Ic n={e.k === 'mal' ? 'alerta' : 'nube'} /></span>
-      <span className="una"><b className="dosl">{e.que}</b><Trozos l={[<span className={`t-${SITU[e.k][1]}`}>{e.parado ? 'Espera al alta' : e.k === 'va' ? 'Enviando' : e.k === 'mal' ? 'Rechazado' : 'Por enviar'}</span>, momentoCorto(e.x.op.momento)]} /><Trozos l={e.nom} />{e.k === 'mal' && <small className="dosl t-rojo">{e.x.conflictos?.length ? 'Otra persona lo cambió antes' : e.x.mensaje || 'No se ha podido enviar'}</small>}</span>
-      {e.k === 'mal' && <button type="button" className="b2" aria-label={`Abrir: ${e.que}`} onClick={() => ponVer(e.x.orden)}>Abrir</button>}</div>))}</div></>;
+      <span className="una"><b className="dosl">{que}</b><Trozos l={[<span className={`t-${SITU[e.k][1]}`}>{e.parado ? 'Espera al alta' : e.k === 'va' ? 'Enviando' : e.k === 'mal' ? 'Rechazado' : 'Por enviar'}</span>, momentoCorto(e.x.op.momento)]} /><Trozos l={e.nom} />{e.k === 'mal' && <small className="dosl t-rojo">{e.x.conflictos?.length ? 'Otra persona lo cambió antes' : e.x.mensaje || 'No se ha podido enviar'}</small>}</span>
+      {e.k === 'mal' && <button type="button" className="b2" aria-label={`Abrir: ${que}`} onClick={() => ponVer(e.x.orden)}>Abrir</button>}</div>); })}</div></>;
   if (!l.length) return <div className="per envi"><span className="cuad p-verde"><Ic n="nubeok" /></span><span className="una"><b className="una">Todo enviado</b><small className="una">No queda nada en este aparato</small></span></div>;
   const G = l.filter((e) => !solo || e.k === solo);
   return (
@@ -67,7 +91,7 @@ export function ListaEnvios({ solo, de }: { /** Solo los de una clase */ solo?: 
       {solo && !G.length && <p className="nada">Ninguno ahora mismo</p>}
       {grupo('Hay que mirarlo', G.filter((e) => e.k === 'mal'))}{grupo(s.enLinea ? 'Salen solos' : 'Salen solos en cuanto haya conexión', G.filter((e) => e.k !== 'mal'))}
       <button type="button" className="b2 env-b" onClick={() => (s.enLinea ? void reintenta() : di('Sin conexión. Saldrán solos en cuanto vuelva', 'sinred'))}><Ic n="env" />Enviar ahora</button>
-      {abierto && <Rechazado key={ver} e={abierto} dentro={!!de} cierra={() => ponVer(0)} />}</>
+      {abierto && (abierto[0]!.baja ? <DeBaja key={ver} g={abierto} dentro={!!de} cierra={() => ponVer(0)} /> : <Rechazado key={ver} e={abierto[0]!} dentro={!!de} cierra={() => ponVer(0)} />)}</>
   );
 }
 /** La sección, con su total. */

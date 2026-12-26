@@ -5,7 +5,7 @@ import { MODULO, MODULOS, PERFIL, PERFILES, PERMISO, PERMISOS, revisaMiembro, SE
 import { FalloApi } from '../../api.ts';
 import { Ic } from '../../iconos.tsx';
 import { di, pideSeguro, recuerdaClave, useEstado } from '../../nucleo.ts';
-import { Apt, Ava, Busca, Campo, capaCierra, Casilla, cuantos, Datos, enPuestos, Et, Hoja, Hueco, llano, NoCoincide, Nota, PasoL, Pregunta, Puestos, Seg, Total, useRecuerdo, Vacio, VentanaFiltros, type FiltroF, type Filtros } from '../../piezas.tsx';
+import { Apt, Ava, Busca, Campo, capaCierra, Casilla, cuantos, Datos, enPuestos, Et, Hoja, Hueco, llano, NoCoincide, Nota, PasoL, Pregunta, Puestos, Seg, Total, Trozos, useRecuerdo, Vacio, VentanaFiltros, type FiltroF, type Filtros } from '../../piezas.tsx';
 import { Qr } from '../entrada/Qr.tsx';
 import { usaCrear } from '../marco/Crear.tsx';
 import { junta } from './Cuenta.tsx';
@@ -110,22 +110,22 @@ export function Personas() {
   const reenvia = (x: Solicitud) => void (async () => { try { await pideSeguro('solicitud/descartar', { ap: s.ap, id: x.id }); diClave(await recuerdaClave(x.correo!)); } catch (e) { if ((e as FalloApi).motivo !== 'cancelado') di((e as Error).message, 'alerta'); } carga(); })();
   const n = cuantos(campos, v.f), V = filtra(v.f), P1 = n || (v.celda && v.celda !== 'piden') ? [] : l.solicitudes.filter((x) => suena(x.nombre, x.correo ?? '')), hay = l.personas.filter((p) => p.activo), limpia = () => ponV(VER);
   const grupo = (t: string, G: P[]) => G.length > 0 && <><h2 className="tit">{t}</h2><div className="lista">{G.map((p) => { const yo = p.uid === s.yo?.uid; return (
-    <button type="button" key={p.uid} data-k={p.uid} className={`per${p.activo ? '' : ' fuera'}`} onClick={() => ponEd(p)}><Ava n={p.nombre} c={yo ? 'yo' : ''} /><span className="una"><b className="dosl">{p.nombre}</b><small className="una">{yo && 'Eres tú · '}{p.acceso === 'pin' ? 'Entra con PIN' : parte(p.correo)}</small></span>
+    <button type="button" key={p.uid} data-k={p.uid} className={`per${p.activo ? '' : ' fuera'}`} onClick={() => ponEd(p)}><Ava n={p.nombre} c={yo ? 'yo' : ''} /><span className="una"><b className="dosl">{p.nombre}</b><Trozos l={[yo && 'Eres tú', p.acceso === 'pin' ? 'Entra con PIN' : parte(p.correo)]} /></span>
       <Et c={p.perfil === 'tecnico' ? 'quien' : 'az'}>{corto(p.perfil)}</Et><span className="mods">{enOrden(MODULOS, p.modulos).map((k) => <Et key={k} c="gr">{MODULO[k].nombre}</Et>)}</span><Ic n="der" /></button>); })}</div></>;
   return (
     <><Nota i="info">Quién entra en <b>{nombreAp}</b>, con qué <b>perfil</b> y en qué módulos trabaja. Aquí das acceso a quien lo pide.</Nota>
       {mal && <Nota i="alerta" k="ambar">La lista puede no estar al día: {mal.message}</Nota>}
       <Total<Exclude<Celda, ''>> n={hay.length} t="Personas" m={3} on={(k) => k === v.celda} pon={(k) => ponV({ ...v, celda: k === v.celda ? '' : k })} limpia={limpia}
         grupos={[{ l: [{ k: 'oficina', n: hay.filter((p) => clase(p) === 'oficina').length, t: 'Oficina' }, { k: 'tecnico', n: hay.filter((p) => clase(p) === 'tecnico').length, t: 'Técnicos' }, { k: 'piden', n: l.solicitudes.length, t: 'Solicitudes', c: 'ambar' }] }]} />
-      <Busca v={v.q} pon={(q) => ponV({ ...v, q })} que="Buscar persona…" n={n} filtros={() => ponFiltros(true)} />
+      <Busca hay={V.length + P1.length} v={v.q} pon={(q) => ponV({ ...v, q })} que="Buscar persona…" n={n} filtros={() => ponFiltros(true)} />
       <Puestos l={enPuestos(campos, v.f, (f) => ponV({ ...v, f }))} todo={() => ponV({ ...v, f: {} })} />
-      {P1.length > 0 && <><h2 className="tit">Piden acceso</h2><div className="lista">{P1.map((x) => <article className="per sol" key={x.id} data-k={x.id}><Ava n={x.nombre} /><div className="una"><b className="dosl">{x.nombre}</b><small className="una">{x.correo ? parte(x.correo) : `Desde su móvil, número ${x.codigo}`} · {momentoCorto(x.en)}{x.dentro ? ' · Ya tiene acceso aquí' : x.confirmado === false && <span className="t-ambar"> · Correo sin confirmar</span>}</small></div>
+      {P1.length > 0 && <><h2 className="tit">Piden acceso</h2><div className="lista">{P1.map((x) => <article className="per sol" key={x.id} data-k={x.id}><Ava n={x.nombre} /><div className="una"><b className="dosl">{x.nombre}</b><Trozos l={[x.correo ? parte(x.correo) : `Desde su móvil, número ${x.codigo}`, momentoCorto(x.en), x.dentro ? 'Ya tiene acceso aquí' : x.confirmado === false && <span className="t-ambar">Correo sin confirmar</span>]} /></div>
         <div className="bts">{x.dentro ? <button type="button" className="b1" onClick={() => reenvia(x)}>Mandar contraseña</button> : <button type="button" className="b1" onClick={() => ponEd({ ...nueva(x.codigo ? 'tecnico' : 'oficina'), solicitud: x, nombre: x.nombre, correo: x.correo ?? '' })}>Dar acceso</button>}<button type="button" className="b2" onClick={() => ponFuera(x)}>Descartar</button></div></article>)}</div></>}
       {grupo('Con acceso', V.filter((p) => p.activo))}{grupo('Sin acceso', V.filter((p) => !p.activo))}
       {!V.length && !P1.length && (v.celda === 'piden' && !v.q && !n ? <Vacio i="ok" t="Nadie pide acceso">Cuando alguien lo pida desde la entrada, saldrá aquí.</Vacio> : <NoCoincide quita={limpia} />)}
       {ed && (ed.uid && ed.uid === s.yo?.uid ? <Yo p={ed as P} cierra={() => ponEd(null)} /> : <Editor key={ed.uid ?? ed.solicitud?.id ?? 'nueva'} p={ed} gente={hay.filter((p) => p.acceso === 'pin')} otros={l.otros} cierra={() => ponEd(null)} fin={(a) => { ponEd(null); if (a) ponAlta(a); carga(); }} />)}
       {alta && <YaDeAlta {...alta} cierra={() => ponAlta(null)} />}
       {filtros && <VentanaFiltros campos={campos} v={v.f} pon={(f) => ponV({ ...v, f, ...(v.celda === 'piden' && { celda: '' }) })} cuenta={(f) => filtra(f).length} cierra={() => ponFiltros(false)} />}
-      {fuera && <Pregunta t={`¿Descartar la solicitud de ${fuera.nombre}?`} texto="Si la necesita, puede volver a pedirla." b="Descartar" haz={() => void pideSeguro('solicitud/descartar', { ap: s.ap, id: fuera.id }).then(carga, (e: Error) => di(e.message, 'alerta'))} cierra={() => ponFuera(null)} />}</>
+      {fuera && <Pregunta t={`¿Descartar la solicitud de ${fuera.nombre}?`} texto="Si la necesita, puede volver a pedirla." b="Descartar" haz={() => void pideSeguro('solicitud/descartar', { ap: s.ap, id: fuera.id }).then(() => { di('Solicitud descartada'); carga(); }, (e: Error) => di(e.message, 'alerta'))} cierra={() => ponFuera(null)} />}</>
   );
 }

@@ -201,7 +201,12 @@ let uneSuelto: (id: string) => void = () => {};
 export function conoce(t: Trabajo) { const ap = apDe(t.id); if (ap !== e.ap) { dejado(ap).crudos[t.id] ??= t; return; } if (!e.crudos[t.id]) pon({ crudos: { ...e.crudos, [t.id]: t } }); trae(t.id); }
 /** Trae un trabajo que no está entre los recientes: del histórico, de un aviso o de un enlace. */
 export const trae = (id: string) => uneSuelto(id);
-const HORIZONTE = 14, ATRAS = 7;
+/** Lo abierto que se lleva encima: hasta dentro de estos días. Las incidencias y los avisos de más adelante los trae `usaLejanas` (vivo.ts). */
+export const HORIZONTE = 14;
+export const ATRAS = 7;
+/** Lo abierto de más allá del horizonte, tal cual lo da el servidor. Va aparte de lo que trae cada lista, para que ninguna lo quite al contestar. */
+let lejanas: Record<string, Trabajo> = {}, junta = () => {};
+export function ponLejanas(ap: string, l: Trabajo[]) { if (ap !== e.ap) return; lejanas = Object.fromEntries(l.map((t) => [t.id, t])); apunta(ap, Object.keys(lejanas)); junta(); }
 /** Lo que se espera al servidor antes de decir que algo no llega. */
 export const ESPERA = 10_000;
 let cortes: (() => void)[] = [], cortesAp: (() => void)[] = [], claveAp = '';
@@ -215,6 +220,7 @@ function escuchaAeropuerto() {
   claveAp = clave;
   corta(cortesAp);
   // Lo del otro se quita siempre, también si aquí aún no se sabe qué puede ver.
+  if (!mismoAp) lejanas = {};
   if (!mismoAp) pon({ crudos: {}, leidos: [], equipo: [], confirmados: [], faltan: [], zonas: null, cfgVeg: CFG_VEG, visto: /^20/.exec(guarda.lee(`visto-${s.yo?.uid}-${s.ap}`) ?? '')?.input ?? '' });
   if (!s.yo || !m?.activo) return;
   const raiz = collection(db, `aeropuertos/${s.ap}/trabajos`), trozos: Record<string, Record<string, Trabajo>> = {}, faltan = new Set<string>();
@@ -230,7 +236,7 @@ function escuchaAeropuerto() {
   };
   cortesAp.push(() => clearTimeout(tarda));
   const leidos = () => { const l = m.modulos.filter((x) => e.leidos.includes(x) || ![`${x}-a`, `${x}-c`].some((k) => faltan.has(k) || !trozos[k])); return l.length === e.leidos.length ? e.leidos : l; };
-  const junta = () => pon({ leidos: leidos(), crudos: Object.assign({}, ...Object.values(trozos)), ...(!faltan.size && { carga: 'lista' as const }) });
+  junta = () => pon({ leidos: leidos(), crudos: Object.assign({}, lejanas, ...Object.values(trozos)), ...(!faltan.size && { carga: 'lista' as const }) });
   const oye = (k: string, q: Query) => {
     faltan.add(k);
     cortesAp.push(onSnapshot(q, { includeMetadataChanges: true }, (d) => {

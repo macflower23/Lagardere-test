@@ -15,7 +15,7 @@ export function Series() {
   usaCrear(hay ? [{ i: 'repite', t: 'Nueva serie', s: 'Con una ficha y cada cuánto toca', haz: nueva }] : []);
   return (
     <><Nota i="info">Cada cuánto toca cada mantenimiento, quién lo hace y desde cuándo.</Nota>
-      {mal ? <Fallida t="No se han podido cargar las series" /> : !listo ? <Hueco altos={[68, ...Array(7).fill(76)]} /> : <><Busca v={q} pon={ponQ} que="Buscar serie…" />
+      {mal ? <Fallida t="No se han podido cargar las series" /> : !listo ? <Hueco altos={[68, ...Array(7).fill(76)]} /> : <><Busca hay={V.length} v={q} pon={ponQ} que="Buscar serie…" />
         {V.length > 0 && <div className="lista" role="group" aria-label="Series" onKeyDown={flechas}>{V.map((x) => <button type="button" className="per mt-per mt-ser" key={x.id} data-k={x.id} onClick={() => ponSe(x)}><span className="gi"><Ic n={iconoDe(de(x.tipo)?.nombre ?? nombre(x))} /></span><span className="mt-t"><b className="una">{nombre(x)}</b><small className="una" title={lineaSerie(x)}>{lineaSerie(x)}</small></span><span className="mt-col">Desde el {enCorto(x.desde)}</span><span className="mods"><Quien>{quien(x)}</Quien></span><Ic n="der" /></button>)}</div>}
         {!V.length && (q ? <NoCoincide quita={() => ponQ('')} /> : <Vacio i="repite" t="No hay series en marcha" {...(hay && { b: 'Crear la primera', haz: nueva })}>{hay ? 'Una serie repite un mantenimiento cada día, cada semana o cada mes.' : 'Crea antes una ficha: la serie dice cada cuánto se repite.'}</Vacio>)}</>}
       {alta && <FormTrabajo serie mod={mods.includes('preventivos') ? 'preventivos' : mods[0]!} clase="tipo" cierra={() => ponAlta(false)} />}

@@ -49,10 +49,10 @@ const nombreDe = (d: Dia, p: Periodo, corto = false) => {
 export function Fecha({ v, pon, hoy, p = 'd', nota, max }: { v: Dia; pon: (d: Dia) => void; hoy: Dia; p?: Periodo; /** Segundo renglón: «Hoy · Navidad» */ nota?: string | undefined; max?: Dia }) {
   const campo = useRef<HTMLInputElement>(null), mueve = (n: number) => pon(p === 'd' ? sumaDias(v, n) : p === 's' ? sumaDias(lunesDe(v), 7 * n) : mesMas(v, n)), aqui = p === 'd' ? v === hoy : p === 's' ? lunesDe(v) === lunesDe(hoy) : mesDe(v) === mesDe(hoy), [que, ya, Que] = { d: ['día', 'Hoy', 'Día'], s: ['semana', 'Esta semana', 'Semana'], m: ['mes', 'Este mes', 'Mes'] }[p] as [string, string, string], fin = p === 'm' ? ultimoDia(mesDe(v)) : v, de = (p === 's' ? lunesDe(v) : v).slice(0, 4), a = (p === 's' ? sumaDias(lunesDe(v), 6) : v).slice(0, 4), este = hoy.slice(0, 4),
     // El mes ya lleva su año. En el día y la semana solo se dice si no es el de hoy.
-    ano = p === 'm' || (de === este && a === este) ? '' : de === a ? a : `${de} a ${a}`, sub = [ano, nota ?? (aqui ? ya : '')].filter(Boolean).join(' · ');
+    ano = p === 'm' || (de === este && a === este) ? '' : de === a ? a : `${de} a ${a}`, resto = nota ?? (aqui ? ya : '');
   return (
     <div className={`caja fecha${aqui ? '' : ' no'}`} role="group" aria-label={Que}><button type="button" aria-label={`${Que} anterior`} onClick={() => mueve(-1)}><Ic n="izq" /></button>
-      <span className="cen"><b aria-live="polite"><span className="largo">{nombreDe(v, p)}</span><span className="corto">{nombreDe(v, p, true)}</span>{ano && <span className="sr">, {ano}</span>}</b>{sub && <small className="una">{sub}</small>}
+      <span className="cen"><b aria-live="polite"><span className="largo">{nombreDe(v, p)}</span><span className="corto">{nombreDe(v, p, true)}</span>{ano && <span className="sr">, {ano}</span>}</b>{(ano || resto) && <small className="una">{ano && <span className={resto ? 'ano' : ''}>{ano}{resto && ' · '}</span>}{resto}</small>}
         <input ref={campo} type="date" tabIndex={-1} aria-hidden="true" value={v} max={max} onChange={(e) => e.target.value && pon(e.target.value)} />
         <button type="button" className="toca-f" aria-label={`Elegir ${que}`} onClick={() => { try { campo.current?.showPicker(); } catch { campo.current?.focus(); } }} /></span>
       {!aqui && <button type="button" className="ahora" aria-label={`Ir a ${ya.toLowerCase()}`} onClick={() => pon(hoy)}>Hoy</button>}
@@ -66,8 +66,15 @@ export const Meses = ({ mes, pon, max, hoy, nota }: { mes: string; pon: (m: stri
 
 /* ---------- Total y celdas que filtran ---------- */
 export interface Celda<K extends string = string> { k: K; n: number | string; t: string; /** Color de la cifra. Un cero no lleva */ c?: string }
+/** Las cifras de un total, a la misma altura: si el rótulo de alguna pide dos renglones, todas empiezan por arriba. Si no, cada una va en medio de su celda. */
+export const aLaPar = (x: HTMLElement | null) => {
+  if (!x) return;
+  const o = new ResizeObserver(() => { const r = document.createRange(); x.classList.toggle('dos', [...x.querySelectorAll('.cel>span')].some((y) => { r.selectNodeContents(y); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size > 1; })); });
+  o.observe(x);
+  return () => o.disconnect();
+};
 export const Celdas = <K extends string>({ l, on, pon, m, nombre }: { l: readonly Celda<K>[]; on: (k: K) => boolean; pon: (k: K) => void; /** Columnas en móvil */ m?: number; nombre?: string }) => (
-  <div className="celdas" role="group" aria-label={nombre ?? 'Filtrar'} style={{ '--c': l.length, '--m': m ?? l.length } as React.CSSProperties}>
+  <div className="celdas" ref={aLaPar} role="group" aria-label={nombre ?? 'Filtrar'} style={{ '--c': l.length, '--m': m ?? l.length } as React.CSSProperties}>
     {l.map((x) => <button type="button" className="cel" key={x.k} aria-pressed={on(x.k)} onClick={() => pon(x.k)}><b className={x.c && x.n !== 0 ? `t-${x.c}` : ''}>{x.n}</b><span>{x.t}</span></button>)}
   </div>
 );
@@ -83,11 +90,11 @@ export const Contadores = ({ l }: { l: readonly Contador[] }) => (
 );
 
 /* ---------- Buscar y filtrar ---------- */
-/** Buscador con el botón Filtros. `n`, cuántos hay puestos. Sin `filtros`, solo busca. */
-export function Busca({ v, pon, que, n = 0, filtros, foco }: { v: string; pon: (v: string) => void; /** «Buscar incidencia…» */ que: string; n?: number; filtros?: () => void; foco?: boolean }) {
+/** Buscador con el botón Filtros. `n`, cuántos hay puestos. Sin `filtros`, solo busca. `hay`, cuántos quedan: se dice de viva voz al escribir, también si no queda ninguno. Quien ya lo diga por su cuenta, o aún no lo sepa, no lo pasa. */
+export function Busca({ v, pon, que, corto = que, n = 0, filtros, foco, hay }: { hay?: number | undefined; v: string; pon: (v: string) => void; /** «Buscar incidencia…» */ que: string; /** Lo que se lee en el campo si `que` no cabe. El nombre accesible no cambia */ corto?: string; n?: number; filtros?: () => void; foco?: boolean }) {
   const campo = useRef<HTMLInputElement>(null);
-  const c = <label className={`campo${v ? ' con' : ''}`}><input ref={campo} type="search" placeholder={que} aria-label={que.replace('…', '')} autoComplete="off" autoFocus={foco} value={v} onChange={(e) => pon(e.target.value)} />{v && <button type="button" className="limpia" aria-label="Borrar lo escrito" onClick={(e) => { e.preventDefault(); pon(''); campo.current?.focus(); }}><Ic n="x" /></button>}</label>;
-  return <div className={`caja busca${filtros ? '' : ' sola'}`}>{c}{filtros && <button type="button" className={`fil${n ? ' con' : ''}`} aria-haspopup="dialog" onClick={filtros}><Ic n="embudo" />Filtros{n > 0 && ` · ${n}`}</button>}</div>;
+  const c = <label className={`campo${v ? ' con' : ''}`}><input ref={campo} type="search" placeholder={corto} aria-label={que.replace('…', '')} autoComplete="off" autoFocus={foco} value={v} onChange={(e) => pon(e.target.value)} />{v && <button type="button" className="limpia" aria-label="Borrar lo escrito" onClick={(e) => { e.preventDefault(); pon(''); campo.current?.focus(); }}><Ic n="x" /></button>}</label>;
+  return <><div className={`caja busca${filtros ? '' : ' sola'}`}>{c}{filtros && <button type="button" className={`fil${n ? ' con' : ''}`} aria-haspopup="dialog" onClick={filtros}><Ic n="embudo" />Filtros{n > 0 && ` · ${n}`}</button>}</div><p className="sr" role="status">{v.trim() && hay !== undefined && (hay ? `${hay} ${hay === 1 ? 'resultado' : 'resultados'}` : 'Ningún resultado')}</p></>;
 }
 /** Los filtros puestos, cada uno con su aspa. */
 export const Puestos = ({ l, todo }: { l: readonly (readonly [string, () => void])[]; todo: () => void }) => l.length > 0 && (

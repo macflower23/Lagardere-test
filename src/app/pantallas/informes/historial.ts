@@ -3,7 +3,7 @@ import { collection, getDocs, query, where } from 'firebase/firestore';
 import { refDe } from '../../../comun/certificacion.ts';
 import { enCorto, nombreMes, sumaDias, type Dia } from '../../../comun/fechas.ts';
 import { aperturaDe, fotosDe } from '../../../comun/operaciones.ts';
-import type { Modulo } from '../../../comun/permisos.ts';
+import { MODULO, type Modulo } from '../../../comun/permisos.ts';
 import type { Trabajo } from '../../../comun/tipos.ts';
 import { db } from '../../firebase.ts';
 import { direccion } from '../../fotos.ts';
@@ -14,8 +14,8 @@ import { fotosPdf, guardaPdf, marcado } from '../ficha/Pdf.tsx';
 
 /** «diciembre», o «diciembre de 2025» si no es de este año. */
 export const enMes = (m: string, hoy: string) => { const [t, , a] = nombreMes(m).toLowerCase().split(' '); return a === hoy.slice(0, 4) ? t! : `${t} de ${a}`; };
-/** Cómo se llama aquí cada módulo. */
-export const QUE: Record<Modulo, [nombre: string, icono: Icono, cifra: string]> = { incidencias: ['Incidencias', 'alerta', 'Incidencias completadas'], preventivos: ['Preventivos', 'escudo', 'Preventivos completados'], vegetacion: ['Desbroce', 'verde', 'Trabajos de desbroce completados'], limpieza: ['Limpieza', 'limpio', 'Trabajos de limpieza completados'] };
+/** Cada módulo con su nombre, el mismo que en Personas y en los permisos. */
+export const QUE: Record<Modulo, [nombre: string, icono: Icono, cifra: string]> = { incidencias: [MODULO.incidencias.nombre, 'alerta', 'Incidencias completadas'], preventivos: [MODULO.preventivos.nombre, 'escudo', 'Preventivos completados'], vegetacion: [MODULO.vegetacion.nombre, 'verde', 'Trabajos de vegetación completados'], limpieza: [MODULO.limpieza.nombre, 'limpio', 'Trabajos de limpieza completados'] };
 const entre = (k: string | undefined, desde: Dia, hasta: Dia) => !!k && k >= desde && k <= hasta;
 export const cerradoEn = (t: Trabajo, desde: Dia, hasta: Dia) => entre(t.cerrado, desde, hasta);
 /** Si se cerró, se abrió (incidencias) o estaba previsto (lo demás) entre dos días. */

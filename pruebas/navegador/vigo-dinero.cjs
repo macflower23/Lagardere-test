@@ -61,7 +61,7 @@ const R = {
       ]);
       return [d.suggestedFilename(), await texto(await d.path())];
     };
-    for (const [ap, otro, sigla, t, suyo] of [['VGO', 'Ibiza', 'IBZ', 'Incidencias', 'Incidencias completadas en Vigo'], ['VGO', 'Ibiza', 'IBZ', 'Preventivos', 'Aeropuerto de Vigo'], ['IBZ', 'Vigo', 'VGO', 'Desbroce', 'Aeropuerto de Ibiza'], ['IBZ', 'Vigo', 'VGO', 'Limpieza', 'Aeropuerto de Ibiza']]) {
+    for (const [ap, otro, sigla, t, suyo] of [['VGO', 'Ibiza', 'IBZ', 'Incidencias', 'Incidencias completadas en Vigo'], ['VGO', 'Ibiza', 'IBZ', 'Preventivos', 'Aeropuerto de Vigo'], ['IBZ', 'Vigo', 'VGO', 'Vegetación', 'Aeropuerto de Ibiza'], ['IBZ', 'Vigo', 'VGO', 'Limpieza', 'Aeropuerto de Ibiza']]) {
       await L.aer(p, ap);
       await L.va(p, 'documentos');
       const [n, x] = await pideYcambia(t, otro);

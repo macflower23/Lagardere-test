@@ -468,6 +468,159 @@ const sinFoto = async (p, motivo) => {
         await c.close();
       }
     },
+    async lejos() {
+      // Lo abierto para dentro de más de dos semanas: está en la lista, en las cuentas, en el buscador y se puede cambiar. En los dos aeropuertos
+      const dia = new Date(Date.now() + 26 * 864e5).toISOString().slice(0, 10),
+        clona = async (ap, deQuien, id, mas) => {
+          const t = (await L.lista(`aeropuertos/${ap}/trabajos`)).find((x) => val(x, 'abierto') && !x.fields.baja && deQuien(x));
+          await L.ponfs(`aeropuertos/${ap}/trabajos/${id}`, { ...t.fields, id: { stringValue: id }, titulo: { stringValue: 'Rejilla lejana' }, previsto: { stringValue: dia }, estado: { stringValue: 'previsto' }, sinFecha: { booleanValue: false }, presupuesto: { stringValue: '' }, ...mas });
+        },
+        abiertas = async (ap, si) => (await L.lista(`aeropuertos/${ap}/trabajos`)).filter((x) => val(x, 'abierto') && !x.fields.baja && si(x)).length,
+        inc = (x) => val(x, 'modulo') === 'incidencias',
+        aviso = (x) => ['aviso', 'peligro'].includes(val(x, 'labor'));
+      await clona('VGO', inc, 'r-lejos', { numero: { stringValue: '0971' } });
+      await clona('IBZ', aviso, 'r-lejos', { numero: { stringValue: 'V-971' } });
+      const c = await L.ctx(b, { ancho: 1440, alto: 900 }),
+        p = await L.oficina(c),
+        num = async (l) => Number((await l.locator('b').first().innerText().catch(() => '')) || -1),
+        cas = (t) => p.locator('.cas button', { has: p.getByText(t, { exact: true }) });
+      for (const [ap, k, vale, nombre, uno] of [['VGO', 'incidencias', inc, 'Incidencias', 'incidencia'], ['IBZ', 'avisos', aviso, 'Avisos', 'aviso']]) {
+        await L.aer(p, ap);
+        await L.va(p, 'inicio');
+        // Los demás recorridos van abriendo y cerrando a la vez: se espera a que las dos cuentas digan lo mismo.
+        ok(`${ap}: el Resumen cuenta todo lo abierto`, await hasta(async () => (await num(cas(nombre))) === (await abiertas(ap, vale)), 15000), `${await num(cas(nombre))} de ${await abiertas(ap, vale)}`);
+        // Análisis no se las quita a los demás: sigue el globo, y al volver siguen todas.
+        const globo = p.locator('.cab .bdeg.t3 .globo');
+        await L.va(p, 'estadisticas');
+        await p.locator('.an-carr .ley').waitFor();
+        ok(`${ap}: en Análisis sigue la cuenta de Mis tareas`, await hasta(async () => /^\d+$/.test((await globo.innerText({ timeout: 500 }).catch(() => '')).trim()), 5000));
+        await L.va(p, k);
+        await p.locator('.busca input').fill('lejana');
+        const t = L.de(p, 'r-lejos');
+        ok(`${ap}: la de dentro de 26 días sale en su lista`, (await L.si(t)) && (await hasta(async () => (await p.locator('.lienzo p.sr[role=status]').allInnerTexts()).some((x) => x.trim() === `1 ${uno}`), 5000)));
+        await p.keyboard.press('Control+k');
+        await p.locator('.busco input').fill('rejilla lejana');
+        ok(`${ap}: y en el buscador general`, await si(p.locator('.busco .opt', { hasText: 'Rejilla lejana' }), 5000));
+        await p.keyboard.press('Escape');
+        await t.locator('.est').click();
+        await p.getByRole('menuitemradio', { name: 'En curso' }).click();
+        ok(`${ap}: se le cambia el estado desde la tarjeta`, await hasta(async () => val(await fs(`aeropuertos/${ap}/trabajos/r-lejos`), 'estado') === 'curso', 15000));
+      }
+      await L.aer(p, 'VGO');
+      await L.va(p, 'estadisticas');
+      const total = () => p.evaluate(() => [...document.querySelectorAll('.an-carr .ley>div')].filter((x) => /Pendiente|En curso|Sin material/.test(x.textContent)).reduce((a, x) => a + Number(x.querySelector('b').firstChild.textContent), 0));
+      ok('Análisis cuenta las mismas abiertas', await hasta(async () => (await total()) === (await abiertas('VGO', inc)), 15000), `${await total()} de ${await abiertas('VGO', inc)}`);
+      // Lo que haga otra persona llega sin recargar: la trae a mañana, la vuelve a llevar lejos
+      await L.va(p, 'incidencias');
+      const T = L.de(p, 'r-lejos'), pone = (d) => L.pon('aeropuertos/VGO/trabajos/r-lejos', { previsto: { stringValue: d } }), en = (d) => hasta(async () => (await T.innerText().catch(() => '')).includes(d.split('-').reverse().join('/')), 15000), pronto = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+      await pone(pronto);
+      ok('si otra persona la adelanta, sigue una sola y con su día', (await en(pronto)) && (await p.locator('[data-k="r-lejos"]:visible').count()) === 1);
+      await pone(dia);
+      ok('y si la vuelve a llevar lejos, también', (await en(dia)) && (await p.locator('[data-k="r-lejos"]:visible').count()) === 1);
+      // Sin conexión siguen estando, con su cuenta: ya se han leído.
+      await c.setOffline(true);
+      ok('sin conexión no se pierde', (await si(L.de(p, 'r-lejos'), 3000)) && (await p.locator('.lienzo .total').count()) === 1);
+      await c.setOffline(false);
+      for (const ap of ['VGO', 'IBZ']) await L.quita(`aeropuertos/${ap}/trabajos/r-lejos`);
+      ok('y si se quita, desaparece sola', await L.sinEl(T));
+      return c.errs;
+    },
+    async vegetacion() {
+      // Análisis de Ibiza: el rótulo dice lo que se cuenta, con el mismo nombre que en Personas
+      const c = await L.ctx(b, { ancho: 1440, alto: 900 }),
+        p = await L.oficina(c);
+      await L.aer(p, 'IBZ');
+      await L.va(p, 'estadisticas');
+      const que = p.getByRole('group', { name: 'Qué se mide' });
+      await que.getByRole('button', { name: 'Vegetación' }).click();
+      ok('la cifra grande dice vegetación', await si(p.locator('.an-grande', { hasText: 'Trabajos de vegetación completados' }), 15000));
+      ok('no hay ninguna pestaña «Desbroce»', !(await que.getByRole('button', { name: 'Desbroce' }).count()));
+      ok('se dice qué entra en la cuenta', await si(p.locator('.an-sec', { hasText: 'Análisis interactivo' }).getByText(/Desbroce, vallado, alturas, revisiones y avisos/)));
+      const reparto = (await p.locator('section', { hasText: 'Completados por tipo' }).last().locator('.an-rank em').allInnerTexts()).reduce((a, x) => a + Number(x), 0),
+        grande = Number(await p.locator('.an-grande b').innerText());
+      ok('y el reparto por tipo suma la cifra grande', reparto === grande, `${reparto} y ${grande}`);
+      return c.errs;
+    },
+    async cuantos() {
+      // Todo buscador dice de viva voz cuántos quedan, también cuando no queda ninguno
+      const c = await L.ctx(b, { ancho: 1440, alto: 900 }),
+        p = await L.oficina(c),
+        dice = (q, x) => hasta(async () => (await p.locator('p.sr[role=status]').allInnerTexts()).some((t) => x.test(t.trim())), 6000).then((v) => ok(`${q}`, v));
+      await L.aer(p, 'VGO');
+      for (const [k, bien] of [['personas', 'marta'], ['fichas', 'a'], ['series', 'a'], ['mantenimientos', 'a'], ['precios', 'a'], ['albaranes', 'a'], ['historico', 'a'], ['certificacion', 'a']]) {
+        await L.va(p, k);
+        if (k === 'personas') await L.codigo(p);
+        const x = p.locator('.lienzo .busca input');
+        await x.waitFor();
+        await x.fill('zzzz');
+        await dice(`${k}: dice que no queda ninguno`, /^Ningún resultado$/);
+        await x.fill(bien);
+        await dice(`${k}: dice cuántos quedan`, /^\d+ resultados?$/);
+        await x.fill('');
+      }
+      await L.aer(p, 'IBZ');
+      await L.va(p, 'planificacion');
+      await L.mas(p, 'Desbroce');
+      await p.locator('.pon-z input[type=search]').fill('zzzz');
+      await dice('Zonas para desbrozar: dice que no queda ninguna', /^Ningún resultado$/);
+      return c.errs;
+    },
+    async falta() {
+      // «Completado» desde la lista cuando falta algo: el aviso nombra lo que falta
+      const c = await L.ctx(b, { ancho: 1440, alto: 900 }),
+        p = await L.oficina(c),
+        t = (await fs('aeropuertos/VGO/trabajos/t-luz')).fields;
+      await L.ponfs('aeropuertos/VGO/trabajos/r-falta', { ...t, id: { stringValue: 'r-falta' }, numero: { stringValue: '0972' }, titulo: { stringValue: 'Sin su foto' }, estado: { stringValue: 'previsto' }, abierto: { booleanValue: true }, fotos: { mapValue: {} } });
+      await L.aer(p, 'VGO');
+      await L.va(p, 'incidencias');
+      await p.locator('.busca input').fill('sin su foto');
+      await L.de(p, 'r-falta').locator('.est').click();
+      await p.getByRole('menuitemradio', { name: 'Completado' }).click();
+      ok('dice que falta la foto', await si(p.locator('.toast', { hasText: 'Para completarla falta la foto' })), await p.locator('.toast').innerText().catch(() => 'nada'));
+      ok('y abre la ficha donde se hace', await si(pie(p).filter({ hasText: 'Hacer foto' })));
+      await L.quita('aeropuertos/VGO/trabajos/r-falta');
+      return c.errs;
+    },
+    async debaja() {
+      // Lo que se apunta sin red en un trabajo que mientras tanto dan de baja: una sola fila, qué hacer y un solo Descartar
+      const R = 'aeropuertos/VGO/trabajos/r-debaja',
+        t = (await fs('aeropuertos/VGO/trabajos/t-luz')).fields;
+      await L.ponfs(R, { ...t, id: { stringValue: 'r-debaja' }, numero: { stringValue: '0973' }, titulo: { stringValue: 'Luz dada de baja' }, estado: { stringValue: 'previsto' }, abierto: { booleanValue: true }, fotos: { mapValue: {} } });
+      const c = await L.ctx(b),
+        p = await L.tecnico(c, 'Iago Pena'),
+        dice = (x) => `0973 · ${x} cosas`;
+      await L.de(p, 'r-debaja').waitFor();
+      await L.abreF(p, 'r-debaja');
+      await c.setOffline(true);
+      const F = ficha(p);
+      await F.getByLabel(/^Mensaje/).fill('Cambiada, queda probada');
+      await F.getByRole('button', { name: 'Enviar', exact: true }).click();
+      await F.getByRole('button', { name: 'Hacer foto' }).first().click();
+      await p.locator('.disp:not(:disabled)').click();
+      await pie(p).filter({ hasText: 'Completar' }).click();
+      await p.locator('.toast').waitFor();
+      const d = await fs(R);
+      await L.pon(R, { baja: { mapValue: { fields: { por: { stringValue: 'jefe' }, nombre: { stringValue: 'Jefe de proyecto' }, en: { stringValue: new Date().toISOString() }, motivo: { stringValue: 'Repetida' } } } }, abierto: { booleanValue: false }, version: { integerValue: String(Number(val(d, 'version') || 1) + 1) } });
+      await c.setOffline(false);
+      await p.locator('.cab .bdeg.mal').waitFor({ timeout: 60000 });
+      await p.locator('.cab .bdeg.mal').click();
+      const X = p.locator('.envi');
+      ok('tres rechazos, una sola fila', (await hasta(async () => (await X.count()) === 1 && (await X.innerText()).includes(dice(3)), 30000)), (await X.allInnerTexts()).join(' / ').replace(/\s+/g, ' '));
+      await L.foto(p, 'r-debaja');
+      await p.getByRole('button', { name: `Abrir: ${dice(3)}` }).click();
+      const H = p.getByRole('dialog', { name: dice(3) });
+      ok('dice qué hacer', await si(H.getByText(/Habla con la oficina: si lo recupera, pulsa Reintentar/)));
+      ok('y qué se había apuntado', (await H.locator('.env-l li').count()) === 3, (await H.locator('.env-l').innerText()).replace(/\s+/g, ' '));
+      ok('Reintentar no es el botón principal', !(await H.locator('footer .b1').count()) && (await H.getByRole('button', { name: 'Reintentar' }).count()) === 1);
+      await L.foto(p, 'r-debaja-ab');
+      await H.getByRole('button', { name: 'Descartar' }).click();
+      const Q = p.locator('dialog[open]', { hasText: '¿Descartar las 3 cosas?' });
+      ok('Descartar pregunta una vez', await si(Q));
+      await Q.getByRole('button', { name: 'Descartar' }).click();
+      ok('y se va todo', await hasta(async () => !(await p.locator('.cab .bdeg.mal').count()) && !(await X.filter({ hasText: '0973' }).count()), 10000));
+      await L.quita(R);
+      return c.errs;
+    },
   };
   await L.corre(b, pruebas, r);
 })();

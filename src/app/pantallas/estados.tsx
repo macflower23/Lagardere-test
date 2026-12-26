@@ -1,8 +1,8 @@
 // Cambiar el estado de un trabajo desde cualquier sitio: menú de la tarjeta, flechas del Kanban y ficha. Una sola regla para todos.
 import { useState, type ReactNode } from 'react';
 import { esSuyo, falta, type EstadoAMano } from '../../comun/operaciones.ts';
-import { corto } from '../../comun/plan.ts';
-import type { Estado as EstadoT } from '../../comun/tipos.ts';
+import { corto, llevaTabla } from '../../comun/plan.ts';
+import type { Estado as EstadoT, Trabajo } from '../../comun/tipos.ts';
 import { conRed, deshaz, di, lee, opera, puedo, trabajo, useEstado, type Vista } from '../nucleo.ts';
 import type { Icono } from '../iconos.tsx';
 import { Menu, Pregunta, type OpcionM } from '../piezas.tsx';
@@ -14,9 +14,17 @@ export const NOMBRE_E = Object.fromEntries(ESTADOS.map(([k, n]) => [k, n])) as R
 export const diHecho = (texto: string, icono: Icono = 'ok', accion?: Parameters<typeof di>[2]) => (conRed() ? di(texto, icono, accion) : di(`${texto}. Se enviará solo`, 'nube', accion));
 /** «0242 completada» o «P-108 completado». En Ibiza el número no sale en las filas: «Papeleras: hecho». */
 export const hechoDe = (t: Vista) => t.modulo === 'vegetacion' || t.modulo === 'limpieza' ? `${corto(t)}: hecho` : `${t.numero ?? t.titulo} ${t.modulo === 'incidencias' ? 'completada' : 'completado'}`;
-/** Completar con un toque. Si falta la foto o una respuesta, abre la ficha justo ahí. */
+/** Lo que falta para completarlo, con las palabras del botón del pie: «la foto», «marcar lo hecho», «4 respuestas» o «1 puesto». Una tabla se cuenta por filas, como arriba: 41 puestos, no 80 casillas. */
+export function queFalta(t: Trabajo): { n: number; t: string } | null {
+  const f = falta(t);
+  if (f?.que !== 'responder') return f && { n: 1, t: f.que === 'pintar' ? 'marcar lo hecho' : f.bloque?.texto ? `la foto «${f.bloque.texto}»` : 'la foto' };
+  const T = f.bloque.clase === 'tabla' ? llevaTabla(t) : null, n = T ? T.de - T.n : f.n, que = T?.que ?? 'respuestas';
+  return { n, t: `${n} ${n === 1 ? que.slice(0, -1) : que}` };
+}
+/** Completar con un toque. Si falta la foto o una respuesta, abre la ficha justo ahí y lo dice. */
 export async function completa(t: Vista, dia?: string, /** Detrás de «hecho» */ mas = ''): Promise<boolean> {
-  if (falta(t)) { abre(t.id, 'ejecucion'); di('Antes de completarlo falta algo. Está abajo, en el botón verde', 'info'); return false; }
+  const f = queFalta(t);
+  if (f) { abre(t.id, 'ejecucion'); di(`Para ${t.modulo === 'incidencias' ? 'completarla' : 'completarlo'} ${f.n === 1 ? 'falta' : 'faltan'} ${f.t}`, 'info'); return false; }
   const op = await opera('completar', t.id, dia ? { dia } : {});
   if (!op) return false;
   navigator.vibrate?.(25);

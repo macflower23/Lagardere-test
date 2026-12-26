@@ -13,6 +13,8 @@ import { db } from '../../firebase.ts';
 import { Ic, Tile, type Icono } from '../../iconos.tsx';
 import { ficha, puedo, sinLeer, trabajos, useEstado, vuelveACargar, zonas } from '../../nucleo.ts';
 import { Et, Hueco, Meses, mueve, Nadie, Seg, useRecuerdo, Vacio } from '../../piezas.tsx';
+import { usaLejanas } from '../../vivo.ts';
+import { usePendiente, type Pendiente } from '../paneles/MisTareas.tsx';
 import { Economico, Sec } from './Economico.tsx';
 import { enMes, QUE } from './historial.ts';
 
@@ -87,8 +89,10 @@ function Superficie({ mes }: { mes: string }) {
 const ORDINAL = ['color-mix(in srgb,var(--g1) 45%,var(--pan))', 'color-mix(in srgb,var(--g1) 72%,var(--pan))', 'var(--g1)', 'color-mix(in srgb,var(--g1) 55%,var(--tx))'], SERIE = ['var(--g3)', 'var(--g2)', 'var(--g1)', 'var(--viola-f)'];
 /** Cuatro renglones como mucho: los primeros con su color y el resto junto, en gris. */
 const cuatro = (l: Par[], resto: string): Graf['l'] => [...(l.length > 4 ? l.slice(0, 3) : l).map(([t, n], i) => [t, n, SERIE[i] ?? 'var(--g4)'] as [string, number, string]), ...(l.length > 4 ? [[resto, l.slice(3).reduce((a, [, n]) => a + n, 0), 'var(--g4)'] as [string, number, string]] : [])];
+/** Qué entra en la cuenta: el Resumen y Actuaciones lo dan por partes, y llegan a dentro de dos semanas. */
+const ABARCA: Partial<Record<Modulo, string>> = { vegetacion: 'Desbroce, vallado, alturas, revisiones y avisos juntos. Los abiertos son los previstos hasta hoy.', preventivos: 'Los abiertos son los previstos hasta hoy.', limpieza: 'Los abiertos son los previstos hasta hoy.' };
 export function Analisis() {
-  const s = useEstado(), mods = ficha(s)?.modulos ?? [], act = mesDe(s.hoy), [mod0, ponMod] = useRecuerdo<Modulo>('analisis-mod', mods[0]!), mod = mods.includes(mod0) ? mod0 : mods[0]!, [mes, ponMes] = useRecuerdo('analisis-mes', act), [d, pon] = useState<D | null | 'mal'>(null), [otra, ponOtra] = useState(0), vez = useRef(0);
+  const s = useEstado(), mods = ficha(s)?.modulos ?? [], act = mesDe(s.hoy), [mod0, ponMod] = useRecuerdo<Modulo>('analisis-mod', mods[0]!), mod = mods.includes(mod0) ? mod0 : mods[0]!, [mes, ponMes] = useRecuerdo('analisis-mes', act), [d, pon] = useState<D | null | 'mal'>(null), [otra, ponOtra] = useState(0), vez = useRef(0), marco = usePendiente() as Pendiente | null, suyas = usaLejanas(!marco && mod === 'incidencias'), lejos = marco?.lejos ?? suyas; // el técnico no tiene marco que se las traiga
   useEffect(() => {
     if (!mod) return;
     const yo = ++vez.current, inc = mod === 'incidencias', campo = inc ? 'creado.en' : 'previsto', r = collection(db, `aeropuertos/${s.ap}/trabajos`), m = where('modulo', '==', mod), meses = Array.from({ length: 6 }, (_, i) => mesMas(mes, i - 5));
@@ -110,8 +114,8 @@ export function Analisis() {
     }, () => vez.current === yo && pon('mal'));
   }, [s.ap, mod, mes, otra]);
   let c;
-  if (d === 'mal' || sinLeer(s, mod)) c = <Vacio mal i="sinred" t="No se han podido calcular" b="Reintentar" haz={() => { if (sinLeer(s, mod)) vuelveACargar(); ponOtra(otra + 1); }}>Las estadísticas necesitan conexión.</Vacio>;
-  else if (!d || d.ap !== s.ap || !s.leidos.includes(d.mod)) c = <Hueco altos={[112, 560, 480, 286, 330]} />;
+  if (d === 'mal' || sinLeer(s, mod) || (mod === 'incidencias' && lejos === 'mal')) c = <Vacio mal i="sinred" t="No se han podido calcular" b="Reintentar" haz={() => { if (sinLeer(s, mod) || lejos === 'mal') vuelveACargar(); ponOtra(otra + 1); }}>Las estadísticas necesitan conexión.</Vacio>;
+  else if (!d || d.ap !== s.ap || !s.leidos.includes(d.mod) || (d.mod === 'incidencias' && !lejos)) c = <Hueco altos={[112, 560, 480, 286, 330]} />;
   else {
     // Todo sale de lo que se leyó: mientras llega otro mes, los rótulos siguen diciendo de cuál es.
     const H = d.hechas, inc = d.mod === 'incidencias', hec = inc ? 'Completadas' : 'Completados', uno = inc ? 'Abiertas' : 'Previstos', cual = enMes(d.mes, s.hoy), nadie = inc ? 'Ninguna este mes.' : 'Ninguno este mes.', nada = inc ? 'No hay ninguna abierta.' : 'No hay ninguno abierto.';
@@ -131,7 +135,7 @@ export function Analisis() {
       : [['ok', 'En su día', antes, H.length ? `O antes, de ${H.length}` : de], horas, ['alerta', 'Fuera de límite', fuera, de, fuera ? 't-rojo' : ''], ['plan', 'Previstos', d.serie.at(-1)!.abiertas, `En ${cual}`]];
     c = <div className="an-todo" aria-busy={d.mod !== mod || d.mes !== mes}>
       <section className="caja grande an-grande"><b>{H.length}</b><span>{QUE[d.mod][2]} en {cual}</span></section>
-      <Sec t="Análisis interactivo">{mods.length > 1 && <Seg nombre="Qué se mide" c="an-mod" v={mod} pon={ponMod} ops={mods.map((m) => [m, <><Ic n={QUE[m][1]} />{QUE[m][0]}</>] as const)} />}<Carrusel key={d.mod} l={graficos} /></Sec>
+      <Sec t="Análisis interactivo">{mods.length > 1 && <Seg nombre="Qué se mide" c="an-mod" v={mod} pon={ponMod} ops={mods.map((m) => [m, <><Ic n={QUE[m][1]} />{QUE[m][0]}</>] as const)} />}<Carrusel key={d.mod} l={graficos} />{ABARCA[d.mod] && <p className="an-pie an-abarca">{ABARCA[d.mod]}</p>}</Sec>
       {d.mod === 'vegetacion' && <Superficie mes={d.mes} />}
       <Sec t="Rendimiento"><div className="rend an-rend">{rend.map(([i, t, v, p, k]) => <div key={t}><Tile n={i} /><h3>{t}</h3><Et c="quien">{QUE[d.mod][0]}</Et><b className={k ?? ''}>{v}</b><p>{p}</p></div>)}</div>
         {inc && <div className="an-cels">{([[`Abiertas en ${cual}`, d.serie.at(-1)!.abiertas], ['Obra menor completada', n((t) => t.menor)]] as const).map(([t, x]) => <div className="cel" key={t}><b>{x}</b><span>{t}</span></div>)}</div>}</Sec>

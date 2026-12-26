@@ -226,7 +226,7 @@ export async function pdfDiario(T0: Trabajo[], Z: Zona[], dia: Dia, hoy: Dia, mo
     else if (k === 'desbroce' || k === 'vallado') p.tabla(k === 'desbroce' ? COLZ('m²', 'Zona') : COLZ('m', 'Tramo'), l.map(filaZ), { sinCab });
     else p.tabla(COLS, l.map(fila), { sinCab });
   };
-  const n = (k: number, uno: string, mas: string) => `${k} ${k === 1 ? uno : mas}`, R = repartoDe(C, h.duran);
+  const n = (k: number, uno: string, mas: string) => `${k} ${k === 1 ? uno : mas}`, R = repartoDe(C, [...h.duran, ...h.extras]);
   p.parrafo(!h.total ? (en.size + resto.length ? 'Nada más que cubrir ese día: solo lo que sigue de otros.' : 'No hay nada previsto ni hecho ese día.') : [n(h.total, 'trabajo', 'trabajos'), n(h.hechos, 'hecho', 'hechos'), n(h.faltan, 'por hacer', 'por hacer'), h.sinTecnico.length && `${h.sinTecnico.length} sin técnico`].filter(Boolean).join(' · '), { t: 11, b: true });
   if (R.length) p.parrafo(R.map((r) => `${r.nombre}: ${[r.total && n(r.total, 'trabajo', 'trabajos'), r.sigue && `sigue con ${r.sigue}`].filter(Boolean).join(', ')}`).join('   ·   '), { c: GRIS });
   p.y -= 4;

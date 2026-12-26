@@ -36,6 +36,8 @@ export function Pestanas({ zona, k, children }: { zona: string; k: string; child
   if (!z || z.subs.length < 2) return <>{children}</>;
   return <><Pes id={id} nombre={z.t} v={k} pon={ve} ops={z.subs.map((x) => [x.k, x.t, x.i] as const)} />{z.subs.map((x) => <div key={x.k} className="hoja-p" role="tabpanel" id={`${id}-${x.k}`} aria-labelledby={`${id}-t-${x.k}`} hidden={x.k !== k}>{x.k === k && children}</div>)}</>;
 }
+/** Solo se puede enfocar mientras se salta a él: si no, cualquier clic en un hueco le daría el foco. */
+const alContenido = () => { const x = document.getElementById('contenido'); if (!x) return; x.tabIndex = -1; x.focus(); x.addEventListener('blur', () => x.removeAttribute('tabindex'), { once: true }); };
 export const Prueba = () => ENTORNO !== 'produccion' && <b className="et max test">TEST</b>;
 const sitios = new Map<string, number>();
 let deAntes = '';
@@ -85,7 +87,7 @@ export function Oficina() {
   if (!x) return <div className="app"><main className="lienzo"><Hueco altos={[64, 192, 194]} /></main></div>;
   const Z = estructura(s), act = x.zona?.k, G = configuracion(s), ir = (z: Zona) => ve(z.subs[0]!.k), enMas = Z.filter((z) => z.en === 'mas'), pastilla = Z.filter((z) => z.en !== 'mas');
   return (
-    <Pendientes value={P}><div className="app">
+    <Pendientes value={P}><div className="app"><a href="#contenido" className="salta b1" onClick={(e) => { e.preventDefault(); alContenido(); }}>Ir al contenido</a>
       <aside className="barra" aria-label="Menú">
         {x.conf ? <div className="marca"><button type="button" className="volver" aria-label="Volver" onClick={() => ve(deAntes || Z[0]!.subs[0]!.k)}><Ic n="izq" /></button><b>Configuración</b></div> : <div className="marca"><Logo /><Prueba /></div>}
         <Aeropuertos />
@@ -102,7 +104,7 @@ export function Oficina() {
           <button type="button" className={quieto ? 'bdeg q t7' : `bdeg mal ${color === 'rojo' ? '' : 'suave'}`} aria-label={`Envíos: ${texto.toLowerCase()}`} onClick={() => ve('envios')}><Ic n={icono} />{!quieto && <span className="solo-o">{texto}</span>}</button>
           <button type="button" className="ava yo solo-m t7" aria-label="Tu cuenta" onClick={() => ve('cuenta')}>{iniciales(m?.nombre ?? '')}</button>
         </header>
-        <main className="lienzo" key={s.ap}><Prueba /><h1 className="sr">{nombre}</h1>{viejo && <Atrasada />}<SitioParcial />{x.conf ? <Configuracion k={x.k} lista={r[0] === 'configuracion'} /> : PANTALLA[act!]!(x.k)}</main>
+        <main className="lienzo" id="contenido" key={s.ap}><Prueba /><h1 className="sr">{nombre}</h1>{viejo && <Atrasada />}<SitioParcial />{x.conf ? <Configuracion k={x.k} lista={r[0] === 'configuracion'} /> : PANTALLA[act!]!(x.k)}</main>
       </div></div>
       <div className="pie-m"><nav className="past" aria-label="Menú">{pastilla.map((z) => <button type="button" key={z.k} aria-current={z.k === act ? 'page' : undefined} onClick={() => ir(z)}><Ic n={z.i} />{z.t}</button>)}
         <button type="button" aria-current={x.conf || enMas.some((z) => z.k === act) ? 'page' : undefined} aria-haspopup="dialog" onClick={() => ponPanel('mas')}><Ic n="menu" />Más{piden > 0 && <em aria-label="Alguien pide acceso">{piden}</em>}</button></nav><BotonCrear en={x.k} conf={x.conf} /></div>

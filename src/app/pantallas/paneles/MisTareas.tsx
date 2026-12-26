@@ -7,26 +7,27 @@ import { Ic, type Icono } from '../../iconos.tsx';
 import { ESPERA, ficha, sinLeer, trabajos, useEstado, type Estado, type Vista } from '../../nucleo.ts';
 import { Cajon, cierraHoja, Hueco, ListaLarga, oficio, Opt, Subt, Vacio } from '../../piezas.tsx';
 import { abre } from '../../ruta.ts';
+import { usaLejanas, type Lejos } from '../../vivo.ts';
 import { HojaRazon, listaDe, lleva, NoLeido, RAZON, useAtencion, useSinEmitir, type Razon } from '../comun.tsx';
 import { alDia } from '../planificacion/Planificacion.tsx';
 
 /** Lo que pide atención, con su cifra y adónde lleva: a una lista ya filtrada (`va`) o a una ventana (`ver`). */
 export interface Pide { k: string; i: Icono; t: string; /** `null`: aún no se sabe */ n: number | null; c: string; /** «47 trabajos» */ s: string; va?: (() => void) | null; ver?: Razon }
 const uds = (n: number | null, uno: string, varios: string) => (n === null ? '…' : `${n} ${n === 1 ? uno : varios}`);
-export interface Pendiente { /** Trabajos distintos y zonas; un trabajo que está en dos sitios cuenta una vez */ n: number; l: Pide[]; meses: number; /** Lo que aún no se sabe: sin eso no se dice que todo está al día */ falta: '' | 'la certificación' | 'las zonas'; /** Está al llegar: de momento no se da ninguna cifra */ espera: boolean }
+export interface Pendiente { /** Trabajos distintos y zonas; un trabajo que está en dos sitios cuenta una vez */ n: number; l: Pide[]; meses: number; /** Lo que aún no se sabe: sin eso no se dice que todo está al día */ falta: '' | 'la certificación' | 'las zonas' | 'lo de más adelante'; /** Está al llegar: de momento no se da ninguna cifra */ espera: boolean; /** Si ya están las incidencias y los avisos de dentro de más de dos semanas */ lejos: Lejos }
 const Cuenta = createContext<Pendiente | null>(null);
 export const Pendientes = Cuenta.Provider;
 /** El globo, la banda del Resumen y este panel salen de aquí: dicen siempre lo mismo y cambian a la vez. */
 export const usePendiente = () => useContext(Cuenta)!;
 /** Lo cuenta el marco, una sola vez para todos. */
 export function usaPendiente(): Pendiente {
-  const s = useEstado(), m = ficha(s), M = m?.modulos ?? [], inc = M.includes('incidencias'), veg = M.includes('vegetacion'), dinero = inc && puede(m, 'importes'), meses = useSinEmitir(), { R, sobre, toca, n, aprobar } = useAtencion();
+  const s = useEstado(), m = ficha(s), M = m?.modulos ?? [], inc = M.includes('incidencias'), veg = M.includes('vegetacion'), dinero = inc && puede(m, 'importes'), lejos = usaLejanas(), meses = useSinEmitir(), { R, sobre, toca, n, aprobar } = useAtencion();
   const lista = (k: Razon) => R.find((x) => x.k === k)?.l ?? [], de = (k: Razon, uno: string, varios: string): Pide => { const x = k === 'aprobar' && !aprobar ? null : (R.find((y) => y.k === k)?.n ?? 0), va = listaDe(k); return { k, i: RAZON[k].i, t: RAZON[k].t, n: x, c: RAZON[k].c, s: uds(x, uno, varios), ...(va ? { va } : { ver: k }) }; };
   const zonas = (k: 'limite' | 'toca', i: Icono, t: string, cuantas: number, c: string): Pide => { const x = s.zonas ? cuantas : null; return { k, i, t, n: x, c, s: uds(x, 'zona', 'zonas'), va: () => lleva('revisiones', { celdas: [k] }) }; }, solos = lista('avisos').filter((t) => !Object.keys(t.tecnicos).length).length;
   // Lo que no llega se espera solo un rato; después se cuenta lo que hay y se dice qué falta.
-  const falta = veg && !s.zonas ? 'las zonas' : dinero && !meses ? 'la certificación' : '', clave = falta && `${s.ap}|${s.vuelta}`, [tarda, ponTarda] = useState('');
+  const falta = veg && !s.zonas ? 'las zonas' : dinero && !meses ? 'la certificación' : lejos !== 'si' ? 'lo de más adelante' : '', clave = falta && `${s.ap}|${s.vuelta}`, [tarda, ponTarda] = useState('');
   useEffect(() => { if (!clave) return; const t = setTimeout(() => ponTarda(clave), ESPERA); return () => clearTimeout(t); }, [clave]);
-  return { n, meses: meses?.length ?? 0, falta, espera: !!falta && s.enLinea && tarda !== clave, l: [
+  return { n, meses: meses?.length ?? 0, falta, lejos, espera: !!falta && !(falta === 'lo de más adelante' && lejos) && s.enLinea && tarda !== clave, l: [
     ...(veg ? [de('extra', 'trabajo', 'trabajos')] : []), de('tarde', 'trabajo', 'trabajos'), ...(M.some((x) => x !== 'incidencias') ? [de('fuera', 'trabajo', 'trabajos')] : []),
     ...(veg ? [zonas('limite', 'regla', 'Sobre el límite', sobre, 'rojo'), zonas('toca', 'verde', 'Toca ya', toca, 'ambar'), { ...de('avisos', 'aviso', 'avisos'), t: 'Avisos abiertos' }, { k: 'solos', i: 'persona' as const, t: 'Sin técnico', n: solos, c: 'ambar', s: uds(solos, 'aviso', 'avisos'), va: () => lleva('avisos', { celdas: ['avisos', 'nadie'] }) }] : []),
     ...(dinero ? [de('aprobar', 'presupuesto', 'presupuestos')] : []), ...(inc ? [de('material', 'incidencia', 'incidencias'), de('nadie', 'incidencia', 'incidencias')] : []),

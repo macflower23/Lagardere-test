@@ -11,7 +11,7 @@ import { cuentaEn, sigueEn } from '../../../comun/plan.ts';
 import { usePrevistos } from '../../vivo.ts';
 import { diHecho } from '../estados.tsx';
 import { useDia } from '../planificacion/Dia.tsx';
-import { cuantos, cuantosSiguen } from '../planificacion/Mando.tsx';
+import { cuantos, cuantosSiguen, deshazTodo, type Hecho } from '../planificacion/Mando.tsx';
 import { conHecho } from './labor.ts';
 import { CuandoOtro, luego, ponEnDia, useDeOtroDia, YaPuesta } from './OtroDia.tsx';
 
@@ -48,14 +48,14 @@ export function usaReparto(Z: Zona[], on: boolean, ini: Dia) {
   };
   const asigna = async (): Promise<boolean> => {
     ponVa(true);
-    const vuelve: (() => unknown)[] = [], total = nuevas.length + fuera.length + otros.length;
+    const vuelve: Hecho[] = [], total = nuevas.length + fuera.length + otros.length;
     for (const z of nuevas) { const f = await ponEnDia(z, dia, tec ?? {}, pasan.has(z.id) ? O.otros.get(z.id) : undefined, s.ap); if (f) vuelve.push(f); }
-    for (const t of fuera) { conoce(t); if (await opera('baja', t.id, { motivo: 'Quitado de la planificación' })) vuelve.push(() => opera('recuperar', t.id, {})); }
-    for (const t of otros) { conoce(t); if (await opera('editar', t.id, { cambios: { tecnicos: tec! }, antes: { tecnicos: t.tecnicos } })) vuelve.push(() => opera('editar', t.id, { cambios: { tecnicos: t.tecnicos }, antes: { tecnicos: tec! } })); }
+    for (const t of fuera) { conoce(t); const op = await opera('baja', t.id, { motivo: 'Quitado de la planificación' }); if (op) vuelve.push({ id: t.id, op, vuelve: () => opera('recuperar', t.id, {}) }); }
+    for (const t of otros) { conoce(t); const op = await opera('editar', t.id, { cambios: { tecnicos: tec! }, antes: { tecnicos: t.tecnicos } }); if (op) vuelve.push({ id: t.id, op, vuelve: () => opera('editar', t.id, { cambios: { tecnicos: t.tecnicos }, antes: { tecnicos: tec! } }) }); }
     ponVa(false);
     if (vuelve.length < total) return false;
     const n = nuevas.length + otros.length, quien = tec && Object.values(tec).join(' y '), cuando = relativo(dia, s.hoy).toLowerCase(), de = (l: Vista[]) => l.flatMap((t) => Z.find((z) => z.id === t.zonaId) ?? []), F = de(fuera);
-    diHecho(n ? `${deClases([...nuevas, ...de(otros)])} para ${cuando.replace(/^(?=\d)/, 'el ')}${quien ? `, ${quien}` : ''}${F.length ? `. Fuera, ${deClases(F)}` : ''}` : `${deClases(F)} ${F.some((z) => z.clase === 'vallado') ? 'quitado' : 'quitada'}${F.length === 1 ? '' : 's'}`, 'ok', { nombre: 'Deshacer', que: deClases([...nuevas, ...de(otros), ...F]), haz: () => void (async () => { for (const f of vuelve) await f(); })() });
+    diHecho(n ? `${deClases([...nuevas, ...de(otros)])} para ${cuando.replace(/^(?=\d)/, 'el ')}${quien ? `, ${quien}` : ''}${F.length ? `. Fuera, ${deClases(F)}` : ''}` : `${deClases(F)} ${F.some((z) => z.clase === 'vallado') ? 'quitado' : 'quitada'}${F.length === 1 ? '' : 's'}`, 'ok', { nombre: 'Deshacer', que: deClases([...nuevas, ...de(otros), ...F]), haz: () => void deshazTodo(vuelve) });
     limpia();
     return true;
   };

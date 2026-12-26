@@ -43,7 +43,7 @@ function Lista({ catalogo, precios }: { catalogo: Catalogo | null; precios: LosP
   const limpia = () => ponE(LISTA);
   return (
     <><Nota i="info">El precio de venta de cada material, sin IVA. Se propone solo al certificar.</Nota>
-      <Busca v={e.q} pon={(x) => ponE({ ...e, q: x })} que="Buscar material…" n={cuantos(CAMPOS, e.f)} filtros={() => ponFiltra(true)} /><Puestos l={enPuestos(CAMPOS, e.f, (f) => ponE({ ...e, f }))} todo={limpia} />
+      <Busca hay={V.length} v={e.q} pon={(x) => ponE({ ...e, q: x })} que="Buscar material…" n={cuantos(CAMPOS, e.f)} filtros={() => ponFiltra(true)} /><Puestos l={enPuestos(CAMPOS, e.f, (f) => ponE({ ...e, f }))} todo={limpia} />
       {sin.length > 0 && <section aria-label="Sin precio"><h2 className="tit">Sin precio <em>{sin.length}</em></h2><div className="filas">{sin.map(Fila)}</div></section>}
       {con.length > 0 && <section aria-label="Con precio"><h2 className="tit">Con precio</h2><ListaLarga l={con} clave={JSON.stringify(['pre', e, s.ap])} c="filas">{Fila}</ListaLarga></section>}
       {!V.length && (L.length ? <NoCoincide uno="Ninguno" quita={limpia} /> : <Vacio i="caja" t="La lista está vacía" {...(plan && { b: 'Añadir el primero', haz: () => ponEd('') })}>Aquí se guarda cuánto vale cada material y desde cuándo.</Vacio>)}

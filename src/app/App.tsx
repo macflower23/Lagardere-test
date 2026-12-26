@@ -14,7 +14,7 @@ import { CAMPO, CONSULTA, useRuta, ve } from './ruta.ts';
 export class Red extends Component<{ children: ReactNode }, { mal: boolean }> {
   override state = { mal: false };
   static getDerivedStateFromError() { return { mal: true }; }
-  override render() { return this.state.mal ? <main className="arranque"><Logo /><Vacio mal i="alerta" t="Algo ha fallado" b="Volver a abrir" haz={() => location.reload()}>Lo que tenías guardado sigue en este móvil. Vuelve a abrir la app.</Vacio></main> : this.props.children; }
+  override render() { return this.state.mal ? <main className="arranque"><Logo /><Vacio h1 mal i="alerta" t="Algo ha fallado" b="Volver a abrir" haz={() => location.reload()}>Lo que tenías guardado sigue en este móvil. Vuelve a abrir la app.</Vacio></main> : this.props.children; }
 }
 export function App() {
   const s = useEstado(), r = useRuta(), oficina = s.fase === 'dentro' && (puedo('planificar', s) || s.fichas[s.ap]?.perfil !== 'tecnico');
@@ -25,7 +25,7 @@ export function App() {
   // La invitación manda aunque haya otra sesión: primero se sale de ella.
   if (s.fase === 'dentro' && r[0] === 'invitacion' && r[1]) return null;
   let c: ReactNode;
-  if (s.fase === 'arranque') c = <main className="arranque"><Logo />{lento && <Vacio mal i="sinred" t="No se ha podido abrir" b="Volver a intentar" haz={() => location.reload()}>La primera vez hace falta conexión.</Vacio>}</main>;
+  if (s.fase === 'arranque') c = <main className="arranque"><Logo />{lento && <Vacio h1 mal i="sinred" t="No se ha podido abrir" b="Volver a intentar" haz={() => location.reload()}>La primera vez hace falta conexión.</Vacio>}</main>;
   else if (s.fase === 'fuera') c = <Entrar />;
   else if (s.fase === 'sinacceso') c = <SinAcceso sal={() => void sal()} />;
   else {

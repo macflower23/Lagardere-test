@@ -17,9 +17,9 @@ export const Datos = ({ l, c = '' }: { l: ([ReactNode, ReactNode] | false | '' |
 export const PasoL = ({ ok, i, t, s, children }: { ok: boolean; i?: Icono; t: ReactNode; s?: ReactNode; children?: ReactNode }) => <li><span className={ok ? 't-verde' : 't-mut'}><Ic n={i ?? (ok ? 'ok' : 'hora')} /></span><span><b>{t}</b>{s && <small>{s}</small>}</span>{children}</li>;
 
 /* ---------- Estados de pantalla ---------- */
-/** Nada que enseñar. `mal`: ha fallado. */
-export const Vacio = ({ i, t, children, b, haz, mal, c = 'b2' }: { i: Icono; t: string; children: ReactNode; b?: string; haz?: () => void; mal?: boolean; c?: 'b1' | 'b2' }) => (
-  <section className={`caja vac${mal ? ' mal' : ''}`} role={mal ? 'alert' : undefined}><Tile n={i} /><h2>{t}</h2><p>{children}</p>{b && <button type="button" className={c} onClick={haz}>{b}</button>}</section>
+/** Nada que enseñar. `mal`: ha fallado. `h1`: es toda la pantalla y su título es el de ella. */
+export const Vacio = ({ i, t, children, b, haz, mal, h1, c = 'b2' }: { i: Icono; t: string; children: ReactNode; b?: string; haz?: () => void; mal?: boolean; h1?: boolean; c?: 'b1' | 'b2' }) => (
+  <section className={`caja vac${mal ? ' mal' : ''}`} role={mal ? 'alert' : undefined}><Tile n={i} />{h1 ? <h1 tabIndex={-1}>{t}</h1> : <h2>{t}</h2>}<p>{children}</p>{b && <button type="button" className={c} onClick={haz}>{b}</button>}</section>
 );
 /** Con filtros o palabra puestos y sin resultado. */
 export const NoCoincide = ({ quita, uno = 'Ninguna' }: { quita: () => void; uno?: 'Ninguna' | 'Ninguno' }) => <Vacio i="buscar" t={`${uno} coincide`} b="Quitar filtros" haz={quita}>Prueba con otra palabra o quita los filtros puestos.</Vacio>;

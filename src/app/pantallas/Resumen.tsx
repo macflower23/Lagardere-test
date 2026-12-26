@@ -8,7 +8,7 @@ import { copiaVieja, gasto, nivelUso, USO, type Autoria } from '../../comun/tipo
 import { NIVEL, NIVELES, situa } from '../../comun/vegetacion.ts';
 import { Ic, type Icono } from '../iconos.tsx';
 import { ficha, manda, puedo, sinLeer, trabajos, useEstado, vuelveACargar, zonas, type Vista } from '../nucleo.ts';
-import { Acceso, claseDe, Contadores, Fa, Franja, Hueco, ListaLarga, Nadie, Nota, Opt, useRecuerdo } from '../piezas.tsx';
+import { Acceso, claseDe, Contadores, Fa, Franja, Hueco, ListaLarga, Nadie, Nota, Opt, Trozos, useRecuerdo, vaTarde } from '../piezas.tsx';
 import { abre, ve } from '../ruta.ts';
 import { usePrevistos } from '../vivo.ts';
 import { Actuacion, HojaRazon, lleva, NoLeido, usaOrden, usePiden, type Razon } from './comun.tsx';
@@ -36,7 +36,7 @@ function Atencion() {
   if (!n && !meses) return <section className="caja aten bien"><div className="arr"><span className="cuad"><Ic n="ok" /></span><div><h2>Todo al día</h2><p>{falta ? `Falta mirar ${falta}` : `Nada pendiente en ${sitio}`}</p></div></div></section>;
   return (
     <><section className={`caja aten${l.some((x) => x.n && x.c === 'rojo') ? '' : ' media k-ambar'}`}><div className="arr"><span className="cuad"><Ic n="alerta" /></span>
-      <div><h2>Requiere atención</h2><p>{n > 0 && <><b>{n}</b> {n === 1 ? 'pendiente' : 'pendientes'}</>}{meses > 0 && `${n ? ' · ' : ''}${meses} ${meses === 1 ? 'mes' : 'meses'} sin certificar`}{falta && ` · falta mirar ${falta}`}</p></div>
+      <div><h2>Requiere atención</h2><p><Trozos l={[n > 0 && <><b>{n}</b> {n === 1 ? 'pendiente' : 'pendientes'}</>, meses > 0 && `${meses} ${meses === 1 ? 'mes' : 'meses'} sin certificar`, falta && `falta mirar ${falta}`]} /></p></div>
       <button type="button" className="ver" aria-expanded={ab} onClick={() => ponAb(!ab)}>{ab ? 'Ocultar' : 'Ver'}<Ic n={ab ? 'arriba' : 'abajo'} /></button></div>
       {X.length > 0 && <div className="ext"><Opt i="rayo" t={X.length > 1 ? `${X.length} actuaciones extraordinarias` : X[0]!.titulo} s={X.length > 1 ? 'Ver cuáles son' : 'Actuación extraordinaria'} k="rojo" haz={() => (X.length > 1 ? lleva('avisos', { celdas: ['extra'] }) : abre(X[0]!.id))} /></div>}
       {ab && <div style={{ '--n': C.length } as React.CSSProperties}><Contadores l={C.map((x) => ({ k: x.k, i: x.i, n: x.n, t: x.t, c: x.c, haz: () => (x.ver ? ponVer(x.ver) : x.va!()) }))} /></div>}</section>
@@ -59,14 +59,14 @@ const cuantas = (l: Vista[], f: (t: Vista) => boolean) => l.filter(f).length;
 function casillas(A: Vista[], mods: readonly Modulo[], hoy: string, Z: { nivel: keyof typeof NIVEL }[] | null, semana: ReactNode): Casilla[] {
   const inc = A.filter((t) => t.modulo === 'incidencias'), prev = A.filter((t) => t.modulo === 'preventivos'), verde = A.filter((t) => ['desbroce', 'vallado'].includes(seccionDe(t))), av = A.filter((t) => seccionDe(t) === 'avisos'), veg = mods.includes('vegetacion'), campo = veg || mods.includes('limpieza');
   const gente = A.flatMap((t) => Object.values(t.tecnicos)), sinT = cuantas(A, (t) => !Object.keys(t.tecnicos).length), sitios = A.map((t) => t.lugar).filter(Boolean);
-  const porFecha = (l: Vista[]): Barra[] => { const tarde = cuantas(l, (t) => enDia(t, hoy, hoy) === 'tarde'), ya = cuantas(l, (t) => enDia(t, hoy, hoy) === 'toca'); return [{ t: 'Quedó sin hacer', n: tarde, c: 'rojo' }, { t: 'Hoy', n: ya, c: 'nar' }, { t: 'Próximas dos semanas', n: l.length - tarde - ya, c: 'verde' }]; };
+  const porFecha = (l: Vista[]): Barra[] => { const tarde = cuantas(l, (t) => vaTarde(t, hoy)), ya = cuantas(l, (t) => !vaTarde(t, hoy) && enDia(t, hoy, hoy) === 'toca'); return [{ t: 'Quedó sin hacer', n: tarde, c: 'rojo' }, { t: 'Hoy', n: ya, c: 'nar' }, { t: 'Próximas dos semanas', n: l.length - tarde - ya, c: 'verde' }]; };
   return [
     { k: 'semana', i: 'plan', t: 'Esta semana', n: semana, que: 'Trabajo de cada día', nota: 'Lo hecho sobre lo previsto. Toca un día para abrirlo.', l: [] },
     ...(campo ? [] : [{ k: 'lugares', i: 'lugar' as const, t: 'Lugares', n: new Set(sitios).size, que: 'Abiertos por lugar', nota: 'Dónde hay más trabajo abierto.', l: porNombre(sitios) }]),
     ...(veg ? [{ k: 'zonas', i: 'mapa' as const, t: 'Zonas', n: Z ? Z.length : '…', que: 'Estado de las zonas', nota: 'Cómo está cada zona hoy.', l: Z ? NIVELES.map((x) => ({ t: NIVEL[x].nombre, n: Z.filter((z) => z.nivel === x).length, c: NIVEL[x].c })) : [] }] : []),
     { k: 'gente', i: 'personas', t: 'Técnicos', n: new Set(gente).size, que: 'Abiertos por técnico', nota: 'Un trabajo con dos técnicos cuenta en los dos.', l: [...porNombre(gente), { t: 'Sin técnico', n: sinT, c: 'gris' }] },
     // Con un solo módulo de Vigo sería la misma cifra dos veces.
-    ...(!campo && mods.length < 2 ? [] : [{ k: 'todo', i: 'lista' as const, t: 'Actuaciones', n: A.length, que: 'Qué hay abierto', nota: 'Lo abierto, hasta dentro de dos semanas.', l: porNombre(A.map((t) => SECCION[seccionDe(t)]), SECCIONES.length) }]),
+    ...(!campo && mods.length < 2 ? [] : [{ k: 'todo', i: 'lista' as const, t: 'Actuaciones', n: A.length, que: 'Qué hay abierto', nota: mods.includes('incidencias') || veg ? `${veg ? 'Todos los avisos' : 'Todas las incidencias'} y, de lo demás, hasta dentro de dos semanas.` : 'Lo abierto, hasta dentro de dos semanas.', l: porNombre(A.map((t) => SECCION[seccionDe(t)]), SECCIONES.length) }]),
     ...(mods.includes('incidencias') ? [{ k: 'inc', i: 'alerta' as const, t: 'Incidencias', n: inc.length, que: 'Estado de las incidencias', nota: 'Las incidencias abiertas, por estado.', l: [{ t: 'Pendientes', n: cuantas(inc, (t) => t.estado === 'previsto'), c: 'ambar' }, { t: 'En curso', n: cuantas(inc, (t) => t.estado === 'curso'), c: 'azul' }, { t: 'Sin material', n: cuantas(inc, (t) => t.estado === 'material'), c: 'gris' }] }] : []),
     ...(mods.includes('preventivos') ? [{ k: 'prev', i: 'escudo' as const, t: 'Preventivos', n: prev.length, que: 'Preventivos por fecha', nota: 'Los preventivos abiertos, según cuándo tocan.', l: porFecha(prev) }] : []),
     ...(veg ? [{ k: 'verde', i: 'verde' as const, t: 'Desbroce', n: verde.length, que: 'Desbroce por fecha', nota: 'Zonas y vallados con trabajo puesto.', l: porFecha(verde) }, { k: 'avisos', i: 'campana' as const, t: 'Avisos', n: av.length, que: 'Avisos por tipo', nota: 'Avisos y peligros sin resolver.', l: porNombre(av.map(claseDe)) }] : []),
@@ -95,11 +95,11 @@ export function Resumen() {
   return <div className="res"><DeLaApp /><Cuerpo /></div>;
 }
 function Cuerpo() {
-  const s = useEstado(), mods = ficha(s)?.modulos ?? [], T = trabajos(s), lunes = lunesDe(s.hoy), sem = usePrevistos(mods, lunes, sumaDias(lunes, 6), true), fest = useFestivos()?.dias ?? {}, [ve1, ponVe] = useRecuerdo('resumen-ve', 'semana'), [todo, ponTodo] = useRecuerdo('resumen-actividad', false);
+  const s = useEstado(), { lejos } = usePendiente(), mods = ficha(s)?.modulos ?? [], T = trabajos(s), lunes = lunesDe(s.hoy), sem = usePrevistos(mods, lunes, sumaDias(lunes, 6), true), fest = useFestivos()?.dias ?? {}, [ve1, ponVe] = useRecuerdo('resumen-ve', 'semana'), [todo, ponTodo] = useRecuerdo('resumen-actividad', false);
   const A = actividad(T, s.hoy);
   usaOrden(A.map((x) => x.t.id));
   if (sinLeer(s)) return <NoLeido t="No se ha podido cargar el resumen" fila={(t) => <Actuacion key={t.id} t={t} />} />;
-  if (s.carga === 'cargando') return <div className="esq aparece" role="status" aria-busy="true" aria-label="Cargando"><div className="hue" style={{ height: 88 }} /><div className="cas">{[1, 2, 3, 4, 5, 6].map((x) => <div key={x} className="hue cas-h" />)}</div>{[64, 224, 66, 66, 66].map((h, i) => <div key={i} className="hue" style={{ height: h }} />)}</div>;
+  if (s.carga === 'cargando' || !lejos) return <div className="esq aparece" role="status" aria-busy="true" aria-label="Cargando"><div className="hue" style={{ height: 88 }} /><div className="cas">{[1, 2, 3, 4, 5, 6].map((x) => <div key={x} className="hue cas-h" />)}</div>{[64, 224, 66, 66, 66].map((h, i) => <div key={i} className="hue" style={{ height: h }} />)}</div>;
   // Los mismos trabajos y la misma cuenta que la hoja de cada día.
   const corta = sem.mal || sem.parte, juntos = !corta && sem.d ? [...new Map([...T, ...sem.d].map((t) => [t.id, t])).values()] : null, h = hojaDe(T, s.hoy, s.hoy, mods), dias = Array.from({ length: 7 }, (_, i) => sumaDias(lunes, i)).map((d) => ({ d, x: d === s.hoy ? h : juntos && hojaDe(juntos, d, s.hoy, mods) })), suma = (k: 'hechos' | 'total') => dias.reduce((a, { x }) => a + (x?.[k] ?? 0), 0);
   const Z = zonas(s)?.filter((z) => z.clase !== 'senal').map((z) => ({ nivel: situa(z, s.hoy, s.cfgVeg).nivel })) ?? null, C = casillas(T.filter((t) => t.abierto), mods, s.hoy, Z, juntos ? <>{suma('hechos')}<small> de {suma('total')}</small></> : corta ? '–' : '…'), v = C.find((x) => x.k === ve1) ?? C[0]!;
@@ -112,7 +112,7 @@ function Cuerpo() {
       {v.k !== 'semana' ? (v.l.some((x) => x.n) ? <Barras l={v.l} /> : <Nadie>Nada abierto</Nadie>) : corta ? <><Nota i="alerta" k="ambar">No se ha podido cargar la semana. Hace falta conexión.</Nota><button type="button" className="b2 mas-l" onClick={vuelveACargar}>Reintentar</button></>
         : <div className="barr">{dias.map(({ d, x }) => { const mal = !!juntos && quedoMal(juntos, d, s.hoy), t = `${enLargo(d).split(' ').slice(0, 2).join(' ')}${d === s.hoy ? ' · hoy' : fest[d] ? ` · ${fest[d]}` : ''}`, cuenta = !x ? '…' : x.total ? `${x.hechos} de ${x.total}` : 'Libre'; return (
           <button type="button" key={d} className={x?.total === 0 ? 'sinp' : ''} aria-current={d === s.hoy ? 'date' : undefined} aria-label={`${enLargo(d)}${fest[d] ? `, ${fest[d]}` : ''}: ${!x ? 'cargando' : x.total ? `${cuenta} hechos${mal ? ', quedó algo sin hacer' : ''}` : 'libre'}`} onClick={() => alDia(s.ap, d)}><Fila t={t} n={x?.hechos ?? 0} de={x?.total || 1} c={d === s.hoy ? 'nar' : 'verde'} cifra={<em className={mal ? 't-rojo' : ''}>{cuenta}</em>} /></button>); })}</div>}
-      {!(v.k === 'semana' && corta) && <Nota>{v.nota}</Nota>}
+      {!(v.k === 'semana' && corta) && <Nota>{v.nota}{lejos === 'mal' && !['semana', 'zonas', 'prev', 'verde'].includes(v.k) && ' Falta mirar lo de más adelante.'}</Nota>}
       <div className="tit tit-b"><h2>Actividad reciente · 7 días</h2>{A.length > 3 ? <button type="button" aria-expanded={todo} aria-label={todo ? 'Ver solo lo último' : `Ver los ${A.length} movimientos`} onClick={() => ponTodo(!todo)}><em>{A.length}</em><Ic n={todo ? 'arriba' : 'der'} /></button> : A.length > 0 && <em>{A.length}</em>}</div>
       {A.length ? <ListaLarga l={todo ? A : A.slice(0, 3)} c="filas" nombre="Actividad reciente">{({ t, dia, k, que, por }) => <Fa key={t.id} id={t.id} k={k} t={`${que} · ${corto(t)}`} s={[t.lugar, enCorto(dia), por]} haz={() => abre(t.id)} />}</ListaLarga> : <Nadie>Sin movimientos en los últimos 7 días</Nadie>}</>
   );

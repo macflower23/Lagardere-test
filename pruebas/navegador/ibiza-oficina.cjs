@@ -214,7 +214,7 @@ const R = {
   async dia(b) {
     const p = await of(b);
     await L.va(p, 'historico');
-    await p.getByRole('group', { name: 'Qué se ve' }).getByRole('button', { name: 'Desbroce' }).click();
+    await p.getByRole('group', { name: 'Qué se ve' }).getByRole('button', { name: 'Vegetación' }).click();
     await p.getByRole('button', { name: /^Filtros/ }).click();
     await ficha(p).getByLabel('Situación').selectOption('hechos');
     await ficha(p).locator('footer .b1').click();

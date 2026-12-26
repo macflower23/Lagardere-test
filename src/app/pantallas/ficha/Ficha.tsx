@@ -5,7 +5,6 @@ import type { Bloque } from '../../../comun/fichas.ts';
 import { enCorto, momentoCorto } from '../../../comun/fechas.ts';
 import { esSuyo, falta, fotosDe } from '../../../comun/operaciones.ts';
 import { MODULO } from '../../../comun/permisos.ts';
-import { llevaTabla } from '../../../comun/plan.ts';
 import type { Estado as EstadoT } from '../../../comun/tipos.ts';
 import { LABOR } from '../../../comun/vegetacion.ts';
 import { guardaFoto } from '../../fotos.ts';
@@ -16,10 +15,10 @@ import { useSitioDePes } from '../../piezas/sitio.ts';
 import { cambia as cambiaFicha, cierra, tomaPestana, type PesFicha } from '../../ruta.ts';
 import { useOrden } from '../comun.tsx';
 import { ListaEnvios } from '../config/Envios.tsx';
-import { diHecho, hechoDe, puedeReabrir, useCambio } from '../estados.tsx';
+import { diHecho, hechoDe, puedeReabrir, queFalta, useCambio } from '../estados.tsx';
 import { limpiaDe } from '../paneles/Notificaciones.tsx';
 import { sueltaVacio } from '../plano/Zonas.tsx';
-import { leeBorrador, ponBorrador, useRecarga } from './borrador.ts';
+import { conBorrador, leeBorrador, ponBorrador } from './borrador.ts';
 import { Camara, fotosT } from './Camara.tsx';
 import { conBorradores, guardaR, sinGuardar, type Borradores } from './Cuestionario.tsx';
 import { FichaDatos, QueHacer } from './Datos.tsx';
@@ -29,6 +28,8 @@ import { Historial } from './Historial.tsx';
 import { Visor } from './Visor.tsx';
 
 const NADA: Borradores = {};
+/** La pestaña en la que se abre: la que se pida o, si quedó algo a medias, Ejecución, que es donde se escribe. Sin nada de eso, la de su estado. */
+const entra = (id: string) => tomaPestana() ?? (conBorrador(id) ? 'ejecucion' : null);
 /** «Incidencia 0240», «Obra menor 0251», «Desbroce 0312». */
 const queEs = (t: Vista) => `${t.menor ? 'Obra menor' : t.labor ? LABOR[t.labor].nombre : MODULO[t.modulo].uno} ${t.numero ?? 'sin número hasta enviar'}`;
 
@@ -45,11 +46,10 @@ function DeBaja({ t }: { t: Vista }) {
 }
 /** `oficina`: abre en Datos y deja pasar a la anterior y a la siguiente. El técnico entra en Ejecución. `camara`: abre ya la cámara. */
 export function Ficha({ id, camara = false, oficina = false }: { id: string; camara?: boolean; oficina?: boolean }) {
-  useRecarga(id);
-  const s = useEstado(), t = trabajo(id, s), orden = useOrden(), pid = usePes(), { cambia, capa } = useCambio(), [de, ponDe] = useState(id), [hoja, ponHoja] = useState<PesFicha | null>(tomaPestana),
+  const s = useEstado(), t = trabajo(id, s), orden = useOrden(), pid = usePes(), { cambia, capa } = useCambio(), [de, ponDe] = useState(id), [hoja, ponHoja] = useState<PesFicha | null>(() => entra(id)),
     [cam, ponCam] = useState<Bloque | boolean>(camara), [sinFoto, ponSinFoto] = useState(false), [ver, ponVer] = useState<number | null>(null), [hecho, ponHecho] = useState(false), [borr, ponBorr] = useState<Borradores>(() => leeBorrador(`${id}|respuestas`, NADA)), [otroDia, ponDia0] = useState<string | null>(() => leeBorrador(`dia|${id}`, null)), [buscado, ponBuscado] = useState(''), [envios, ponEnvios] = useState(false), [pasando, ponPasando] = useState(false);
   // Al pasar a otra, la ventana es la misma y lo de la anterior no se arrastra.
-  if (de !== id) { ponDe(id); ponCam(camara); ponSinFoto(false); ponVer(null); ponHecho(false); ponBorr(leeBorrador(`${id}|respuestas`, NADA)); ponDia0(leeBorrador(`dia|${id}`, null)); ponEnvios(false); const p = tomaPestana(); if (p) ponHoja(p); }
+  if (de !== id) { ponDe(id); ponCam(camara); ponSinFoto(false); ponVer(null); ponHecho(false); ponBorr(leeBorrador(`${id}|respuestas`, NADA)); ponDia0(leeBorrador(`dia|${id}`, null)); ponEnvios(false); const p = entra(id); if (p) ponHoja(p); }
   // El día en que se hizo, si no es hoy, también espera a que se complete.
   const ponDia = (d: string | null) => { ponBorrador(`dia|${id}`, d, null); ponDia0(d); };
   const aqui = useRef(id);
@@ -103,10 +103,9 @@ export function Ficha({ id, camara = false, oficina = false }: { id: string; cam
   const va = (sel: string) => { flushSync(() => ponHoja('ejecucion')); const e = document.getElementById(`${pid}-ejecucion`), x = e?.querySelector<HTMLElement>(sel) ?? e?.querySelector<HTMLElement>('.tabla-p button'); x?.scrollIntoView({ block: 'center' }); x?.focus({ preventScroll: true }); };
   // Lo que falta para completarla. Es el botón del pie y también lo que pasa al tocar «Completado».
   const mot = f && 'bloque' in f && f.bloque && borr[f.bloque.id]?.pideMotivo;
-  // Una tabla se cuenta por filas, como arriba: 41 puestos, no 80 casillas.
-  const T = f?.que === 'responder' && f.bloque.clase === 'tabla' ? llevaTabla(lleno) : null, filas = T ? T.de - T.n : 0;
+  const que = queFalta(lleno);
   const [texto, sigue] = !f ? ['Completar', () => void comp()] : f.que === 'foto' ? [f.bloque?.texto && f.bloque.texto.length < 26 ? f.bloque.texto : 'Hacer foto', () => ponCam(f.bloque ?? true)] : f.que === 'pintar' ? ['Falta marcar lo hecho', () => va('.mini')]
-    : [mot ? 'Escribe el motivo' : T ? (filas === 1 ? `Falta 1 ${T.que.slice(0, -1)}` : `Faltan ${filas} ${T.que}`) : f.n > 1 ? `Faltan ${f.n} respuestas` : 'Falta 1 respuesta', () => va(`[data-${mot ? 'mot' : 'pto'}="${f.bloque.id}"]`)];
+    : [mot ? 'Escribe el motivo' : `Falta${que!.n === 1 ? '' : 'n'} ${que!.t}`, () => va(`[data-${mot ? 'mot' : 'pto'}="${f.bloque.id}"]`)];
   // Tocar el estado que ya tiene no hace nada: volver a completar lo hecho lo reescribe, y deshacerlo lo reabre.
   const pasa = (e: EstadoT) => { if (e === t.estado) return; if (e === 'completado') sigue(); else cambia(t, e); };
   const boton = t.estado === 'noaplica' && (plan || mio) ? <button type="button" className="b2" onClick={() => cambia(t, 'previsto')}><Ic n="volver" />Volver a abrir</button>

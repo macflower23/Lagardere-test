@@ -2,7 +2,7 @@
 //   node pruebas/navegador/medidas.cjs <grupo> [ancho]
 //   m entrada y técnico de Vigo · t sus fichas · i técnico de Ibiza · o marco de la oficina · e dinero e informes
 //   q planificación y mantenimientos de Vigo · v Ibiza · c Configuración · p Personas, copias y uso (piden el código)
-//   b el menú de abajo en los tres móviles, con cada sitio elegido
+//   b el menú de abajo en los tres móviles, con cada sitio elegido · l la portada y los totales con la letra del móvil grande
 const L = require('./base.cjs'),
   VG = require('./mapa.cjs'),
   fs = require('fs'),
@@ -45,6 +45,30 @@ const mide = (g, w) => async (p, k) => {
   }
   await p.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
 };
+/** Con la letra del móvil al 130 %, la ficha abierta no se desliza de lado y ningún botón se sale de ella */
+const grande = async (p, k) => {
+  const letra = () => ficha(p).evaluate((f) => parseFloat(getComputedStyle(f.querySelector('.nom-t')).fontSize)),
+    antes = await letra(),
+    est = await p.addStyleTag({ content: 'html{-webkit-text-size-adjust:130%!important;text-size-adjust:130%!important}' });
+  await L.quieta(p, 8000);
+  const r = await ficha(p).evaluate((f) => {
+    const c = f.querySelector('.cuerpo'),
+      x = c.scrollWidth > c.clientWidth + 1 ? [`se desliza: ${c.scrollWidth} de ${c.clientWidth}`] : [],
+      { left, right } = f.getBoundingClientRect();
+    for (const b of f.querySelectorAll('button')) {
+      const q = b.getBoundingClientRect();
+      if (b.checkVisibility() && q.width && (q.left < left + 9 || q.right > right - 9)) x.push(`${b.innerText || b.ariaLabel}: ${Math.round(q.left)}-${Math.round(q.right)}`);
+    }
+    return x;
+  });
+  // Solo crece si el navegador va en modo móvil: sin esto, la comprobación no miraría nada
+  if ((await letra()) < antes * 1.2) r.push('la letra no ha crecido');
+  n++;
+  tot += r.length;
+  await p.screenshot({ path: `${V}a-${k}-130.png` });
+  if (r.length) console.log(k, 'con letra grande', r.slice(0, 12));
+  await est.evaluate((e) => e.remove());
+};
 /** Cierra lo de encima, una cosa cada vez, y de paso comprueba que se puede */
 const cierra = async (p) => {
   const cuantas = () => p.locator('section.ficha,.cajon,.busco,.menu,.camara,.plena,.crear,dialog[open]').count(),
@@ -81,6 +105,50 @@ const ofi = async (b, w, h, ap, { mapa = false, correo } = {}) => {
   return p;
 };
 const G = {
+  /** La letra del móvil al 115 y al 130 %: la página no puede quedar más ancha que la pantalla, ni un botón más allá de su margen */
+  l: {
+    anchos: [
+      [360, 740],
+      [375, 812],
+      [390, 844],
+      [412, 900],
+    ],
+    async haz(b, w, h, m) {
+      for (const letra of [115, 130]) {
+        const c = await L.ctx(b, { ancho: w, alto: h, extra: { isMobile: true, hasTouch: true } }),
+          p = await c.newPage(),
+          boton = (t) => p.getByRole('button', { name: t, exact: true }),
+          cabe = async (k) => {
+            const x = await p.evaluate(() => ({ pagina: document.documentElement.scrollWidth, pantalla: screen.width, derecha: Math.round(Math.max(...[...document.querySelectorAll('.entra :is(button,input,h1,p)')].filter((y) => !y.closest('.sr')).map((y) => y.getBoundingClientRect().right))) }));
+            if (x.pagina > w || x.derecha > w - 20) {
+              tot++;
+              console.log(`l${w} al ${letra} %, ${k}: SE SALE`, JSON.stringify(x));
+            }
+            await m(p, `${letra}-${k}`);
+          };
+        p.setDefaultTimeout(30000);
+        await p.goto(L.URLB);
+        await boton('Acceso de técnicos').waitFor();
+        await p.evaluate((x) => document.documentElement.style.setProperty('-webkit-text-size-adjust', x + '%', 'important'), letra);
+        await cabe('entra');
+        await boton('Entrar').click();
+        await cabe('correomal');
+        await boton('¿Olvidaste la contraseña?').click();
+        await cabe('olvido');
+        await boton('Volver a la entrada').click();
+        await boton('Solicitar acceso').click();
+        await boton('Enviar solicitud').click();
+        await cabe('pedir');
+        await boton('Volver a la entrada').click();
+        await boton('Acceso de técnicos').click();
+        await cabe('movilnuevo');
+        await p.getByLabel('Nombre y apellidos').fill('Maximiliano Fernández-Villaverde');
+        await boton('Elegir mi PIN').click();
+        await cabe('pinnuevo');
+        await c.close();
+      }
+    },
+  },
   /** El menú de abajo: el rótulo elegido va en negrita y es el que más ocupa */
   b: {
     anchos: [
@@ -499,7 +567,7 @@ const G = {
   i: {
     anchos: MOVIL,
     async haz(b, w, h, m) {
-      const c = await VG.nuevo(b, { ancho: w, alto: h, extra: { deviceScaleFactor: 1 } }),
+      const c = await VG.nuevo(b, { ancho: w, alto: h, extra: { deviceScaleFactor: 1, isMobile: true } }),
         p = await L.tecnico(c, 'Neus', 'IBZ'),
         f = ficha(p);
       p.setDefaultTimeout(30000);
@@ -533,6 +601,7 @@ const G = {
         await p.locator('.tabla-p').evaluate((x) => x.scrollIntoView());
         await p.locator('.nom-t').first().click();
         await m(p, k);
+        await grande(p, `i${w}-${k}`);
         await cierraTodo(p);
       }
       await p.locator('.pegada button', { hasText: 'Avisar' }).click();

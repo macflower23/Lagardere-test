@@ -8,7 +8,7 @@ import { cambiosDeDia, corto, cuentaEn, fijoDe, sigueEn } from '../../../comun/p
 import { DIAS } from '../../../comun/series.ts';
 import { guardaFoto } from '../../fotos.ts';
 import { Ic } from '../../iconos.tsx';
-import { conoce, conRed, di, ficha, lee, opera, puedo, trabajos, useEstado, type Vista } from '../../nucleo.ts';
+import { conoce, conRed, descarta, di, ficha, lee, opera, puedo, trabajos, useEstado, type Vista } from '../../nucleo.ts';
 import { Ava, capaCierra, cierraHoja, Hoja, Hueco, Marcada, Menu, Nota, Radios, vaTarde, type OpcionM } from '../../piezas.tsx';
 import { abre, alPlano, ve } from '../../ruta.ts';
 import { usePrevistos } from '../../vivo.ts';
@@ -18,14 +18,28 @@ import { creaParte } from './crear.ts';
 export const cuantos = (n: number, uno = 'trabajo', mas = `${uno}s`) => `${n} ${n === 1 ? uno : mas}`;
 /** Un día sin nada suyo, pero con algo de varios días a medias, no está libre. */
 export const cuantosSiguen = (n: number) => `${n} ${n === 1 ? 'sigue' : 'siguen'}`;
+/** Qué se dice de un día sin nada de lo que se ve. Solo está libre si no lo tiene de ningún módulo. */
+export interface Nada { /** «Libre», «Sin incidencias» o, con un filtro, «Ninguno» */ t: string; /** Donde no cabe: «Ninguna» */ uno: string; cero: string; /** Lo que tiene del otro módulo: «4 preventivos» */ mas: string; /** Lo mismo, en corto: «4 prev.» */ c: string; /** De qué módulo es */ mod?: Modulo }
+/** Para quien no lo ve. */
+export const nadaA = (x: Nada) => (x.t === 'Ninguno' ? 'ninguno con ese filtro' : [x.t.toLowerCase(), x.mas].filter(Boolean).join(', '));
 /** «Viernes 25», y con el mes si no es el de hoy. */
 export const diaT = (d: Dia, hoy: Dia) => (mesDe(d) === mesDe(hoy) ? `${DIAS[diaSemana(d) - 1]!.replace(/^./, (x) => x.toUpperCase())} ${Number(d.slice(8))}` : enLargo(d));
 const alDe = (d: Dia, hoy: Dia) => (d === hoy ? 'a hoy' : d === sumaDias(hoy, 1) ? 'a mañana' : `al ${diaT(d, hoy).toLowerCase()}`);
+/** Algo que se puede deshacer: el envío que lo hizo (sin él, el alta de ese trabajo) y lo contrario. */
+export interface Hecho { id: string; op?: string | undefined; vuelve: () => unknown }
+/** Quita de la cola un envío que aún no ha salido: así nadie recibe un aviso de algo que ya no es. No, si ha salido, si va de camino o si detrás hay otro de ese trabajo que cuenta con él. */
+const retira = async ({ id, op }: Hecho) => { const x = lee().envios.filter((y) => y.op.trabajo === id).at(-1); return !!x && (op ? x.op.id === op : x.op.tipo === 'crear') && !!(await descarta(x)); };
+/** Deshace varias cosas. Primero se para lo que no ha salido, empezando por el final, que es lo que más tardará en salir; lo demás se corrige con lo contrario. */
+export async function deshazTodo(l: readonly Hecho[]) {
+  const ya: Hecho[] = [];
+  for (const x of l.toReversed()) if (!(await retira(x))) ya.unshift(x);
+  for (const x of ya) await x.vuelve();
+}
 /** Lo mismo con todos, dicho una sola vez y con un solo Deshacer. Devuelve los que no han podido ser. */
-async function tanda(l: Vista[], haz: (t: Vista) => Promise<unknown>, vuelve: (t: Vista) => Promise<unknown>, dicho: (si: Vista[]) => string): Promise<Vista[]> {
-  const si: Vista[] = [], no: Vista[] = [];
-  for (const t of l) { conoce(t); ((await haz(t)) ? si : no).push(t); }
-  const accion = { nombre: 'Deshacer', ...(si[0] && { id: si[0].id }), ...(si.length > 1 && { que: cuantos(si.length) }), haz: () => void (async () => { for (const t of si) await vuelve(t); })() }, red = conRed();
+async function tanda(l: Vista[], haz: (t: Vista) => Promise<string | null | false>, vuelve: (t: Vista) => Promise<unknown>, dicho: (si: Vista[]) => string): Promise<Vista[]> {
+  const si: Vista[] = [], no: Vista[] = [], H: Hecho[] = [];
+  for (const t of l) { conoce(t); const op = await haz(t); if (op) { si.push(t); H.push({ id: t.id, op, vuelve: () => vuelve(t) }); } else no.push(t); }
+  const accion = { nombre: 'Deshacer', ...(si[0] && { id: si[0].id }), ...(si.length > 1 && { que: cuantos(si.length) }), haz: () => void deshazTodo(H) }, red = conRed();
   if (si.length && no.length) di(`${si.length} de ${l.length}. No se ha podido con ${no.map(corto).join(', ')}`, 'alerta', accion);
   else if (si.length) di(`${dicho(si)}${red ? '' : '. Se enviará solo'}`, red ? 'ok' : 'nube', accion);
   return no;

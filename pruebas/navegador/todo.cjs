@@ -44,7 +44,7 @@ const TANDAS = [
 ];
 // Cada grupo recorre todos sus tamaños, en claro y en oscuro. «p» pide el código: va con los que no lo usan.
 const MEDIDAS = [
-  [['m'], ['i']],
+  [['m'], ['i'], ['l']],
   [['t'], ['p'], ['c']],
   [['o'], ['v']],
   [['e'], ['q']],

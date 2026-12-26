@@ -192,9 +192,10 @@ const R = {
     ok('Hoja: los apartados suman lo del resumen', suma === total, `${suma} y ${total}`);
     const caja = async (l) => (await l.evaluateAll((X) => X.map((x) => Math.round(x.getBoundingClientRect().left)))).filter((x, i, a) => a.indexOf(x) === i);
     ok('Hoja: los botones de añadir caen en la misma vertical', (await caja(p.locator('.dia button.add'))).length === 1, String(await caja(p.locator('.dia button.add'))));
-    // Escape cierra la ventana y no pierde lo elegido; el segundo sí, y el foco vuelve a su botón
+    // Escape cierra la ventana y no pierde lo elegido; el segundo sí, y el foco sigue en la última fila tocada
     await p.getByRole('button', { name: 'Seleccionar varios' }).click();
     await p.locator('article.tra [role=checkbox]').nth(0).click();
+    const seg = await p.locator('article.tra:has([role=checkbox])').nth(1).getAttribute('data-k');
     await p.locator('article.tra [role=checkbox]').nth(1).click();
     ok('Elegir: se anuncia cuántos van', await si(p.locator('p[role=status]', { hasText: /^2 elegidos\. Abajo/ }).first()).catch(() => false) || (await p.locator('p[role=status]').allInnerTexts()).some((x) => /^2 elegidos/.test(x)));
     await p.locator('.elegidos').getByRole('button', { name: 'Técnico' }).click();
@@ -202,7 +203,7 @@ const R = {
     await p.keyboard.press('Escape');
     ok('Escape en una ventana conserva lo elegido', (await sinEl(p.locator('dialog[open]'))) && (await si(p.locator('.elegidos').getByText(/^2\b/))));
     await p.keyboard.press('Escape');
-    ok('El siguiente Escape deja de elegir y devuelve el foco', (await sinEl(p.locator('.elegidos'))) && (await hasta(async () => /Seleccionar/.test(await p.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '')))));
+    ok('El siguiente Escape deja de elegir y el foco sigue en la fila', (await sinEl(p.locator('.elegidos'))) && (await hasta(() => p.evaluate((k) => document.activeElement?.closest('[data-k]')?.dataset.k === k, seg), 8000)));
     // Quien no puede con todo sale igual, y se le da lo que puede
     await p.locator('.falta').getByRole('button', { name: /^Repartir/ }).click();
     const parcial = F.getByRole('radio').filter({ hasText: /Puede con \d+ de \d+/ }).first();
@@ -257,6 +258,8 @@ const R = {
     else if (await si(crea, 6000)) {
       await crea.click();
       ok('Control: se crea de un toque y dice su nombre', await si(toast(p, /RGS03: creado/)));
+      // Con el puntero encima, el mensaje espera a que se compruebe lo demás
+      await toast(p, /RGS03/).hover();
       const id = await apt('Checklist mensual').locator('article.tra').getAttribute('data-k');
       ok('y es del día 1 al último', await hasta(async () => (await previsto('IBZ', id)) === `${HOY.slice(0, 7)}-01`) && /-(28|29|30|31)$/.test(val(await T('IBZ', id), 'hasta')));
       await toast(p, /RGS03/).getByRole('button', { name: 'Deshacer' }).click();
@@ -667,6 +670,147 @@ const R = {
     await ficha(p).waitFor();
     await p.goBack();
     ok('Atrás cierra la ficha y no la pantalla', (await sinEl(p.locator('section.ficha'))) && tras(p).startsWith('revisiones'), tras(p));
+    return c.errs;
+  },
+  /** La portada: «atrás» vuelve al paso de antes, lo escrito sigue ahí y cada pantalla empieza por su título */
+  async entrada(b) {
+    const c = await L.ctx(b, {}),
+      p = await c.newPage(),
+      boton = (t) => p.getByRole('button', { name: t, exact: true }),
+      titulo = () => p.locator('.entra h1').innerText({ timeout: 1000 }).catch(() => 'fuera de la app: ' + p.url()),
+      en = async (t) => (await hasta(async () => (await titulo()) === t, 5000)) && (await hasta(() => p.evaluate(() => document.activeElement?.tagName === 'H1'), 2000)),
+      atras = () => p.evaluate(() => history.back()),
+      nombre = p.getByLabel('Nombre y apellidos'),
+      correo = p.getByLabel('Correo electrónico'),
+      marca = async (x) => { for (const d of x) await boton(d).click(); },
+      puntos = () => p.locator('.puntos .si').count();
+    await p.goto(L.URLB);
+    await boton('Entrar').waitFor();
+    await boton('Solicitar acceso').click();
+    ok('Entrada: el foco va al título de lo que se abre', await en('Solicitar acceso'), await titulo());
+    await p.keyboard.press('Tab');
+    ok('Entrada: y el tabulador sigue por el primer campo', await nombre.evaluate((x) => x === document.activeElement));
+    await nombre.fill('Ana de la Prueba');
+    await correo.fill('ana@ejemplo.test');
+    await p.getByLabel('Contraseña', { exact: true }).fill('una-clave-larga');
+    await atras();
+    ok('Entrada: atrás vuelve a la portada', await en('Entrar'), await titulo());
+    await boton('Solicitar acceso').click();
+    ok('Entrada: siguen el nombre y el correo; la contraseña, no', (await en('Solicitar acceso')) && [await nombre.inputValue(), await correo.inputValue(), await p.getByLabel('Contraseña', { exact: true }).inputValue()].join('|') === 'Ana de la Prueba|ana@ejemplo.test|');
+    await boton('Volver a la entrada').click();
+    await en('Entrar');
+    await boton('¿Olvidaste la contraseña?').click();
+    ok('Entrada: lo mismo en la contraseña olvidada', (await en('Contraseña olvidada')) && (await correo.inputValue()) === 'ana@ejemplo.test');
+    await atras();
+    await en('Entrar');
+    // El técnico: del PIN repetido al primero, de ahí al nombre y del nombre a la portada
+    await boton('Acceso de técnicos').click();
+    await en('Acceso de técnicos');
+    const dice = p.locator('.ent-t [role=status]');
+    await boton('Elegir mi PIN').click();
+    ok('Entrada: el PIN tiene su pantalla', (await en('Hola, Ana')) && /Elige tu PIN/.test(await dice.innerText()));
+    await marca('582914');
+    ok('Entrada: «Repite el PIN» va en un sitio que se lee solo', await hasta(async () => (await dice.innerText()) === 'Repite el PIN', 3000));
+    await marca('58');
+    await atras();
+    ok('Entrada: atrás, del segundo PIN al primero, y en blanco', (await hasta(async () => /Elige tu PIN/.test(await dice.innerText()), 3000)) && (await puntos()) === 0);
+    await marca('58');
+    await atras();
+    ok('Entrada: atrás, del PIN al nombre, que sigue escrito', (await en('Acceso de técnicos')) && (await nombre.inputValue()) === 'Ana de la Prueba');
+    await atras();
+    ok('Entrada: atrás, del nombre a la portada', await en('Entrar'), await titulo());
+    // Volver con el botón gasta los pasos: el atrás de después ya es el del navegador
+    await boton('Acceso de técnicos').click();
+    await boton('Elegir mi PIN').click();
+    await en('Hola, Ana');
+    const largo = await p.evaluate(() => history.state?.capa ?? 0);
+    await boton('Volver a la entrada').click();
+    ok('Entrada: «Volver a la entrada» no deja pasos vacíos', largo === 1 && (await en('Entrar')) && (await hasta(() => p.evaluate(() => !history.state?.capa), 3000)));
+    // De verdad: pide acceso, y la espera y su número se leen
+    await boton('Acceso de técnicos').click();
+    await nombre.fill('Entrada Uno');
+    await boton('Elegir mi PIN').click();
+    await marca('582914');
+    await hasta(async () => (await dice.innerText()) === 'Repite el PIN', 3000);
+    await marca('582914');
+    ok('Entrada: al enviarlo, el foco va a la espera y con ella su número', (await hasta(async () => (await titulo()) === 'Esperando a la oficina', 20000)) && (await en('Esperando a la oficina')) && (await p.evaluate(() => document.activeElement.getAttribute('aria-describedby').split(' ').some((x) => /\d{4}/.test(document.getElementById(x)?.textContent ?? '')))));
+    await atras();
+    ok('Entrada: atrás desde la espera, a la portada', await en('Entrar'), await titulo());
+    await boton('Solicitar acceso').click();
+    await nombre.fill('Entrada Dos con un Nombre y unos Apellidos muy Largos');
+    await correo.fill('entrada-dos@ejemplo.test');
+    await p.getByLabel('Contraseña', { exact: true }).fill('una-clave-larga');
+    await boton('Enviar solicitud').click();
+    ok('Entrada: «Solicitud enviada» es el título de su pantalla y se lee', (await hasta(async () => (await titulo()) === 'Solicitud enviada', 20000)) && (await en('Solicitud enviada')));
+    // La oficina: todas las solicitudes miden lo mismo, ningún punto cuelga, el correo pedido no parece un campo y descartar se dice
+    const [c2, o] = await of(b, 'VGO', 'personas');
+    await L.codigo(o);
+    const S = o.locator('.per.sol');
+    await S.first().waitFor();
+    for (const w of [1440, 820, 390, 360]) {
+      await o.setViewportSize({ width: w, height: 900 });
+      await L.quieta(o);
+      const x = await S.evaluateAll((l) => ({ altos: [...new Set(l.map((y) => y.offsetHeight))], puntos: l.some((y) => /^\s*·|·\s*$|·\s*·/.test(y.querySelector('small').textContent)) }));
+      ok(`Personas a ${w}: las ${await S.count()} solicitudes miden lo mismo`, x.altos.length === 1 && !x.puntos, x.altos.join());
+    }
+    await S.filter({ hasText: 'Entrada Dos' }).getByRole('button', { name: 'Dar acceso' }).click();
+    const fondo = (n) => ficha(o).getByLabel(n).first().evaluate((x) => getComputedStyle(x).backgroundColor);
+    ok('Personas: el correo que pidió no parece un campo que se pueda cambiar', (await ficha(o).getByLabel('Correo').getAttribute('readonly')) !== null && (await fondo('Correo')) !== (await fondo('Nombre y apellidos')));
+    await ficha(o).locator('.cierra').click();
+    await sinEl(o.locator('section.ficha'));
+    for (const n of ['Entrada Uno', 'Entrada Dos']) {
+      await S.filter({ hasText: n }).getByRole('button', { name: 'Descartar' }).click();
+      await o.locator('dialog[open]').getByRole('button', { name: 'Descartar' }).click();
+      ok(`Personas: descartar a ${n} se dice`, (await si(o.locator('.toast', { hasText: 'Solicitud descartada' }), 15000)) && (await sinEl(S.filter({ hasText: n }))));
+      await sinEl(o.locator('.toast'), 8000);
+    }
+    // Cuenta: quien entra con correo cambia su contraseña desde dentro; quien entra con PIN no tiene
+    await L.va(o, 'cuenta');
+    await o.getByRole('button', { name: 'Cambiar contraseña' }).click();
+    ok('Cuenta: manda el enlace para cambiar la contraseña', await si(o.locator('.toast', { hasText: 'Te llega un correo' }), 15000));
+    const t = await L.tecnico(await L.ctx(b, {}), 'Iago Pena');
+    await L.va(t, 'mas');
+    await t.locator('.opt', { hasText: 'Cuenta' }).first().click();
+    ok('Cuenta: con PIN no sale', (await si(ficha(t).getByText('Entra con PIN'))) && !(await ficha(t).getByRole('button', { name: /contraseña/ }).count()));
+    return [...c.errs, ...c2.errs].filter((x) => !/ERR_|status of 40[03]/.test(x));
+  },
+  /** Con el teclado: ir directo al contenido y no perder el sitio al cerrar un trabajo, tarde lo que tarde el servidor */
+  async foco(b) {
+    const base = (await T('VGO', 'vol-i-14')).fields,
+      F = [4, 3, 2, 1].map((n) => 'nf-foco' + n);
+    for (const [i, id] of F.entries()) await L.ponfs('aeropuertos/VGO/trabajos/' + id, { ...base, id: { stringValue: id }, numero: { stringValue: `093${4 - i}` }, titulo: { stringValue: `Foco lento ${4 - i}` } });
+    // Alta, para que la tarjeta que se va al final siga a la vista: ahí es donde se perdía
+    const c = await L.ctx(b, { ancho: 1440, alto: 1100 }),
+      p = await L.oficina(c),
+      esta = () => p.evaluate(() => (document.activeElement === document.body ? 'nada' : (document.activeElement.closest('[data-k]')?.dataset.k ?? document.activeElement.id)));
+    p.setDefaultTimeout(30000);
+    await L.aer(p, 'VGO');
+    await L.va(p, 'incidencias');
+    await p.reload();
+    await p.locator('.act').first().waitFor();
+    await L.quieta(p);
+    await p.keyboard.press('Tab');
+    const salta = p.getByRole('link', { name: 'Ir al contenido' });
+    ok('Teclado: lo primero es «Ir al contenido», y se ve', (await salta.evaluate((x) => x === document.activeElement && getComputedStyle(x).clipPath === 'none')));
+    await p.keyboard.press('Enter');
+    ok('Teclado: lleva al contenido sin cambiar de pantalla', (await esta()) === 'contenido' && tras(p) === 'incidencias', tras(p));
+    await p.keyboard.press('Tab');
+    ok('Teclado: lo siguiente ya es de la pantalla', await p.evaluate(() => !!document.activeElement.closest('main.lienzo')));
+    await p.locator('.lienzo .busca input').fill('Foco lento');
+    await hasta(async () => (await p.locator('.act').count()) === 4);
+    await c.route(/api\/operacion/, async (r) => { await new Promise((x) => setTimeout(x, 2200)); await r.continue(); });
+    const id = F[1],
+      est = p.locator(`.act[data-k="${id}"] .est`);
+    await est.focus();
+    await p.keyboard.press('Enter');
+    await p.locator('.menu [role=menuitemradio]', { hasText: 'No aplica' }).focus();
+    await p.keyboard.press('Enter');
+    await p.locator('dialog[open] textarea').fill('Repetida');
+    await p.locator('dialog[open]').getByRole('button', { name: 'No aplica' }).focus();
+    await p.keyboard.press('Enter');
+    ok('Teclado: se cierra', await hasta(async () => (await estado(id)) === 'noaplica', 25000));
+    ok('Teclado: y el foco queda en la que ocupa su sitio', (await hasta(async () => (await esta()) === F[2], 8000)) && (await p.waitForTimeout(1800), (await esta()) === F[2]), await esta());
+    for (const x of F) await L.quita('aeropuertos/VGO/trabajos/' + x);
     return c.errs;
   },
   async configuracion(b) {
@@ -1171,6 +1315,160 @@ const R = {
       await c.close();
     }
     return errs.filter((x) => !/reading 'waiting'/.test(x));
+  },
+  async hojas(b) {
+    // El Día, el Mes y Mis tareas dicen lo mismo; con un solo módulo un día no pasa por libre; el foco no se pierde; Deshacer para lo que no ha salido
+    const ruta = 'aeropuertos/IBZ/trabajos/', texto = (v) => ({ stringValue: v }), errs = [], todos = await L.lista('aeropuertos/IBZ/trabajos'), extra = todos.find((x) => val(x, 'id') === 'i-extra'), obra = todos.find((x) => val(x, 'labor') === 'actuacion' && val(x, 'abierto')),
+      pon = async (p, d) => { await p.locator('.fecha input[type=date]').evaluate((x, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(x, v); x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); }, d); await L.quieta(p); },
+      modo = async (p, t) => { await p.locator('.herr').getByRole('button', { name: t, exact: true }).click(); await L.quieta(p); },
+      foco = (p) => p.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(); return { k: a.closest('[data-k]')?.dataset.k ?? '', t: (a.getAttribute('aria-label') || a.innerText || a.tagName).slice(0, 40), ve: r.top >= 60 && r.bottom <= innerHeight }; }),
+      n = (t, re) => Number(re.exec(t.replace(/\n/g, ' '))?.[1]),
+      // Un día de más adelante en el que lo que hay ya tiene quien lo haga
+      lejos = Array.from({ length: 90 }, (_, i) => dia(20 + i)).find((d) => !todos.some((x) => val(x, 'previsto') === d && !Object.keys(x.fields.tecnicos?.mapValue?.fields ?? {}).length));
+    let [c, p] = await of(b, 'IBZ', 'planificacion');
+    const cuantos = async (p) => { await modo(p, 'Día'); await p.locator('.falta .ojo:visible').first().waitFor(); const f = await p.locator('.falta').innerText(); await modo(p, 'Mes'); await p.locator('.total').waitFor(); const m = await p.locator('.total').innerText(); await p.getByRole('button', { name: /^Mis tareas/ }).first().click(); await p.locator('.cajon').getByText('Quedó sin hacer').waitFor(); const at = await p.locator('.cajon').innerText(); await p.keyboard.press('Escape'); await sinEl(p.locator('.cajon')); return { dia: n(f, /(\d+) sin hacer/) || 0, sin: n(f, /(\d+) sin técnico/), mes: n(m, /(\d+) Atrasados/), mis: n(at, /Quedó sin hacer\D*(\d+)/), at }; };
+    const a = await cuantos(p);
+    try {
+      await L.ponfs(ruta + 'nh-extra', { ...extra.fields, id: texto('nh-extra'), titulo: texto('Visita de prueba'), previsto: texto(dia(-1)) });
+      for (const k of [1, 2]) await L.ponfs(ruta + 'nh-o' + k, { ...obra.fields, id: texto('nh-o' + k), titulo: texto('Obra de prueba ' + k), previsto: texto(lejos), hasta: texto(''), tecnicos: { mapValue: { fields: {} } } });
+      await modo(p, 'Día');
+      const E = p.locator('.de-otros article.extra[data-k="nh-extra"]');
+      await E.waitFor();
+      const d = await cuantos(p);
+      ok('Una extraordinaria que quedó cuenta en «sin hacer» del Día y en «sin técnico»', d.dia === a.dia + 1 && d.sin === a.sin + 1, JSON.stringify([a.dia, d.dia, a.sin, d.sin]));
+      ok('y el Mes cuenta lo mismo', dia(-1).slice(0, 7) !== HOY.slice(0, 7) || d.mes === a.mes + 1, `${a.mes} → ${d.mes}`);
+      ok('y Mis tareas también', d.mis === a.mis + 1, `${a.mis} → ${d.mis} ${d.at.replace(/\n/g, ' ').slice(0, 300)}`);
+      await modo(p, 'Día');
+      const mide = (x) => x.locator('h3').evaluate((h) => { const s = getComputedStyle(h); return [s.fontSize, s.fontWeight, s.color, Math.round(h.getBoundingClientRect().left - h.nextElementSibling.getBoundingClientRect().left)].join(); });
+      ok('Su título es igual que el de la de hoy', (await mide(E)) === (await mide(p.locator('.dia article.extra[data-k="i-extra"]'))), await mide(E));
+      await p.locator('.falta').getByRole('button', { name: /^Repartir \d+ sin técnico$/ }).first().click();
+      ok('y entra en Repartir', await si(ficha(p).getByText(new RegExp(`^${d.sin} trabajos`))));
+      await p.keyboard.press('Escape');
+      await sinEl(p.locator('section.ficha'));
+      ok('y sale elegida', (await E.getByRole('checkbox').getAttribute('aria-checked')) === 'true');
+      await p.keyboard.press('Escape');
+      await sinEl(p.locator('.elegidos'));
+      // Escape desde abajo: se sigue en la misma fila, a la vista
+      const S = p.locator('#sin-hacer article.tra').last(), k = await S.getAttribute('data-k');
+      await p.getByRole('button', { name: 'Seleccionar varios' }).focus();
+      await p.keyboard.press('Enter');
+      await S.getByRole('checkbox').focus();
+      await p.keyboard.press('Space');
+      await p.keyboard.press('Escape');
+      await p.waitForTimeout(1700);
+      let f = await foco(p);
+      ok('Dejar de elegir con Escape: el foco sigue en su fila y se ve', f.k === k && f.ve, JSON.stringify(f));
+      await p.getByRole('button', { name: 'Seleccionar varios' }).focus();
+      await p.keyboard.press('Enter');
+      await S.getByRole('checkbox').focus();
+      await p.keyboard.press('Space');
+      await p.locator('.elegidos').getByRole('button', { name: /Cancelar/ }).focus();
+      await p.keyboard.press('Enter');
+      await p.waitForTimeout(1700);
+      f = await foco(p);
+      ok('y con «Cancelar» también', f.k === k && f.ve, JSON.stringify(f));
+      let van = 0;
+      p.on('request', (x) => { if (/\/api\/operacion/.test(x.url())) van++; });
+      // Al repartir lo último, el foco va a lo que se acaba de repartir
+      await pon(p, lejos);
+      await p.locator('article.tra[data-k="nh-o1"]').waitFor();
+      await p.getByRole('button', { name: 'Seleccionar varios' }).focus();
+      await p.keyboard.press('Enter');
+      for (const x of ['nh-o1', 'nh-o2']) { await p.locator(`article.tra[data-k="${x}"]`).getByRole('checkbox').focus(); await p.keyboard.press('Space'); }
+      await p.locator('.elegidos').getByRole('button', { name: 'Técnico' }).focus();
+      await p.keyboard.press('Enter');
+      await ficha(p).getByRole('radio', { name: /Neus/ }).focus();
+      await p.keyboard.press('Space');
+      await ficha(p).locator('footer .b1').focus();
+      await p.keyboard.press('Enter');
+      await sinEl(p.locator('.elegidos'));
+      await p.waitForTimeout(1900);
+      f = await foco(p);
+      ok('Repartir lo último: el foco queda en lo repartido', f.k === 'nh-o1' && f.ve, JSON.stringify(f));
+      ok('y se guarda', await hasta(async () => (await Promise.all(['nh-o1', 'nh-o2'].map((x) => tecnicos('IBZ', x)))).every((x) => x[0] === 'neus')));
+      // Con el primer envío de camino, Deshacer para lo que aún no ha salido: lo deshecho no llega a enviarse
+      ok('(esas dos sí salieron)', van === 2, String(van));
+      van = 0;
+      let suelta;
+      const espera = new Promise((z) => (suelta = z));
+      await p.route(/\/api\/operacion/, async (z) => { await espera; await z.continue(); });
+      await modo(p, 'Día'); await pon(p, HOY);
+      const B = p.locator('.falta').getByRole('button', { name: /^Repartir \d+ sin técnico$/ }).first(), m = Number(/\d+/.exec(await B.innerText())[0]), ids = todos.filter((y) => val(y, 'previsto') === HOY && val(y, 'abierto') && !Object.keys(y.fields.tecnicos?.mapValue?.fields ?? {}).length).map((y) => val(y, 'id'));
+      await B.click();
+      await ficha(p).getByRole('radio', { name: /Neus/ }).click();
+      await ficha(p).locator('footer .b1').click();
+      await toast(p, /para Neus/).getByRole('button', { name: 'Deshacer' }).click();
+      const otra = p.locator('.falta').getByRole('button', { name: new RegExp(`^Repartir ${m} sin técnico$`) });
+      suelta();
+      ok('Deshacer un reparto recién hecho: vuelve a estar por repartir', await si(otra));
+      await p.waitForTimeout(4000);
+      await p.unroute(/\/api\/operacion/);
+      ok(`y de ${m} solo sale lo que iba de camino, con su vuelta`, van <= 2 && m >= 4, `${van} envíos`);
+      ok('y nadie se queda con ninguno', (await Promise.all(ids.map((y) => tecnicos('IBZ', y)))).every((y) => !y.length));
+      // Cada aeropuerto recuerda su día
+      await pon(p, dia(3));
+      await p.locator('.gente button', { hasText: 'Neus' }).or(p.locator('.falta')).first().waitFor();
+      await L.aer(p, 'VGO');
+      await L.va(p, 'incidencias');
+      await p.locator('.vis button', { hasText: 'Calendario' }).click();
+      await modo(p, 'Día');
+      await L.aer(p, 'IBZ');
+      await L.va(p, 'planificacion');
+      ok('Mirar el calendario del otro aeropuerto no mueve este de día', (await p.locator('.fecha input[type=date]').inputValue()) === dia(3), await p.locator('.fecha input[type=date]').inputValue());
+      errs.push(...c.errs);
+      await c.close();
+      // Vigo, con Incidencias: un día con preventivos no está libre
+      const V = (await L.lista('aeropuertos/VGO/trabajos')).filter((y) => val(y, 'abierto') && !val(y, 'baja') && !val(y, 'sinFecha')), de = (m2, d2) => V.filter((y) => val(y, 'modulo') === m2 && val(y, 'previsto') === d2 && !val(y, 'hasta')).length, D = Array.from({ length: 13 }, (_, i) => dia(i + 1)).find((d2) => de('preventivos', d2) > 1 && !de('incidencias', d2));
+      for (const ancho of [1440, 390]) {
+        [c, p] = await of(b, 'VGO', 'incidencias', { ancho });
+        await p.locator('.vis button', { hasText: 'Calendario' }).click();
+        await modo(p, 'Día');
+        await pon(p, D);
+        const F = p.locator('.falta');
+        ok(`Vigo a ${ancho}: sin incidencias, pero dice los preventivos de ese día`, (await si(F.getByText(`Además, ${de('preventivos', D)} preventivos`))) && /Sin incidencias/.test(await F.innerText()) && !/libre$|Nada previsto/m.test((await F.innerText()).replace('no está libre', '')), await F.innerText().then((y) => y.replace(/\n/g, ' ')));
+        for (const t of ['Semana', 'Mes']) { await modo(p, t); ok(`y en ${t} tampoco pasa por libre`, new RegExp(`sin incidencias, ${de('preventivos', D)} preventivos`).test(await p.locator(`[data-dia="${D}"]`).getAttribute('aria-label')), await p.locator(`[data-dia="${D}"]`).getAttribute('aria-label')); }
+        await modo(p, 'Día'); await pon(p, D);
+        await F.getByRole('button', { name: /^Además/ }).click();
+        ok('y al tocarlo sale todo', await si(F.getByText(new RegExp(`de ${de('preventivos', D)}$`)), 8000), await F.innerText().then((y) => y.replace(/\n/g, ' ')));
+        errs.push(...c.errs);
+        await c.close();
+      }
+      // La fecha, entera en un renglón y su nota sin cortar; en la semana, también el festivo
+      for (const ap of ['IBZ', 'VGO']) {
+        [c, p] = await of(b, ap, ap === 'IBZ' ? 'planificacion' : 'incidencias');
+        if (ap === 'VGO') await p.locator('.vis button', { hasText: 'Calendario' }).click();
+        const mal = [], sig = Number(HOY.slice(0, 4)) + 1;
+        for (const [t, l] of [['Día', [dia(1), `${sig}-02-24`, `${sig}-05-01`, `${sig}-01-03`]], ['Semana', [`${HOY.slice(0, 4)}-12-28`, `${sig}-09-22`]]]) {
+          await modo(p, t);
+          for (const d2 of l) {
+            await pon(p, d2);
+            for (const w of [360, 390, 701, 768, 820, 1024, 1040, 1200, 1210, 1280, 1366, 1440]) {
+              await p.setViewportSize({ width: w, height: 900 });
+              await p.waitForTimeout(80);
+              const y = await p.evaluate(() => { const q = document.querySelector('.herr .fecha'), h = q.querySelector('b'), s = q.querySelector('small'); return [h.getBoundingClientRect().height > 30 || h.scrollWidth > h.clientWidth + 1 ? h.innerText : '', s && s.scrollWidth > s.clientWidth ? s.innerText : '', ...[...document.querySelectorAll('.col>header em,.col>header .una')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth).map((e) => e.innerText)].filter(Boolean).join('|'); });
+              if (y) mal.push(`${t} ${d2} a ${w}: ${y}`);
+            }
+          }
+        }
+        ok(`${ap}: la fecha, su nota y los festivos caben enteros de 360 a 1440`, !mal.length, mal.join(' · '));
+        errs.push(...c.errs);
+        await c.close();
+      }
+      // Con la letra al 130 % lo de cada pastilla queda dentro, y las columnas siguen en la misma vertical
+      for (const ancho of [712, 820, 1024]) {
+        c = await L.ctx(b, { ancho, alto: 1100, extra: { isMobile: true, hasTouch: true } });
+        await c.addInitScript(() => addEventListener('DOMContentLoaded', () => { const e = document.createElement('style'); e.textContent = 'html{-webkit-text-size-adjust:130%!important}'; document.head.append(e); }));
+        p = await L.oficina(c);
+        await L.aer(p, 'IBZ');
+        await L.va(p, 'planificacion');
+        await p.locator('.de-otros .pil').first().waitFor();
+        const y = await p.evaluate(() => [...document.querySelectorAll('.dia .filas')].flatMap((g) => { const P = [...g.querySelectorAll('.tra:not(.extra)>.pil:not(:empty)')], x0 = new Set(P.map((q) => Math.round(q.getBoundingClientRect().left))); return [...(x0.size > 1 ? ['columnas ' + [...x0]] : []), ...P.filter((q) => { const z = document.createRange(); z.selectNodeContents(q); const i = z.getBoundingClientRect(), o = q.getBoundingClientRect(); return i.left < o.left + 2 || i.right > o.right - 2; }).map((q) => q.innerText)]; }));
+        ok(`Letra al 130 % a ${ancho}: las pastillas no se salen`, !y.length, y.join(' · '));
+        errs.push(...c.errs);
+        await c.close();
+      }
+      return errs.filter((y) => !/ERR_|Could not reach|transport|reading 'waiting'/.test(y));
+    } finally { for (const k of ['nh-extra', 'nh-o1', 'nh-o2']) await L.quita(ruta + k); }
   },
 };
 (async () => {

@@ -8,13 +8,14 @@ import { direccionTipo, reduce } from './fotos.ts';
 import { sumaDias, type Dia } from '../comun/fechas.ts';
 import type { Tipo } from '../comun/fichas.ts';
 import type { Modulo } from '../comun/permisos.ts';
+import { seccionDe } from '../comun/plan.ts';
 import type { Trabajo } from '../comun/tipos.ts';
-import { apunta, di, ESPERA, guarda, lee, nuevoId, pideSeguro, trabajoDeBaja, trabajos, useEstado, type Vista } from './nucleo.ts';
+import { apunta, ATRAS, di, ESPERA, ficha, guarda, HORIZONTE, lee, nuevoId, pideSeguro, ponLejanas, trabajoDeBaja, trabajos, useEstado, type Vista } from './nucleo.ts';
 
 /** `mal`: no ha llegado. `viejo`: lo que se ve es lo guardado en el aparato y el servidor no contesta. */
 export interface Vivo<T> { d: T | null; mal: boolean; viejo: boolean }
 /** `parte`: lo que se ve es solo lo que haya guardado de esas fechas, que nunca se han leído enteras aquí. Se puede enseñar la lista, pero ni totales, ni «libre», ni nada en rojo por lo que falte. */
-export interface Previstos extends Vivo<Vista[]> { parte: boolean }
+export interface Previstos extends Vivo<Vista[]> { parte: boolean; /** Tal cual lo da el servidor, sin lo pendiente de enviar */ crudos: Record<string, { t: Trabajo[] }> | null }
 const viejas = new Set<object>(), oyenV = new Set<() => void>(), avisaV = () => { for (const f of oyenV) f(); };
 /** ¿Hay algo a la vista que no está al día? El marco lo dice arriba, una sola vez. Si de este aeropuerto no se ha leído nada, no hay nada a la vista: ya lo dice la pantalla. */
 export const useAlgoViejo = () => { const v = useSyncExternalStore((f) => { oyenV.add(f); return () => oyenV.delete(f); }, () => viejas.size > 0), s = useEstado(); return v || (s.leidos.length > 0 && (s.memoria || !s.enLinea || s.carga === 'error')); };
@@ -109,7 +110,22 @@ export function usePrevistos(mods: Modulo[], desde: string | null, hasta: string
     for (const t of mios.values()) if (t.porEnviar && mods.includes(t.modulo) && t.previsto >= desde! && t.previsto <= hasta) l.set(t.id, t);
     return [...l.values()].filter((t) => !t.baja && !trabajoDeBaja(t.id, s) && (t.previsto >= desde! && t.previsto <= hasta || (cerrados && !!t.cerrado && t.cerrado >= desde! && t.cerrado <= hasta)));
   }, [listo, v.l, s.crudos, s.envios, s.confirmados, clave]);
-  return { d, mal: mio && v.mal, viejo, parte: listo && falta };
+  return { d, crudos: listo ? v.l : null, mal: mio && v.mal, viejo, parte: listo && falta };
+}
+
+/** `''`: están al llegar. `mal`: no se sabe si hay más de las que se ven. */
+export type Lejos = '' | 'si' | 'mal';
+/** Las incidencias y los avisos abiertos para dentro de más de dos semanas. Las pide el marco de la oficina (`usePendiente().lejos`) y quedan entre los demás (`trabajos`), así que toda lista, cuenta y búsqueda las lleva sin hacer nada. En el móvil del técnico, solo Análisis. De los mantenimientos no: se repiten solos y son de su mes. */
+export function usaLejanas(si = true): Lejos {
+  const s = useEstado(), mods = (si ? (ficha(s)?.modulos ?? []) : []).filter((m) => m === 'incidencias' || m === 'vegetacion'),
+    // Hasta fin del año que viene: con un final fijo, lo leído ayer sigue valiendo hoy sin conexión.
+    v = usePrevistos(mods, sumaDias(s.hoy, HORIZONTE + 1), `${Number(s.hoy.slice(0, 4)) + 1}-12-31`),
+    // Lo recién cerrado se queda: hasta que lo dé la lista de cerrados, nadie más lo tiene.
+    l = useMemo(() => v.crudos && Object.values(v.crudos).flatMap((x) => x.t).filter((t) => !t.baja && (t.abierto || (t.cerrado ?? '') >= sumaDias(s.hoy, -ATRAS)) && ['incidencias', 'avisos', 'puntual', 'extra'].includes(seccionDe(t))), [v.crudos, s.hoy]);
+  useEffect(() => { if (l && mods.length) ponLejanas(s.ap, l); }, [l]); // apagado no las toca: son de quien las trae
+  // El técnico solo las lleva mientras mira Análisis.
+  useEffect(() => (si ? () => ponLejanas(s.ap, []) : undefined), [si, s.ap]);
+  return !mods.length ? 'si' : v.parte || (!l && (v.mal || !s.enLinea)) ? 'mal' : l?.every((t) => s.crudos[t.id]) ? 'si' : '';
 }
 
 /** Un número exacto de incidencia, de trabajo o de aviso se busca en todo el histórico, no solo en lo cargado. */

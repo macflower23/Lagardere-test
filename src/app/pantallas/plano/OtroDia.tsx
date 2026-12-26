@@ -8,7 +8,7 @@ import type { Zona } from '../../../comun/vegetacion.ts';
 import { conoce, lee, opera, puedo, trabajos, useEstado, type Vista } from '../../nucleo.ts';
 import { Elegir } from '../../piezas.tsx';
 import { usePrevistos } from '../../vivo.ts';
-import { diaT } from '../planificacion/Mando.tsx';
+import { diaT, type Hecho } from '../planificacion/Mando.tsx';
 import { empieza, laborDe } from './labor.ts';
 
 const fin = (t: Vista) => t.hasta || t.previsto;
@@ -27,11 +27,12 @@ export function CuandoOtro({ t, va, hoy }: { t: Vista; va: boolean; hoy: Dia }) 
 /** Quien no planifica solo cambia de día lo suyo. */
 const puedePasar = (t: Vista) => puedo('planificar') || (esSuyo(t, lee().yo!.uid) && !t.hasta);
 /** Pone la zona ese día, con uno nuevo o pasando el que ya había. Quien ya lo llevara lo sigue llevando. Devuelve cómo deshacerlo. */
-export async function ponEnDia(z: Zona, dia: Dia, tec: Record<string, string>, pasa: Vista | undefined, ap: string): Promise<(() => unknown) | null> {
-  if (!pasa) { const id = await empieza(z, laborDe(z), dia, true, tec, ap); return id ? () => opera('baja', id, { motivo: 'Deshacer' }) : null; }
+export async function ponEnDia(z: Zona, dia: Dia, tec: Record<string, string>, pasa: Vista | undefined, ap: string): Promise<Hecho | null> {
+  if (!pasa) { const id = await empieza(z, laborDe(z), dia, true, tec, ap); return id ? { id, vuelve: () => opera('baja', id, { motivo: 'Deshacer' }) } : null; }
   const de = cambiosDeDia(pasa, dia), da = deNadie(pasa) && Object.keys(tec).length > 0, cambios = { ...de, ...(da && { tecnicos: tec }) }, antes = { previsto: pasa.previsto, ...(de.hasta && { hasta: pasa.hasta! }), ...(da && { tecnicos: pasa.tecnicos }) };
   conoce(pasa);
-  return (await opera('editar', pasa.id, { cambios, antes }, undefined, ap)) ? () => opera('editar', pasa.id, { cambios: antes, antes: cambios }) : null;
+  const op = await opera('editar', pasa.id, { cambios, antes }, undefined, ap);
+  return op ? { id: pasa.id, op, vuelve: () => opera('editar', pasa.id, { cambios: antes, antes: cambios }) } : null;
 }
 /** «T-03 quedó sin hacer»: ¿se pasa a ese día o se pone también? */
 export function YaPuesta({ z, t, dia, elige, cierra }: { z: Zona; t: Vista; dia: Dia; elige: (pasa: boolean) => void; cierra: () => void }) {
