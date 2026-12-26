@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { diaSemana, diasEntre, enLargo, mesDe, sumaDias, type Dia } from '../../../comun/fechas.ts';
 import { fotosDe } from '../../../comun/operaciones.ts';
 import { MODULO, puede, type Modulo } from '../../../comun/permisos.ts';
-import { corto, cuentaEn, deNadie, fijoDe, pasoA, sigueEn, TIPO_PARTE } from '../../../comun/plan.ts';
+import { corto, cuentaEn, deNadie, fijoDe, pasoA, repetidos, sigueEn, TIPO_PARTE } from '../../../comun/plan.ts';
 import { DIAS } from '../../../comun/series.ts';
 import { guardaFoto } from '../../fotos.ts';
 import { Ic } from '../../iconos.tsx';
@@ -45,17 +45,17 @@ export async function deshazTodo(l: readonly Hecho[]) {
 async function tanda(l: Vista[], haz: (t: Vista) => Promise<string | null | false>, vuelve: (t: Vista) => Promise<unknown>, dicho: (si: Vista[]) => string): Promise<Vista[]> {
   const si: Vista[] = [], no: Vista[] = [], H: Hecho[] = [];
   for (const t of l) { conoce(t); const op = await haz(t); if (op) { si.push(t); H.push({ id: t.id, op, vuelve: () => vuelve(t) }); } else no.push(t); }
-  const accion = { nombre: 'Deshacer', ...(si[0] && { id: si[0].id }), ...(si.length > 1 && { que: cuantos(si.length) }), haz: () => void deshazTodo(H) }, red = conRed();
+  const accion = { nombre: 'Deshacer', ...(si[0] && { id: si[0].id }), ...(si.length > 1 && { que: cuantos(si.length), larga: true }), haz: () => void deshazTodo(H) }, red = conRed();
   if (si.length && no.length) di(`${si.length} de ${l.length}. No se ha podido con ${no.map(corto).join(', ')}`, 'alerta', accion);
   else if (si.length) di(`${dicho(si)}${red ? '' : '. Se enviará solo'}`, red ? 'ok' : 'nube', accion);
   return no;
 }
 const mueve1 = (t: Vista) => !fijoDe(t);
 /** Por qué no se mueven los partes oficiales que haya entre esos. Sin ninguno, nada. */
-export const seQuedan = (l: Vista[]): string => { const F = l.map(fijoDe).filter(Boolean), m = F.includes('mes'), n = F.filter((x) => x === 'dia').length; return m && n ? 'Los partes oficiales se quedan en su fecha' : m ? 'El control del mes no cambia de fecha' : n ? (n === 1 ? 'El parte de limpieza se queda en su día' : 'Los partes de limpieza se quedan en su día') : ''; };
+export const seQuedan = (l: Vista[]): string => { const F = l.map(fijoDe).filter(Boolean), m = F.includes('mes'), n = F.filter((x) => x === 'dia').length; return m && n ? 'Los partes se quedan en su fecha' : m ? 'El control del mes no cambia de fecha' : n ? (n === 1 ? `El parte de ${l.some((t) => t.tipo === TIPO_PARTE) ? 'trabajos' : 'limpieza'} se queda en su día` : 'Los partes se quedan en su día') : ''; };
 /** Pasa trabajos a otro día y, si se dice, le da a alguien los que no sean de nadie: un solo envío y una sola vuelta. Si dura varios, corre también el último. Un parte oficial se queda en su fecha, y se dice. `era`: se lleva el día entero, y el que dura varios acaba en el nuevo como acababa en ese. */
-export async function cambiaDe(l: Vista[], d: Dia, tec: Record<string, string> = {}, era?: Dia): Promise<Vista[]> {
-  const a = (t: Vista) => (era ? sumaDias(t.previsto, diasEntre(era, d)) : d), O = l.filter((t) => t.previsto !== a(t) || t.sinFecha), m = O.filter(mueve1), queda = seQuedan(O), { hoy } = lee();
+export async function cambiaDe(l: Vista[], d: Dia, tec: Record<string, string> = {}, era?: Dia, /** Lo de alrededor, para no juntar dos veces lo de cada día */ todo: readonly Vista[] = []): Promise<Vista[]> {
+  const a = (t: Vista) => (era ? sumaDias(t.previsto, diasEntre(era, d)) : d), O = l.filter((t) => t.previsto !== a(t) || t.sinFecha), M = O.filter(mueve1), rep = era ? repetidos(M, [...todo, ...trabajos()], d) : [], m = M.filter((t) => !rep.includes(t)), queda = [rep.length && (rep.length === 1 ? `${corto(rep[0]!)} ya está ese día y no se repite` : `${rep.length} ya están ese día y no se repiten`), seQuedan(O)].filter(Boolean).join('. '), { hoy } = lee();
   if (!m.length) { if (queda) di(queda, 'info'); return []; }
   return tanda(m, (t) => opera('editar', t.id, pasoA(t, a(t), tec).ida), (t) => opera('editar', t.id, pasoA(t, a(t), tec).vuelta), ([t, ...r]) => { const h = pasoA(t!, a(t!)).ida.cambios.hasta, q = Object.values(tec).join(' y '); return `${r.length ? `${r.length + 1} trabajos pasan ${alDe(d, hoy)}` : `${corto(t!)}: ${h ? `del ${diaT(a(t!), hoy).toLowerCase()} al ${diaT(h, hoy).toLowerCase()}` : `pasa ${alDe(d, hoy)}`}`}${q && [t!, ...r].every(deNadie) ? `, ${q}` : ''}${queda && `. ${queda}`}`; });
 }
@@ -74,7 +74,7 @@ export function useMando({ dia: visto, varios, lista, hecho, elige }: { dia: Dia
   const alDia = (l: Vista[]) => { const m = l.filter(mueve1), queda = seQuedan(l); if (m.length) pon({ que: 'dia', l: m, queda }); else di(queda, 'info'); };
   // Un doble toque no lo manda dos veces.
   const una = async (que: 'tec' | 'dia' | 'quita', f: () => Promise<Vista[]>) => { if (va.current) return; va.current = true; try { hecho?.(que, await f()); } finally { va.current = false; } };
-  const aDia = (l: Vista[], d: Dia, era?: Dia) => void una('dia', () => cambiaDe(l, d, {}, era));
+  const aDia = (l: Vista[], d: Dia, era?: Dia) => void una('dia', () => cambiaDe(l, d, {}, era, lista));
   /** `resto`: lo que esa persona no puede llevar. Sigue elegido, para dárselo a otra. */
   const asigna = (l: Vista[], uid: string, nombre: string, resto: Vista[]) => void una('tec', async () => { const q: Record<string, string> = uid ? { [uid]: nombre } : {}, r = resto.length; return [...await tanda(l, (t) => opera('editar', t.id, { cambios: { tecnicos: q }, antes: { tecnicos: t.tecnicos } }), (t) => opera('editar', t.id, { cambios: { tecnicos: t.tecnicos }, antes: { tecnicos: q } }), (si) => `${si.length === 1 ? `${corto(si[0]!)}: ${nombre || 'sin técnico'}` : `${si.length} trabajos ${uid ? `para ${nombre}` : 'sin técnico'}`}${r ? `. ${r === 1 ? 'Queda 1' : `Quedan ${r}`} por dar a otra persona` : ''}`), ...resto]; });
   const quita = (l: Vista[]) => void una('quita', async () => {

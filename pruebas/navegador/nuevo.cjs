@@ -759,6 +759,8 @@ const R = {
     ok('Mes: al arrastrar un día sobre otro pasa lo que quedaba', m[1] > n[1] && m[0] + m[1] === n[0] + n[1], `${n} → ${m}`);
     const va = Object.keys(era).filter((k) => era[k].startsWith(de)).length;
     ok('Mes: el servidor lo sabe, y lo oficial se queda en su día', await hasta(async () => { const x = await suyos(), y = Object.keys(era).filter((k) => era[k] !== x[k]); return y.length === m[1] - n[1] && y.length <= va && y.every((k) => x[k].startsWith(a) || x[k].endsWith(a)); }));
+    const iguales = (await L.lista('aeropuertos/IBZ/trabajos')).filter((x) => val(x, 'abierto') && !x.fields.baja && val(x, 'previsto') === a && val(x, 'serie')).map((x) => ['modulo', 'tipo', 'punto', 'zonaId', 'lugar'].map((k) => val(x, k)).join());
+    ok('Mes: lo de cada día no queda dos veces en el de llegada', new Set(iguales).size === iguales.length && iguales.some((x) => x.includes('tv-fotos')), String(iguales.length));
     await p.keyboard.press('Control+z');
     ok('Mes: un solo Deshacer lo deja todo como estaba', await hasta(async () => JSON.stringify(await suyos()) === JSON.stringify(era)));
     ok('Mes: y las cuentas también', await hasta(async () => (await cuenta(de)) === n[0] && (await cuenta(a)) === n[1]));
@@ -2101,6 +2103,16 @@ const R = {
     {
       const d = dia(-1), id = 'parte-de-ayer', x = (await L.lista('aeropuertos/IBZ/trabajos')).find((x) => val(x, 'tipo') === 'tv-fotos' && val(x, 'abierto') && val(x, 'previsto') > HOY);
       await L.ponfs(`aeropuertos/IBZ/trabajos/${id}`, { ...x.fields, id: H(id), previsto: H(d) });
+      {
+        await L.ponfs('aeropuertos/IBZ/trabajos/parte-de-hoy', { ...x.fields, id: H('parte-de-hoy'), previsto: H(HOY) });
+        const [c, p] = await of(b, 'IBZ', 'planificacion', { mapa: true }), S = p.locator('section[aria-label="Parte de trabajos"]');
+        await p.locator('.herr').getByRole('button', { name: 'Día', exact: true }).click();
+        await S.getByText('0 de 1').waitFor();
+        await S.getByRole('button', { name: /^Añadir en Parte/ }).click();
+        await p.getByRole('button', { name: 'Hacer la foto' }).click();
+        ok('Parte que ya estaba puesto: con su foto también queda hecho', (await si(S.getByText('1 de 1'), 15000)) && (await si(toast(p, 'hecho').getByRole('button', { name: 'Deshacer' }))));
+        await sigue(c);
+      }
       const c = await L.ctx(b), p = await L.tecnico(c, 'Neus Ferrer');
       await L.va(p, `planificacion/${id}`);
       ok('Parte de un día pasado: la ficha propone su día', await si(ficha(p).getByText(/^Se apunta el /)), await ficha(p).locator('.hecho-el').innerText().catch(() => ''));

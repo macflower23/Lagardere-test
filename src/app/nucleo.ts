@@ -15,7 +15,7 @@ import type { Icono } from './iconos.tsx';
 
 export interface Yo { uid: string; nombre: string; acceso: 'pin' | 'correo'; aeropuertos: string[]; segundo?: boolean; direccion?: boolean }
 export interface Compa extends Miembro { uid: string }
-export interface Toast { id: number; texto: string; icono: Icono; accion?: { nombre: string; haz: () => void; /** El trabajo del que se habla: al deshacer con el teclado, el foco va a su tarjeta */ id?: string; /** Lo que se deshace, si son varios: «4 trabajos» */ que?: string }; fijo?: boolean }
+export interface Toast { id: number; texto: string; icono: Icono; accion?: { nombre: string; haz: () => void; /** El trabajo del que se habla: al deshacer con el teclado, el foco va a su tarjeta */ id?: string; /** Lo que se deshace, si son varios: «4 trabajos» */ que?: string; /** Afecta a varios: da más tiempo a mirar el resultado antes de decidir */ larga?: boolean }; fijo?: boolean }
 export type Tema = 'auto' | 'claro' | 'oscuro';
 export interface Estado {
   fase: 'arranque' | 'fuera' | 'dentro' | 'sinacceso';
@@ -72,7 +72,7 @@ export function di(texto: string, icono: Icono = 'ok', accion?: Toast['accion'],
   clearTimeout(reloj);
   const id = Date.now() + Math.random();
   pon({ toast: { id, texto, icono, ...(accion && { accion }), ...(fijo && { fijo }) } });
-  cuenta = () => { clearTimeout(reloj); if (!fijo) reloj = setTimeout(() => lee().toast?.id === id && pon({ toast: null }), accion ? 6000 : Math.max(icono === 'alerta' ? 6000 : 2800, texto.length * 70)); };
+  cuenta = () => { clearTimeout(reloj); if (!fijo) reloj = setTimeout(() => lee().toast?.id === id && pon({ toast: null }), accion ? (accion.larga ? 15_000 : 6000) : Math.max(icono === 'alerta' ? 6000 : 2800, texto.length * 70)); };
   cuenta();
 }
 /** Con el ratón o el foco encima el aviso espera; al quitarlo vuelve a contar. */

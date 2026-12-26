@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fijoDe, agrupa, cambiosDeDia, corto, cuantosHechos, cuentaEn, enDia, extraYa, enMarcha, hojaDe, llevaTabla, pasoA, porQueSale, quedoMal, queHace, quienDe, repartoDe, seccionDe, seccionesDe, sigueEn, tramosDe, vaTarde, yaEsta, zonasEn } from '../../src/comun/plan.ts';
+import { fijoDe, agrupa, cambiosDeDia, corto, cuantosHechos, cuentaEn, enDia, extraYa, enMarcha, hojaDe, llevaTabla, pasoA, porQueSale, quedoMal, queHace, quienDe, repartoDe, repetidos, seccionDe, seccionesDe, sigueEn, tramosDe, vaTarde, yaEsta, zonasEn } from '../../src/comun/plan.ts';
 import { sumaDias } from '../../src/comun/fechas.ts';
 import type { Trabajo } from '../../src/comun/tipos.ts';
 
@@ -146,6 +146,13 @@ it('nombres', () => {
 it('un parte oficial es de su mes o de su día; el de alturas se puede mover', () => {
   const con = (modelo: string) => ({ bloques: [{ id: 'b', clase: 'tabla', texto: '', modelo }] }) as never;
   expect([fijoDe(con('rgs03')), fijoDe(con('limpieza')), fijoDe(con('rgs02')), fijoDe({ bloques: [] })]).toEqual(['mes', 'dia', '', '']);
+  expect(fijoDe({ bloques: [], tipo: 'tv-fotos' } as never)).toBe('dia');
+});
+it('al llevar un día entero no se junta dos veces lo de cada día', () => {
+  const t = (id: string, previsto: string, mas = {}) => ({ id, previsto, modulo: 'limpieza', tipo: 'pap', lugar: 'Plataforma', serie: 's', ...mas }) as never as Trabajo;
+  const l = [t('a', '2026-12-30'), t('b', '2026-12-30', { lugar: 'Acera' }), t('c', '2026-12-30', { serie: undefined }), t('d', '2026-12-30', { tipo: 'otro' })];
+  expect(repetidos(l, [...l, t('x', '2026-12-31')], '2026-12-31').map((x) => x.id)).toEqual(['a']);
+  expect(repetidos(l, [...l, t('x', '2026-12-31', { baja: {} })], '2026-12-31')).toEqual([]);
 });
 it('mover uno de tres días mantiene los tres', () => { expect(cambiosDeDia({ previsto: '2026-12-15', hasta: '2026-12-17' }, '2026-12-30')).toEqual({ previsto: '2026-12-30', hasta: '2027-01-01' }); expect(cambiosDeDia({ previsto: '2026-12-15' }, H)).toEqual({ previsto: H }); });
 it('pasar a otro día y volver deja lo que había: el último día y de quién era', () => {

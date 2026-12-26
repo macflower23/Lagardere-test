@@ -51,7 +51,7 @@ El técnico tiene en el móvil su barra pegada abajo: Hoy, Semana, Avisar, Busca
 - **Día**: a la izquierda, la hoja del día por apartados y siempre en el mismo orden: extraordinaria, avisos, checklist mensual, checklist diario, desbroces, tramos de vallado, actuaciones puntuales y parte de trabajos. Salen todos, también los que ese día no tienen nada. A la derecha, cuánto falta y quién lleva qué.
 - **Semana**: arrastrar un trabajo a otra columna lo cambia de día.
 - **Mes**: arrastrar un día sobre otro pasa todo lo que queda por hacer.
-- En los dos se puede deshacer de una vez, y con el teclado se hace con Alt y las flechas. Los partes oficiales se quedan en su fecha.
+- En los dos se puede deshacer de una vez, y con el teclado se hace con Alt y las flechas. Los partes se quedan en su fecha y, al pasar un día entero, lo que se repite cada día y ya está en el de llegada tampoco se mueve.
 - **Seleccionar**: elige varios y ponles técnico o cámbialos de día a la vez.
 - Vigo usa la misma pantalla en Actuaciones, vista Calendario.
 
