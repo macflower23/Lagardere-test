@@ -128,7 +128,8 @@ const mas = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
           await f.getByLabel('Quién es').waitFor();
         },
         donde = async () => (await L.fs('personas/iago')).fields.aeropuertos.arrayValue.values.map((x) => x.stringValue).join(),
-        miembro = 'aeropuertos/IBZ/miembros/iago';
+        miembro = 'aeropuertos/IBZ/miembros/iago',
+        clave = (await L.fs('secretos/iago')).fields;
       await L.aer(p, 'IBZ');
       await pide('730915');
       await abre();
@@ -156,6 +157,7 @@ const mas = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
       await seguro();
       await limpio();
       ok(await hasta(async () => (await donde()) === 'VGO'), 'quitarlo de Ibiza no le quita Vigo');
+      await L.ponfs('secretos/iago', clave); // los pasos siguientes entran con su PIN de siempre
       await L.aer(p, 'VGO');
     },
     papelera: async () => {

@@ -1444,8 +1444,8 @@ const R = {
             await pon(p, d2);
             for (const w of [360, 390, 701, 768, 820, 1024, 1040, 1200, 1210, 1280, 1366, 1440]) {
               await p.setViewportSize({ width: w, height: 900 });
-              await p.waitForTimeout(80);
-              const y = await p.evaluate(() => { const q = document.querySelector('.herr .fecha'), h = q.querySelector('b'), s = q.querySelector('small'); return [h.getBoundingClientRect().height > 30 || h.scrollWidth > h.clientWidth + 1 ? h.innerText : '', s && s.scrollWidth > s.clientWidth ? s.innerText : '', ...[...document.querySelectorAll('.col>header em,.col>header .una')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth).map((e) => e.innerText)].filter(Boolean).join('|'); });
+              await p.evaluate(() => new Promise((r) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(r)), 120)));
+              const y = await p.evaluate(() => { const q = document.querySelector('.herr .fecha'), h = q.querySelector('b'), s = q.querySelector('small'); return [h.getBoundingClientRect().height > 30 || h.scrollWidth > h.clientWidth + 1 ? h.innerText : '', s && s.scrollWidth > s.clientWidth ? s.innerText : '', (() => { const a = q.querySelector('.ahora')?.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(h); return a && r.getBoundingClientRect().right > a.left - 4 ? 'toca «Hoy»' : ''; })(), ...[...document.querySelectorAll('.col>header em,.col>header .una')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth).map((e) => e.innerText)].filter(Boolean).join('|'); });
               if (y) mal.push(`${t} ${d2} a ${w}: ${y}`);
             }
           }

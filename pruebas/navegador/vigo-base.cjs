@@ -488,7 +488,7 @@ const sinFoto = async (p, motivo) => {
         await L.aer(p, ap);
         await L.va(p, 'inicio');
         // Los demás recorridos van abriendo y cerrando a la vez: se espera a que las dos cuentas digan lo mismo.
-        ok(`${ap}: el Resumen cuenta todo lo abierto`, await hasta(async () => (await num(cas(nombre))) === (await abiertas(ap, vale)), 15000), `${await num(cas(nombre))} de ${await abiertas(ap, vale)}`);
+        ok(`${ap}: el Resumen cuenta todo lo abierto`, await hasta(async () => (await num(cas(nombre))) === (await abiertas(ap, vale)), 15000), `${await num(cas(nombre))} de ${await abiertas(ap, vale)}: ${(await L.lista(`aeropuertos/${ap}/trabajos`)).filter((x) => val(x, 'abierto') && !x.fields.baja && vale(x) && !/^[st]-/.test(val(x, 'id'))).map((x) => `${val(x, 'id')} ${val(x, 'previsto')}`).join(', ')}`);
         // Análisis no se las quita a los demás: sigue el globo, y al volver siguen todas.
         const globo = p.locator('.cab .bdeg.t3 .globo');
         await L.va(p, 'estadisticas');

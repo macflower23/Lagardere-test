@@ -603,7 +603,7 @@ b.test{margin-right:auto}
 @media (max-width:389px){.sinred .largo{display:none}.sinred .corto{display:inline}}
 /* «Hoy» va aparte, a la derecha, y a la izquierda se guarda lo mismo: el título no se mueve del centro */
 .fecha.no .cen{padding:0 64px}.fecha .ahora{position:absolute;right:56px;top:4px;width:56px;font-weight:700}
-@container fecha (max-width:340px){.fecha.no .cen{padding:0 52px}.fecha .ahora{width:48px;right:54px}.fecha b{font-size:16px;letter-spacing:-.02em}}
+@container fecha (max-width:340px){.fecha.no .cen{padding:0 56px 0 6px}.fecha .ahora{width:48px;right:54px}.fecha b{font-size:16px;letter-spacing:-.02em}}
 /* Nota con el color de lo que cuenta */
 .nota.c{background:var(--ps);border-color:var(--pb);color:var(--tx)}.nota.i.c .ic{color:var(--pt);flex:none}.nota small{display:block;font-size:14px;line-height:19px;color:var(--mut)}
 /* Elegir entre varias cosas cortas */
