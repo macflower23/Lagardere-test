@@ -1383,10 +1383,10 @@ html:has(.elegidos) .pegada{visibility:hidden}.tec .elegidos{left:max(12px,calc(
   .ley-m{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;margin:10px 0 0;font-size:14px;line-height:20px;font-weight:500}.ley-m span{display:flex;align-items:center;gap:5px}.ley-m .ic{width:15px;height:15px;stroke-width:2.4}.ley-m~.total{margin-top:var(--sep)}
 }
 @media (max-width:700px){
-  /* Los apartados sin nada, juntos y bajos: el día se ve casi entero de una vez */
-  .dia .renglon{height:auto;min-height:54px;margin:0;padding:2px 3px 2px 12px;gap:12px;background:var(--pan);border:1px solid var(--bor);border-block-width:0 1px}.renglon .caj-t,.renglon>:first-child{width:32px;height:32px;border-radius:10px;box-shadow:none}.renglon>:first-child .ic{width:18px;height:18px}
-  .renglon>div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 8px;padding-block:4px}.renglon h2{font-size:16px;line-height:21px}.renglon p{white-space:nowrap}.renglon .add{background:none;border:0;margin:0}
-  .dia .renglon:first-child,.dia :not(.renglon)+.renglon{border-top-width:1px;border-radius:var(--r3) var(--r3) 0 0;margin-top:var(--sep)}.dia .renglon:first-child{margin-top:0}.dia .renglon:not(:has(+.renglon)){border-radius:0 0 var(--r3) var(--r3)}.dia .renglon:not(:has(+.renglon)):is(:first-child,:not(.renglon)+.renglon){border-radius:var(--r3)}
+  /* Los apartados sin nada, seguidos y bajos, con su icono, su título y su «+» en la misma vertical que los demás */
+  .dia .renglon{height:auto;min-height:58px;margin:0;padding:4px 0;border-bottom:1px solid var(--bor)}.dia .renglon>:first-child{box-shadow:none}
+  .renglon>div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 8px}.renglon p{white-space:nowrap}.renglon .add{background:none;border-color:transparent;margin:0}
+  .dia :not(.renglon)+.renglon{margin-top:var(--sep)}
 }
 @media (max-width:383px){.past button{letter-spacing:-.06em}}@media (max-width:339px){.past{overflow-x:auto;scrollbar-width:none}}
 @media (max-width:339px){.lado .cab .t3{display:none!important}.cab .aer{grid-auto-columns:47px}}

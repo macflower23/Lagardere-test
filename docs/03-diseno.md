@@ -26,7 +26,11 @@ Vigo e Ibiza son la misma app: la misma barra, la misma cabecera, las mismas tar
 
 Cada persona ve solo lo que le permite su perfil. Quien planifica pero no puede ver importes entra en Facturas solo a Albaranes, sin cifras.
 
-En ordenador hay una barra lateral. Al entrar en Configuración, la barra enseña sus apartados. En móvil y tableta, la oficina tiene una barra flotante abajo, siempre de lado a lado. El botón redondo «+» crea lo que toque en cada sitio; va encima de la barra, a la derecha, y no le quita ancho. Al final de cada pantalla queda sitio para que nada acabe debajo de ninguno de los dos.
+En ordenador hay una barra lateral. Al entrar en Configuración, la barra enseña sus apartados. En móvil y tableta, la oficina tiene una barra flotante abajo, siempre de lado a lado y con todas las secciones; en el móvil, «Plan» es Planificación y «Manten.», Mantenimientos. El botón redondo «+» crea lo que toque en cada sitio; va encima de la barra, a la derecha, y no le quita ancho. Al final de cada pantalla queda sitio para que nada acabe debajo de ninguno de los dos.
+
+El aeropuerto se cambia con un interruptor de los dos nombres, con el elegido relleno: en el ordenador, bajo el logo; en el móvil, a su lado. Lo de la cuenta está, en el móvil, en el globo con las iniciales, arriba a la derecha: Mis tareas, Notificaciones, Configuración, Envíos y Cerrar sesión. Un punto rojo avisa de que hay algo sin ver.
+
+El mes es un solo calendario, sin una caja por día. De cada día se ve el número y un dato: lo hecho en verde, lo que quedó sin hacer en rojo y lo que no tiene técnico en ámbar, siempre con su icono.
 
 El técnico tiene en el móvil su barra pegada abajo: Hoy, Semana, Avisar, Buscar y Más. En Ibiza, además, Plano y Revisiones.
 

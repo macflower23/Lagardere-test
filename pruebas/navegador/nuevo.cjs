@@ -736,7 +736,7 @@ const R = {
     await p.locator('.pes button', { hasText: 'Mes' }).or(p.getByRole('button', { name: 'Mes', exact: true })).first().click();
     await p.locator('.mes button').first().waitFor();
     const N = p.locator('.mes button', { has: p.locator('.sin-m') }).first();
-    ok('Mes: dice cuántos no tienen técnico', (await si(N)) && new RegExp(`, ${await N.locator('.sin-m').innerText()} sin técnico`).test(await N.getAttribute('aria-label')), await N.getAttribute('aria-label').catch(() => ''));
+    ok('Mes: dice cuántos no tienen técnico', (await si(N)) && new RegExp(`, ${parseInt(await N.locator('.sin-m').innerText(), 10)} sin técnico`).test(await N.getAttribute('aria-label')), await N.getAttribute('aria-label').catch(() => ''));
     ok('Mes: todos los días del mes', (await p.locator('.mes button:visible').count()) >= 28, String(await p.locator('.mes button:visible').count()));
     await L.foto(p, 'n-mes');
     return c.errs;
@@ -1361,7 +1361,7 @@ const R = {
     const mira = async (nombre, x) => {
       ok(`Sin red, ${nombre}: se dice que puede faltar algo`, await si(parte, 20000));
       // Lo que lleva cada tarjeta es suyo y se sabe: no cuenta. Tampoco los días de 7 atrás a 14 adelante, que el aparato tiene siempre enteros
-      const [t, cifras, cerca] = await p.evaluate((hoy) => { const x = document.querySelector('.lienzo').cloneNode(true), dista = (d) => (Date.parse(d) - Date.parse(hoy)) / 864e5; let cerca = 0, lejos = 0; for (const y of x.querySelectorAll('article,[data-dia]')) if (!y.dataset.dia || (dista(y.dataset.dia) >= -7 && dista(y.dataset.dia) <= 14)) { cerca += /\d+\/\d+/.test(y.textContent); y.remove(); } else lejos += /\d+\/\d+/.test(y.textContent); return [x.textContent, x.querySelectorAll('.total,.cel b').length + lejos, cerca]; }, HOY);
+      const [t, cifras, cerca] = await p.evaluate((hoy) => { const x = document.querySelector('.lienzo').cloneNode(true), dista = (d) => (Date.parse(d) - Date.parse(hoy)) / 864e5; let cerca = 0, lejos = 0; for (const y of x.querySelectorAll('article,[data-dia]')) if (!y.dataset.dia || (dista(y.dataset.dia) >= -7 && dista(y.dataset.dia) <= 14)) { cerca += /\d+\/\d+|\d+ (hechos?|por hacer|sin hacer)|Faltan \d+/.test(y.textContent); y.remove(); } else lejos += /\d+\/\d+|\d+ (hechos?|por hacer|sin hacer)|Faltan \d+/.test(y.textContent); return [x.textContent, x.querySelectorAll('.total,.cel b').length + lejos, cerca]; }, HOY);
       ok(`Sin red, ${nombre}: sin totales ni «x de y» ni «Libre»`, !cifras && !/\d+ de \d+|\bLibre\b/.test(t), `${cifras} ${/\d+ de \d+|\bLibre\b/.exec(t)?.[0] ?? ''}`);
       if (x !== 'prev') ok(`Sin red, ${nombre}: los días cercanos, que sí se tienen, se cuentan`, cerca > 0, cerca);
       await L.foto(p, `n-sinmes-${x}`);
