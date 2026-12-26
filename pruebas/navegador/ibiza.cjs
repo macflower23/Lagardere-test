@@ -391,7 +391,7 @@ const R = {
     await L.va(p, 'hoy/' + id);
     await p.locator('.tabla-p').waitFor();
     const fila = p.locator('.fila-t').first();
-    if (!(await fila.locator('.mas-t').count())) await fila.locator('.nom-t').click();
+    if (!(await fila.locator('.mas-t').count())) await (await fila.locator('.marca-f').count() ? fila.locator('.marca-f').click({ force: true }) : fila.locator('.nom-t').click()); // también en la flecha
     await fila.getByRole('button', { name: /baches: Sí/i }).click();
     ok(await si(fila.getByRole('button', { name: 'Crear un aviso de esto' })), 'lo que está mal ofrece crear un aviso');
     await L.quieta(p);

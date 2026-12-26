@@ -468,13 +468,14 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
 .teclas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.teclas button{height:64px;border-radius:var(--r3);border:1px solid var(--bor2);background:var(--pan);font:700 24px Sora;display:grid;place-items:center}.teclas .ic{width:28px;height:28px}
 
 /* ---------- 15. Ordenador estrecho (1024 a 1365) ---------- */
+/* La cuenta de cada día va debajo de su nombre mientras las dos juntas no quepan con una de dos cifras: «12 de 17» */
+@media (max-width:1535px){.tira{gap:6px}.tira button{height:76px;padding:8px 8px 9px;grid-template-columns:minmax(0,1fr)}.tira em{justify-content:flex-start}}
 @media (max-width:1365px){
   :root{--barra:256px;--mar:20px}
   .lupa{width:220px}.bdeg{width:170px}.nav button{gap:9px;padding:0 8px}
   .herr.cal{grid-template-columns:240px minmax(0,1fr) 330px}.herr.pla{grid-template-columns:276px minmax(0,1fr) minmax(150px,auto)}.herr.pla.inf{grid-template-columns:372px minmax(0,1fr) 150px}
   .dia{--quien:128px;--situa:142px;--hue:6px;grid-template-columns:minmax(0,1fr) 272px;gap:16px}
   .sems{gap:6px}
-  .tira{gap:6px}.tira button{height:76px;padding:8px 8px 9px;grid-template-columns:minmax(0,1fr)}.tira em{justify-content:flex-start}
   .cel b{font-size:19px}.total.dinero{grid-template-columns:200px minmax(0,1fr)}.total.dinero .n b{font-size:25px}
   .per{grid-template-columns:44px minmax(0,1fr) 92px 208px 24px;gap:10px}
 }
@@ -985,6 +986,8 @@ textarea.ent{display:block;resize:vertical}textarea.ent::placeholder{color:var(-
 .tabla-p{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.tabla-p .pes{margin:0}.tabla-p>.b2{height:auto;min-height:48px;padding:6px 12px;white-space:normal;text-align:center;line-height:1.25}.grupo-t{display:grid;grid-template-columns:minmax(0,1fr)}.grupo-t .subt{margin:6px 0 4px}.fila-t{border-bottom:1px solid var(--bor3)}.fila-t:last-child{border:0}.lin-t{display:flex;align-items:center;gap:8px;min-height:60px}
 .nom-t{flex:1;min-width:0;min-height:56px;padding:4px 0;display:grid;align-content:center;text-align:left}.nom-t strong{font-weight:600;line-height:22px}.nom-t span{font-size:14px;line-height:18px;color:var(--mut)}.f-mal .nom-t span{color:var(--rojo)}.no-num{display:flex;align-items:center;gap:4px;font-style:normal;font-weight:600;line-height:17px;color:var(--rojo)}.no-num svg{width:16px;height:16px;flex:none}
 .ops-t{display:flex;gap:6px;flex:none}.ops-t button{min-width:48px;height:48px;padding:0 8px;border-radius:var(--r2);border:1px solid var(--bor2);background:var(--pan);color:var(--mut);font-weight:700;display:grid;place-items:center}.ops-t [aria-pressed=true]{background:var(--verde-s);border:2px solid var(--verde-f);color:var(--verde)}.ops-t .mal[aria-pressed=true]{background:var(--rojo-s);border-color:var(--rojo-f);color:var(--rojo)}.ops-t .neutro[aria-pressed=true]{background:var(--azul-s);border-color:var(--azul-f);color:var(--azul)}
+/* Donde la fila solo se abre, toda ella es el botón, con su flecha dentro */
+.lin-t:has(>.marca-f)>.nom-t{margin:0 -64px 0 -8px;padding:4px 64px 4px 8px;border-radius:var(--r1)}.lin-t>.marca-f{position:relative;pointer-events:none}
 .marca-f{width:48px;display:grid;place-items:center;color:var(--mut)}.marca-f.verde{color:var(--verde)}.marca-f.rojo{color:var(--rojo)}.mas-t{display:grid;gap:10px;padding:2px 0 14px}.col-t{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .num-t{width:96px;flex:none}.fila-t .unid>b{right:10px}.fila-t .num-t input{padding-left:12px}.fila-t .unid input{padding-right:36px!important}
 .foto.plano{aspect-ratio:auto;height:200px;width:100%;overflow:hidden}.foto.plano img{object-fit:contain;background:#fff}.foto.plano i{position:absolute;right:8px;bottom:8px;display:flex;gap:6px;align-items:center;height:32px;padding:0 12px;border-radius:16px;background:rgba(6,14,9,.78);color:#fff;font:600 14px/20px Inter}.foto.plano i svg{position:static;width:18px;height:18px}
@@ -1347,3 +1350,9 @@ html:has(.elegidos) .pegada{visibility:hidden}.tec .elegidos{left:max(12px,calc(
    para que los cambios de dos personas no se pisen al juntarlos.
 
    ------------------------------------------------------------------ */
+/* Temas de contraste alto del sistema: sin fondos ni sombras, lo elegido y los botones se ven por su línea */
+@media (forced-colors:active){
+  :is(.b1,.b2,.bdeg,.mas,.total .n){outline:1px solid ButtonText;outline-offset:-1px}
+  :is(button,a,[role=radio],[role=tab]):is([aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true],[aria-selected=true]){outline:3px solid Highlight;outline-offset:-3px}
+  :focus-visible{outline:3px dashed Highlight!important;outline-offset:1px!important}
+}
