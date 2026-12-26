@@ -151,12 +151,14 @@ Los importes están en fichas aparte. A quien no tiene ese permiso no le llegan,
 
 ## Paso 5 · Inicio común y repaso final
 
+Los nombres son los de entonces. Hoy «Inicio» es Resumen y «Ajustes», Configuración.
+
 | Qué | Cómo queda |
 |---|---|
 | Inicio | Lo que pide atención hoy en cada aeropuerto, uno al lado del otro. Cada número abre su lista ya filtrada |
 | Certificaciones olvidadas | Avisa de cualquier mes pasado con algo por cobrar sin emitir, no solo del último |
 | En el móvil | Quien trabaja en varios aeropuertos ve en Hoy cuánto tiene en los otros |
-| Copias | En Ajustes: cuándo fue la última, hacer una ahora y descargarla. Si faltan, avisa Inicio. Solo para el jefe de proyecto |
+| Copias | En Configuración: cuándo fue la última, hacer una ahora y descargarla. Si faltan, avisa Resumen. Solo para el jefe de proyecto |
 | Dados de baja | En Histórico, con quién, cuándo y por qué. Se recuperan con un botón |
 | Técnicos | Desde Más consultan Histórico, Estadísticas y Partes. No pueden cambiar nada ahí |
 | Solicitudes de acceso | Se cuentan en el menú y en Inicio, y se quitan solas al dar acceso |
@@ -192,7 +194,7 @@ El resultado del repaso, función a función, está en `05-inventario.md`.
 ### A tener en cuenta
 
 - Las fotos no van en la copia de la base. No se borran, pero dependen del almacén de fotos.
-- El menú de ordenador tiene filas de 44 px solo con ratón. En pantallas táctiles son de 48 px o más.
+- Las barras del Resumen tienen filas de 33 px solo con ratón. En pantallas táctiles son de 48 px o más, como todo lo que se toca.
 - Los títulos muy largos se cortan con puntos suspensivos en móviles estrechos, para que todas las filas midan igual. Enteros, en la ficha.
 - «TEST» se ve en la entrada y dentro de la app. Se quitará al pasar a la versión real.
 
@@ -213,7 +215,7 @@ El resultado del repaso, función a función, está en `05-inventario.md`.
 - Conexión con el almacén de fotos y de copias de la nube, y una puerta de carga que se cierra al estrenar la app.
 - Cabeceras de seguridad del sitio, probadas en local con todos los recorridos.
 
-- Aviso al 60 y al 80 % de los tramos gratuitos, en Inicio y en Ajustes.
+- Aviso al 60 y al 80 % de los tramos gratuitos, en Resumen y en Configuración.
 - Antes de publicar pasan solas las pruebas de cálculo y se revisan las claves.
 
 ### Arreglado al ver los datos reales
@@ -227,7 +229,7 @@ El resultado del repaso, función a función, está en `05-inventario.md`.
 
 ### Sin probar
 
-- Nada se ha publicado ni cargado en la nube: faltan las cuentas.
+- La publicación y la carga en la nube no entraban en esta fase. Se hicieron después, con las cuentas ya creadas.
 - Las fotos antiguas no se han copiado. En el ensayo hay una imagen de relleno en su lugar.
 - Un móvil de verdad.
 
@@ -252,7 +254,7 @@ Cambia el aspecto y el orden de las pantallas, no lo que hace la app. Las reglas
 |---|---|
 | Vigo e Ibiza | La misma app: barra, cabecera, tarjetas, filtros y fichas iguales |
 | Actuaciones | Panel del total que filtra, buscador, Filtros, Lista y Kanban. En Vigo, además, Calendario |
-| Planificación | El día por apartados con el resumen al lado, elegir varios para repartir o mover, arrastrar en Semana y deshacer |
+| Planificación | El día por apartados con el resumen al lado, elegir varios para repartir o mover, arrastrar en Semana y en Mes, y deshacer |
 | Ficha | Ventana con pestañas Datos, Económica y Ejecución. En móvil sube desde abajo |
 | Mis tareas y Notificaciones | Dos botones siempre arriba |
 | Entrada y accesos | Una portada para todos: correo y contraseña, solicitar acceso y acceso de técnicos. Ya no hay invitaciones: cada persona lo pide y la oficina lo aprueba |
@@ -277,7 +279,7 @@ Cambia el aspecto y el orden de las pantallas, no lo que hace la app. Las reglas
 - Lo escrito en preguntas, tablas, medidas o «¿Dónde?» se guarda al salir de la ficha de cualquier forma. Antes se perdía con el botón atrás del móvil.
 - Fotos y documentos van al aeropuerto donde se empezó, aunque se cambie a mitad de la subida.
 - Sin conexión, un mes o una semana que no se ha leído entero lo dice y no da cuentas ni días «libres».
-- El control de alturas del mes (RGS03) y el parte de limpieza no cambian de fecha: Informes los busca por ella.
+- El control mensual de ayudas visuales (RGS03) y el parte de limpieza no cambian de fecha: Informes los busca por ella.
 
 ### Probado
 

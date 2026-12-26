@@ -18,7 +18,7 @@ export function estructura(s: Estado): Zona[] {
   const m = ficha(s), M = m?.modulos ?? [], campo = deCampo(m), inc = M.includes('incidencias'), prev = M.includes('preventivos'), veg = M.includes('vegetacion'), plan = puedo('planificar', s), dinero = inc && puedo('importes', s);
   if (!m) return [];
   const si = (x: unknown, ...l: Sub[]) => (x ? l : []), z = (k: string, t: string, i: Icono, subs: Sub[], en?: 'mas'): Zona => ({ k, t, i, subs, ...(en && { en }) });
-  const informes = z('informes', 'Informes', 'doc', [{ k: 'historico', t: 'Histórico', i: 'hora' }, { k: 'documentos', t: 'Documentos', i: 'clip' }, ...si(campo, { k: 'partes', t: 'Partes', i: 'sello' })], 'mas');
+  const informes = z('informes', 'Informes', 'doc', [...si(campo, { k: 'partes', t: 'Partes', i: 'sello' }), { k: 'historico', t: 'Histórico', i: 'hora' }, { k: 'documentos', t: 'Documentos', i: 'clip' }], 'mas');
   const analisis = z('analisis', 'Análisis', 'barras', [{ k: 'estadisticas', t: 'Análisis', i: 'barras' }], 'mas');
   return [
     ...(campo ? [z('planificacion', 'Planificación', 'plan', [{ k: 'planificacion', t: 'Planificación', i: 'plan' }])] : []),

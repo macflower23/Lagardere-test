@@ -5,7 +5,7 @@ Propuesta para aprobar antes de construir. **Versión 2: sin ningún plan de pag
 ## 1. En resumen
 
 - **Una sola aplicación web**, instalable en el móvil, con el aeropuerto como primer nivel y módulos que se activan por aeropuerto.
-- **Cada persona entra con su nombre y su PIN.** El servidor decide qué ve y qué puede hacer. Sin permiso expreso, no hay acceso.
+- **Cada persona entra con lo suyo:** la oficina, con correo y contraseña; los técnicos, con su nombre y su PIN en un móvil autorizado. El servidor decide qué ve y qué puede hacer. Sin permiso expreso, no hay acceso.
 - **Cada trabajo, foto, medida y comentario se guarda por separado.** Dos personas pueden trabajar a la vez sin borrarse nada.
 - **Sin cobertura se sigue trabajando.** Lo pendiente de enviar se ve, y solo desaparece de la lista cuando el servidor lo confirma.
 - **Una certificación emitida no cambia.** Líneas, precios y PDF quedan fijados.
@@ -42,12 +42,14 @@ Propuesta para aprobar antes de construir. **Versión 2: sin ningún plan de pag
 | Vigo (VGO) | Incidencias, Presupuestos, Albaranes, Certificación, Preventivos, Documentos |
 | Ibiza (IBZ) | Vegetación, Limpieza, Partes, Documentos |
 
-Inicio, trabajos, fotos, comentarios, estadísticas y avisos son comunes. Añadir un aeropuerto es crear su ficha, activar módulos y dar permisos, sin programar. Lo propio de cada sitio (zonas, tipos, límites, festivos, precios, responsables) se guarda como configuración con fecha de inicio, para que un cambio de hoy no altere un documento de ayer.
+Resumen, actuaciones, fotos, mensajes, análisis y notificaciones son comunes. Añadir un aeropuerto es crear su ficha, activar módulos y dar permisos, sin programar. Lo propio de cada sitio (zonas, tipos, límites, festivos, precios, responsables) se guarda como configuración con fecha de inicio, para que un cambio de hoy no altere un documento de ayer.
 
 ## 4. Datos
 
 ```
 personas/{persona}                       nombre, activa
+solicitudes/{id}                         quien ha pedido acceso y espera respuesta
+invitaciones/{id}                        la del primer jefe y la marca de cada acceso ya aprobado
 aeropuertos/{ap}
   miembros/{persona}                     módulos y permisos en este aeropuerto
   trabajos/{id}                          incidencia, preventivo o vegetación
@@ -156,7 +158,7 @@ La caché de Firestore se usa **para leer**. Para escribir habrá una **cola pro
 
 ## 8. Avisos
 
-Los envía el servidor después de guardar, nunca el navegador (I-A22): trabajo asignado, atrasado, fuera de límite, por aprobar, fallo de copia. Cada persona elige cuáles recibe en el móvil o por correo. En iPhone los avisos exigen tener la app instalada en la pantalla de inicio.
+Los envía el servidor después de guardar, nunca el navegador (I-A22): trabajo asignado, atrasado, fuera de límite, por aprobar, fallo de copia. Cada persona elige cuáles recibe. Se ven en Notificaciones, dentro de la app: no hay avisos por correo ni con la app cerrada. En iPhone los avisos exigen tener la app instalada en la pantalla de inicio.
 
 No se registra la ubicación de los técnicos salvo que lo pidas.
 
@@ -166,9 +168,9 @@ No se registra la ubicación de los técnicos salvo que lo pidas.
 |---|---|
 | Base de datos | Copia diaria propia a las 02:45, cifrada y guardada en Netlify, fuera de Google. Los domingos va entera; el resto de días, el historial solo lleva lo nuevo. Se conservan 14 semanales y 14 diarias. Las copias automáticas de Google son de pago |
 | Comprobación | Cada copia se vuelve a leer al terminar. Si no se abre o le falta algo, no cuenta como hecha |
-| Copia aparte | Archivo que descargas desde Ajustes y guardas donde quieras, uno a la semana. Se abre sin la app. No lleva claves ni fotos |
+| Copia aparte | Archivo que descargas desde Configuración › Copias y guardas donde quieras, uno a la semana. Se abre sin la app. No lleva claves ni fotos |
 | Fotos y documentos | Nada se borra de verdad: se da de baja y se puede recuperar |
-| Vigilancia | Si a las 26 horas no hay copia nueva y correcta, mensaje en Inicio al jefe de proyecto |
+| Vigilancia | Si a las 26 horas no hay copia nueva y correcta, mensaje en Resumen al jefe de proyecto |
 | Quién | Verlas, hacerlas y descargarlas, solo el jefe de proyecto: llevan los importes y los datos de los dos aeropuertos. Dar permisos no basta, ni tener su mismo perfil |
 | Restauración | `node herramientas/restaura.ts` la carga en el emulador y cuenta lo que llega. Conviene hacerlo una vez al mes |
 
@@ -244,7 +246,7 @@ El origen solo se lee. El proceso se puede repetir entero tantas veces como haga
 2. Incidencias de Vigo, presupuestos, albaranes y certificación.
 3. Preventivos de Vigo.
 4. Vegetación de Ibiza, mapa y partes.
-5. Inicio común.
+5. Resumen.
 
 La cola sin cobertura y los permisos van primero porque son lo más arriesgado y todo lo demás se apoya en ellos.
 

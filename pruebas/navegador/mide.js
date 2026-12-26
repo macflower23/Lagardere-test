@@ -88,7 +88,7 @@ window.mide = () => {
         h = Math.max(r.height, ah),
         raton = matchMedia('(pointer: fine)').matches,
         // En el ordenador el menú lateral y las barras de la semana van más juntos. Un enlace dentro de una frase mide lo que la frase. El buscador y los campos con su etiqueta alrededor se tocan enteros: mide su caja.
-        vale = (raton && h >= 32 && e.closest('aside.barra nav,.barr')) || e.matches('.enl,.rotulo') || (e.matches('input') && e.closest('label,.busca,.unid,.med,.busco')?.getBoundingClientRect().height >= 47.5);
+        vale = (raton && h >= 32 && e.closest('.barr')) || e.matches('.enl,.rotulo') || (e.matches('input') && e.closest('label,.busca,.unid,.med,.busco')?.getBoundingClientRect().height >= 47.5);
       if ((h < 47.5 || w < 44) && !vale) R.push(`TACTIL ${w | 0}x${h | 0} ` + q);
     }
     if (r.right > innerWidth + 1 && !e.closest('.mapa,.plano-v') && c.position !== 'fixed') {

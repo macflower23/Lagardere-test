@@ -28,8 +28,8 @@ export function seccionDe(t: Pick<Trabajo, 'modulo' | 'labor' | 'bloques' | 'tip
     default: return t.tipo === TIPO_PARTE ? 'parte' : t.bloques.some((b) => b.modelo === 'rgs03') ? 'mensual' : 'diario';
   }
 }
-/** Los apartados de la hoja de un aeropuerto. La extraordinaria solo sale el día que la hay. */
-export const seccionesDe = (mods: readonly Modulo[]): Seccion[] => SECCIONES.filter((k) => (k === 'extra' ? false : k === 'preventivos' || k === 'incidencias' ? mods.includes(k) : k === 'diario' || k === 'avisos' ? mods.includes('limpieza') || mods.includes('vegetacion') : mods.includes('vegetacion')));
+/** Los apartados de la hoja de un aeropuerto. Salen todos, también los que ese día no tienen nada. */
+export const seccionesDe = (mods: readonly Modulo[]): Seccion[] => SECCIONES.filter((k) => (k === 'preventivos' || k === 'incidencias' ? mods.includes(k) : k === 'diario' || k === 'avisos' ? mods.includes('limpieza') || mods.includes('vegetacion') : mods.includes('vegetacion')));
 
 /** El día al que pertenece algo cerrado. Un preventivo, al que tocaba: se mira si se cumplió. Lo que no aplica, al suyo, se descarte cuando se descarte: no se hizo ningún otro. */
 export const diaCerrado = (t: Trabajo): Dia => (t.modulo === 'preventivos' ? t.previsto : t.estado === 'noaplica' && !t.sinFecha ? t.hasta || t.previsto : t.completado?.dia ?? t.cerrado ?? t.previsto);

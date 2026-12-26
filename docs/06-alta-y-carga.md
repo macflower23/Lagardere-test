@@ -17,7 +17,7 @@ Para hacerlo desde el ordenador, abre `docs/alta/alta.html` en el navegador. Lle
 5. **Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada.** Se descarga un archivo: su contenido entero va en `CREDENCIAL_FIREBASE`. Esa clave abre toda la base: cuando esté en Netlify, borra el archivo.
 6. En la consola de Google Cloud del mismo proyecto, **IAM → la cuenta `firebase-adminsdk-…` → Editar → Añadir otro rol**, estos dos:
    - **Administrador de índices de Cloud Datastore.** Sin él, la carga se para al crear la planificación. Tarda un minuto en aplicarse, y los índices unos minutos más en estar listos.
-   - **Visualizador de Monitoring**, para que la app avise antes de llegar al tope gratuito. Si falta, todo lo demás funciona y en Ajustes sale «Falta el permiso».
+   - **Visualizador de Monitoring**, para que la app avise antes de llegar al tope gratuito. Si falta, todo lo demás funciona y en Configuración › Uso gratuito sale «Falta el permiso».
 
 ## 2. Cloudinary: las fotos
 
@@ -83,7 +83,7 @@ El día del estreno se cierra con `--cierra`, y ya no se puede abrir desde la ap
 
 ## Lo que no está comprobado
 
-- La medida del uso gratuito se ha probado con respuestas inventadas. En el primer sitio real hay que pulsar «Medir ahora» en Ajustes y ver que salen porcentajes.
+- La medida del uso gratuito se ha probado con respuestas inventadas. En el primer sitio real hay que pulsar «Medir ahora» en Configuración › Uso gratuito y ver que salen porcentajes.
 - La subida y la lectura de fotos se han probado contra un servicio de mentira. Las firmas coinciden con las de la biblioteca oficial de Cloudinary, pero no se ha subido nada a una cuenta real.
 - Las copias de seguridad en Netlify, igual: probadas con un almacén de mentira.
 - Las direcciones de las fotos van firmadas, pero no caducan. En el plan gratuito, quien reciba una y la reenvíe comparte esa foto.

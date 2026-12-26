@@ -16,7 +16,7 @@ La app se monta directamente como definitiva, por decisión del jefe de proyecto
 - [ ] Proyecto de Firebase y sitio de Netlify propios, a nombre de la empresa. Las fotos siguen en la cuenta de Cloudinary actual, en la carpeta `saidres` y con su propia clave.
 - [ ] Una segunda persona con acceso a las tres cuentas.
 - [ ] `CLAVE_SERVIDOR` guardada en dos sitios.
-- [ ] Que en Ajustes, «Uso gratuito» dé porcentajes. La app avisa al 60 y al 80 % de la base y de las fotos; del sitio web avisa Netlify por correo. El espacio ocupado por la base no se mide: hoy está muy lejos del tope.
+- [ ] Que Configuración › Uso gratuito dé porcentajes. La app avisa al 60 y al 80 % de la base y de las fotos; del sitio web avisa Netlify por correo. El espacio ocupado por la base no se mide: hoy está muy lejos del tope.
 - [ ] El repositorio, privado.
 - [ ] Datos personales: revisar con quien lleve la protección de datos los nombres, las fotos y dónde se guardan.
 

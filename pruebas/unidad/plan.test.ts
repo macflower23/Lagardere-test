@@ -18,7 +18,7 @@ describe('en qué apartado va', () => {
   });
   it('cada aeropuerto enseña solo los suyos', () => {
     expect(seccionesDe(['incidencias', 'preventivos'])).toEqual(['preventivos', 'incidencias']);
-    expect(seccionesDe(['vegetacion', 'limpieza'])).toEqual(['avisos', 'mensual', 'diario', 'desbroce', 'vallado', 'puntual', 'parte']);
+    expect(seccionesDe(['vegetacion', 'limpieza'])).toEqual(['extra', 'avisos', 'mensual', 'diario', 'desbroce', 'vallado', 'puntual', 'parte']);
     expect(seccionesDe(['limpieza'])).toEqual(['avisos', 'diario']);
   });
 });
@@ -71,7 +71,7 @@ describe('la hoja', () => {
   });
   it('una incidencia en marcha desde hace meses se ve pero no baja el avance', () => { const x = hojaDe([hecho(H), t({ modulo: 'incidencias', sinFecha: true, estado: 'curso' })], H, H, ['incidencias']); expect([x.hechos, x.total, x.secciones.find((s) => s.k === 'incidencias')!.l.length]).toEqual([1, 1, 1]); });
   it('ordena como se lee, y lo hecho al final', () => { expect(h.secciones.find((s) => s.k === 'desbroce')!.l.map((x) => x.titulo)).toEqual(['Desbroce Z-9', 'Desbroce Z-10']); expect(h.secciones.find((s) => s.k === 'diario')!.l.map((x) => x.titulo)).toEqual(['B', 'A']); });
-  it('la extraordinaria sale solo si la hay', () => { expect(h.secciones.some((s) => s.k === 'extra')).toBe(false); expect(hojaDe([t({ labor: 'extra' })], H, H, ['vegetacion']).secciones[0]!.k).toBe('extra'); });
+  it('la extraordinaria va la primera, la haya o no; en Vigo no sale', () => { expect([h.secciones[0]!.k, h.secciones[0]!.l.length]).toEqual(['extra', 0]); expect(hojaDe([], H, H, ['incidencias', 'preventivos']).secciones.some((s) => s.k === 'extra')).toBe(false); expect(hojaDe([t({ labor: 'extra' })], H, H, ['vegetacion']).secciones[0]!.k).toBe('extra'); });
   it('el orden de Ibiza, con todo puesto', () => {
     const tabla = (modelo: 'rgs02' | 'rgs03') => [{ id: 'b', clase: 'tabla' as const, texto: '', modelo }];
     const x = hojaDe([t({ tipo: 'tv-fotos' }), t({ labor: 'actuacion' }), t({ labor: 'corte' }), t({ labor: 'desbroce' }), t({ bloques: tabla('rgs02') }), t({ modulo: 'limpieza' }), t({ bloques: tabla('rgs03') }), t({ labor: 'aviso' }), t({ labor: 'extra' })], H, H, ['vegetacion', 'limpieza']);

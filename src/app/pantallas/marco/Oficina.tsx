@@ -17,7 +17,7 @@ import { Mantenimientos } from '../mantenimientos/Mantenimientos.tsx';
 import { Buscador } from '../paneles/Buscador.tsx';
 import { MisTareas, Pendientes, tareasDe, usaPendiente } from '../paneles/MisTareas.tsx';
 import { avisosDe, Notificaciones } from '../paneles/Notificaciones.tsx';
-import { Planificacion } from '../planificacion/Planificacion.tsx';
+import { conTodo, Planificacion } from '../planificacion/Planificacion.tsx';
 import { Plano } from '../plano/Plano.tsx';
 import { Resumen } from '../Resumen.tsx';
 import { BotonCrear, Creando } from './Crear.tsx';
@@ -64,7 +64,7 @@ export function Oficina() {
   useEffect(() => corrige((d) => {
     const e = lee(), y = sitioDe(e, d[0] ?? '');
     if (!y || (d[0] === y.k && !y.calendario) || d[0] === 'configuracion' || CAMPO.includes(d[0] ?? '')) return null;
-    if (y.calendario) { const v = `vista-${y.k}`; prestada ??= { ap: e.ap, k: y.k, era: recordado(v) }; recuerda(v, 'calendario'); }
+    if (y.calendario) { const v = `vista-${y.k}`; prestada ??= { ap: e.ap, k: y.k, era: recordado(v) }; recuerda(v, 'calendario'); conTodo(e.ap, e.hoy); }
     apuntaEnlace(d[0] ?? '', d[1] ?? '');
     return [y.k, d[1] ?? ''];
   }), [r[0], x?.k, x?.calendario]);

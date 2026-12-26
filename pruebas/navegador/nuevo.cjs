@@ -736,6 +736,50 @@ const R = {
     await L.foto(p, 'n-mes');
     return c.errs;
   },
+  async mes(b) {
+    // En el Mes, un día se arrastra a otro con lo que tiene por hacer; con el teclado, Alt y las flechas. El parte de limpieza se queda en su día
+    const [c, p] = await of(b, 'IBZ', 'planificacion'),
+      lunes = dia(8 - (new Date(HOY).getUTCDay() || 7)),
+      E = (n) => dia(8 - (new Date(HOY).getUTCDay() || 7) + n),
+      suyos = async () => Object.fromEntries((await L.lista('aeropuertos/IBZ/trabajos')).filter((x) => val(x, 'abierto') && !x.fields.baja && !val(x, 'sinFecha')).map((x) => [val(x, 'id'), `${val(x, 'previsto')} ${val(x, 'hasta') ?? ''}`]));
+    ok('Extraordinaria: el apartado está también sin ninguna', await (async () => { await p.locator('.tira button').last().click(); await L.quieta(p); const x = p.locator('section[aria-label="Actuación extraordinaria"]'); return (await si(x.getByRole('button', { name: /^Añadir en/ }))) && /Ninguna/.test(await x.innerText()); })());
+    await p.locator('.herr').getByRole('button', { name: 'Mes', exact: true }).click();
+    if (lunes.slice(0, 7) !== HOY.slice(0, 7)) await p.getByRole('button', { name: 'Mes siguiente' }).click();
+    const cas = (d) => p.locator(`.mes [data-dia="${d}"]`),
+      de = lunes,
+      a = [E(2), E(1), E(-1), HOY].find((d) => d >= HOY && d !== de && d.slice(0, 7) === de.slice(0, 7)),
+      cuenta = async (d) => Number(/de (\d+) hechos/.exec(await cas(d).getAttribute('aria-label'))?.[1] ?? 0);
+    await hasta(async () => (await cuenta(de)) > 0);
+    await L.quieta(p);
+    const era = await suyos(), n = [await cuenta(de), await cuenta(a)];
+    await cas(de).dragTo(cas(a));
+    await p.locator('.toast', { hasText: /pasan? / }).waitFor();
+    await hasta(async () => (await cuenta(a)) > n[1]);
+    const m = [await cuenta(de), await cuenta(a)];
+    ok('Mes: al arrastrar un día sobre otro pasa lo que quedaba', m[1] > n[1] && m[0] + m[1] === n[0] + n[1], `${n} → ${m}`);
+    const va = Object.keys(era).filter((k) => era[k].startsWith(de)).length;
+    ok('Mes: el servidor lo sabe, y lo oficial se queda en su día', await hasta(async () => { const x = await suyos(), y = Object.keys(era).filter((k) => era[k] !== x[k]); return y.length === m[1] - n[1] && y.length <= va && y.every((k) => x[k].startsWith(a) || x[k].endsWith(a)); }));
+    await p.keyboard.press('Control+z');
+    ok('Mes: un solo Deshacer lo deja todo como estaba', await hasta(async () => JSON.stringify(await suyos()) === JSON.stringify(era)));
+    ok('Mes: y las cuentas también', await hasta(async () => (await cuenta(de)) === n[0] && (await cuenta(a)) === n[1]));
+    const ayer = dia(-1);
+    if (ayer.slice(0, 7) === de.slice(0, 7)) { await cas(de).dragTo(cas(ayer)); await p.waitForTimeout(700); ok('Mes: a un día pasado no se lleva nada', (await cuenta(de)) === n[0]); }
+    await cas(de).focus();
+    await p.keyboard.press('Alt+ArrowRight');
+    ok('Mes: con Alt y la flecha, al día siguiente', await hasta(async () => Object.entries(await suyos()).some(([k, v]) => era[k] !== v && (v.startsWith(E(1)) || v.endsWith(E(1))))));
+    await p.keyboard.press('Control+z');
+    ok('Mes: y vuelve', await hasta(async () => JSON.stringify(await suyos()) === JSON.stringify(era)));
+    // Direcciones guardadas y orden de las pestañas
+    await p.evaluate(() => { location.hash = '#/informes'; });
+    ok('Ibiza, Informes: Partes, Histórico y Documentos', await hasta(async () => (await p.locator('.pes').first().innerText()).replace(/\s+/g, ' ').trim() === 'Partes Histórico Documentos') && /#\/partes/.test(p.url()));
+    await L.aer(p, 'VGO');
+    for (const d of ['planificacion', 'calendario']) {
+      await L.va(p, 'inicio');
+      await p.evaluate((x) => { location.hash = '#/' + x; }, d);
+      ok(`Vigo, #/${d}: incidencias y preventivos juntos`, await hasta(async () => (await p.locator('.herr [aria-pressed=true],.herr [aria-checked=true]').allInnerTexts()).join().includes('Todo')));
+    }
+    return c.errs;
+  },
   async direcciones(b) {
     // Los enlaces de antes, los de los avisos del móvil y los guardados, siguen llevando a su sitio
     const [c, p] = await of(b, 'VGO', 'inicio', { mapa: true }),

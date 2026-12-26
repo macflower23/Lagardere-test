@@ -51,8 +51,8 @@ Ninguna función se ha quitado. Estas han cambiado de sitio, y las direcciones g
 
 | Qué | Inventario | Propuesta |
 |---|---|---|
-| Avisos por correo | I-95, I-96, V-15, V-17 | Decidir en la fase 4: hace falta un servicio de envío con tramo gratuito |
-| Avisos en el móvil con la app cerrada | nuevo | Decidir en la fase 4 |
+| Avisos por correo | I-95, I-96, V-15, V-17 | Sin hacer: hace falta un servicio de envío con tramo gratuito |
+| Avisos en el móvil con la app cerrada | nuevo | Sin hacer |
 | Aviso del viernes de la revisión ACS | P-45 | Hacerlo si se usaba |
 | Trabajos de Vigo de varios días laborables | P-24 | Basta con «su día, la semana o el mes» |
 | Repartir los mensuales por carga de trabajo | P-98 | Se elige el día al crear la serie |
@@ -93,7 +93,7 @@ Ninguna función se ha quitado. Estas han cambiado de sitio, y las direcciones g
 | Un técnico podía ser solo un nombre | Cada técnico tiene su acceso |
 | Ocho estados de incidencia | Cinco. Lo del presupuesto y lo del pedido de material van aparte |
 | Completar sin más | Pide foto, o el motivo de que no la haya |
-| Listas enteras | Actuaciones enseña lo de hoy, lo atrasado y siete días. El resto, en Histórico, un año por búsqueda |
+| Listas enteras | Actuaciones enseña todo lo abierto en Incidencias, y en las demás lo atrasado y lo cercano. El resto, en Histórico, un año por búsqueda |
 | Estado del presupuesto puesto a mano | Sale de lo que hay: oferta, coste, documento y aprobaciones |
 | Margen en tanto por ciento | Coste y venta. El margen se calcula |
 | Certificar una selección | Certificación por mes natural. Lo tardío pasa al siguiente mes sin emitir |

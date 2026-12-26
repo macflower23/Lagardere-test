@@ -36,7 +36,7 @@ El técnico tiene en el móvil su barra pegada abajo: Hoy, Semana, Avisar, Busca
 |---|---|---|
 | Panel del total | Un número grande y, al lado, tipos y estados | Cada casilla filtra la lista. La cifra es la de las filas que enseña |
 | Buscador y Filtros | Encontrar | Lo que hay puesto se ve y se quita de un toque. Se recuerda al cambiar de sección |
-| Lista, Kanban y Calendario | Tres formas de ver lo mismo | En Kanban se cambia de estado arrastrando, con flechas o con el menú |
+| Lista, Kanban y Calendario | Tres formas de ver lo mismo | En Kanban se cambia de estado con las flechas de la tarjeta o con el menú. En Calendario se cambia de día arrastrando |
 | Tarjeta | Un trabajo | Todas miden lo mismo y llevan lo mismo en el mismo sitio |
 | Ficha | Un trabajo entero | Ventana centrada; en móvil, hoja desde abajo. Pestañas Datos, Económica y Ejecución |
 | Apartado | Un grupo de datos | Icono, título y raya de color |
@@ -48,8 +48,10 @@ El técnico tiene en el móvil su barra pegada abajo: Hoy, Semana, Avisar, Busca
 
 ![Planificación de Ibiza](img/dis-planificacion.jpg)
 
-- **Día**: a la izquierda, la hoja del día por apartados y siempre en el mismo orden: extraordinaria, avisos, checklist mensual, checklist diario, desbroces, tramos de vallado, actuaciones puntuales y parte de trabajos. A la derecha, cuánto falta y quién lleva qué.
-- **Semana** y **Mes**: arrastrar cambia el día y se puede deshacer.
+- **Día**: a la izquierda, la hoja del día por apartados y siempre en el mismo orden: extraordinaria, avisos, checklist mensual, checklist diario, desbroces, tramos de vallado, actuaciones puntuales y parte de trabajos. Salen todos, también los que ese día no tienen nada. A la derecha, cuánto falta y quién lleva qué.
+- **Semana**: arrastrar un trabajo a otra columna lo cambia de día.
+- **Mes**: arrastrar un día sobre otro pasa todo lo que queda por hacer.
+- En los dos se puede deshacer de una vez, y con el teclado se hace con Alt y las flechas. Los partes oficiales se quedan en su fecha.
 - **Seleccionar**: elige varios y ponles técnico o cámbialos de día a la vez.
 - Vigo usa la misma pantalla en Actuaciones, vista Calendario.
 

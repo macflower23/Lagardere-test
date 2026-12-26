@@ -54,7 +54,7 @@ describe('resumen del día', () => {
     for (const x of ['Quedó sin hacer', '3 sin hacer,', '21/12', 'Corte suelto', '10:00']) expect(s, x).toContain(x);
     expect(s).toMatch(/Sin hacer, era el\s+22\/12/);
   });
-  it('un día sin nada lo dice, apartado por apartado', async () => { const s = await saca([]); expect(s).toContain('No hay nada previsto ni hecho ese día.'); expect(s.filter((x) => x === 'Nada')).toHaveLength(7); });
+  it('un día sin nada lo dice, apartado por apartado', async () => { const s = await saca([]); expect(s).toContain('No hay nada previsto ni hecho ese día.'); expect(s.filter((x) => x === 'Nada')).toHaveLength(8); });
   it('lo dado de baja no sale', async () => { expect((await saca([t('Quitado', { baja: { ...f, motivo: '' } } as never)])).join(' ')).not.toContain('Quitado'); });
   it('cómo va, con palabras', () => {
     expect(comoVa(t('x', { previsto: '2026-12-28', hasta: '2026-12-30', labor: 'actuacion', estado: 'curso' }), DIA, HOY)).toBe('En curso, hasta el 30/12');

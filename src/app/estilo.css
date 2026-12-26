@@ -345,6 +345,8 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
 .mes button{position:relative;height:92px;border-radius:var(--r2);border:1px solid var(--bor);background:var(--pan);padding:9px 11px 10px;display:grid;grid-template-rows:22px minmax(0,1fr) 7px;align-items:end;min-width:0}.mes button:not([disabled]):hover{border-color:var(--bor2)}
 .mes button>b{font:700 16px/22px Sora;align-self:start}.mes em{display:flex;align-items:center;gap:5px;font-weight:600;font-size:15px;line-height:20px;padding-bottom:4px}.mes em .ic{width:15px;height:15px}.mes .corto{display:none}
 .mes u{height:7px;border-radius:4px;background:var(--pan2);overflow:hidden;text-decoration:none;display:block}.mes u i{display:block;height:100%;border-radius:4px;background:var(--g3)}
+/* Un día se arrastra a otro con lo que tiene por hacer */
+.mes button.sobre{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel);background:var(--pri-s)}.mueve-d{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;line-height:20px;color:var(--mut)}.mueve-d .ic{width:18px;height:18px;flex:none}@media not (pointer:fine){.mueve-d{display:contents}.mueve-d>:is(.ic,.raton){display:none}}
 .mes .fuera{background:none;border-color:transparent}.mes .fuera b{color:var(--mut);font-weight:500}.mes .hoy{background:var(--sel-f);border-color:var(--sel);box-shadow:inset 0 0 0 1px var(--sel)}
 .ray{position:absolute;right:9px;top:9px;width:24px;height:24px;border-radius:8px;background:#FF9A2E;color:#10201A;display:grid;place-items:center}.ray .ic{width:15px;height:15px}
 
