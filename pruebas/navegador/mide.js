@@ -103,7 +103,7 @@ window.mide = () => {
     for (const x of top.querySelectorAll(s)) {
       if (!vis(x)) continue;
       const r = x.getBoundingClientRect(),
-        k = Math.round(r.width) + (x.matches('.extra') ? 'extra' : ''); // la extraordinaria enseña su texto entero: se compara con las suyas
+        k = Math.round(r.width) + (x.matches('.extra,.con-nota') ? 'extra' : ''); // la extraordinaria enseña su texto entero: se compara con las suyas
       G.set(k, (G.get(k) ?? new Set()).add(Math.round(r.height)));
       if (x.scrollHeight > x.clientHeight + 1 && getComputedStyle(x).overflow !== 'visible') R.push(`NO CABE ${x.scrollHeight} en ${x.clientHeight} ${s}|${x.textContent.trim().slice(0, 24)}`);
     }

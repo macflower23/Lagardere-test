@@ -467,7 +467,7 @@ const sinFoto = async (p, motivo) => {
                 V = [...document.querySelectorAll('.lienzo .vis button')].map((v) => ({ w: v.offsetWidth, i: !!v.querySelector('.ic')?.getClientRects().length }));
               return { altos: [...new Set(C.map((c) => c.h))], filas: new Set(C.map((c) => c.y)).size, cifras: new Set(C.map((c) => c.b)).size, iconos: V.every((v) => v.i), anchos: new Set(V.map((v) => v.w)).size, vistas: V.length };
             });
-            ok(`${ancho} ${ap} ${k}: panel y vistas`, x.altos.join() === '48' && x.filas === x.cifras && x.iconos && x.anchos <= 1, JSON.stringify(x));
+            ok(`${ancho} ${ap} ${k}: panel y vistas`, x.altos.length === 1 && (x.altos[0] === 48 || (k !== 'albaranes' && x.altos[0] === 61)) && x.filas === x.cifras && x.iconos && x.anchos <= 1, JSON.stringify(x));
           }
         }
         await c.close();

@@ -1623,7 +1623,7 @@ const R = {
         await modo(p, 'Día'); await L.quieta(p);
         const tira = p.locator('.tira button').nth((sem || 7) - 1 + (sem ? 0 : -5)); await tira.click(); await hasta(async () => !/Buscando|Leyendo/.test(await p.locator('.dia').innerText())); await L.quieta(p);
         const enDia = deX(await tira.innerText()), hoja = (await p.locator('.falta').innerText()).replace(/\s+/g, ' ');
-        await L.va(p, 'resumen'); await p.locator('.res').getByText(new RegExp(`^${nom} ${num}`, 'i')).first().waitFor(); await L.quieta(p);
+        await L.va(p, 'resumen'); await p.locator('.res').getByText(new RegExp(`^${nom} ${num}`, 'i')).first().waitFor(); await hasta(async () => !/…/.test(await p.locator('.res .barr').innerText())); await L.quieta(p);
         const res = deX((await p.locator('.res').innerText()).replace(/\s+/g, ' ').replace(new RegExp(`^.*?${nom} ${num}( · hoy)?`, 'i'), ''));
         return { semana, mes, col, casilla, tira: enDia, res, hoja };
       };

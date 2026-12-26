@@ -73,7 +73,7 @@ const mideTexto = (t: string, y: Element) => { const c = getComputedStyle(y), x 
 const HOLGURA = ['14.880,00 €', '+ 4.880,00 €'];
 /** Reparte unas celdas para que cifra y rótulo quepan con su aire (el `padding` de la celda), y deja las cifras a la misma altura. Va por `ref`.
  *  `--de`, cuántas por renglón en principio (lo dice el estilo); `--n`, las que caben: la mitad o un tercio si no; `--u`, lo que ocupa la última si queda suelta. Un rótulo se parte solo donde el estilo lo deja, nunca una palabra.
- *  `--ren`, los renglones del rótulo más largo: todos guardan ese sitio, con el suyo en medio.
+ *  `--ren`, los renglones del rótulo más largo de todo el panel: todos guardan ese sitio, con el suyo en medio, y las filas de un grupo y de otro miden lo mismo.
  *  Todo sale del ancho de la caja y de la letra, no de cómo hayan quedado las celdas: así no puede ir y venir. */
 export const aLaPar = (x: HTMLElement | null) => {
   if (!x) return;
@@ -89,7 +89,9 @@ export const aLaPar = (x: HTMLElement | null) => {
   const cuenta = () => {
     reparte();
     x.style.removeProperty('--ren');
-    pon('--ren', Math.max(1, ...rot().map((y) => { r.selectNodeContents(y); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; })));
+    x.dataset.ren = `${Math.max(1, ...rot().map((y) => { r.selectNodeContents(y); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; }))}`;
+    const juntos = [...(x.closest('.g')?.querySelectorAll<HTMLElement>('.celdas[data-ren]') ?? [x])], ren = Math.max(...juntos.map((y) => Number(y.dataset.ren)));
+    for (const y of juntos) if (ren === 1) y.style.removeProperty('--ren'); else if (y.style.getPropertyValue('--ren') !== `${ren}`) y.style.setProperty('--ren', `${ren}`);
   };
   // Con el ancho, y también con cada rótulo: al llegar la letra o al cambiar un texto, se vuelve a mirar.
   const o = new ResizeObserver(cuenta), mira = () => { o.disconnect(); for (const y of [x, ...rot()]) o.observe(y); }, m = new MutationObserver(mira);
