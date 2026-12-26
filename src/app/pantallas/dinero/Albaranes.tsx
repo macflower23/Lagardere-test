@@ -9,7 +9,7 @@ import { direccion } from '../../fotos.ts';
 import { Ic } from '../../iconos.tsx';
 import { logoBytes } from '../../logo.ts';
 import { di, nuevoId, puedo, trabajos, useEstado } from '../../nucleo.ts';
-import { Acceso, Apt, Busca, Campo, Chip, cierraHoja, cuantos, Datos, enPuestos, Et, Eur, Fact, Fallida, Formulario, Hoja, Hueco, ListaLarga, llano, NoCoincide, Opt, Pregunta, Puestos, Sugiere, Total, useRecuerdo, Vacio, VentanaFiltros, type Filtros, type FiltroF, type MalF } from '../../piezas.tsx';
+import { Acceso, aLoMal, Apt, Busca, Campo, capaCierra, Chip, cierraHoja, cuantos, Datos, enPuestos, Et, Eur, Fact, Fallida, Formulario, Hoja, Hueco, ListaLarga, llano, MALIMP, NoCoincide, Opt, Pregunta, Puestos, Sugiere, Total, useRecuerdo, Vacio, VentanaFiltros, type Filtros, type FiltroF, type MalF } from '../../piezas.tsx';
 import { abre } from '../../ruta.ts';
 import { manda, mandaYa, pideD, subeArchivo, useDoc, useLista, usePorNumero } from '../../vivo.ts';
 import { LISTA, type EnLista } from '../comun.tsx';
@@ -17,7 +17,6 @@ import { Adjuntos, baja } from '../ficha/Documento.tsx';
 import { enCaja } from '../ficha/Economica.tsx';
 import { crea } from '../marco/Crear.tsx';
 
-const codigo = (a: Albaran) => a.codigo.replace('ALB-', 'A-');
 /** Sube archivos y los deja en el albarán. Un fallo en uno no descarta los demás. */
 async function sube(ap: string, id: string, f: File[]) {
   const mal: [string, string][] = [];
@@ -36,7 +35,7 @@ export function EditaAlbaran({ a: dado, cierra }: { a: Albaran | null; cierra: (
   const sucia = (Object.keys(era) as (keyof D)[]).some((k) => !igual(k)), cambia = (c: Partial<D>) => { ponMal(['', '']); pon({ ...d, ...c }); };
   const guarda = async (sigue = false): Promise<boolean> => {
     const valor = v.importe.trim() ? leeImporte(v.importe) : null;
-    if (v.importe.trim() && valor === null) { ponMal(['importe', 'Escribe el importe así: 1234,50']); return false; }
+    if (v.importe.trim() && valor === null) { ponMal(['importe', MALIMP]); aLoMal(); return false; }
     if (va) return false;
     ponVa(true);
     // Sin permiso no se manda el importe: el servidor rechazaría el albarán entero.
@@ -50,8 +49,8 @@ export function EditaAlbaran({ a: dado, cierra }: { a: Albaran | null; cierra: (
   const viejas = usePorNumero(q, ['incidencias']), T = [...new Map([...viejas, ...trabajos(s)].map((t) => [t.id, t])).values()].filter((t) => t.modulo === 'incidencias' && !t.baja && !v.trabajos[t.id]), suyas = Object.entries(v.trabajos), entra = (k: 'titulo' | 'proveedor' | 'numero', t: string, max: number) => <Campo t={t}>{(i) => <input id={i} value={v[k]} maxLength={max} autoComplete="off" onChange={(e) => cambia({ [k]: e.target.value })} />}</Campo>;
   const archivos = a ? adjuntosDe(a) : [];
   return (
-    <><Hoja t={a ? a.titulo || 'Sin título' : 'Nuevo albarán'} {...(a && { sub: `Albarán ${codigo(a)}` })} cierra={cierra} sucia={sucia && !solo} {...(mal[1] && !mal[0] && { fijo: <p className="franja-r" role="alert"><Ic n="alerta" />{mal[1]}</p> })}
-      {...(!solo && { pie: <>{a ? <button type="button" className="b2" onClick={() => va || ponQuita(true)}><Ic n="borrar" />Dar de baja</button> : <button type="button" className="b2" onClick={cierraHoja}>Cancelar</button>}<button type="button" className="b1" aria-busy={va} onClick={() => void guarda()}>{va ? 'Guardando' : 'Guardar'}</button></> })}>
+    <><Hoja t={a ? a.titulo || 'Sin título' : 'Nuevo albarán'} {...(a && { sub: `Albarán ${a.codigo}` })} cierra={cierra} sucia={sucia && !solo} {...(mal[1] && !mal[0] && { fijo: <p className="franja-r" role="alert"><Ic n="alerta" />{mal[1]}</p> })}
+      {...(!solo && { pie: <>{a ? <button type="button" className="b2" onClick={() => va || ponQuita(true)}><Ic n="borrar" />Dar de baja</button> : <button type="button" className="b2" onClick={() => capaCierra()}>Cancelar</button>}<button type="button" className="b1" aria-busy={va} onClick={() => void guarda()}>{va ? 'Guardando' : 'Guardar'}</button></> })}>
       <Apt i="albaran" t="Albarán" c="suelto">{solo ? <Datos l={[['Fecha', enCorto(v.fecha)], ['Número', v.numero || 'Sin número'], ['Proveedor', v.proveedor || 'Sin proveedor'], ve && ['Importe sin IVA', im?.importe == null ? 'Sin importe' : eur(im.importe)]]} />
         : <div className="form">{entra('titulo', 'Título', 160)}<div className="par"><Campo t="Fecha">{(k) => <input id={k} type="date" required value={v.fecha} onChange={(e) => e.target.value && cambia({ fecha: e.target.value })} />}</Campo>{entra('numero', 'Número', 40)}</div>{entra('proveedor', 'Proveedor', 120)}
           {ve && <Campo t="Importe sin IVA" mal={mal[0] === 'importe' ? mal[1] : ''}>{(k) => <span className="unid"><input id={k} inputMode="decimal" autoComplete="off" aria-invalid={mal[0] === 'importe'} value={v.importe} onChange={(e) => cambia({ importe: e.target.value })} /><b>€</b></span>}</Campo>}</div>}</Apt>
@@ -60,7 +59,7 @@ export function EditaAlbaran({ a: dado, cierra }: { a: Albaran | null; cierra: (
       <Apt i="lista" t="Incidencias" n={suyas.length || ''} c="suelto"><div className="filas arriba-l" onFocus={(e) => e.target.scrollIntoView({ block: 'nearest' })}>{suyas.map(([k, t]) => <div className="con-x" key={k}><Opt i="alerta" t={t.titulo} s={t.numero || 'Sin número'} haz={() => abre(k)} />{!solo && <button type="button" aria-label={`Quitar ${t.titulo}`} onClick={() => { const { [k]: _, ...r } = v.trabajos; cambia({ trabajos: r }); }}><Ic n="x" /></button>}</div>)}
         {solo ? !suyas.length && <p className="nada-c">Sin incidencias.</p> : <Sugiere t="Añadir incidencia" ayuda="Por su nombre, su número o el del aviso." v={q} pon={ponQ} busca={(x) => T.filter((t) => llano(`${t.numero} ${t.aviso} ${t.titulo} ${t.lugar}`).includes(llano(x.trim())))} texto={(t) => <span className="una"><b>{refDe(t) || 'Sin número'}</b> {t.titulo}</span>} elige={(t) => { cambia({ trabajos: { ...v.trabajos, [t.id]: { numero: refDe(t), titulo: t.titulo } } }); ponQ(''); }} />}</div></Apt>
     </Hoja>
-      {quita && a && <Pregunta t={`¿Dar de baja el ${codigo(a)}?`} texto="Dejará de verse en la lista, con sus archivos." b="Dar de baja" haz={async () => { if (await mandaYa('albaran/baja', { id })) { cierraHoja(); di('Albarán dado de baja', 'borrar', { nombre: 'Deshacer', haz: () => void mandaYa('albaran/baja', { ap: s.ap, id, recuperar: true }) }); } }} cierra={() => ponQuita(false)} />}</>
+      {quita && a && <Pregunta t={`¿Dar de baja el ${a.codigo}?`} texto="Dejará de verse en la lista, con sus archivos." b="Dar de baja" haz={async () => { if (await mandaYa('albaran/baja', { id })) { cierraHoja(); di('Albarán dado de baja', 'borrar', { nombre: 'Deshacer', haz: () => void mandaYa('albaran/baja', { ap: s.ap, id, recuperar: true }) }); } }} cierra={() => ponQuita(false)} />}</>
   );
 }
 
@@ -96,11 +95,11 @@ export function Albaranes() {
   if (mal) return <Fallida>Comprueba la conexión. No significa que no haya ninguno.</Fallida>;
   if (!d) return <Hueco c="hue-f alb" altos={[96, 66, 20, 118, 118, 118, 118]} />;
   const mes = mesDe(s.hoy), con = (a: Albaran) => adjuntosDe(a).length > 0, tiene = (a: Albaran, k: string) => (k === 'con' ? con(a) : k === 'sin' ? !con(a) : (mesDe(a.fecha) >= mes) === (k === 'mes')), par: Record<string, string> = { mes: 'antes', antes: 'mes' };
-  const q = llano(e.q.trim()), escrito = (a: Albaran) => llano(`${codigo(a)} ${a.codigo} ${a.titulo} ${a.proveedor} ${a.numero} ${Object.values(a.trabajos).map((t) => `${t.numero} ${t.titulo}`).join(' ')}`).includes(q);
+  const q = llano(e.q.trim()), escrito = (a: Albaran) => llano(`${a.codigo} ${a.codigo.replace('ALB-', 'A-')} ${a.titulo} ${a.proveedor} ${a.numero} ${Object.values(a.trabajos).map((t) => `${t.numero} ${t.titulo}`).join(' ')}`).includes(q);
   const pasa = (a: Albaran, f: Filtros) => (!f.arch || tiene(a, f.arch)) && (!f.inc || (Object.keys(a.trabajos).length > 0) === (f.inc === 'con')) && e.celdas.every((k) => tiene(a, k)) && escrito(a), V = d.filter((a) => pasa(a, e.f)).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.codigo.localeCompare(a.codigo)), limpia = () => ponE(LISTA), n = (k: string) => d.filter((a) => tiene(a, k)).length;
   // «Con archivo» y «Sin archivo» son el mismo filtro en la celda y en la ventana.
   const pon = (k: string) => (k === 'con' || k === 'sin' ? ponE({ ...e, f: { ...e.f, arch: e.f.arch === k ? '' : k } }) : ponE({ ...e, celdas: e.celdas.includes(k) ? [] : [k].filter((x) => x !== par[x]) }));
-  const Carta = (a: Albaran) => { const c = con(a), t = a.titulo || 'Sin título', v = im?.find((x) => x.id === a.id)?.importe, pide = !c && plan, nombre = pide ? (va === a.id ? 'Subiendo…' : 'Añadir archivo') : 'Ver albarán'; return <Fact id={a.id} n={codigo(a)} abre={() => ponEd(a)} k={c ? 'verde' : 'ambar'} arriba={<Et c={c ? 'quien' : 'sin'}>{c ? 'CON ARCHIVO' : 'SIN ARCHIVO'}</Et>} t={t} chips={<><Chip i="plan">{enCorto(a.fecha)}</Chip><Chip i="caja">{a.proveedor || 'Sin proveedor'}</Chip></>} eur={v == null ? <span /> : <Eur v={eur(v)} />} b={<button type="button" className="b2" aria-busy={va === a.id} aria-label={`${nombre}: ${t}`} onClick={() => { if (!pide) return ponEd(a); if (va) return; para.current = a.id; en.current?.click(); }}>{nombre}</button>} />; };
+  const Carta = (a: Albaran) => { const c = con(a), t = a.titulo || 'Sin título', v = im?.find((x) => x.id === a.id)?.importe, pide = !c && plan, nombre = pide ? (va === a.id ? 'Subiendo…' : 'Añadir archivo') : 'Ver albarán'; return <Fact id={a.id} n={a.codigo} abre={() => ponEd(a)} k={c ? 'verde' : 'ambar'} arriba={<Et c={c ? 'quien' : 'sin'}>{c ? 'CON ARCHIVO' : 'SIN ARCHIVO'}</Et>} t={t} chips={<><Chip i="plan">{enCorto(a.fecha)}</Chip><Chip i="caja">{a.proveedor || 'Sin proveedor'}</Chip></>} eur={v == null ? <span /> : <Eur v={eur(v)} />} b={<button type="button" className="b2" aria-busy={va === a.id} aria-label={`${nombre}: ${t}`} onClick={() => { if (!pide) return ponEd(a); if (va) return; para.current = a.id; en.current?.click(); }}>{nombre}</button>} />; };
   const abierto = ed && (d.find((a) => a.id === ed.id) ?? ed), mesDeAqui = nombreMes(mes).split(' ')[0]!.toLowerCase();
   return (
     <><Total n={d.length} t="Albaranes" m={2} on={(k) => e.f.arch === k || e.celdas.includes(k)} pon={pon} limpia={limpia} grupos={[{ l: [{ k: 'con', t: 'Con archivo', c: 'verde', n: n('con') }, { k: 'sin', t: 'Sin archivo', c: 'ambar', n: n('sin') }, ...(dinero ? [{ k: 'mes', t: `De ${mesDeAqui}`, n: n('mes') }, { k: 'antes', t: 'De antes', n: n('antes') }] : [])] }]} />

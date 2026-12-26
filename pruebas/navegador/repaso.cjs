@@ -97,6 +97,16 @@ const mas = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
     solicitud: async () => {
       await L.va(p, 'personas');
       await seguro();
+      await p.locator('.per.sol', { hasText: 'Rosa Nueva' }).waitFor();
+      // Otra que llega con la lista delante se dice
+      await p.evaluate(() => fetch('/api/solicitud', { method: 'POST', body: JSON.stringify({ nombre: 'Lía Tardía', correo: 'lia@ejemplo.test', clave: 'clave-de-lia-12' }) }));
+      ok(await si(p.locator('.toast', { hasText: 'Pide acceso Lía Tardía' })), 'la que llega con la lista delante se anuncia');
+      ok(await si(p.locator('.per.sol', { hasText: 'Lía Tardía' })), 'y sale en la lista');
+      await L.foto(p, 'r8-pide');
+      await p.locator('.per.sol', { hasText: 'Lía Tardía' }).getByRole('button', { name: /Rechazar|Quitar|Descartar/ }).click();
+      await dlg.getByRole('button', { name: /Rechazar|Quitar|Descartar/ }).click();
+      await seguro();
+      ok(await L.sinEl(p.locator('.per.sol', { hasText: 'Lía Tardía' })), 'y se rechaza');
       await p.locator('.per.sol', { hasText: 'Rosa Nueva' }).getByRole('button', { name: 'Dar acceso' }).click();
       ok((await f.getByLabel('Nombre y apellidos *').inputValue()) === 'Rosa Nueva' && (await f.getByLabel('Correo *').inputValue()) === 'rosa@ejemplo.test', 'la solicitud trae nombre y correo');
       ok(!(await f.getByLabel('Correo *').isEditable()), 'el correo es el que escribió, y no se cambia');

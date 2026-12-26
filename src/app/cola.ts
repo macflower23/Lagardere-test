@@ -117,8 +117,9 @@ export class Cola {
     void this.procesa();
   }
 
-  /** Envía por orden. Un solo hilo, también entre pestañas. */
-  procesa(): Promise<void> {
+  /** Envía por orden. Un solo hilo, también entre pestañas. `deCero`: ha vuelto la red o alguien mira la pantalla; lo que falló antes ya no hace esperar. */
+  procesa(deCero = false): Promise<void> {
+    if (deCero) this.fallos = 0;
     if (this.enCurso) { this.otraVez = true; return this.enCurso; }
     clearTimeout(this.reloj);
     const vuelta = async () => {
@@ -160,7 +161,8 @@ export class Cola {
           await this.anota(e.orden, { estado: 'rechazado', mensaje: x.message, ...(x.conflictos && { conflictos: x.conflictos }) });
           this.avisa();
         } else {
-          await this.anota(e.orden, { intentos: e.intentos + 1 });
+          // Sin red no ha llegado a intentarse: al volver no se dice que el servidor no puede.
+          if (globalThis.navigator?.onLine !== false) await this.anota(e.orden, { intentos: e.intentos + 1 });
           return false;
         }
       } finally { this.volando.delete(e.orden); }

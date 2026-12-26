@@ -34,6 +34,8 @@ export interface Estado {
   /** Trabajos buscados que no existen o no se pueden ver */
   faltan: string[];
   avisos: (Aviso & { id: string })[];
+  /** De los «Te asignan» sin ver cuyo trabajo no está cargado: ¿sigue siendo tuyo? Sin apuntar, aún no se sabe */
+  sigueMio: Record<string, boolean>;
   envios: Envio[];
   confirmados: { op: Operacion; version: number }[];
   hoy: Dia;
@@ -53,7 +55,7 @@ export const guarda = { lee: (k: string) => { try { return localStorage.getItem(
 const suyo = { lee: () => { try { return sessionStorage.getItem('saidres-ap'); } catch { return null; } }, pon: (ap: string) => { try { sessionStorage.setItem('saidres-ap', ap); } catch { /* sin almacén, el último elegido */ } } };
 
 let e: Estado = {
-  fase: 'arranque', yo: null, ap: suyo.lee() || guarda.lee('ap') || '', aeropuertos: {}, fichas: {}, equipo: [], crudos: {}, carga: 'cargando', leidos: [], zonas: null, cfgVeg: CFG_VEG, faltan: [], avisos: [], envios: [], confirmados: [],
+  fase: 'arranque', yo: null, ap: suyo.lee() || guarda.lee('ap') || '', aeropuertos: {}, fichas: {}, equipo: [], crudos: {}, carga: 'cargando', leidos: [], zonas: null, cfgVeg: CFG_VEG, faltan: [], avisos: [], sigueMio: {}, envios: [], confirmados: [],
   hoy: hoy(), enLinea: navigator.onLine, memoria: false, visto: '', tema: (guarda.lee('tema') as Tema) ?? 'auto', toast: null, segundo: null, vuelta: 0,
 };
 const oyen = new Set<() => void>();
@@ -161,6 +163,7 @@ export async function opera<T extends TipoOp>(tipo: T, idTrabajo: string, datos:
     if (!cola) throw new Error('Vuelve a entrar');
     deAp.set(idTrabajo, ap);
     await cola.mete(op, archivo, r.trabajo.modulo, { titulo: r.trabajo.titulo, ...(r.trabajo.numero && { numero: r.trabajo.numero }) });
+    if (tipo === 'crear') diSiNo(op.id);
     return op.id;
   } catch (x) {
     di(x instanceof ErrorOp ? x.message : 'No se ha podido guardar en el móvil. Libera espacio y repite', 'alerta');
@@ -183,6 +186,8 @@ export function haSalido(idOp: string, ms = 6000): Promise<'si' | 'no' | 'mal'> 
     oyen.add(mira); mira();
   });
 }
+/** Lo nuevo se da por creado al momento: si el servidor no lo quiere, se corrige en cuanto contesta. */
+export const diSiNo = (idOp: string) => void haSalido(idOp, 30_000).then((r) => r === 'mal' && di('No se ha aceptado. Míralo en Envíos', 'alerta'));
 export const reintenta = (idTrabajo?: string) => cola?.reintenta(idTrabajo);
 /** En un choque: poner lo mío, sabiendo ya lo que hay. */
 export const ponLoMio = (x: Envio) => cola?.reintenta(x.op.trabajo, (op) => {
@@ -200,9 +205,9 @@ export const fotoLocal = (archivo: string) => cola?.archivo(archivo) ?? Promise.
 
 /* ---------- Leer ---------- */
 const sueltos = new Set<string>();
-let uneSuelto: (id: string) => void = () => {};
-/** Deja a mano un trabajo que ya se ha leído en otra lista, para poder cambiarlo. */
-export function conoce(t: Trabajo) { const ap = apDe(t.id); if (ap !== e.ap) { dejado(ap).crudos[t.id] ??= t; return; } if (!e.crudos[t.id]) pon({ crudos: { ...e.crudos, [t.id]: t } }); trae(t.id); }
+let uneSuelto: (id: string, ya?: Trabajo) => void = () => {};
+/** Deja a mano un trabajo que ya se ha leído en otra lista, para poder cambiarlo. Ahí se queda, lleguen las listas que lleguen, hasta que conteste su propia lectura. */
+export function conoce(t: Trabajo) { const ap = apDe(t.id); if (ap !== e.ap) { dejado(ap).crudos[t.id] ??= t; return; } uneSuelto(t.id, e.crudos[t.id] ? undefined : t); }
 /** Trae un trabajo que no está entre los recientes: del histórico, de un aviso o de un enlace. */
 export const trae = (id: string) => uneSuelto(id);
 /** Lo abierto que se lleva encima: hasta dentro de estos días. Las incidencias y los avisos de más adelante los trae `usaLejanas` (vivo.ts). */
@@ -216,11 +221,16 @@ export const ESPERA = 10_000;
 let cortes: (() => void)[] = [], cortesAp: (() => void)[] = [], claveAp = '';
 const corta = (l: (() => void)[]) => { for (const f of l.splice(0)) f(); };
 
+/** Un trabajo puede venir en varias listas y ser viejo en una: vale el último que dio el servidor. */
+function une(l: Record<string, Trabajo>[]) { const r: Record<string, Trabajo> = {}; for (const x of l) for (const id in x) if (!((r[id]?.version ?? 0) > x[id]!.version)) r[id] = x[id]!; return r; }
+
 function escuchaAeropuerto() {
   const s = e, m = ficha(s), clave = [s.yo?.uid, s.ap, s.hoy, m?.activo, m?.modulos.join(), puede(m, 'planificar')].join('|');
   if (clave === claveAp) return;
   const deAntes = claveAp.split('|')[1], mismoAp = deAntes === s.ap;
   if (deAntes && !mismoAp) deja(deAntes);
+  // Al cambiar el día o los permisos se vuelve a leer todo, también lo que se había traído suelto.
+  const siguen = mismoAp ? [...sueltos] : [];
   claveAp = clave;
   corta(cortesAp);
   // Lo del otro se quita siempre, también si aquí aún no se sabe qué puede ver.
@@ -243,7 +253,7 @@ function escuchaAeropuerto() {
   };
   cortesAp.push(() => clearTimeout(tarda));
   const leidos = () => { const l = m.modulos.filter((x) => e.leidos.includes(x) || ![`${x}-a`, `${x}-c`].some((k) => faltan.has(k) || !trozos[k])); return l.length === e.leidos.length ? e.leidos : l; };
-  junta = () => pon({ leidos: leidos(), crudos: Object.assign({}, lejanas, ...Object.values(trozos)), ...(!faltan.size && { carga: 'lista' as const }) });
+  junta = () => pon({ leidos: leidos(), crudos: une([lejanas, ...Object.values(trozos)]), ...(!faltan.size && { carga: 'lista' as const }) });
   const oye = (k: string, q: Query) => {
     faltan.add(k);
     cortesAp.push(onSnapshot(q, { includeMetadataChanges: true }, (d) => {
@@ -269,11 +279,15 @@ function escuchaAeropuerto() {
   const t = setTimeout(() => faltan.size && pon({ carga: 'error' }), ESPERA);
   cortesAp.push(() => clearTimeout(t));
   cortesAp.push(() => { sueltos.clear(); });
-  uneSuelto = (id) => {
+  uneSuelto = (id, ya) => {
+    const k = `uno-${id}`;
+    if (ya && !trozos[k]) { trozos[k] = { [id]: ya }; junta(); }
     if (sueltos.has(id)) return;
     sueltos.add(id);
-    cortesAp.push(onSnapshot(doc(raiz, id), (x) => { if (x.exists()) { apunta(s.ap, [id]); trozos[`uno-${id}`] = { [id]: x.data() as Trabajo }; pon({ crudos: { ...e.crudos, [id]: x.data() as Trabajo } }); } else if (!x.metadata.fromCache) pon({ faltan: [...e.faltan, id] }); }, () => pon({ faltan: [...e.faltan, id] })));
+    const no = () => { if (trozos[k]) { delete trozos[k]; junta(); } pon({ faltan: [...e.faltan, id] }); };
+    cortesAp.push(onSnapshot(doc(raiz, id), (x) => { if (x.exists()) { apunta(s.ap, [id]); trozos[k] = { [id]: x.data() as Trabajo }; junta(); } else if (!x.metadata.fromCache) no(); }, no));
   };
+  for (const id of siguen) uneSuelto(id, e.crudos[id]);
   // Lo que con conexión no ha venido en ninguna lista ya no está en ellas (mientras tanto alguien lo ha dado de baja): se deja de enseñar.
   const tc = setTimeout(() => { if (conf.length && e.enLinea && e.carga === 'lista') pon({ confirmados: e.confirmados.filter((c) => !conf.includes(c) || e.crudos[c.op.trabajo]) }); }, ESPERA);
   cortesAp.push(() => clearTimeout(tc));
@@ -282,10 +296,25 @@ function escuchaAeropuerto() {
 /** Cambia de aeropuerto. El «Deshacer» que estuviera a la vista es del otro: se quita con él. */
 export function ponAp(ap: string) { guarda.pon('ap', ap); if (ap !== e.ap && !e.toast?.fijo) callaToast(); pon({ ap }); escuchaAeropuerto(); }
 /** «Reintentar» y «Actualizar». Apagar y encender la red llama al servidor ya; por su cuenta, la base de datos puede esperar un minuto. */
-export function vuelveACargar() { deja(e.ap); void disableNetwork(db).then(() => enableNetwork(db)); claveAp = ''; escuchaAeropuerto(); pon({ vuelta: e.vuelta + 1 }); void cola?.procesa(); }
+export function vuelveACargar() { deja(e.ap); void disableNetwork(db).then(() => enableNetwork(db)); claveAp = ''; escuchaAeropuerto(); pon({ vuelta: e.vuelta + 1 }); void cola?.procesa(true); }
+
+/** «Te asignan» algo que está fuera de lo que se lleva encima (más allá de dos semanas, o en el otro aeropuerto): se mira ese trabajo, una vez cada uno y mientras el aviso esté sin ver, para no decirlo si ya se le ha quitado. */
+const mirados = new Map<string, () => void>();
+let miradas: unknown[] = [];
+function miraAsignados() {
+  const claves = [e.avisos, e.crudos, e.carga, e.ap, e.yo];
+  if (claves.every((c, i) => c === miradas[i])) return;
+  miradas = claves;
+  const uid = e.yo?.uid ?? '', l = new Map(e.avisos.filter((a) => a.tipo === 'asignado' && e.yo?.aeropuertos.includes(a.ap)).map((a) => [a.trabajo, a]));
+  for (const [id, corta] of mirados) if (!l.has(id)) { corta(); mirados.delete(id); }
+  // Lo de aquí, cuando han llegado las listas: casi todo viene en ellas.
+  for (const [id, a] of l) if (!mirados.has(id) && (a.ap !== e.ap || (e.carga === 'lista' && !e.crudos[id]))) mirados.set(id, onSnapshot(doc(db, `aeropuertos/${a.ap}/trabajos/${id}`), (x) => { if (x.exists() || !x.metadata.fromCache) { const t = x.data() as Trabajo | undefined; pon({ sigueMio: { ...e.sigueMio, [id]: !!t && !t.baja && !!t.tecnicos[uid] } }); } }, () => {}));
+}
+oye(miraAsignados);
 
 function escuchaPersona(uid: string) {
   const vistos = new Set<string>();
+  cortes.push(() => { for (const f of mirados.values()) f(); mirados.clear(); miradas = []; });
   cortes.push(onSnapshot(query(collection(db, `personas/${uid}/avisos`), orderBy('en', 'desc'), limit(60)), (d) => pon({ avisos: d.docs.map((x) => ({ ...(x.data() as Aviso), id: x.id })) }), () => {}));
   cortes.push(onSnapshot(doc(db, `personas/${uid}`), (d) => {
     const p = d.data() as (Omit<Yo, 'uid'> & { activa: boolean }) | undefined;
@@ -308,7 +337,7 @@ function escuchaPersona(uid: string) {
 }
 onAuthStateChanged(auth, async (u) => {
   corta(cortes); corta(cortesAp); claveAp = ''; deAp.clear(); dejados.clear();
-  if (!u) { cola = null; return pon({ fase: saliendo ? 'arranque' : 'fuera', yo: null, envios: [], avisos: [], crudos: {}, fichas: {} }); }
+  if (!u) { cola = null; return pon({ fase: saliendo ? 'arranque' : 'fuera', yo: null, envios: [], avisos: [], sigueMio: {}, crudos: {}, fichas: {} }); }
   const mia = new Cola(u.uid, enviar, async () => { const l = await mia.lista().catch(() => null); if (l && cola === mia) pon({ envios: l }); },
     (x, c) => pon({ confirmados: [...e.confirmados, { op: x.op, version: c.version }] }));
   cola = mia;
@@ -319,10 +348,10 @@ onAuthStateChanged(auth, async (u) => {
 });
 
 /* ---------- Red y día ---------- */
-const red = () => { pon({ enLinea: navigator.onLine, ...(!navigator.onLine && e.enLinea && e.visto && { visto: new Date().toISOString() }) }); if (navigator.onLine) void cola?.procesa(); };
+const red = () => { pon({ enLinea: navigator.onLine, ...(!navigator.onLine && e.enLinea && e.visto && { visto: new Date().toISOString() }) }); if (navigator.onLine) void cola?.procesa(true); };
 addEventListener('online', red);
 addEventListener('offline', red);
-const despierta = () => { if (document.visibilityState !== 'visible') return; if (hoy() !== e.hoy) { pon({ hoy: hoy() }); escuchaAeropuerto(); } void cola?.procesa(); };
+const despierta = () => { if (document.visibilityState !== 'visible') return; if (hoy() !== e.hoy) { pon({ hoy: hoy() }); escuchaAeropuerto(); } void cola?.procesa(true); };
 document.addEventListener('visibilitychange', despierta);
 setInterval(() => hoy() !== e.hoy && despierta(), 30_000);
 

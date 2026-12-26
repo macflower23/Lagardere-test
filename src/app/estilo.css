@@ -129,7 +129,7 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
 .cab{position:sticky;top:0;z-index:2;height:65px;padding:0 var(--mar);display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--bor);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px)}
 .hueco{flex:1}
 .lupa{width:280px;height:48px;border-radius:var(--r2);background:var(--pan);border:1px solid var(--bor);box-shadow:var(--som);display:flex;align-items:center;gap:10px;padding:0 14px;font-weight:500;color:var(--mut)}
-.lupa kbd{margin-left:auto;font:600 12px/20px Inter;border:1px solid var(--bor3);border-radius:6px;padding:0 7px;color:var(--mut)}
+.lupa{container-type:inline-size}.lupa kbd{white-space:nowrap;margin-left:auto;font:600 12px/20px Inter;border:1px solid var(--bor3);border-radius:6px;padding:0 7px;color:var(--mut)}/* Donde no cabe sin apretar (un iPad con envíos pendientes), se quita */@container (max-width:170px){.lupa kbd{display:none}}
 .bdeg{position:relative;height:48px;width:182px;border-radius:var(--r2);background:var(--deg);color:var(--deg-tx);font-weight:800;display:flex;align-items:center;justify-content:center;gap:9px;box-shadow:var(--som-deg);flex:none}
 .bdeg.q{width:48px;background:var(--degp)}.bdeg.mal{background:var(--ambar-f);color:#10201A;box-shadow:none}
 .globo{position:absolute;right:-7px;top:-7px;min-width:24px;height:24px;padding:0 5px;border-radius:12px;border:2px solid var(--bg);background:#10201A;color:#fff;font:800 12px/20px Inter;text-align:center}.globo.r{background:var(--rojo-f)}
@@ -157,11 +157,12 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
 .total .n b{font:800 34px/38px Sora;letter-spacing:-.02em}.total .n span{font-size:12px;line-height:16px;font-weight:800;text-transform:uppercase}
 .total .g{display:grid;gap:8px;min-width:0}.total .g>div:only-child{display:grid;grid-template-rows:auto minmax(0,1fr)}.total .g>div:only-child:not(:has(p)){grid-template-rows:minmax(0,1fr)}
 .total .g p{font-size:12px;line-height:16px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);text-align:center;margin-bottom:4px}
-.celdas{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));grid-auto-rows:minmax(64px,1fr);gap:6px}
-.cel{border-radius:var(--r2);border:1px solid var(--bor);background:var(--cel);display:grid;place-content:center;justify-items:center;gap:1px;text-align:center;min-width:0;padding:0 2px}
-.cel b{font:800 20px/24px Sora}.cel span{font-size:14px;line-height:18px;font-weight:600;color:var(--mut)}
-/* Si un rótulo pide dos renglones, los demás guardan el mismo sitio y las cifras quedan a la par (`--ren`, lo pone `aLaPar`) */
-.cel:not(.toda)>span{min-height:calc(var(--ren,1)*1lh)}
+/* Celdas de un total, las mismas en todas las pantallas. `aLaPar` pone cuántas van por renglón (`--n`, como mucho `--de`) para que cifra y rótulo quepan con el aire de su `padding`, y lo que ocupa la última si queda suelta (`--u`) */
+.celdas{--de:var(--c);display:grid;grid-template-columns:repeat(var(--n,var(--de)),minmax(0,1fr));grid-auto-rows:minmax(64px,1fr);gap:6px}
+.cel{border-radius:var(--r2);border:1px solid var(--bor);background:var(--cel);display:grid;place-content:center;justify-items:center;gap:1px;text-align:center;min-width:0;padding:4px 8px}.cel:not(.toda):last-child{grid-column:span var(--u,1)}
+.cel b{font:800 20px/24px Sora;white-space:nowrap}.cel span{font-size:14px;line-height:18px;font-weight:600;color:var(--mut);white-space:nowrap}
+/* Si un rótulo pide dos renglones, los demás guardan el mismo sitio, con el suyo en medio, y las cifras quedan a la par (`--ren`, lo pone `aLaPar`) */
+.cel:not(.toda)>span{display:grid;align-content:center;min-height:calc(var(--ren,1)*1lh)}
 .cel:hover{border-color:var(--bor2)}
 .cel[aria-pressed=true]{background:var(--sel-f);border-color:var(--sel);box-shadow:inset 0 0 0 1px var(--sel),var(--sel-som)}.cel[aria-pressed=true] span{color:var(--sel-tx)}
 /* Datos seguidos (`Trozos`): el punto va delante de cada uno y el del principio de renglón queda fuera, recortado. Sin alto fijo: con la letra grande cortaría un renglón por la mitad */
@@ -216,7 +217,7 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
 
 /* ---------- 5. Tarjetas ---------- */
 .lista{display:grid;gap:10px}
-/* Actuación: cinco renglones, siempre 194 de alto (212 en móvil, con el título a dos renglones) */
+/* Actuación: cinco renglones, siempre 194 de alto (212 por debajo de 1280, con el título a dos renglones) */
 .act{position:relative;height:194px;border-radius:var(--r2);border:1px solid var(--bor);border-left:4px solid var(--k);background:var(--pan);padding:13px 15px 13px 13px;display:grid;grid-template-rows:28px 26px 24px 28px 28px;align-content:space-between;min-width:0}
 .act:hover{border-color:var(--bor2);border-left-color:var(--k)}
 .act>div{display:flex;align-items:center;gap:8px;min-width:0}
@@ -271,7 +272,7 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
 /* Situación de una zona */
 .zsit{display:flex;gap:14px;align-items:center;padding:14px;border-radius:var(--r3);background:var(--ps);border:1px solid var(--pb)}.zsit .cuad{background:var(--pan);border-color:var(--pb);color:var(--pt)}.zsit b{font:700 18px/24px Sora;color:var(--pt)}.zsit p{line-height:22px;text-wrap:balance}
 /* Conversación */
-.msj{display:flex;gap:10px;align-items:flex-end}.msj>div{max-width:82%;border-radius:20px 20px 20px 7px;background:var(--pan);border:1px solid var(--bor3);padding:11px 15px;line-height:23px}.msj small{display:block;font-size:14px;line-height:18px;color:var(--mut);margin-top:4px}
+.msj{display:flex;gap:10px;align-items:flex-end}.msj>div{max-width:82%;border-radius:20px 20px 20px 7px;background:var(--pan);border:1px solid var(--bor3);padding:11px 15px;line-height:23px}.msj>div{white-space:pre-line}.msj small{white-space:normal;display:block;font-size:14px;line-height:18px;color:var(--mut);margin-top:4px}
 .msj.yo{justify-content:flex-end}.msj.yo>div{border-radius:20px 20px 7px 20px;background:var(--pri-s);border-color:var(--suv-b)}
 .escribe{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:8px}.escribe .ent{border-radius:26px}.escribe button{width:52px;height:52px;border-radius:50%;background:var(--degp);color:var(--deg-tx);display:grid;place-items:center}
 .pleg{height:52px;width:100%;display:flex;align-items:center;gap:10px;font-weight:700;border:1px solid var(--bor2);border-radius:var(--r3);padding:0 16px;background:var(--pan)}.pleg>span{flex:1}.pleg .ic{color:var(--mut)}.ap~.pleg,.panel+.pleg,.apt+.pleg{margin-top:20px}
@@ -330,9 +331,9 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
 .sems{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 .col{border:1px solid var(--bor);border-radius:var(--r3);background:var(--pan);padding:4px;display:grid;gap:5px;min-width:0;align-content:start}
 .col>header{height:72px;border-radius:var(--r1);display:grid;place-content:center;justify-items:center;text-align:center;width:100%}
-.col>header span{font-size:14px;line-height:18px;font-weight:600;color:var(--mut)}.col>header b{font:800 20px/24px Sora}.col>header small{font-size:14px;line-height:18px;font-weight:600;color:var(--mut);display:flex;gap:4px;align-items:center}.col>header .ic{width:14px;height:14px}
+.col>header .nom{font-size:14px;line-height:18px;font-weight:600;color:var(--mut)}.col>header b{font:800 20px/24px Sora}.col>header small{font-size:14px;line-height:18px;font-weight:600;color:var(--mut);display:flex;gap:4px;align-items:center}.col>header .ic{width:14px;height:14px}
 .col>header .abre-d{display:none}
-.col.hoy{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel)}.col.hoy>header{background:var(--sel-f)}.col.hoy>header span,.col.hoy>header small{color:var(--sel-tx)}
+.col.hoy{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel)}.col.hoy>header{background:var(--sel-f)}.col.hoy>header :is(.nom,small){color:var(--sel-tx)}
 /* El nombre tiene cuatro renglones: con la hora delante también se lee entero */
 .carta{height:118px;width:100%;border-radius:var(--r1);border:1px solid var(--bor);border-left:3px solid var(--k);background:var(--cel);padding:6px 4px 6px 7px;display:grid;grid-template-rows:80px 20px;align-content:space-between;min-width:0}.carta:hover{border-color:var(--bor2);border-left-color:var(--k)}
 .carta b{-webkit-line-clamp:4;font-weight:600;font-size:16px;line-height:20px;letter-spacing:-.02em;overflow-wrap:anywhere;align-self:start}.carta small{font-size:14px;line-height:20px;color:var(--mut);display:flex;align-items:center;gap:6px;min-width:0}.carta small span{flex:1}.carta small .ic{width:16px;height:16px}
@@ -368,9 +369,9 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
 .tra.lista-h{background:var(--cel)}.tra.lista-h b{color:var(--mut)}
 /* Al elegir, casilla cuadrada en vez del círculo de hecho */
 .tra.eleg{background:var(--sel-f);border-color:var(--sel);box-shadow:inset 0 0 0 1px var(--sel)}
-.extra{border-radius:var(--r3);border:1px solid var(--bor3);border-left:4px solid #FF9A2E;background:var(--pan);display:grid;grid-template-columns:48px minmax(0,1fr) auto 48px;align-items:center;gap:8px;padding:12px 6px 12px 4px}.extra h3{font:700 18px/24px Sora}.extra p{line-height:23px}.extra small{font-size:14px;line-height:20px;color:var(--mut)}
+.extra{--k:#FF9A2E;border-radius:var(--r3);border-color:var(--bor3) var(--bor3) var(--bor3) var(--k)}.extra h3{font:700 18px/24px Sora}.extra p{line-height:23px}.extra small{font-size:14px;line-height:20px;color:var(--mut)}
 .minis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.minis>*{aspect-ratio:1;border-radius:var(--r3)}
-.lateral{display:grid;gap:14px;position:sticky;top:82px}
+.lateral{grid-column:2;display:grid;gap:14px;position:sticky;top:82px}.dia>div{grid-area:1/1;min-width:0}
 .lateral h2{font:600 17px/22px Sora;margin-bottom:8px;padding-inline:2px}
 .falta{padding:14px;display:grid;gap:12px}.falta .fn{display:grid;gap:2px}.falta .fn b{font:800 24px/30px Sora}.falta .fn span{color:var(--mut)}
 .falta u,.tira u{height:9px;border-radius:5px;background:var(--pan2);text-decoration:none;overflow:hidden;display:block}.falta u{margin-top:8px}.falta u i,.tira u i{display:block;height:100%;border-radius:5px;background:var(--g3)}
@@ -403,7 +404,7 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
 .man .ar{display:flex;justify-content:space-between;align-items:flex-start}
 .man h3{font:700 17px/22px Sora;min-height:44px;letter-spacing:-.01em}.man .cada{font-size:15px;line-height:20px;color:var(--mut);display:flex;gap:7px;align-items:center}.man .cada .ic{width:16px;height:16px}
 .man dl{display:flex;flex-wrap:wrap;gap:8px 12px;border-top:1px solid var(--bor);padding-top:9px;margin-top:auto}.man dl>div{flex:1 0 max-content}.man dd::before{content:"00/00/0000";display:block;height:0;visibility:hidden}.man dt{font-size:14px;line-height:18px;color:var(--mut)}.man dd{font-weight:600;line-height:22px;font-variant-numeric:tabular-nums}
-.total.dinero{grid-template-columns:236px minmax(0,1fr)}.total.dinero .n b{font-size:28px;line-height:34px}.total.dinero .celdas{grid-auto-rows:minmax(76px,auto)}.total.dinero .cel b{font-size:19px;white-space:nowrap}
+.total.dinero{grid-template-columns:236px minmax(0,1fr)}.total.dinero .n b{font-size:28px;line-height:34px}.total.dinero .n{min-height:76px}.total.dinero .cel b{font-size:19px}
 .fac-h{display:grid;grid-template-columns:minmax(0,1fr) 180px 232px;gap:8px;margin-bottom:var(--sep)}.fac-h>*{margin:0;height:58px}.fac-h .b1,.fac-h .b2{border-radius:var(--r3)}
 .cierre{height:58px;width:100%;display:flex;align-items:center;gap:12px;padding:0 16px;margin-bottom:var(--sep);background:var(--ambar-s);border-color:var(--ambar-b)}.cierre span{flex:1;min-width:0}.cierre b{font-weight:700}
 .precio{height:64px;border-radius:var(--r2);border:1px solid var(--bor);background:var(--pan);display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:14px;align-items:center;padding:0 8px 0 16px}.precio b{font-weight:600;line-height:22px}.precio small{display:block;font-size:14px;line-height:18px;color:var(--mut)}.precio .campo{justify-content:flex-end;font-weight:700;color:var(--tx)}.precio .campo.no{border-color:var(--ambar);background:var(--ambar-s);color:var(--ambar)}
@@ -478,7 +479,7 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
 /* Por debajo de 1200 la semana se lee por días, abierta en hoy */
 @media (max-width:1199px){
   .sems{grid-template-columns:minmax(0,1fr);gap:8px}
-  .col{padding:0;gap:0;overflow:hidden}.col>header{height:56px;border-radius:0;display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:0 14px;text-align:left}.col>header b{order:-1;min-width:30px}.col>header span{font-size:16px;color:var(--tx);flex:1}.col>header small{font-size:15px}.col>header .abre-d{display:block;color:var(--mut)}
+  .col{padding:0;gap:0;overflow:hidden}.col>header{height:56px;border-radius:0;display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:0 14px;text-align:left}.col>header b{order:-1;min-width:30px}.col>header .nom{font-size:16px;color:var(--tx);flex:1}.col>header small{font-size:15px}.col>header .abre-d{display:block;color:var(--mut)}
   .col:not(.hoy)>:not(header){display:none}.col.hoy>header{border-bottom:1px solid var(--bor)}
   .carta{height:60px;border-radius:0;border:0;border-bottom:1px solid var(--bor);border-left:4px solid var(--k);background:none;grid-template-rows:none;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:center;gap:12px;padding:0 14px 0 12px}.carta:last-child{border-bottom:0}.carta b{align-self:center;font-size:16px;line-height:21px}
   .carta b{-webkit-line-clamp:2}.carta small span{max-width:150px}.col .b2{border:0;border-radius:0}
@@ -520,7 +521,9 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
   .pes button,.vis button{gap:6px;letter-spacing:-.03em}.pes .ic{display:none}.vis .ic{width:17px;height:17px}
   /* Panel del total: bloque a la izquierda, celdas de 48 en rejilla completa */
   .total{grid-template-columns:minmax(96px,max-content) minmax(0,1fr);gap:8px;padding:8px}.total .n b{font-size:30px;line-height:34px}.total .n span{letter-spacing:-.045em}
-  .total .g{gap:4px}.total .g p{margin-bottom:2px;line-height:14px}.celdas{display:flex;flex-wrap:wrap;gap:4px}.cel{flex:1 1 calc(100%/var(--m,var(--c)) - 4px);min-width:min-content;min-height:48px}
+  .total .g{gap:4px}.total .g p{margin-bottom:2px;line-height:14px}
+  /* Las celdas, de 48. Un rótulo de varias palabras puede bajar a dos renglones; una palabra no se parte */
+  .celdas{--de:var(--m,var(--c));grid-auto-rows:minmax(48px,1fr);gap:4px}.cel{padding:4px 6px}.cel span{white-space:normal;text-wrap:balance}
   .total .n{min-height:64px}.cel{border-radius:var(--r1);gap:0}.cel b{font-size:17px;line-height:21px}.cel span{font-size:12px;line-height:15px;letter-spacing:-.015em}
   .total.dinero{grid-template-columns:minmax(0,1fr)}.total.dinero .celdas{grid-auto-rows:minmax(62px,1fr)}.total.dinero .n{height:72px}.total.dinero .n span{letter-spacing:0}.total.dinero .cel b{font-size:18px;line-height:23px}.total.dinero .cel span{font-size:14px;line-height:18px}
   .busca{padding:7px}.fil{padding:0 13px}
@@ -547,10 +550,9 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
   .franja{grid-template-columns:18px minmax(0,1fr) 18px}.franja>span:not(.fl){display:none}
   /* Hoja del día: técnico y situación pasan al segundo renglón */
   .tra{height:86px;grid-template-columns:48px minmax(0,1fr) 48px;gap:4px;padding:0 0 0 1px}.tra>.te,.tra>.pil{display:none}.tra .lar{display:none}.tra .cor{display:block}.tra b{line-height:20px}.tra small{line-height:18px}
-  .extra{grid-template-columns:48px minmax(0,1fr) 48px}.extra .pil{display:none}
   .minis{grid-template-columns:repeat(3,minmax(0,1fr))}
   /* El resumen y las personas van arriba */
-  .dia{gap:12px}.lateral{display:contents}.falta{order:-1}.falta{padding:12px 14px 14px;gap:10px}.falta .fn{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px}.falta .fn b{font-size:20px;line-height:26px}.falta .fn u{width:100%;margin-top:6px}
+  .dia{gap:12px}.lateral{display:contents}.falta{padding:12px 14px 14px;gap:10px}.falta .fn{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px}.falta .fn b{font-size:20px;line-height:26px}.falta .fn u{width:100%;margin-top:6px}
   .tira{display:none;gap:4px}.tira.si{display:grid}.tira button{height:auto;min-height:66px;padding:6px 1px;grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;border-radius:var(--r1)}
   .renglon>div{display:block}.renglon p{font-size:14px;line-height:18px}.add{width:48px;padding:0;justify-content:center}.add span{display:none}
   .mes{gap:4px}.mes button{height:66px;padding:5px 4px 4px;border-radius:var(--r1);grid-template:20px minmax(0,1fr) 13px/minmax(0,1fr) auto}.mes button>b{line-height:20px}.mes :is(b,em){grid-column:1/-1}.mes em{padding:0;font-size:13px;line-height:16px;letter-spacing:-.02em}.mes em .ic{display:none}.mes .largo{display:none}.mes .corto{display:block}.mes u{height:5px;align-self:center}.ray{right:4px;top:6px;width:17px;height:17px;border-radius:6px}.ray .ic{width:12px;height:12px}
@@ -574,9 +576,9 @@ ul,ol,dl{list-style:none;padding:0;margin:0}dd{margin:0}
 @media (max-width:383px){
   .cab{gap:4px;padding-inline:10px}.lado .cab .logo{padding:3px 4px}.lado .cab .logo img{height:28px}
   .total{grid-template-columns:minmax(92px,max-content) minmax(0,1fr);gap:4px;padding:5px}.total .n span{letter-spacing:-.05em}
-  .cel{padding:0}.cel span{letter-spacing:-.035em;white-space:nowrap}.acceso b{letter-spacing:-.025em}
+  .celdas{column-gap:3px}.cel{padding-inline:4px}.cel span{letter-spacing:-.045em}.acceso b{letter-spacing:-.025em}
   .cont{gap:6px}.cont>span{gap:3px}.leyp button{font-size:15px}
-  .aten .cuad{display:none}.tec .cab .q{margin-left:6px}
+  .aten .cuad{display:none}
   .pie-m{left:8px;right:8px;gap:4px}.past button{letter-spacing:-.07em}.mas,.mas-h{width:48px;height:48px}.mas .ic{width:22px;height:22px}
   .mes,.tira{margin-inline:-10px;gap:2px}
   .pes button,.vis button{font-size:15px}.pegada .siete button{letter-spacing:-.035em}.cat{padding:0 7px;letter-spacing:0}.kan .cat{text-transform:none}
@@ -625,7 +627,7 @@ b.test{margin-right:auto}
 .elegidos .t-elig{position:relative;height:32px}.elegidos .t-elig::before{content:"";position:absolute;left:0;right:0;bottom:-2px;height:48px}
 /* Mientras se eligen varios, su barra ocupa el sitio de la pastilla y del «+» */
 html:has(.elegidos) :is(.pie-m,.pie-m .past,button.mas){visibility:hidden}
-@media (min-width:701px) and (max-width:1023px){.elegidos>b{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px}.elegidos .t-elig{margin:0;padding:0}}
+@media (min-width:701px) and (max-width:1023px){.elegidos{left:var(--mar);right:var(--mar)}.elegidos>b{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px}.elegidos .t-elig{margin:0;padding:0}}
 .filas.junta{gap:16px}.conf>:is(.pan,.per,dl,.opt,.nota,.filas,.caja){margin-bottom:var(--sep)}.opt small.dosl{display:-webkit-box}
 .mal,.falla{color:var(--rojo)}
 /* Campo de formulario: rótulo, control de 52 y, si falla, el motivo debajo */
@@ -813,16 +815,15 @@ dialog.ficha footer{padding:12px 20px 16px;border-top:1px solid var(--bor);displ
 .flu b{font:700 17px/22px Inter}.flu em{grid-column:1/-1;display:flex;align-items:center;gap:6px;font-size:13px;line-height:18px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--tx2)}.flu em .ic{width:15px;height:15px;color:var(--pt)}.flu p{grid-column:1/-1;line-height:22px;color:var(--tx2);text-wrap:balance}
 /* Medir: si lo escrito pasa del límite, se dice debajo según se escribe */
 .med-l{display:flex;align-items:center;gap:6px;min-height:22px}.med-l:is(.t-rojo,.t-verde){font-weight:700}.med-l .ic{width:18px;height:18px;flex:none}
-/* A media pantalla, el título entero en dos renglones */
-@media (min-width:701px) and (max-width:1023px){.total .cel span{letter-spacing:-.02em}.act{height:212px;grid-template-rows:28px 26px 44px 28px 28px}.act h3{line-height:22px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;align-self:center}}
+/* A media pantalla, el título entero en dos renglones: con la barra al lado y las flechas del Kanban, hasta 1279 */
+@media (min-width:701px) and (max-width:1279px){.act{height:212px;grid-template-rows:28px 26px 44px 28px 28px}.act h3{line-height:22px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;align-self:center}}
 @media (max-width:700px){
   .cuan{margin-left:auto}
   /* Con la letra grande, el estado crece y se lee entero */
   .act .est{width:auto;min-width:148px}
   /* Kanban: las flechas empiezan debajo de las etiquetas, que así tienen todo el ancho para el nombre de quien va */
   .act .flecha{top:82px}.act.kan>div:nth-child(2){margin-right:-58px}.act.con-paso>div:nth-child(2){margin-right:-86px}
-  /* Total: columnas iguales en todos los renglones y aire a los lados de cada rótulo. Celdas de 48, con lo suyo en medio */
-  .total .celdas{display:grid;grid-template-columns:repeat(var(--m,var(--c)),minmax(0,1fr));grid-auto-rows:minmax(48px,1fr)}.total .cel{padding:5px 2px}.total .cel span{max-width:100%;white-space:normal;text-wrap:balance;hyphens:auto;overflow-wrap:break-word}.total .n{padding:0 7px}.total .cel{min-width:0}
+  .total .n{padding:0 7px}
   /* Las pestañas se reparten lo que sobra, no el ancho: ninguna queda pegada a su borde */
   .lienzo>.pes button{flex:1 1 auto}.lienzo .vis button{padding:0 6px}.lienzo .busca input:placeholder-shown{text-overflow:ellipsis}
   .lienzo .acceso{height:auto}.lienzo .acceso :is(b,small,.una){white-space:normal}.lienzo .fecha{height:auto;min-height:58px}.lienzo .fecha .cen{height:auto;min-height:48px}
@@ -830,8 +831,8 @@ dialog.ficha footer{padding:12px 20px 16px;border-top:1px solid var(--bor);displ
   .fact{height:auto;min-height:194px;grid-template-rows:minmax(28px,auto) minmax(44px,auto) minmax(28px,auto) minmax(55px,auto);align-content:start;row-gap:5px}.fact>div:not(.imp){flex-wrap:wrap;row-gap:4px}.fact .imp{align-self:end;min-height:48px}
 }
 /* Tres vistas con su icono, como las de dos: iguales de anchas también a 360 */
-@media (max-width:399px){.lienzo .vis:has(>:nth-child(3)) button{padding:0 4px;gap:4px}.vis:has(>:nth-child(3)) .ic{width:16px;height:16px}.total .cel span{letter-spacing:-.035em}.act.kan .et{padding-inline:8px}}
-@media (max-width:383px){.total .n{padding:0 6px}.total .celdas{column-gap:3px}.total .cel{padding-inline:1px}.total .cel span{letter-spacing:-.045em}}
+@media (max-width:399px){.lienzo .vis:has(>:nth-child(3)) button{padding:0 5px;gap:2px}.vis:has(>:nth-child(3)) .ic{width:16px;height:16px}.total .cel span{letter-spacing:-.035em}.act.kan .et{padding-inline:8px}}
+@media (max-width:383px){.total .n{padding:0 6px}.total .cel span{letter-spacing:-.045em}}
 /* La pantalla del técnico es más estrecha: el botón cede sitio al nombre de la zona */
 @media (min-width:701px){.tec .fact{grid-template-columns:minmax(0,1fr) 120px}.tec .fact .imp .b2{width:120px}.tec .fact h3{font-size:16px}}
 /* Aquí acaba B: actuaciones.
@@ -862,17 +863,17 @@ span.add{visibility:hidden}.dia .ap>b{display:flex;align-items:center;gap:5px}.d
 .dia .ap:has(>.add)>b{min-width:58px;justify-content:flex-end}
 /* Lo de otros días, dentro de su apartado */
 .de-otros{scroll-margin-top:76px}.de-otros>h3{font:600 15px/20px Inter;color:var(--mut);margin:14px 4px 8px}.ap+.de-otros>h3{margin-top:0}.de-otros .mas-l{margin-top:10px}
-.dia>div:first-child{min-width:0}.dia .ap>b{white-space:nowrap}.dia .apt:first-child>.ap{margin-top:0}.dia .renglon:first-child{margin-top:0}
+.dia .ap>b{white-space:nowrap}.dia .apt:first-child>.ap{margin-top:0}.dia .renglon:first-child{margin-top:0}
 .renglon{height:auto;min-height:60px}.renglon .add{align-self:center}
 .herr.cal~.mas-l{width:max-content;padding-inline:20px}.mas-l.ancha{width:max-content;min-width:240px;max-width:100%}
 .tra{height:auto;min-height:76px}.tra>button:nth-child(2){min-height:64px;padding:4px 0}.tra>button:disabled{cursor:default}
 /* Si a una fila le hace falta otro renglón, lo tienen todas las de su grupo: nada se esconde y siguen iguales */
-.dia>div:first-child .filas{grid-auto-rows:1fr}.tra .trz>span>span{white-space:normal}.tra>button small:empty{display:none}.tra small b{font-size:14px;line-height:inherit;font-weight:600}
+.dia>div .filas{grid-auto-rows:1fr}.tra .trz>span>span{white-space:normal}.tra>button small:empty{display:none}.tra small b{font-size:14px;line-height:inherit;font-weight:600}
 .tra .hecho{flex:none}.tra .hecho.no i{background:var(--pan2);border-color:var(--bor2);color:var(--mut)}.tra .hecho.no i .ic{opacity:1}.tra span.hecho:not(.si):not(.no) i{border-color:var(--bor3)}
 .tra>span.pil:empty,.tra>span.punt{visibility:hidden}.ojo.mas-o{background:var(--pan);border:1px solid var(--bor2)}.mas-o .ic{color:var(--pri2)}.mas-o>.ic:last-child{width:16px;height:16px;color:var(--mut)}
 /* Las columnas son de todo el grupo: si con la letra grande una situación pide más ancho, se lo dan todas y siguen en la misma vertical */
-@media (min-width:701px){.dia .filas:has(>.tra:not(.extra)){grid-template-columns:48px minmax(0,1fr) var(--quien) minmax(var(--situa),max-content) 48px;column-gap:var(--hue)}.tra:not(.extra){grid-column:1/-1;grid-template-columns:subgrid}}
-.tra.extra{grid-template-columns:48px minmax(0,1fr) auto 48px;border-left-color:#FF9A2E;border-radius:var(--r3);padding:6px 6px 6px 4px}.tra.extra p{white-space:pre-line}.tra.extra .cor{display:none}.tra.extra.eleg,.tra.extra:hover{border-left-color:#FF9A2E}.extra .pil{min-width:var(--situa)}
+@media (min-width:701px){.dia .filas:has(>.tra){grid-template-columns:48px minmax(0,1fr) var(--quien) minmax(var(--situa),max-content) 48px;column-gap:var(--hue)}.tra{grid-column:1/-1;grid-template-columns:subgrid}}
+.tra.extra{padding-block:6px}.tra.extra p{white-space:pre-line}
 .dia .minis{margin-top:8px}.dia .minis .foto{border-radius:var(--r3)}
 #sin-hacer{scroll-margin-top:76px}.dia #sin-hacer .ap{margin-top:18px}
 .falta .b2{width:100%}p.ojo{margin:0}.ojo small{display:block;font-size:14px;line-height:18px;font-weight:500;color:var(--mut)}.m7{display:none}.herr.cal>.bot-e{display:none}
@@ -888,7 +889,7 @@ span.add{visibility:hidden}.dia .ap>b{display:flex;align-items:center;gap:5px}.d
 .tramos{grid-column:1/-1;display:grid;grid-template-columns:subgrid;grid-auto-flow:dense;row-gap:6px;grid-auto-rows:1fr;margin-bottom:2px}
 /* Siempre nombre arriba y datos debajo; si una de un solo día parte el nombre, crecen todas */
 .carta.tramo{height:auto;min-height:54px;grid-template-rows:auto 20px;align-content:center;padding:5px 8px;background:var(--pan)}
-.sems .col>header{height:calc(72px + 18px*var(--filas))}.sin-t{min-height:18px}.col.hoy>header small.sin-t{color:var(--ambar)}.sin-t span.largo{color:inherit}
+.sems .col>header{height:calc(72px + 18px*var(--filas))}.sin-t{min-height:18px}
 /* Con un día largo, la cabecera de cada columna se queda a la vista */
 @media (min-width:1200px){.sems .carta{scroll-margin-top:106px}.sems .col>header em{display:block;height:18px;font-size:14px;line-height:18px;font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.col>header>.nom{max-width:100%;min-width:0;display:grid;justify-items:center}.sems .col>header{position:sticky;top:66px;z-index:1;box-shadow:0 0 0 4px var(--pan)}.sems .col:not(.hoy)>header{background:var(--pan)}}
 .col>header{position:relative}.nom .trz>span>span{flex:none}.col>header>.tapa{position:absolute;inset:0;border-radius:inherit;width:100%}.col>header>.tapa:hover{box-shadow:inset 0 0 0 1px var(--bor2)}.col>header small{max-width:100%;min-width:0}
@@ -899,7 +900,7 @@ span.add{visibility:hidden}.dia .ap>b{display:flex;align-items:center;gap:5px}.d
 .frs{display:grid;grid-auto-rows:1fr;gap:8px;margin-bottom:var(--sep)}.frs:empty{display:none}.frs .franja{margin:0}.frs .franja b span{white-space:nowrap}
 @media (min-width:1200px){.frs:has(>:nth-child(2)){grid-template-columns:1fr 1fr}.frs:has(>:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}.frs:has(>:nth-child(3):last-child)>.franja{grid-template-columns:18px minmax(0,1fr) 18px;grid-template-rows:auto auto;align-content:center;gap:0 9px;padding-inline:10px}.frs:has(>:nth-child(3):last-child)>.franja>:is(.fl,.ic){grid-row:1/-1}.frs:has(>:nth-child(3):last-child)>.franja>.ic{grid-column:3}.frs:has(>:nth-child(3):last-child)>.franja>span:not(.fl){grid-area:2/2;line-height:19px}.frs:has(>:nth-child(3):last-child)>.franja>span:empty{display:none}}
 .frs .franja,.franja.pasados{height:auto;min-height:48px;padding-block:5px}:is(.frs .franja,.franja.pasados) b{white-space:normal;line-height:21px}
-.col>header>span.abre-d{flex:none}
+
 /* El mes */
 .mes button>b{display:flex;align-items:baseline;gap:8px;min-width:0;width:100%}.mes button>b small{font:500 14px/20px Inter;color:var(--mut);min-width:0}.mes button:has(.ray)>b{padding-right:30px}.est-m{display:none}.mes .sin-m{margin-left:auto;align-self:center;display:flex;align-items:center;gap:3px;font:600 15px/20px Inter;color:var(--ambar)}.sin-m .ic{width:15px;height:15px}
 /* Cambiar de día */
@@ -916,7 +917,7 @@ span.add{visibility:hidden}.dia .ap>b{display:flex;align-items:center;gap:5px}.d
 @media (min-width:1200px) and (max-width:1439px){.carta small>.fl{padding-left:3px;gap:2px}.carta small>.marca-t{width:8px;height:8px;margin-right:4px}.carta.dos-p:not(.tramo){grid-template-rows:60px 40px}.carta.dos-p:not(.tramo) b.dosl{-webkit-line-clamp:3}.carta.dos-p:not(.tramo) small{flex-wrap:wrap}.carta.dos-p:not(.tramo) small>.una{flex-basis:calc(100% - 14px)}}
 @media (min-width:1200px) and (max-width:1279px){.sems{gap:4px}.carta small,.carta small :is(.una,.fl) b{font-size:13px}.carta small .una b{letter-spacing:-.02em}.carta small>.fl>.ic{width:14px;height:14px}.carta small>.marca-t{margin-right:3px}}
 /* Hasta aquí no caben la hoja y su resumen de lado: el resumen va arriba y los nombres se leen enteros */
-@media (max-width:1279px){.dia{grid-template-columns:minmax(0,1fr)}.lateral{position:static;order:-1;grid-template-columns:1fr 1fr}.lateral>:only-child{grid-column:1/-1}}
+@media (max-width:1279px){.dia{grid-template-columns:minmax(0,1fr)}.dia>div{grid-area:auto}.lateral{position:static;grid-column:auto;grid-template-columns:1fr 1fr}.lateral>:only-child{grid-column:1/-1}}
 @media (max-width:1199px){
   .sems .col>header{height:auto;min-height:56px}.col>header>.nom{min-width:0}.col{grid-template-columns:minmax(0,1fr)}.col>header em{display:block;font-size:14px;line-height:18px;font-weight:500;color:var(--mut);overflow:hidden;text-overflow:ellipsis}.col>header small{max-width:none;flex:none}.mas-d{display:block;font-weight:500;text-align:right}.frs{margin-bottom:8px}
   .col:not(.ab)>.cartas{display:none}.col.ab>.cartas{display:grid;gap:0}.sems.todos .col.pasado{display:grid}.col.ab>header{border-bottom:1px solid var(--bor)}.col:not(.ab)>header{border-bottom:0}
@@ -924,15 +925,17 @@ span.add{visibility:hidden}.dia .ap>b{display:flex;align-items:center;gap:5px}.d
   .carta{height:auto;min-height:60px;padding-block:8px}.carta small .una{max-width:230px;text-align:right}.carta small{justify-content:flex-end}
   .cartas h3,.cartas h3:first-child{margin:0;padding:10px 16px 2px;font-size:13px}
   .franja.pasados{grid-template-columns:18px minmax(0,1fr) auto 18px}
+  /* La caja del día corta lo que se sale: aquí el anillo va por dentro */
+  .col :is(.tapa,.abre-d,.carta):focus-visible{outline-offset:-3px}
 }
 @media (max-width:700px){
   .tira span{font-size:14px;line-height:17px;white-space:normal}.tira span>b{display:block;font-size:16px}.tira em{font-size:12px;line-height:15px;gap:1px;letter-spacing:-.04em}.tira em span{font-size:inherit;line-height:inherit;font-weight:inherit}.tira em .ic{width:11px;height:11px}.tira .largo,.sin-t .largo{display:none}.tira .corto{display:inline}
   .herr.pla.dos-h,.herr.cal.sin-e{grid-template-columns:minmax(0,1fr)}.herr.cal>.bot-e{display:flex}
-  .tra{min-height:86px;height:auto}.tra>button:nth-child(2){min-height:80px;padding-block:10px}.tra.extra{grid-template-columns:48px minmax(0,1fr) 48px;padding-left:1px}.tra.extra .cor{display:block}.tra>span.te{display:none}
+  .tra{min-height:86px;height:auto}.tra>button:nth-child(2){min-height:80px;padding-block:10px}.tra>span.te{display:none}
   .dia .ap:has(>.add)>b{min-width:0}
   /* Arriba, tras lo que falta: quién lleva qué, en fichas de dos en dos */
   .falta .ojos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ojos>:is(.ancho,:only-child),.ojos>:not(.ancho):nth-child(odd):has(+.ancho){grid-column:1/-1}.ojo{padding:4px 10px;gap:8px}.m7{display:flex}
-  .gente{order:-1;padding:0;background:none;border:0;box-shadow:none}.gente h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.gente>div{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gente>div>:last-child:nth-child(odd){grid-column:1/-1}.gente button{border:1px solid var(--bor);background:var(--pan);border-radius:var(--r2);padding:4px 6px 4px 8px;gap:7px}.gente button>:last-child{padding-right:0}
+  .gente{padding:0;background:none;border:0;box-shadow:none}.gente h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.gente>div{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gente>div>:last-child:nth-child(odd){grid-column:1/-1}.gente button{border:1px solid var(--bor);background:var(--pan);border-radius:var(--r2);padding:4px 6px 4px 8px;gap:7px}.gente button>:last-child{padding-right:0}
   .add{font-size:0}.z-el .opt{height:auto;min-height:80px;padding-block:10px}.pon-z{padding:12px 16px}.pon-z .pes button{padding:0 4px;font-size:15px;line-height:18px}
   .franja.pasados{grid-template-columns:18px minmax(0,1fr) 18px}
   /* El rayo va en la esquina de la celda: el número queda igual de suelto que los demás */
@@ -1107,12 +1110,9 @@ textarea.ent{display:block;resize:vertical}textarea.ent::placeholder{color:var(-
 /* Contrato */
 .contr>h2{margin-bottom:4px}.contr>p{color:var(--mut);line-height:23px;margin-bottom:6px}.contr .aju{grid-template-columns:minmax(0,1fr) minmax(0,340px);min-height:72px}.contr .aju:has(.b2),.contr .aju:not(:has(>:nth-child(2))){grid-template-columns:minmax(0,1fr) auto}.contr .aju .b2{width:120px;padding:0}/* El último acaba donde acaba lo suyo: el aire de abajo es el de la caja, como el de arriba */.contr .aju:last-child{min-height:60px;padding:12px 0 0}.contr .aju:last-child:has(input){padding-top:10px}.dato{text-align:right;overflow-wrap:anywhere;line-height:23px}
 @media (max-width:1365px){.contr-2 .aju{grid-template-columns:minmax(0,1fr) minmax(0,240px)}}
-@media (min-width:701px) and (max-width:1023px){.total.dinero .cel b{font-size:18px}}
 @media (max-width:1199px){.contr-2{grid-template-columns:minmax(0,1fr)}.contr-2 .aju{grid-template-columns:minmax(0,1fr) minmax(0,340px)}}
 @media (max-width:700px){
   /* Con la letra grande, los botones crecen a dos renglones y el mes no se corta */
-  /* Sin mes anterior quedan tres sumandos: el último ocupa el renglón entero */
-  .total.dinero .celdas>:last-child:nth-child(odd){grid-column:1/-1}
   /* Debajo de «Emitir», la franja ya dice cuántas cosas quedan: aquí solo se oye */
   .fac-h .faltan{display:none}
   .fac-h{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:var(--sep)}.fac-h>*,.fac-h :is(.b1,.b2){height:auto;min-height:58px}.fac-h :is(.b1,.b2){min-height:52px;white-space:normal;text-wrap:balance;line-height:1.2}
@@ -1144,7 +1144,7 @@ textarea.ent{display:block;resize:vertical}textarea.ent::placeholder{color:var(-
 .an-mod.pes{padding:0;border:0;gap:8px;min-height:0;background:none;margin-bottom:16px}.an-mod button{border:1px solid var(--bor2)}.an-mod [aria-pressed=true]{border-color:transparent}
 .an-cab{display:grid;justify-items:center;gap:12px;margin-bottom:12px}.an-cab .an-mod{width:100%;margin:0}.an-quieto{outline:0}.an-quieto+.guarda-c{margin-top:var(--sep)}
 /* Cifras de una caja, de dos en dos */
-.an-cels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.an-cels .cel{min-height:72px;padding:8px 6px;gap:3px;cursor:default}.an-cels .cel:hover{border-color:var(--bor)}.an-cels b{overflow-wrap:anywhere}.an-cels span{font-size:13px;letter-spacing:.05em;font-weight:700;text-transform:uppercase;text-wrap:balance}
+.an-cels{--de:2;display:grid;grid-template-columns:repeat(var(--n,var(--de)),minmax(0,1fr));gap:8px;margin-bottom:12px}.an-cels .cel{min-height:72px;padding-block:8px;gap:3px;cursor:default}.an-cels .cel:hover{border-color:var(--bor)}.an-cels span{font-size:13px;letter-spacing:.05em;font-weight:700;text-transform:uppercase;white-space:normal;text-wrap:balance}
 .an-cels .toda{grid-column:1/-1;min-height:84px}.an-cels .toda b{font-size:30px;line-height:36px;color:var(--pri2)}.an-rend+.an-cels{margin:10px 0 0}
 .sec>.vac{border:0;padding:16px 0 8px}
 .an-todo{transition:opacity .2s .15s}.an-todo[aria-busy=true]{opacity:.55}
@@ -1182,7 +1182,7 @@ textarea.ent{display:block;resize:vertical}textarea.ent::placeholder{color:var(-
 .an-tit{display:block}.an-tit span{white-space:nowrap}.an-tit em{display:inline-block;margin-left:8px;vertical-align:middle}
 .an-fin{margin-top:24px}.an-con{grid-template-columns:1fr 1fr}.an-con .b2{grid-column:1/-1}
 @media (max-width:1199px){.an-uno.herr.pla.inf .fecha{grid-column:auto;grid-row:auto}}
-@media (max-width:1023px){.an-doc6 .cel span{letter-spacing:-.045em}.an-parte{grid-template-columns:44px minmax(0,1fr) 150px 20px}.an-parte .cu{display:none}.an-parte .cor{display:inline}.an-parte .cor::before{content:" · "}}
+@media (max-width:1023px){.an-parte{grid-template-columns:44px minmax(0,1fr) 150px 20px}.an-parte .cu{display:none}.an-parte .cor{display:inline}.an-parte .cor::before{content:" · "}}
 @media (max-width:700px){/* Un dato más largo que el renglón, en dos */
   .an-dias .trz>span>span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .an-docs{grid-template-columns:minmax(0,1fr);gap:12px}/* Histórico: qué se ve, el mes y el informe, cada uno en su renglón */
@@ -1216,8 +1216,9 @@ textarea.ent{display:block;resize:vertical}textarea.ent::placeholder{color:var(-
 .lista:has(>.per){grid-auto-rows:1fr}.per:not(.envi) .trz>span>span{white-space:normal;overflow-wrap:anywhere}
 .per.yo,.per.envi{cursor:default}.per.yo{grid-template-columns:44px minmax(0,1fr)}.per.yo:hover,.per.envi:hover{border-color:var(--bor)}.envs{grid-auto-rows:1fr}.per.envi{grid-template-columns:44px minmax(0,1fr) auto}.per small.dosl,.per b.dosl{display:-webkit-box}.per.envi small.t-rojo{font-weight:600}.per.envi .cuad{background:var(--ps);border-color:var(--pb);color:var(--pt)}
 .per.fuera .ava{background:var(--pan2);border-color:var(--bor3);color:var(--mut)}.per.fuera b{color:var(--mut)}
-.env-l{display:grid;margin:0;padding:0;list-style:none}.env-l li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid var(--bor3)}.env-l li:last-child{border:0}.env-l b{font-weight:600}.env-l span{color:var(--mut);font-size:14px;flex:none}
-.env-b{width:100%;height:52px;margin:var(--sep) 0}.env-a{margin:10px auto 0;display:flex}
+/* Lo que no ha entrado: qué es y cuándo se apuntó; debajo, lo escrito, entero */
+.env-l{display:grid;margin:0;padding:0 16px;list-style:none;border:1px solid var(--bor);border-radius:var(--r2);background:var(--pan)}.env-l li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px 12px;padding:11px 0;border-bottom:1px solid var(--bor3)}.env-l li:last-child{border:0}.env-l :is(b,li>span){font-size:14px;line-height:19px;color:var(--mut);font-weight:400}.env-l p{grid-column:1/-1;font-weight:600;overflow-wrap:anywhere}.env-l .foto{grid-column:1/-1;width:96px;aspect-ratio:1;margin-top:4px}
+.env-b{width:100%;height:52px;margin:var(--sep) 0}.env-a{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.env-a:empty{display:none}.env-a .b2{flex:1}
 .pes.solo{margin:0}.invi{display:grid;gap:14px;text-align:center;margin-bottom:16px}.qr{aspect-ratio:1}.invi .qr,dialog .qr{border:1px solid var(--bor3)}dialog.ficha .cuerpo:has(.seis){grid-auto-rows:max-content}
 /* Seis casillas: encima va un solo campo, sin dibujo propio */
 .seis{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.campo-f .seis input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;z-index:1}
@@ -1302,6 +1303,8 @@ textarea.ent{display:block;resize:vertical}textarea.ent::placeholder{color:var(-
 /* Todas del mismo alto, con el lugar en una línea o en dos: ni el título ni el lugar pasan de dos */
 .tar{height:auto;min-height:178px;grid-template-rows:minmax(28px,auto) minmax(44px,auto) minmax(26px,auto) minmax(24px,auto);row-gap:4px}.lista:has(>.tar){grid-auto-rows:1fr}.tar h3{line-height:22px}.tar .cat{height:24px;min-width:0}
 .tar .chip{height:auto;min-height:26px;padding-block:3px;line-height:18px}.tar .chip .una{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.tar>:last-child{flex-wrap:wrap;gap:4px 8px}.tar time{white-space:nowrap}
+/* La explicación de una extraordinaria, a todo el ancho entre el lugar y el pie. Crece ella, no las demás de su lista */
+.tar.con-nota{grid-template-rows:minmax(28px,auto) minmax(44px,auto) minmax(26px,auto) auto minmax(24px,auto)}.lista:has(>.con-nota){grid-auto-rows:auto}.tar>.expl{display:grid;justify-items:start;gap:0;margin:4px 0}.expl p{font-size:16px;line-height:23px;overflow-wrap:anywhere}.expl .tresl{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.expl .enl{position:relative;z-index:1;height:48px;padding:0;margin-bottom:-8px}
 /* Parte de trabajos: sus fotos y, con alguna hecha, completarlo */
 .parte-t{display:grid;gap:10px}.parte-t .minis{grid-template-columns:repeat(3,minmax(0,1fr))}.parte-t .mete b{font:800 20px/24px Sora}
 .ancho-b{width:100%;margin-top:var(--sep)}
@@ -1320,6 +1323,8 @@ textarea.ent{display:block;resize:vertical}textarea.ent::placeholder{color:var(-
 /* Con el nombre entero, el aeropuerto respira dentro de su óvalo */
 @media (min-width:1024px){.tec .cab .aer{flex:none;height:54px;margin:0}.tec .cab .aer button{padding:0 14px}}
 /* Con algo por enviar no cabe todo en un móvil estrecho, y con dos aeropuertos en ninguno: el aviso de pruebas baja, y la campana no se sale */
+/* El mismo hueco a los dos lados del botón de envíos, el de 390 */
+@media (max-width:383px){.tec .cab{gap:6px}}@media (max-width:359px){.tec .cab{gap:5px}}
 .tec .lienzo>b.test{display:none}
 @media (max-width:389px){.tec:has(.cab .mal){.cab .test{display:none}.lienzo>b.test{display:inline-flex;margin-bottom:10px}}}
 @media (max-width:429px){.tec:has(.cab .mal):has(.cab .aer button){.cab .test{display:none}.lienzo>b.test{display:inline-flex;margin-bottom:10px}}}
@@ -1329,10 +1334,10 @@ textarea.ent{display:block;resize:vertical}textarea.ent::placeholder{color:var(-
 .pegada .globo{top:5px;min-width:18px;height:18px;padding:0 4px;border:0;font-size:12px;line-height:18px}.pegada .siete .globo{left:auto;right:4px;margin:0}
 /* Quien planifica reparte zonas también aquí: la barra de lo elegido ocupa el sitio de la de abajo */
 html:has(.elegidos) .pegada{visibility:hidden}.tec .elegidos{left:max(12px,calc((100% - 1100px)/2));right:max(12px,calc((100% - 1100px)/2))}
-/* Consultar lo de la oficina: volver, el título y, como al planificar en el plano, más ancho en una pantalla grande */
-.hoyt.con-v{grid-template-columns:48px minmax(0,1fr) auto;gap:12px}.tec.ancho{--mar:16px}.tec.ancho .lienzo{width:min(100%,1132px)}.tec.ancho .cab{padding-inline:max(16px,calc((100% - 1100px)/2))}
+/* Consultar lo de la oficina: volver, el título y, como al planificar en el plano, más ancho en una pantalla grande. La cabecera no: se movería bajo el dedo al entrar y al volver */
+.hoyt.con-v{grid-template-columns:48px minmax(0,1fr) auto;gap:12px}.tec.ancho{--mar:16px}.tec.ancho .lienzo{width:min(100%,1132px)}
 /* Letra muy grande: el móvil da menos de 340 de ancho y todo sigue cabiendo */
-@media (max-width:339px){.tec .cab{padding:0 10px;gap:4px}.tec .cab .test{display:none}.tec .lienzo>b.test{display:inline-flex;margin-bottom:10px}.tec .cab .logo img{height:24px}.tec .cab .q{margin-left:0}.tec .lienzo{padding-inline:10px}.tec .fecha b{font-size:14px}.dia-t>i{align-self:start;margin-top:13px}.tar .pil{min-width:0;padding:0 8px}.tar .et{padding:0 7px}.tar>div{gap:5px}.tec .cab:has(.mal):has(.aer button) .logo{display:none}.pegada .siete{overflow-x:auto}}
+@media (max-width:339px){.tec .cab{padding:0 10px;gap:4px}.tec .cab .test{display:none}.tec .lienzo>b.test{display:inline-flex;margin-bottom:10px}.tec .cab .logo img{height:24px}.tec .lienzo{padding-inline:10px}.tec .fecha b{font-size:14px}.dia-t>i{align-self:start;margin-top:13px}.tar .pil{min-width:0;padding:0 8px}.tar .et{padding:0 7px}.tar>div{gap:5px}.tec .cab:has(.mal):has(.aer button) .logo{display:none}.pegada .siete{overflow-x:auto}}
 /* Más: grupos de filas iguales */
 .grupos{display:grid;gap:18px}.franja+.grupos{margin-top:var(--sep)}
 /* Aquí acaba J: técnico.

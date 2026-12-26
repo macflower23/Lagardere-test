@@ -50,6 +50,25 @@ describe('cola sin cobertura', () => {
     expect(llegan).toEqual([o.id, o.id]);
     expect(await c.lista()).toHaveLength(0);
   });
+  it('al volver la red, lo que falló sin ella ya no hace esperar', async () => {
+    base1();
+    let cae = 5, van = 0;
+    const c = nueva(async () => { van++; if (cae-- > 0) throw new Temporal('sin red'); return { version: 1 }; });
+    // El aparato sin red: se intenta, pero no cuenta como fallo del servidor
+    vi.stubGlobal('navigator', { onLine: false });
+    try {
+      await c.mete(op());
+      for (let i = 0; i < 4; i++) { await c.procesa(); await c.procesa(); if (cae <= 1) break; }
+      expect((await c.lista())[0]).toMatchObject({ estado: 'espera', intentos: 0 });
+    } finally { vi.unstubAllGlobals(); }
+    // Vuelve y el primer intento falla: el segundo sale solo en dos o tres segundos, no en minutos
+    const antes = van;
+    cae = 1;
+    await c.procesa(true);
+    expect((await c.lista())[0]).toMatchObject({ intentos: 1 });
+    await espera(async () => expect(await c.lista()).toHaveLength(0));
+    expect(van - antes).toBe(2);
+  });
   it('un fallo desconocido cuenta como temporal: nunca borra', async () => {
     base1();
     const c = nueva(async () => { throw new TypeError('algo raro'); });

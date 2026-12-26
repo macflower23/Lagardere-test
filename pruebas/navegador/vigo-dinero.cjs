@@ -391,6 +391,14 @@ const R = {
     await B('Guardar').click();
     ok('albarán creado', await si(carta));
     ok('importe', await ve(carta, '19,90 €'));
+    // El mismo código que lleva el PDF; al buscar valen el entero y el corto
+    const cod = (await carta.locator('.num').innerText()).trim();
+    ok('se llama como en el PDF', /^ALB-\d{4}$/.test(cod) && (await L.lista('aeropuertos/VGO/albaranes')).some((x) => val(x, 'codigo') === cod), cod);
+    for (const q of [cod, cod.replace('ALB-', 'A-')]) {
+      await p.getByLabel('Buscar albarán').fill(q);
+      ok(`se encuentra por ${q}`, await hasta(async () => (await p.locator('.fact').count()) === 1 && (await carta.count()) === 1, 5000));
+    }
+    await p.getByLabel('Buscar albarán').fill('');
     await L.sinEl(p.locator('section.ficha'));
     await carta.locator('.num').click();
     await F.locator('input[type=file]').setInputFiles([pdf('Uno.pdf'), { name: 'Datos.csv', mimeType: 'text/csv', buffer: Buffer.from('Ref;Unid\nA;2\n') }]);

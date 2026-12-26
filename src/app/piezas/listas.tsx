@@ -66,16 +66,32 @@ export const Meses = ({ mes, pon, max, hoy, nota }: { mes: string; pon: (m: stri
 
 /* ---------- Total y celdas que filtran ---------- */
 export interface Celda<K extends string = string> { k: K; n: number | string; t: string; /** Color de la cifra. Un cero no lleva */ c?: string }
-/** Las cifras de unas celdas, a la misma altura: `--ren` dice cuántos renglones pide el rótulo más largo, y todos guardan ese sitio. Va por `ref`.
- *  Se cuenta sin lo que se puso la vez anterior: así lo que se decide no depende de lo ya decidido y no puede ir y venir. */
+const lienzo = document.createElement('canvas').getContext('2d')!;
+/** Lo que ocupa un texto en un renglón con la letra de `y`, esté como esté puesto ahora. */
+const mideTexto = (t: string, y: Element) => { const c = getComputedStyle(y), x = c.textTransform === 'uppercase' ? t.toUpperCase() : t; lienzo.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`; return lienzo.measureText(x).width + x.length * (parseFloat(c.letterSpacing) || 0); };
+/** Un total en euros guarda sitio para cinco cifras: no cambia de forma de un mes a otro. */
+const HOLGURA = ['14.880,00 €', '+ 4.880,00 €'];
+/** Reparte unas celdas para que cifra y rótulo quepan con su aire (el `padding` de la celda), y deja las cifras a la misma altura. Va por `ref`.
+ *  `--de`, cuántas por renglón en principio (lo dice el estilo); `--n`, las que caben: la mitad o un tercio si no; `--u`, lo que ocupa la última si queda suelta. Un rótulo se parte solo donde el estilo lo deja, nunca una palabra.
+ *  `--ren`, los renglones del rótulo más largo: todos guardan ese sitio, con el suyo en medio.
+ *  Todo sale del ancho de la caja y de la letra, no de cómo hayan quedado las celdas: así no puede ir y venir. */
 export const aLaPar = (x: HTMLElement | null) => {
   if (!x) return;
-  const r = document.createRange(), rot = () => [...x.querySelectorAll('.cel:not(.toda)>span')], cuenta = () => {
-    x.style.removeProperty('--ren');
-    const n = Math.max(1, ...rot().map((y) => { r.selectNodeContents(y); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; }));
-    if (n > 1) x.style.setProperty('--ren', String(n));
+  const r = document.createRange(), cels = () => [...x.querySelectorAll('.cel:not(.toda)')], rot = () => [...x.querySelectorAll('.cel:not(.toda)>span')], pon = (k: string, v: number) => { if (v === 1 && k !== '--n') x.style.removeProperty(k); else if (x.style.getPropertyValue(k) !== `${v}`) x.style.setProperty(k, `${v}`); };
+  const reparte = () => {
+    const l = cels(), una = l[0], c = getComputedStyle(x), de = parseInt(c.getPropertyValue('--de')) || l.length, total = x.clientWidth;
+    if (!una || !total) return;
+    const e = getComputedStyle(una), aire = parseFloat(e.paddingLeft) * 2 + parseFloat(e.borderLeftWidth) * 2;
+    const pide = Math.max(...l.flatMap((y) => { const b = y.querySelector('b')!, s = y.querySelector('span')!, n = b.textContent, t = s.textContent; return [...[n, ...(n.endsWith('€') ? HOLGURA : [])].map((z) => mideTexto(z, b)), ...(getComputedStyle(s).whiteSpace === 'nowrap' ? [t] : t.split(' ')).map((z) => mideTexto(z, s))]; }));
+    const n = [...new Set([de, ...[3, 2, 1].filter((k) => k < de && (l.length % k === 0 || k === 2))])].find((k) => (total - (parseFloat(c.columnGap) || 0) * (k - 1)) / k >= pide + aire) ?? 1, resto = l.length % n;
+    pon('--n', n); pon('--u', resto ? n - resto + 1 : 1);
   };
-  // Con el ancho, y también con cada rótulo: al llegar la letra o al pasar de «Sobre mayo» a «Sobre noviembre», las celdas siguen midiendo lo mismo.
+  const cuenta = () => {
+    reparte();
+    x.style.removeProperty('--ren');
+    pon('--ren', Math.max(1, ...rot().map((y) => { r.selectNodeContents(y); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; })));
+  };
+  // Con el ancho, y también con cada rótulo: al llegar la letra o al cambiar un texto, se vuelve a mirar.
   const o = new ResizeObserver(cuenta), mira = () => { o.disconnect(); for (const y of [x, ...rot()]) o.observe(y); }, m = new MutationObserver(mira);
   mira(); m.observe(x, { subtree: true, childList: true, characterData: true });
   return () => { o.disconnect(); m.disconnect(); };

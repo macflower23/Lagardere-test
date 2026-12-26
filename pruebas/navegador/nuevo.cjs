@@ -176,7 +176,7 @@ const R = {
       apt = (t) => p.locator('.dia section.apt', { has: p.getByRole('heading', { name: t, exact: true }) }),
       mal = [];
     // Cada cuenta es la de sus filas, y lo de otros días va aparte con la suya
-    for (const x of await p.locator('.dia > div:first-child section.apt').all()) {
+    for (const x of await p.locator('.dia > div section.apt').all()) {
       const t = await x.locator('.ap h2').innerText(),
         n = /de (\d+)/.exec(await x.locator('.ap > b').innerText().catch(() => '')),
         filas = (await x.locator('article.tra').count()) - (await x.locator('.de-otros article.tra').count());
@@ -187,7 +187,7 @@ const R = {
       }
     }
     ok('Hoja: cada cifra es la de las filas que lista', !mal.length, mal.join(' · '));
-    const suma = (await p.locator('.dia > div:first-child section.apt .ap > b').allInnerTexts()).reduce((a, x) => a + Number(/de (\d+)/.exec(x)?.[1] ?? 0), 0),
+    const suma = (await p.locator('.dia > div section.apt .ap > b').allInnerTexts()).reduce((a, x) => a + Number(/de (\d+)/.exec(x)?.[1] ?? 0), 0),
       total = Number(/de (\d+)/.exec(await p.locator('.falta .fn b').innerText())[1]);
     ok('Hoja: los apartados suman lo del resumen', suma === total, `${suma} y ${total}`);
     const caja = async (l) => (await l.evaluateAll((X) => X.map((x) => Math.round(x.getBoundingClientRect().left)))).filter((x, i, a) => a.indexOf(x) === i);
@@ -1535,7 +1535,7 @@ const R = {
       await B.click();
       await ficha(p).getByRole('radio', { name: /Neus/ }).click();
       await ficha(p).locator('footer .b1').click();
-      await toast(p, /para Neus/).getByRole('button', { name: 'Deshacer' }).click();
+      await toast(p, new RegExp(`^\\D*${m} .*para Neus`)).getByRole('button', { name: 'Deshacer' }).click();
       const otra = p.locator('.falta').getByRole('button', { name: new RegExp(`^Repartir ${m} sin técnico$`) });
       suelta();
       ok('Deshacer un reparto recién hecho: vuelve a estar por repartir', await si(otra));
@@ -1607,6 +1607,309 @@ const R = {
       }
       return errs.filter((y) => !/ERR_|Could not reach|transport|reading 'waiting'/.test(y));
     } finally { for (const k of ['nh-extra', 'nh-o1', 'nh-o2']) await L.quita(ruta + k); }
+  },
+  async descartes(b) {
+    // Lo que no aplica cuenta en Hechos, en su día y con la misma cifra en todas partes; lo extraordinario de otro día no pide atención; «Cambiar de día» ve lo que empezó antes
+    const ruta = 'aeropuertos/IBZ/trabajos/', texto = (v) => ({ stringValue: v }), todos = await L.lista('aeropuertos/IBZ/trabajos'), extra = todos.find((x) => val(x, 'id') === 'i-extra'), obra = todos.find((x) => val(x, 'labor') === 'actuacion' && val(x, 'abierto')),
+      sem = (new Date(HOY).getUTCDay() + 6) % 7, D = dia(sem ? -1 : 1), num = Number(D.slice(8)), nom = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'][new Date(D).getUTCDay()],
+      modo = async (p, t) => { await p.locator('.herr').getByRole('button', { name: t, exact: true }).click(); await L.quieta(p); },
+      deX = (t) => /(\d+) de (\d+)/.exec(t.replace(/\s+/g, ' '))?.slice(1).map(Number).join() ?? '0,0',
+      mira = async (p) => {
+        await L.va(p, 'planificacion'); await modo(p, 'Semana'); await p.locator('.total').waitFor(); await L.quieta(p);
+        const cifra = async () => { const t = (await p.locator('.total').innerText()).replace(/\s+/g, ' '), n = (re) => Number(re.exec(t)?.[1] ?? 0); return { total: n(/(\d+) trabajos?/i), hechos: n(/(\d+) Hechos?/i), faltan: n(/(\d+) Por hacer/i), tarde: n(/(\d+) Atrasados?/i) }; };
+        const semana = await cifra(), col = deX(await p.locator('.sems section.col').nth((sem || 7) - 1 + (sem ? 0 : -5)).locator('header').innerText());
+        await modo(p, 'Mes'); await p.locator('.total').waitFor(); await L.quieta(p);
+        const mes = await cifra(), casilla = deX(await p.locator(`.mes [data-dia="${D}"]`).first().evaluate((x) => x.getAttribute('aria-label') + ' ' + x.innerText));
+        await modo(p, 'Día'); await L.quieta(p);
+        const tira = p.locator('.tira button').nth((sem || 7) - 1 + (sem ? 0 : -5)); await tira.click(); await hasta(async () => !/Buscando|Leyendo/.test(await p.locator('.dia').innerText())); await L.quieta(p);
+        const enDia = deX(await tira.innerText()), hoja = (await p.locator('.falta').innerText()).replace(/\s+/g, ' ');
+        await L.va(p, 'resumen'); await p.locator('.res').getByText(new RegExp(`^${nom} ${num}`, 'i')).first().waitFor(); await L.quieta(p);
+        const res = deX((await p.locator('.res').innerText()).replace(/\s+/g, ' ').replace(new RegExp(`^.*?${nom} ${num}( · hoy)?`, 'i'), ''));
+        return { semana, mes, col, casilla, tira: enDia, res, hoja };
+      };
+    const [c, p] = await of(b, 'IBZ', 'planificacion');
+    const a = await mira(p), P = (id, x) => L.ponfs(ruta + id, { ...obra.fields, id: texto(id), titulo: texto('Prueba ' + id), sinFecha: { booleanValue: false }, hasta: texto(''), ...x }), no = { estado: texto('noaplica'), abierto: { booleanValue: false }, cerrado: texto(HOY), motivo: texto('Prueba') };
+    try {
+      await P('nd-no', { previsto: texto(D), ...no });
+      await p.reload(); await p.locator('main').waitFor();
+      await L.va(p, 'planificacion'); await modo(p, 'Día'); await p.locator('.tira button').nth((sem || 7) - 1 + (sem ? 0 : -5)).click();
+      await p.locator('article.tra[data-k="nd-no"]').waitFor();
+      const d = await mira(p), mas = (x) => x.split(',').map((y) => Number(y) + 1).join();
+      for (const k of ['semana', 'mes']) ok(`Lo que no aplica suma en Hechos (${k})`, (k === 'mes' && D.slice(0, 7) !== HOY.slice(0, 7)) || (d[k].hechos === a[k].hechos + 1 && d[k].total === a[k].total + 1 && d[k].faltan === a[k].faltan && d[k].tarde === a[k].tarde), JSON.stringify([a[k], d[k]]));
+      ok('y hechos, por hacer y atrasados suman el total', [d.semana, d.mes].every((x) => x.hechos + x.faltan + x.tarde === x.total), JSON.stringify([d.semana, d.mes]));
+      ok('en el día en que estaba previsto', d.col === mas(a.col), `${a.col} → ${d.col}`);
+      ok('y Semana, Mes, Día y Resumen dicen lo mismo', new Set([d.col, d.casilla, d.tira, d.res]).size === 1, JSON.stringify([d.col, d.casilla, d.tira, d.res, d.hoja]));
+      // Lo extraordinario
+      const aten = async () => { await L.va(p, 'resumen'); await p.locator('.aten .arr').waitFor(); await L.quieta(p); return (await p.locator('.aten').innerText()).replace(/\s+/g, ' '); }, X = (id, d) => L.ponfs(ruta + id, { ...extra.fields, id: texto(id), titulo: texto('Extraordinaria ' + id), previsto: texto(d) });
+      const n0 = Number(/(\d+) pendiente/.exec(await aten())?.[1]);
+      await X('nd-lejos', dia(30));
+      await L.va(p, 'actuaciones'); await p.reload(); await p.locator('main').waitFor();
+      let t = await aten();
+      ok('Una extraordinaria de dentro de un mes no sale en «Requiere atención»', !/actuaciones extraordinarias|nd-lejos/.test(t) && Number(/(\d+) pendiente/.exec(t)?.[1]) === n0, `${n0} · ${t}`);
+      await X('nd-ayer', dia(-1));
+      await p.locator('.aten .ext', { hasText: '2 actuaciones extraordinarias' }).waitFor();
+      t = await aten();
+      ok('la que quedó sin hacer, sí', Number(/(\d+) pendiente/.exec(t)?.[1]) >= n0 + 1, `${n0} · ${t}`);
+      await p.locator('.aten .ext button').click();
+      ok('y se abren esas dos, ni una más', (await hasta(async () => (await p.locator('section.ficha .filas>*').count()) === 2)) && !/nd-lejos/.test(await ficha(p).innerText()), await ficha(p).innerText());
+      await p.keyboard.press('Escape');
+      // «Cambiar de día» a más de dos semanas
+      await P('nd-uno', { previsto: texto(dia(40)) });
+      await P('nd-largo', { previsto: texto(dia(36)), hasta: texto(dia(43)) });
+      await L.va(p, 'planificacion');
+      await p.locator('.fecha input[type=date]').evaluate((x, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(x, v); x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); }, dia(40));
+      const F = p.locator('article.tra[data-k="nd-uno"]');
+      await F.waitFor();
+      ok('El Día enseña lo de varios días que empezó antes', await si(p.locator('article.tra[data-k="nd-largo"]')));
+      await F.locator('.punt').click();
+      await p.getByRole('menuitem', { name: /Cambiar de día/ }).click();
+      const O = p.locator('.dias-e [role=radio]');
+      await hasta(async () => /[a-z\d]/i.test(await O.nth(1).locator('em').innerText()));
+      const em = await O.locator('em').allInnerTexts(), hay = (n) => todos.filter((x) => (val(x, 'hasta') || val(x, 'previsto')) === dia(n)).length;
+      ok('Cambiar de día: el que ocupa uno de varios días que empezó antes no sale «Libre»', !/Libre/.test(em[1]) && (hay(41) > 0 || /varios días/.test(em[1])), em.join(' · '));
+      ok('y suma en su último día', Number(/^\d+/.exec(em[3])?.[0]) === hay(43) + 1, `${em[3]} · ${hay(43) + 1}`);
+      return c.errs;
+    } finally { for (const k of ['nd-no', 'nd-lejos', 'nd-ayer', 'nd-uno', 'nd-largo']) await L.quita(ruta + k); }
+  },
+  async menus(b) {
+    // El menú de una fila nunca tapa el botón que lo abre, y el segundo toque de un doble clic no elige nada
+    const errs = [],
+      hoyBd = async () => (await L.lista('aeropuertos/IBZ/trabajos')).map((x) => [val(x, 'id'), val(x, 'previsto'), val(x, 'estado'), !!x.fields.baja, JSON.stringify(x.fields.tecnicos)].join()).sort().join('\n'),
+      antes = await hoyBd();
+    for (const [ancho, alto, letra] of [[1366, 650], [1366, 768], [1280, 800], [820, 700, 130]]) {
+      const c = await L.ctx(b, { ancho, alto, extra: letra ? { isMobile: true, hasTouch: true } : {} }),
+        p = await L.oficina(c);
+      p.setDefaultTimeout(30000);
+      await L.aer(p, 'IBZ');
+      await L.va(p, 'planificacion');
+      await p.locator('.tra .punt').first().waitFor();
+      await L.quieta(p);
+      if (letra) await p.evaluate((z) => document.documentElement.style.setProperty('-webkit-text-size-adjust', z + '%', 'important'), letra);
+      const B = p.locator('.tra .punt'),
+        n = await B.count(),
+        mal = [];
+      for (let i = 0; i < n; i++) {
+        await B.nth(i).evaluate((x) => x.scrollIntoView({ block: 'center' }));
+        await B.nth(i).click();
+        await p.locator('.menu').waitFor();
+        const x = await B.nth(i).evaluate((q) => { const y = q.getBoundingClientRect(), m = document.querySelector('.menu').getBoundingClientRect(); return { tapa: m.left < y.right && m.right > y.left && m.top < y.bottom && m.bottom > y.top, fuera: m.top < 0 || m.left < 0 || m.right > innerWidth || m.bottom > innerHeight }; });
+        if (x.tapa || x.fuera) mal.push(`${i}${x.tapa ? ' tapa' : ''}${x.fuera ? ' se sale' : ''}`);
+        await p.keyboard.press('Escape');
+        await sinEl(p.locator('.menu'), 5000);
+      }
+      ok(`Menú a ${ancho}×${alto}: ninguno de los ${n} tapa su botón`, n > 5 && !mal.length, mal.join(', '));
+      if (!letra) {
+        for (const i of [1, Math.floor(n / 2)]) {
+          await B.nth(i).evaluate((x) => x.scrollIntoView({ block: 'center' }));
+          await B.nth(i).dblclick({ delay: 20 });
+          await p.waitForTimeout(500);
+          ok(`Menú a ${ancho}×${alto}: con doble clic sigue abierto, sin elegir nada`, (await p.locator('.menu').count()) === 1 && !(await p.locator('.toast,.elegidos,section.ficha').count()));
+          await p.keyboard.press('Escape');
+          await sinEl(p.locator('.menu'), 5000);
+        }
+      }
+      errs.push(...c.errs);
+      await c.close();
+    }
+    // En el móvil sale desde abajo, encima de la lista: dos toques seguidos con el dedo
+    const c = await L.ctx(b, { ancho: 390, alto: 844, extra: { isMobile: true, hasTouch: true } }),
+      p = await L.oficina(c);
+    p.setDefaultTimeout(30000);
+    await L.aer(p, 'IBZ');
+    await L.va(p, 'planificacion');
+    const B = p.locator('.tra .punt').nth(3);
+    await B.waitFor();
+    await L.quieta(p);
+    for (const [y, t] of [[0.55, 'en medio'], [0.75, 'abajo']]) {
+      await B.evaluate((x, z) => scrollBy(0, x.getBoundingClientRect().top - innerHeight * z), y);
+      const q = await B.boundingBox();
+      await p.touchscreen.tap(q.x + q.width / 2, q.y + q.height / 2);
+      await p.waitForTimeout(120);
+      await p.touchscreen.tap(q.x + q.width / 2, q.y + q.height / 2);
+      await p.waitForTimeout(500);
+      ok(`Menú en el móvil, botón ${t}: con dos toques sigue abierto, sin elegir nada`, (await p.locator('.menu').count()) === 1 && !(await p.locator('.toast,.elegidos,section.ficha').count()));
+      await p.locator('.menu .cierra').tap();
+      ok('y un toque después lo cierra', await sinEl(p.locator('.menu'), 5000));
+    }
+    ok('Menús: en la base no ha cambiado nada', (await hoyBd()) === antes);
+    errs.push(...c.errs);
+    await c.close();
+    return errs;
+  },
+  async barracambios(b) {
+    // Al guardar o descartar, la barra desaparece y el teclado vuelve al último campo tocado
+    const R = 'aeropuertos/VGO/reservado/contrato',
+      era = (await fs(R)).fields,
+      tipos = await L.lista('aeropuertos/VGO/tipos'),
+      c = await L.ctx(b, { ancho: 1280, alto: 800 }),
+      p = await L.oficina(c);
+    p.setDefaultTimeout(30000);
+    await L.aer(p, 'VGO');
+    const que = () => p.evaluate(() => { const x = document.activeElement; return `${x.tagName} ${x.ariaLabel ?? x.innerText.slice(0, 20)}`; }),
+      barra = p.locator('.guarda-c');
+    try {
+      for (const [k, campo] of [['limites', '.mt-lim input >> nth=5'], ['contrato', '.contr input >> nth=3']])
+        for (const boton of ['Descartar', 'Guardar', 'Descartar']) {
+          await L.va(p, k);
+          const x = p.locator(campo);
+          await x.waitFor();
+          await x.focus();
+          const es = await que();
+          await x.press('End');
+          await p.keyboard.type('1');
+          await barra.waitFor();
+          for (let i = 0; i < 90 && !(await p.evaluate((t) => !!document.activeElement.closest('.guarda-c') && document.activeElement.innerText === t, boton)); i++) await p.keyboard.press('Tab');
+          await p.keyboard.press('Enter');
+          await L.codigo(p);
+          await sinEl(barra, 15000);
+          const v = [];
+          for (const ms of [50, 400, 1600]) { await p.waitForTimeout(ms); v.push(await que()); }
+          ok(`${k}, ${boton} con el teclado: el foco vuelve a su campo y ahí se queda`, v.every((y) => y === es), `${es} → ${v.join(' · ')}`);
+        }
+    } finally {
+      await L.ponfs(R, era);
+      for (const t of tipos) await L.ponfs(`aeropuertos/VGO/tipos/${val(t, 'id')}`, t.fields);
+    }
+    // Pedir el código llega como un 403
+    return c.errs.filter((x) => !/403/.test(x));
+  },
+  async vuelvered(b) {
+    // Después de un rato sin red, si el primer envío falla al volver, el siguiente sale en segundos y no en minutos
+    const c = await L.ctx(b, { ancho: 1280, alto: 800 }),
+      p = await L.oficina(c);
+    p.setDefaultTimeout(30000);
+    await L.aer(p, 'VGO');
+    await L.va(p, 'incidencias');
+    await p.locator('.act').first().waitFor();
+    const era = await T('VGO', 't-techo');
+    try {
+      await c.setOffline(true);
+      await L.de(p, 't-techo').locator('.est').click();
+      await p.locator('.menu [role^=menuitem]', { hasText: 'En curso' }).click();
+      await p.waitForTimeout(34000);
+      let n = 0;
+      await p.route('**/api/operacion', (x) => (n++ ? x.continue() : x.abort()));
+      const t0 = Date.now();
+      await c.setOffline(false);
+      const va = await hasta(async () => (await estado('t-techo')) === 'curso', 60000);
+      ok('Al volver la red y fallar el primero, lo pendiente sale enseguida', va && n > 1 && Date.now() - t0 < 9000, `${((Date.now() - t0) / 1000).toFixed(1)} s, ${n} intentos`);
+      ok('y la app deja de decir que está sin conexión', await sinEl(p.locator('.cab .bdeg.mal'), 5000));
+    } finally { await L.ponfs('aeropuertos/VGO/trabajos/t-techo', era.fields); }
+    return c.errs.filter((x) => !/ERR_|Could not reach|transport|reading 'waiting'/.test(x));
+  },
+  async ajenos(b) {
+    // «Te asignan» algo que ya se le ha quitado no sale, esté cargado o no y sea del aeropuerto que sea. El globo y la lista, lo mismo
+    const s = (x) => ({ stringValue: x }),
+      doc = async (ap) => (await L.lista(`aeropuertos/${ap}/trabajos`)).find((x) => val(x, 'abierto') && !val(x, 'baja') && ['actuacion', undefined, ''].includes(val(x, 'labor')) && ['vegetacion', 'incidencias'].includes(val(x, 'modulo'))).fields,
+      B = { IBZ: await doc('IBZ'), VGO: await doc('VGO') },
+      de = (u) => ({ mapValue: { fields: u ? { [u]: s('Quien sea') } : {} } }),
+      L2 = [],
+      pon = async (ap, id, uid, suyo) => {
+        L2.push([`aeropuertos/${ap}/trabajos/${id}`, `personas/${uid}/avisos/${id}-asignado`]);
+        await L.ponfs(`aeropuertos/${ap}/trabajos/${id}`, { ...B[ap], id: s(id), numero: s(`V-97${L2.length}`), titulo: s(`Aviso ${id}`), previsto: s(dia(50)), hasta: s(''), tecnicos: de(suyo && uid) });
+        await L.ponfs(`personas/${uid}/avisos/${id}-asignado`, { ap: s(ap), trabajo: s(id), modulo: B[ap].modulo, tipo: s('asignado'), texto: s('Sitio'), titulo: s(`Aviso ${id}`), por: s('Oficina'), en: s(new Date().toISOString()) });
+      },
+      errs = [];
+    try {
+      for (const k of ['na-1', 'na-2']) await pon('IBZ', k, 'neus', false);
+      await pon('IBZ', 'na-3', 'neus', true);
+      for (const ap of ['VGO', 'IBZ']) { await pon(ap, `nb-${ap}-no`, 'jefe', false); await pon(ap, `nb-${ap}-si`, 'jefe', true); }
+      const mira = async (p, quien, si2, no) => {
+        const globo = p.locator('.cab').getByRole('button', { name: /^Notificaciones,/ }),
+          n = async () => Number(/\d+/.exec(await globo.getAttribute('aria-label'))?.[0] ?? 0);
+        await L.quieta(p);
+        await p.waitForTimeout(2500);
+        const g = await n();
+        await globo.click();
+        const O = p.locator('.cajon .opt.nuevo,.cajon .opt[class*=nuevo]'), T2 = p.locator('.cajon');
+        await T2.waitFor();
+        for (let i = 0; i < 5 && (await T2.locator('.mas-l').count()); i++) await T2.locator('.mas-l').first().click();
+        const t = await T2.innerText();
+        ok(`${quien}: salen los suyos`, si2.every((x) => t.includes(`Aviso ${x}`)));
+        ok(`${quien}: no salen los que ya no lo son`, no.every((x) => !t.includes(`Aviso ${x}`)), no.filter((x) => t.includes(`Aviso ${x}`)).join());
+        ok(`${quien}: el globo dice lo mismo que la lista`, t.includes(`${g} sin ver`), `${g} · ${/\d+ sin ver/.exec(t)?.[0]}`);
+        return { g, n, O };
+      };
+      let c = await L.ctx(b, { ancho: 390, alto: 844 }),
+        p = await L.tecnico(c, 'Neus Ferrer');
+      p.setDefaultTimeout(30000);
+      const { g, n } = await mira(p, 'Técnico, a dos meses', ['na-3'], ['na-1', 'na-2']);
+      // Con el aviso a la vista: si se lo quitan ahora, se va; y si se lo dan, sale
+      await L.pon('aeropuertos/IBZ/trabajos/na-3', { tecnicos: de('') });
+      ok('Se lo quitan: el aviso se va solo', await hasta(async () => (await n()) === g - 1 && !(await p.locator('.cajon').innerText()).includes('Aviso na-3'), 8000), `${g} → ${await n()}`);
+      await L.pon('aeropuertos/IBZ/trabajos/na-1', { tecnicos: de('neus') });
+      ok('Se lo vuelven a dar: vuelve a salir', await hasta(async () => (await n()) === g && (await p.locator('.cajon').innerText()).includes('Aviso na-1'), 8000));
+      errs.push(...c.errs);
+      await c.close();
+      c = await L.ctx(b, { ancho: 1280, alto: 900 });
+      p = await L.oficina(c);
+      p.setDefaultTimeout(30000);
+      await L.aer(p, 'VGO');
+      await mira(p, 'Oficina, con lo del otro aeropuerto', ['nb-VGO-si', 'nb-IBZ-si'], ['nb-VGO-no', 'nb-IBZ-no']);
+      errs.push(...c.errs);
+      await c.close();
+    } finally { for (const x of L2.flat()) await L.quita(x); }
+    return errs;
+  },
+  async permisos(b) {
+    // En Ibiza no hay dinero: esos permisos no se ofrecen. A quien ya los tiene no se le pierden al guardar
+    const R = 'aeropuertos/IBZ/miembros/neus',
+      era = (await fs(R)).fields,
+      PM = async () => ((await fs(R)).fields.permisos.arrayValue.values ?? []).map((x) => x.stringValue).sort().join(),
+      [c, p] = await of(b, 'IBZ', 'personas');
+    try {
+      await L.pon(R, { permisos: { arrayValue: { values: ['trabajar', 'importes', 'emitir'].map((x) => ({ stringValue: x })) } } });
+      await L.codigo(p);
+      const F = ficha(p),
+        ofrece = () => F.locator('.apt', { hasText: 'Qué puede hacer' }).getByRole('switch').or(F.locator('.apt', { hasText: 'Qué puede hacer' }).getByRole('checkbox')).evaluateAll((l) => l.map((x) => (x.ariaLabel || x.innerText || x.closest('label')?.innerText || '').split('\n')[0].trim())),
+        DIN = /importes|presupuestos|certificaci/i;
+      await p.locator('.per[data-k=neus]').click();
+      await F.waitFor();
+      let l = await ofrece();
+      ok('Permisos en Ibiza: solo los que sirven allí', l.length === 3 && !l.some((x) => DIN.test(x)), l.join(' · '));
+      await F.getByText('Crear, planificar y asignar').click();
+      await F.locator('footer .b1').click();
+      await L.codigo(p);
+      await sinEl(p.locator('section.ficha'), 15000);
+      ok('y al guardar otro no se pierden los que ya tenía', await hasta(async () => (await PM()) === 'emitir,importes,planificar,trabajar', 8000), await PM());
+      // Al cambiarle el perfil se ponen los del perfil, como siempre, sin dar dinero a escondidas
+      await L.pon(R, { permisos: { arrayValue: { values: [{ stringValue: 'trabajar' }] } } });
+      await p.reload();
+      await L.codigo(p);
+      await p.locator('.per[data-k=neus]').click();
+      await F.waitFor();
+      await F.getByRole('button', { name: 'Jefe', exact: true }).click();
+      await F.locator('footer .b1').click();
+      await L.codigo(p);
+      await sinEl(p.locator('section.ficha'), 15000);
+      ok('Cambiar de perfil no da permisos que no se ven', await hasta(async () => (await PM()) === 'personas,planificar,trabajar', 8000), await PM());
+      await L.aer(p, 'VGO');
+      await L.va(p, 'personas');
+      await L.codigo(p);
+      await p.locator('.per[data-k=iago]').click();
+      await F.waitFor();
+      l = await ofrece();
+      ok('Permisos en Vigo: los siete', l.length === 7, l.join(' · '));
+    } finally { await L.ponfs(R, era); }
+    return c.errs.filter((x) => !/403/.test(x));
+  },
+  async cabecera(b) {
+    // En un iPad apaisado, «Sin conexión» no aprieta el atajo del buscador
+    const errs = [];
+    for (const ancho of [1024, 1080, 1366]) {
+      const [c, p] = await of(b, 'VGO', 'incidencias', { ancho }),
+        k = p.locator('.lupa kbd'),
+        mide = async () => ({ se: await k.isVisible(), alto: Math.round((await k.boundingBox())?.height ?? 0) });
+      const con = await mide();
+      await c.setOffline(true);
+      await p.locator('.cab .bdeg', { hasText: 'Sin conexión' }).waitFor();
+      const sin = await mide(), lupa = await p.locator('.lupa').boundingBox();
+      ok(`Cabecera a ${ancho}: el atajo, en un renglón o fuera`, con.se && con.alto === 22 && (sin.se ? sin.alto === 22 : ancho === 1024) && lupa.height === 48, JSON.stringify([con, sin]));
+      await c.setOffline(false);
+      errs.push(...c.errs);
+      await c.close();
+    }
+    return errs.filter((x) => !/ERR_|Could not reach|transport|reading 'waiting'/.test(x));
   },
 };
 (async () => {

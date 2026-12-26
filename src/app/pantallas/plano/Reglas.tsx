@@ -4,7 +4,7 @@ import { leeNumero, numero } from '../../../comun/dinero.ts';
 import { CATEGORIA, CATEGORIAS_Z } from '../../../comun/vegetacion.ts';
 import { Ic } from '../../iconos.tsx';
 import { useEstado } from '../../nucleo.ts';
-import { Apt, Campo, capaCierra, cierraHoja, Hoja, Nota } from '../../piezas.tsx';
+import { aLoMal, Apt, Campo, capaCierra, cierraHoja, Hoja, Nota } from '../../piezas.tsx';
 import { manda } from '../../vivo.ts';
 
 /** Los límites y plazos con que se decide cómo está una zona. */
@@ -13,7 +13,7 @@ export function Reglas({ cierra }: { cierra: () => void }) {
   const N = (k: string, t: string, u: string, vacio = false) => <Campo key={k} t={t} mal={mal[0] === k ? mal[1] : ''}>{(id) => <span className="unid"><input id={id} inputMode="decimal" autoComplete="off" value={d[k]} aria-invalid={mal[0] === k} placeholder={vacio ? d.resto : ''} onChange={(e) => { ponMal(['', '']); pon({ ...d, [k]: e.target.value }); }} /><b>{u}</b></span>}</Campo>;
   const guarda = async () => {
     const n = (k: string) => leeNumero(d[k]!), falla = Object.keys(d).find((k) => (d[k]!.trim() ? n(k) === null : !(CATEGORIAS_Z as string[]).includes(k)));
-    if (falla) return ponMal([falla, 'Escribe un número']);
+    if (falla) { ponMal([falla, 'Escribe un número']); return aLoMal(); }
     ponVa(true);
     const m = await manda('reglas/guardar', { version, reglas: { caduca: n('caduca'), aviso: n('aviso'), freno: n('freno'), limites: { resto: n('resto'), ...Object.fromEntries(CATEGORIAS_Z.filter((k) => d[k]!.trim()).map((k) => [k, n(k)])) }, mapa: { ...c.mapa, giro: n('giro') } } }, 'Reglas guardadas');
     ponVa(false);

@@ -45,6 +45,5 @@ export async function estrena(id: string, ap: string, op: string) {
   pon([...faltan(), { id, ap }]);
   void mira();
   const sale = conRed() ? await haSalido(op) : 'no';
-  if (sale === 'mal') di('No se ha aceptado. Míralo en Envíos', 'alerta');
-  else if (sale === 'no') di('Guardado en este aparato. El presupuesto se creará solo al enviarse', 'nube');
+  if (sale === 'no') di('Guardado en este aparato. El presupuesto se creará solo al enviarse', 'nube');
 }

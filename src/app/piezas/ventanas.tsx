@@ -26,12 +26,21 @@ addEventListener('keydown', (e) => {
 });
 
 let sinPreguntar = false;
-/** Cierra la ventana de delante después de guardar: ahí ya no hay nada que perder. */
+/** Cierra la ventana de delante después de guardar: ahí ya no hay nada que perder. Nunca en un botón de cancelar o cerrar: ese lleva `capaCierra`. */
 export const cierraHoja = () => { sinPreguntar = true; capas.findLast((c) => !c.dialogo)?.cierra(true); sinPreguntar = false; };
 
 /** Como tocar la «x»: si hay algo escrito, pregunta antes. */
 export const capaCierra = () => capas.findLast((c) => !c.dialogo)?.cierra();
 
+/** El segundo toque de un doble clic no es para lo que acaba de salir debajo del ratón: ni elige, ni confirma, ni lo cierra. */
+function useUnClic() {
+  useLayoutEffect(() => {
+    // Cuenta cuándo se tocó, no cuándo se atiende: en un aparato lento el segundo toque espera su turno. Con el dedo no hay cuenta de toques.
+    const en = performance.now(), f = (e: MouseEvent) => { const x = e.timeStamp - en; if ((e.detail > 1 && x < 500) || (e.detail && (e as PointerEvent).pointerType === 'touch' && x < 350)) { e.preventDefault(); e.stopImmediatePropagation(); } };
+    addEventListener('click', f, true);
+    return () => removeEventListener('click', f, true);
+  }, []);
+}
 /** Lo común a toda ventana: foco, teclas, «atrás» y salida con movimiento. */
 function useVentana(yo: RefObject<HTMLElement | null>, velo: RefObject<HTMLElement | null> | null, cierra: () => void, sale: () => Keyframe, { sucia = false, aviso = 'Lo que has escrito se perderá.', conRuta = false, foco = true, de }: { sucia?: boolean; aviso?: string | undefined; conRuta?: boolean; foco?: boolean; /** Quien la abre, si no es quien tiene el foco */ de?: HTMLElement } = {}) {
   // Se apunta al pintarla por primera vez: después, un campo con `autoFocus` ya se lo habría quedado.
@@ -49,6 +58,7 @@ function useVentana(yo: RefObject<HTMLElement | null>, velo: RefObject<HTMLEleme
   };
   const ult = useRef(vete);
   ult.current = vete;
+  useUnClic();
   useLayoutEffect(() => {
     const c: Capa = { el: () => yo.current, cierra: (ya) => ult.current(ya), paso: !conRuta };
     capa.current = c;
@@ -123,9 +133,11 @@ export function Menu({ t, l, junto, cierra }: { t: string; l: OpcionM[]; junto: 
   useLayoutEffect(() => {
     const x = yo.current!, b = junto.getBoundingClientRect();
     if (!movil()) {
-      const alto = x.offsetHeight, abajo = b.bottom + 6 + alto < innerHeight - 8;
-      x.style.left = `${Math.max(8, Math.min(b.right - x.offsetWidth, innerWidth - x.offsetWidth - 8))}px`;
-      x.style.top = `${abajo ? b.bottom + 6 : Math.max(8, b.top - alto - 6)}px`;
+      // Nunca tapa su botón: debajo, encima o a su lado; y si es tan ancho que a los lados no hay sitio, donde quepa más, y se desplaza.
+      const alto = x.offsetHeight, ancho = x.offsetWidth, sub = b.top - 14, baj = innerHeight - b.bottom - 14, cabe = alto <= Math.max(sub, baj), izq = b.left - ancho - 6, der = b.right + 6, lado = cabe ? null : izq >= 8 ? izq : der + ancho <= innerWidth - 8 ? der : null, h = lado === null ? Math.min(alto, Math.max(sub, baj)) : alto;
+      if (h < alto) x.style.maxHeight = `${h}px`;
+      x.style.left = `${lado ?? Math.max(8, Math.min(b.right - ancho, innerWidth - ancho - 8))}px`;
+      x.style.top = `${lado !== null ? Math.max(8, Math.min(b.top, innerHeight - alto - 8)) : baj >= h ? b.bottom + 6 : b.top - h - 6}px`;
     }
     const l = lista.current!;
     (l.querySelector<HTMLElement>('[aria-checked=true]') ?? l.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
@@ -159,11 +171,12 @@ export function Radios({ nombre, c = '', children }: { nombre: string; c?: strin
 
 /* ---------- Preguntas breves ---------- */
 /** Pregunta en medio de la pantalla: icono, título, una frase, campos y botones. */
-export function Dialogo({ t, texto, i = 'info', c = 'ambar', cierra, children, manda, pila, sucia = false }: { t: string; /** Hay algo escrito: «atrás» y Escape preguntan antes */ sucia?: boolean; texto?: ReactNode; i?: Icono; c?: string; cierra: () => void; /** Al pulsar el botón principal o Intro */ manda?: (fuera: () => void) => unknown; /** Campos, y al final un `<footer>` */ children: (fuera: () => void) => { cuerpo?: ReactNode; pie: ReactNode }; pila?: boolean }) {
+export function Dialogo({ t, texto, i = 'info', c = 'ambar', cierra, children, manda, pila, sucia = false }: { t: string; /** Hay algo escrito: «atrás» y Escape preguntan antes */ sucia?: boolean; texto?: ReactNode; i?: Icono; c?: string; cierra: () => void; /** Al pulsar el botón principal o Intro */ manda?: (fuera: () => void) => unknown; /** Campos, y al final un `<footer>`. `cancela` es como Escape: si hay algo escrito, pregunta antes */ children: (fuera: () => void, cancela: () => void) => { cuerpo?: ReactNode; pie: ReactNode }; pila?: boolean }) {
   const d = useRef<HTMLDialogElement>(null), id = useId(), capa = useRef<Capa>(null), [antes] = useState(() => origen()), [pide, ponPide] = useState(false), con = useRef(sucia);
   con.current = sucia;
+  useUnClic();
   // Primero deja el historial como estaba: lo que venga después puede ir a otra pantalla.
-  const fuera = () => { if (capa.current) quitaCapa(capa.current); d.current?.close(); }, x = children(fuera);
+  const fuera = () => { if (capa.current) quitaCapa(capa.current); d.current?.close(); }, x = children(fuera, () => capa.current?.cierra());
   useLayoutEffect(() => {
     const c: Capa = { el: () => d.current, cierra: (ya) => (con.current && !ya ? ponPide(true) : fuera()), paso: true, dialogo: true };
     capa.current = c;
@@ -183,9 +196,9 @@ export function Pregunta({ t, texto, b, motivo, haz, cierra, largo }: { t: strin
   const [v, pon] = useState(''), [mal, ponMal] = useState(''), [i, c] = aspecto(t), id = useId();
   const at = { value: v, onChange: (e: { target: { value: string } }) => { ponMal(''); pon(e.target.value); }, autoFocus: true, autoComplete: 'off', maxLength: 300, 'aria-invalid': !!mal };
   return (
-    <Dialogo t={t} {...(texto && { texto })} i={i} c={c} cierra={cierra} sucia={!!motivo && !!v.trim()} manda={(fuera) => { if (motivo && !v.trim()) { document.getElementById(id)?.focus(); return ponMal('Escríbelo para continuar'); } fuera(); haz(v.trim()); }}>{(fuera) => ({
+    <Dialogo t={t} {...(texto && { texto })} i={i} c={c} cierra={cierra} sucia={!!motivo && !!v.trim()} manda={(fuera) => { if (motivo && !v.trim()) { document.getElementById(id)?.focus(); return ponMal('Escríbelo para continuar'); } fuera(); haz(v.trim()); }}>{(_, cancela) => ({
       cuerpo: motivo && <Campo t={motivo} mal={mal} id={id}>{(id) => (largo ? <textarea id={id} {...at} /> : <input id={id} {...at} />)}</Campo>,
-      pie: <><button type="button" className="b2" onClick={fuera}>Cancelar</button><button className="b1">{b}</button></>,
+      pie: <><button type="button" className="b2" onClick={cancela}>Cancelar</button><button className="b1">{b}</button></>,
     })}</Dialogo>
   );
 }
@@ -209,13 +222,13 @@ export function Formulario({ t, texto, b, campos, haz, cierra, otro, i = 'lapiz'
     <Dialogo t={t} {...(texto && { texto })} i={i} c="verde" cierra={cierra} sucia={campos.some((c) => (v[c.k] ?? '') !== (c.v ?? ''))} pila={!!otro} manda={(fuera) => {
       for (const c of campos) { const x = v[c.k]?.trim(), m = !x ? !c.opcional && 'Hace falta rellenarlo' : c.tipo === 'importe' && leeImporte(x) === null && MALIMP; if (m) return falla(c.k, m); }
       void lanza(() => haz(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim()]))), fuera);
-    }}>{(fuera) => ({
+    }}>{(fuera, cancela) => ({
       cuerpo: <>{campos.map((c, n) => <Campo key={c.k} t={c.t} id={`${id}-${c.k}`} mal={mal[0] === c.k ? mal[1] : ''}>{(k) => { const at = { id: k, value: v[c.k], 'aria-invalid': mal[0] === c.k }, cambia = (x: string) => { ponMal(['', '']); pon({ ...v, [c.k]: x }); };
         return c.tipo === 'elige' ? <select {...at} onChange={(e) => cambia(e.target.value)}>{c.ops!.map(([o, x]) => <option key={o} value={o}>{x}</option>)}</select>
           : <span className={c.tipo === 'importe' ? 'unid' : 'solo'}><input {...at} type={c.tipo === 'fecha' ? 'date' : 'text'} inputMode={c.tipo === 'importe' || c.tipo === 'numero' ? 'decimal' : undefined} autoFocus={!n} autoComplete="off" maxLength={c.max ?? 300} onChange={(e) => cambia(e.target.value)} />{c.tipo === 'importe' && <b>€</b>}</span>; }}</Campo>)}
         {!mal[0] && mal[1] && <p className="nota i c p-rojo" role="alert"><Ic n="alerta" />{mal[1]}</p>}</>,
-      pie: otro ? <><button className="b1" aria-busy={va}>{b}</button><button type="button" className="b2" aria-busy={va} onClick={() => void lanza(otro.haz, fuera)}>{otro.b}</button><button type="button" className="enl" onClick={fuera}>Cancelar</button></>
-        : <><button type="button" className="b2" onClick={fuera}>Cancelar</button><button className="b1" aria-busy={va}>{b}</button></>,
+      pie: otro ? <><button className="b1" aria-busy={va}>{b}</button><button type="button" className="b2" aria-busy={va} onClick={() => void lanza(otro.haz, fuera)}>{otro.b}</button><button type="button" className="enl" onClick={cancela}>Cancelar</button></>
+        : <><button type="button" className="b2" onClick={cancela}>Cancelar</button><button className="b1" aria-busy={va}>{b}</button></>,
     })}</Dialogo>
   );
 }

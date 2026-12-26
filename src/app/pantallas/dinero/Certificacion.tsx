@@ -9,7 +9,7 @@ import type { Trabajo } from '../../../comun/tipos.ts';
 import { Ic, type Icono } from '../../iconos.tsx';
 import { logoBytes } from '../../logo.ts';
 import { di, nuevoId, puedo, trabajo, useEstado } from '../../nucleo.ts';
-import { aLaPar, Busca, Campo, Chip, cierraHoja, cuantos, enPuestos, Et, Eur, Fact, Fallida, Fase, Formulario, Hoja, Hueco, ListaLarga, llano, Meses, Nadie, NoCoincide, Nota, PasoL, Pregunta, Puestos, QUIETO, Sugiere, useRecuerdo, VentanaFiltros, type Filtros, type FiltroF } from '../../piezas.tsx';
+import { aLaPar, aLoMal, Busca, Campo, capaCierra, Chip, cierraHoja, cuantos, enPuestos, Et, Eur, Fact, Fallida, Fase, Formulario, Hoja, Hueco, ListaLarga, llano, Meses, Nadie, NoCoincide, Nota, PasoL, Pregunta, Puestos, QUIETO, Sugiere, useRecuerdo, VentanaFiltros, type Filtros, type FiltroF } from '../../piezas.tsx';
 import { abre, ve } from '../../ruta.ts';
 import { manda, useDoc, useLista } from '../../vivo.ts';
 import { tomaPedido, usaOrden } from '../comun.tsx';
@@ -143,14 +143,14 @@ function LineaMaterial({ id, cert, precios, catalogo, mes, cambia, cierra }: { i
   const M = Object.entries(catalogo?.lista ?? {}).filter(([, x]) => !x.baja), m = M.find(([, x]) => llano(x.nombre) === llano(d.n.trim())), deLista = m ? vigente(precios[m[0]], `${mes}-31`) : null, falla = (k: string) => (mal[0] === k ? mal[1] : '');
   const escribe = (x: Partial<typeof d>) => { ponMal(['', '']); pon({ ...d, ...x }); }, lanza = async (valor: unknown, hecho: string) => { if (va) return; ponVa(true); const r = await cambia({ que: 'linea', id, valor }, hecho); ponVa(false); if (r) ponMal(['p', r]); else cierraHoja(); };
   const guarda = () => {
-    const cantidad = leeNumero(d.c), precio = d.p.trim() ? leeImporte(d.p) : null;
-    if (!d.n.trim()) return ponMal(['n', 'Escribe el material']);
-    if (!cantidad || cantidad < 0) return ponMal(['c', 'No es válida']);
-    if (d.p.trim() && (precio === null || precio < 0)) return ponMal(['p', 'Así: 1234,50']);
+    const no = (k: string, m: string) => { ponMal([k, m]); aLoMal(); }, cantidad = leeNumero(d.c), precio = d.p.trim() ? leeImporte(d.p) : null;
+    if (!d.n.trim()) return no('n', 'Escribe el material');
+    if (!cantidad || cantidad < 0) return no('c', 'Escríbela así: 2\u00a0o\u00a01,5');
+    if (d.p.trim() && (precio === null || precio < 0)) return no('p', MALIMP);
     void lanza({ nombre: d.n, cantidad, precio, ...(m && { material: m[0] }) }, 'Material guardado');
   };
   return (
-    <Hoja t="Material de preventivos" sub={nombreMes(mes)} c="auto" cierra={cierra} sucia={JSON.stringify(d) !== JSON.stringify(ini)} pie={<>{l ? <button type="button" className="b2" onClick={() => void lanza(null, 'Línea quitada')}><Ic n="borrar" />Quitar</button> : <button type="button" className="b2" onClick={cierraHoja}>Cancelar</button>}<button type="button" className="b1" aria-busy={va} onClick={guarda}>{va ? 'Guardando' : 'Guardar'}</button></>}>
+    <Hoja t="Material de preventivos" sub={nombreMes(mes)} c="auto" cierra={cierra} sucia={JSON.stringify(d) !== JSON.stringify(ini)} pie={<>{l ? <button type="button" className="b2" onClick={() => void lanza(null, 'Línea quitada')}><Ic n="borrar" />Quitar</button> : <button type="button" className="b2" onClick={() => capaCierra()}>Cancelar</button>}<button type="button" className="b1" aria-busy={va} onClick={guarda}>{va ? 'Guardando' : 'Guardar'}</button></>}>
       <div className="form"><Sugiere t="Material" v={d.n} pon={(n) => escribe({ n })} busca={(x) => M.map(([, y]) => y.nombre).filter((y) => llano(y).includes(llano(x)) && y !== x)} elige={(n) => escribe({ n })} texto={(x) => x} mal={falla('n')} />
         <div className="par"><Campo t="Cantidad" mal={falla('c')}>{(k) => <input id={k} inputMode="decimal" autoComplete="off" aria-invalid={mal[0] === 'c'} value={d.c} onChange={(x) => escribe({ c: x.target.value })} />}</Campo><Campo t="Precio por unidad" mal={falla('p')}>{(k) => <span className="unid"><input id={k} inputMode="decimal" autoComplete="off" aria-invalid={mal[0] === 'p'} value={d.p} placeholder={enCaja(deLista)} onChange={(x) => escribe({ p: x.target.value })} /><b>€</b></span>}</Campo></div>
         <Nota i="info">{deLista !== null && !d.p.trim() ? `Vale el precio de la lista: ${eur(deLista)}.` : 'Sin precio, vale el de la lista. Si no lo tiene, habrá que ponerlo antes de emitir.'}</Nota></div></Hoja>

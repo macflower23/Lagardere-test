@@ -10,7 +10,7 @@ import { db } from '../../firebase.ts';
 import { Ic } from '../../iconos.tsx';
 import { ICONO_N } from '../../Mapa.tsx';
 import { callaToast, conoce, di, ficha, lee, puedo, trabajo, trabajos, useEstado, vuelveACargar, zona } from '../../nucleo.ts';
-import { Apt, Campo, Datos, Dialogo, Fa, Hoja, Hueco, ListaLarga, Nadie, NoEsta, Pregunta, tecnicosDe, Vacio } from '../../piezas.tsx';
+import { aLoMal, Apt, Campo, Datos, Dialogo, Fa, Hoja, Hueco, ListaLarga, Nadie, NoEsta, Pregunta, tecnicosDe, Vacio } from '../../piezas.tsx';
 import { abre, alPlano, cierra } from '../../ruta.ts';
 import { Medir } from '../actuaciones/Medir.tsx';
 import { diHecho } from '../estados.tsx';
@@ -41,7 +41,7 @@ function PonDia({ z, cierra: fin }: { z: Zona; cierra: () => void }) {
   const guarda = async (fuera: () => void, pasa?: boolean) => {
     if (va || O.espera) return;
     ponFalla('');
-    if (!dia) return ponMal('Elige un día');
+    if (!dia) { ponMal('Elige un día'); return aLoMal(); }
     const ya = O.suyo.get(z.id);
     if (ya?.abierto) return ponMal(enMarcha(ya, dia) ? hastaT(ya, s.hoy) : 'Ya está puesta para ese día');
     if (otro && pasa === undefined) return ponOfrece(() => fuera);
@@ -52,9 +52,9 @@ function PonDia({ z, cierra: fin }: { z: Zona; cierra: () => void }) {
     diHecho(`${z.codigo}: ${relativo(dia, s.hoy).toLowerCase()}${Object.keys(tec).length ? `, ${Object.values(tec).join(' y ')}` : ''}`);
   };
   return (
-    <><Dialogo t={labor === 'corte' ? 'Planificar el corte' : 'Planificar el desbroce'} texto={`${z.codigo} ${z.nombre}`} i="plan" c="verde" cierra={fin} sucia={dia !== s.hoy || Object.keys(tec).length > 0} manda={guarda}>{(fuera) => ({
+    <><Dialogo t={labor === 'corte' ? 'Planificar el corte' : 'Planificar el desbroce'} texto={`${z.codigo} ${z.nombre}`} i="plan" c="verde" cierra={fin} sucia={dia !== s.hoy || Object.keys(tec).length > 0} manda={guarda}>{(_, cancela) => ({
       cuerpo: <><Campo t="Día" mal={mal} ayuda={otro && <CuandoOtro t={otro} va={labor === 'corte'} hoy={s.hoy} />}>{(id) => <input id={id} type="date" autoFocus value={dia} aria-invalid={!!mal} onChange={(e) => { ponMal(''); ponDia(e.target.value); }} />}</Campo>{puedo('planificar', s) && <Tecnicos mod="vegetacion" v={tec} pon={ponTec} />}{falla && <p className="falla" role="alert"><Ic n="alerta" />{falla}</p>}</>,
-      pie: <><button type="button" className="b2" onClick={fuera}>Cancelar</button><button className="b1" disabled={va || O.espera}>Planificar</button></>,
+      pie: <><button type="button" className="b2" onClick={cancela}>Cancelar</button><button className="b1" disabled={va || O.espera}>Planificar</button></>,
     })}</Dialogo>
       {ofrece && otro && <YaPuesta z={z} t={otro} dia={dia} elige={(pasa) => void guarda(ofrece, pasa)} cierra={() => ponOfrece(null)} />}</>
   );

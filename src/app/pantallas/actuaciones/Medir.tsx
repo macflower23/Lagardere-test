@@ -27,10 +27,10 @@ export function Medir({ z, cierra }: { z: Zona; cierra: () => void }) {
   };
   const dice = <span role="status" className={`med-l${vale ? (pasa ? ' t-rojo' : ' t-verde') : ''}`}>{vale ? <><Ic n={pasa ? 'alerta' : 'ok'} />{pasa ? 'Sobre el límite' : 'Dentro del límite'}: {numero(cm)} de {limite} cm</> : <><Ic n="info" />El límite es {limite} cm</>}</span>;
   return (
-    <Dialogo t="Altura de la vegetación" i="regla" c="verde" texto={`${z.codigo} ${z.nombre}`} cierra={cierra} sucia={!!t || dia !== s.hoy} manda={(fuera) => void guarda(fuera)}>{(fuera) => ({
+    <Dialogo t="Altura de la vegetación" i="regla" c="verde" texto={`${z.codigo} ${z.nombre}`} cierra={cierra} sucia={!!t || dia !== s.hoy} manda={(fuera) => void guarda(fuera)}>{(_, cancela) => ({
       cuerpo: <><Campo t="Altura media, en cm" id="med-cm" mal={mal.cm} ayuda={dice}>{(id) => <input id={id} type="text" inputMode="decimal" autoFocus autoComplete="off" maxLength={6} value={t} aria-invalid={!!mal.cm} onChange={(e) => { ponMal({}); pon(e.target.value); }} />}</Campo>
         <Campo t="Día" id="med-dia" mal={mal.dia}>{(id) => <input id={id} type="date" max={s.hoy} value={dia} aria-invalid={!!mal.dia} onChange={(e) => { ponMal({}); ponDia(e.target.value); }} />}</Campo></>,
-      pie: <><button type="button" className="b2" onClick={fuera}>Cancelar</button><button className="b1" aria-busy={va}>Guardar</button></>,
+      pie: <><button type="button" className="b2" onClick={cancela}>Cancelar</button><button className="b1" aria-busy={va}>Guardar</button></>,
     })}</Dialogo>
   );
 }

@@ -789,6 +789,188 @@ const sinFoto = async (p, motivo) => {
       ok('las filas de los mantenimientos van con Trozos', n > 0, `${n} filas`);
       return c.errs;
     },
+    async ventanas() {
+      // Lo escrito no se pierde al salir: Cancelar, la «x», Escape, el fondo y «atrás» preguntan en toda ventana donde se escribe
+      const c = await L.ctx(b, { ancho: 1280, alto: 900 }),
+        p = await L.oficina(c),
+        B = (n) => p.getByRole('button', { name: n, exact: true }),
+        F = () => ficha(p),
+        D = () => p.locator('dialog[open]').first(),
+        pide = p.locator('dialog[open]', { hasText: '¿Salir sin guardar?' });
+      p.setDefaultTimeout(60000);
+      /** `campo`: dónde se escribe y qué. Se queda con lo escrito al arrepentirse y se va al decir «Salir». */
+      const una = async (nombre, W, campo, valor) => {
+        const hoja = (await W().evaluate((x) => x.tagName)) !== 'DIALOG',
+          x = campo(W());
+        await x.fill(valor);
+        // Nadie pregunta por las propuestas de un campo: se sale de él antes.
+        await x.blur();
+        const modos = {
+          Cancelar: () => W().locator('footer').getByRole('button', { name: 'Cancelar', exact: true }).click(),
+          ...(hoja && { 'la x': () => W().locator('header .cierra').click(), 'el fondo': () => p.locator('.velo').last().click({ position: { x: 12, y: 450 } }) }),
+          Escape: () => p.keyboard.press('Escape'),
+          atrás: () => p.evaluate(() => history.back()),
+        };
+        const mal = [];
+        for (const [m, haz] of Object.entries(modos)) {
+          await haz();
+          if (!(await si(pide, 9000))) { mal.push(`${m} no pregunta`); break; }
+          await pide.getByRole('button', { name: 'Cancelar' }).click();
+          // Quitada del todo, no solo cerrada: la ventana no vuelve a preguntar hasta que lo sabe
+          await L.sinEl(p.locator('dialog', { hasText: '¿Salir sin guardar?' }), 9000);
+          if ((await x.inputValue().catch(() => '')) !== valor) { mal.push(`${m} pierde lo escrito`); break; }
+          // La pregunta quita su paso del historial al cerrarse: hasta entonces, «atrás» sería el suyo
+          await p.waitForTimeout(400);
+        }
+        ok(`${nombre}: siempre pregunta antes de perder lo escrito`, !mal.length, mal.join());
+        const quedan = await p.locator('section.ficha,dialog[open]').count();
+        if (await W().count() && !mal.length) {
+          await W().locator('footer').getByRole('button', { name: 'Cancelar', exact: true }).click();
+          await pide.getByRole('button', { name: 'Salir' }).click();
+          ok(`${nombre}: al decir que sí, se cierra`, await hasta(async () => (await p.locator('section.ficha,dialog[open]').count()) < quedan, 15000));
+        }
+        await hasta(() => p.evaluate(() => !document.querySelector('[data-sale]')), 3000);
+      };
+      const T = (n) => (w) => w.getByRole('textbox', { name: n, exact: true });
+      await L.aer(p, 'VGO');
+      await L.va(p, 'albaranes');
+      for (const [q, campo] of [['Incidencia', /^Qué pasa/], ['Presupuesto', /^Qué pasa/], ['Preventivo', /^Trabajo/]]) {
+        await L.mas(p, q);
+        await una(`${q} nuevo`, F, (w) => w.getByRole('textbox', { name: campo }), 'Algo a medias');
+      }
+      await L.mas(p, 'Albarán');
+      await una('Nuevo albarán', F, T('Título'), 'Tornillería a medias');
+      await p.locator('.fact .num').first().click();
+      await B('Dar de baja').waitFor();
+      // El que ya existe no lleva «Cancelar»: lleva «Dar de baja»
+      await T('Título')(F()).fill('Cambiado');
+      await L.cierra(p).catch(() => {});
+      ok('un albarán cambiado también pregunta', await si(pide, 9000));
+      await pide.getByRole('button', { name: 'Salir' }).click();
+      await L.sinEl(p.locator('section.ficha'));
+      await L.va(p, 'certificacion');
+      await L.mas(p, 'Material de preventivos');
+      await una('Material de preventivos', F, T('Cantidad'), '7');
+      await L.mas(p, 'Penalización');
+      await una('Penalización', D, T('Concepto'), 'A medias');
+      await L.va(p, 'incidencias');
+      await L.abreF(p, 't-grifo', 'Datos');
+      await B('Editar').click();
+      await una('Editar un trabajo', F, (w) => w.getByRole('textbox', { name: /^Qué pasa/ }), 'Otro nombre');
+      await B('Dar de baja').click();
+      await una('El motivo de una baja', D, T('Motivo'), 'Porque sí');
+      await L.cierra(p);
+      await L.va(p, 'fichas');
+      await L.mas(p);
+      await una('Nueva ficha', F, T('Nombre *'), 'A medias');
+      await L.va(p, 'personas');
+      await L.codigo(p);
+      await L.mas(p);
+      await una('Nueva persona', F, T('Nombre y apellidos *'), 'A Medias');
+      await L.aer(p, 'IBZ');
+      await L.va(p, 'partes');
+      await p.getByRole('button', { name: /^Datos de los documentos/ }).click();
+      await una('Datos de los documentos', F, (w) => w.getByRole('textbox').first(), 'Expediente a medias');
+      await L.va(p, 'limites');
+      await p.getByRole('button', { name: /^Reglas de desbroce/ }).click();
+      await una('Reglas de desbroce', F, (w) => w.getByRole('textbox').first(), '9');
+      const z = (await L.lista('aeropuertos/IBZ/zonas')).find((x) => val(x, 'clase') === 'area' && !val(x, 'baja'));
+      await L.va(p, `mapa/z:${val(z, 'id')}`);
+      await B('Medir altura').click();
+      await una('Medir la altura', D, T('Altura media, en cm'), '21');
+      await B('Planificar').click();
+      await una('Planificar una zona', D, (w) => w.locator('input[type=date]'), '2030-01-02');
+      await F().getByRole('button', { name: 'Editar', exact: true }).click();
+      await una('Editar una zona', F, T('Nombre *'), 'Otra');
+      return c.errs;
+    },
+    async corrige() {
+      // Si un campo está mal, el cursor va a él y se dice cómo se escribe. Y al añadir un contacto, a su nombre
+      const c = await L.ctx(b, { ancho: 1280, alto: 800 }),
+        p = await L.oficina(c),
+        campo = (n) => ficha(p).getByRole('textbox', { name: n, exact: true }),
+        guarda = () => ficha(p).locator('footer .b1').press('Enter'),
+        /** Lo que tiene el foco: su rótulo y si se ve entero dentro del cuerpo de la ventana */
+        foco = () => p.evaluate(() => { const e = document.activeElement, r = e.getBoundingClientRect(), q = e.closest('.cuerpo')?.getBoundingClientRect(); return [e.labels?.[0]?.textContent ?? e.textContent.trim(), !!q && r.top >= q.top && r.bottom <= q.bottom, e.value]; });
+      p.setDefaultTimeout(60000);
+      await L.aer(p, 'VGO');
+      await L.va(p, 'albaranes');
+      await L.mas(p, 'Albarán');
+      await campo('Importe sin IVA').fill('12,3,4');
+      await guarda();
+      ok('albarán: el cursor va al importe que falla', await hasta(async () => (await foco()).slice(0, 2).join() === 'Importe sin IVA,true', 4000), (await foco()).join());
+      ok('y dice cómo se escribe', await si(ficha(p).getByText('Escribe el importe así: 1234,50'), 3000));
+      await campo('Importe sin IVA').fill('');
+      await L.cierra(p);
+      await L.va(p, 'certificacion');
+      await L.mas(p, 'Material de preventivos');
+      await campo('Cantidad').fill('abc');
+      await guarda();
+      ok('material: primero, el que falta', await hasta(async () => (await foco())[0] === 'Material', 4000), (await foco()).join());
+      await ficha(p).getByRole('combobox', { name: 'Material' }).fill('Tornillos');
+      await guarda();
+      ok('y después, la cantidad', await hasta(async () => (await foco())[0] === 'Cantidad', 4000), (await foco()).join());
+      ok('con cómo se escribe', await si(ficha(p).getByText(/Escríbela así: 2\s*o\s*1,5/), 3000));
+      await ficha(p).locator('footer').getByRole('button', { name: 'Cancelar' }).click();
+      await p.locator('dialog[open]').getByRole('button', { name: 'Salir' }).click();
+      await L.aer(p, 'IBZ');
+      await L.va(p, 'partes');
+      await p.getByRole('button', { name: /^Datos de los documentos/ }).click();
+      const n = await ficha(p).locator('.an-con').count();
+      await ficha(p).getByRole('button', { name: 'Añadir contacto' }).press('Enter');
+      ok('contacto nuevo: el cursor, en su nombre y a la vista', await hasta(async () => (await ficha(p).locator('.an-con').count()) === n + 1 && (await foco()).join() === 'Nombre,true,', 4000), (await foco()).join());
+      const suyo = ficha(p).locator('.an-con').last();
+      await suyo.getByRole('textbox', { name: 'Teléfono' }).fill('600000000');
+      await guarda();
+      ok('un contacto con datos y sin nombre no se pierde: pide el nombre', (await si(suyo.getByText('Escribe de quién es'), 4000)) && (await hasta(async () => (await foco()).slice(0, 2).join() === 'Nombre,true', 4000)), (await foco()).join());
+      return c.errs;
+    },
+    async rechazo() {
+      // Si el servidor no quiere lo nuevo, la oficina no se queda con «creada»
+      const c = await L.ctx(b, { ancho: 1280, alto: 900 }),
+        p = await L.oficina(c);
+      await c.route('**/api/operacion', (x) => x.fulfill({ status: 403, contentType: 'application/json', body: '{"error":"permiso","mensaje":"No puedes hacerlo"}' }));
+      await L.aer(p, 'VGO');
+      await L.va(p, 'incidencias');
+      await L.mas(p, 'Incidencia');
+      await ficha(p).getByRole('textbox', { name: /^Qué pasa/ }).fill('Alta que no se acepta');
+      await ficha(p).getByRole('button', { name: 'Crear incidencia' }).click();
+      ok('la oficina ve que no se ha aceptado', await si(p.locator('.toast', { hasText: 'No se ha aceptado. Míralo en Envíos' }), 6000));
+      await p.waitForTimeout(1500);
+      ok('y no vuelve a decir «creada»', (await p.locator('.toast').innerText()).includes('No se ha aceptado'));
+      return c.errs.filter((x) => !/403/.test(x));
+    },
+    async rotulos() {
+      // Los títulos largos, enteros con la barra al lado; el campo se llama igual al crear que al editar; y «Sin técnico», nunca «sin asignar»
+      const c = await L.ctx(b, { ancho: 1024, alto: 900 }),
+        p = await L.oficina(c),
+        largo = 'Puerta automática de acceso a la zona de embarque que se queda a medio recorrido';
+      await L.aer(p, 'VGO');
+      await L.va(p, 'incidencias');
+      const mide = () => p.evaluate(() => { const l = [...document.querySelectorAll('.act')].filter((x) => x.offsetParent); return { altos: [...new Set(l.map((x) => x.offsetHeight))], cortados: l.map((x) => x.querySelector('h3')).filter((x) => x.scrollWidth > x.clientWidth + 1 || x.scrollHeight > x.clientHeight + 3).map((x) => x.textContent) }; });
+      ok('hay un título largo que medir', await si(p.locator('.act h3', { hasText: largo.slice(0, 60) })));
+      for (const w of [1024, 1199, 1200, 1279]) {
+        await p.setViewportSize({ width: w, height: 900 });
+        const m = await mide();
+        ok(`lista a ${w}: títulos enteros y tarjetas iguales`, !m.cortados.length && m.altos.length === 1, JSON.stringify(m));
+      }
+      const T = (await L.lista('aeropuertos/VGO/trabajos')).filter((x) => val(x, 'modulo') === 'preventivos' && val(x, 'abierto') && !val(x, 'baja') && val(x, 'tipo')),
+        t = T.find((x) => !Object.keys(val(x, 'tecnicos')?.fields ?? {}).length);
+      await L.va(p, 'preventivos');
+      await L.abreF(p, val(T[0], 'id'), 'Datos');
+      await ficha(p).getByRole('button', { name: 'Editar', exact: true }).click();
+      ok('editar un preventivo: su campo es «Trabajo», como al crearlo', (await si(ficha(p).getByRole('textbox', { name: /^Trabajo/ }), 5000)) && !(await ficha(p).getByRole('textbox', { name: /^Qué pasa/ }).count()));
+      await L.cierra(p);
+      await L.cierra(p);
+      if (!ok('hay un preventivo sin técnico para la prueba', !!t)) return c.errs;
+      await L.mas(p, 'Preventivo');
+      await ficha(p).getByRole('combobox', { name: 'Ficha' }).selectOption(val(t, 'tipo'));
+      await ficha(p).getByLabel('Día', { exact: true }).fill(val(t, 'previsto'));
+      await pie(p).click();
+      const q = p.locator('dialog[open]', { hasText: 'Ya hay uno ese día' });
+      ok('ya hay uno ese día: dice «sin técnico»', (await si(q, 6000)) && /sin técnico|, [A-Z]/.test(await q.innerText()) && !/sin asignar/i.test(await q.innerText()), await q.innerText().catch(() => ''));
+      return c.errs;
+    },
   };
   await L.corre(b, pruebas, r);
 })();

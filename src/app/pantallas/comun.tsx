@@ -7,7 +7,7 @@ import { esMala } from '../../comun/fichas.ts';
 import { pasoDe, type Importe } from '../../comun/importes.ts';
 import { aperturaDe, comentariosDe, estaFuera, fotosDe } from '../../comun/operaciones.ts';
 import { puede, type Modulo } from '../../comun/permisos.ts';
-import { agrupa, quienDe, seccionDe } from '../../comun/plan.ts';
+import { agrupa, extraYa, quienDe, seccionDe } from '../../comun/plan.ts';
 import type { Trabajo } from '../../comun/tipos.ts';
 import { situa } from '../../comun/vegetacion.ts';
 import { Ic, type Icono } from '../iconos.tsx';
@@ -64,7 +64,7 @@ export function lleva(pantalla: string, x: Partial<EnLista> = {}) {
 /* ---------- Lo que pide atención ---------- */
 /** El número y la lista que abre salen del mismo sitio. «Por aprobar» es solo de quien ve importes. */
 export const RAZON = {
-  extra: { t: 'Actuaciones extraordinarias', i: 'rayo', c: 'rojo', en: 'vegetacion', si: (t: Vista) => t.abierto && t.labor === 'extra' },
+  extra: { t: 'Actuaciones extraordinarias', i: 'rayo', c: 'rojo', en: 'vegetacion', si: extraYa },
   tarde: { t: 'Quedó sin hacer', i: 'hora', c: 'rojo', en: null, si: (t: Vista, hoy: Dia) => vaTarde(t, hoy) },
   fuera: { t: 'Fuera de límite', i: 'calor', c: 'rojo', en: null, si: (t: Vista) => estaFuera(t) },
   avisos: { t: 'Avisos sin resolver', i: 'campana', c: 'ambar', en: 'vegetacion', si: (t: Vista) => t.abierto && seccionDe(t) === 'avisos' },

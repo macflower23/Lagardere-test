@@ -175,6 +175,11 @@ export function Cuestionario({ t, fijo, corrige = false, borr, escribe, camara, 
     if (b.clase === 'foto') { const l = fotos.map(([, f], i) => [f, i] as const).filter(([f]) => f.bloque === b.id); return <div className="preg" key={b.id}><p>{b.texto || 'Foto'}</p>{l.length || !fijo ? <div className="fotos">{!fijo && <Mete pto={b.id} aria={`Añadir foto: ${b.texto || 'foto'}`} haz={() => camara(b)} />}{l.map(([f, i]) => foto(f, i))}</div> : <span className="t-mut">Sin foto</span>}</div>; }
     return b.clase === 'subtitulo' ? <h3 className="subt" key={b.id}>{b.texto}</h3> : <p className="saltos" key={b.id}>{b.texto}</p>;
   };
-  const hechas = (l: Bloque[]) => { const tb = l.find((b) => b.clase === 'tabla'), F = tb?.filas ?? []; if (tb) return `${F.length - new Set(vacias(tb, t.respuestas).map((v) => v.f.id)).size} de ${F.length}`; const x = l.filter((b) => !['subtitulo', 'texto', 'imagen', 'tabla', 'material', 'titulo'].includes(b.clase)); return x.length > 1 ? `${x.filter((b) => (b.clase === 'foto' ? fotos.some(([, f]) => f.bloque === b.id) : t.respuestas[b.id])).length} de ${x.length}` : ''; };
+  // Las filas de sus tablas y las demás preguntas, juntas: con solo unas, el apartado parecería terminado.
+  const hechas = (l: Bloque[]) => {
+    const T = l.filter((b) => b.clase === 'tabla'), P = l.filter((b) => !['subtitulo', 'texto', 'imagen', 'tabla', 'material', 'titulo'].includes(b.clase)), de = T.reduce((n, b) => n + (b.filas?.length ?? 0), P.length);
+    const faltan = T.reduce((n, b) => n + new Set(vacias(b, t.respuestas).map((v) => v.f.id)).size, P.filter((b) => (b.clase === 'foto' ? !fotos.some(([, f]) => f.bloque === b.id) : !t.respuestas[b.id])).length);
+    return T.length || de > 1 ? `${de - faltan} de ${de}` : '';
+  };
   return <>{G.map((g, i) => <Apt key={i} i={g.l.some((b) => b.clase === 'numero') ? 'calor' : 'ok'} t={g.t} c="preguntas" n={hechas(g.l)}>{g.l.map(uno)}{!g.l.length && <p className="t-mut">Sin nada que rellenar.</p>}</Apt>)}</>;
 }

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { diaSemana, lunesDe, mesDe, nombreMes, primerDia, sumaDias, ultimoDia, type Dia } from '../../../comun/fechas.ts';
 import { estaFuera } from '../../../comun/operaciones.ts';
 import { MODULO, type Modulo } from '../../../comun/permisos.ts';
-import { cuentaEn, deNadie, hojaDe, llevaTabla, repartoDe, SECCIONES, seccionDe, sigueEn, tramosDe, type Hoja } from '../../../comun/plan.ts';
+import { cuentaEn, deNadie, hojaDe, llevaTabla, repartoDe, SECCIONES, seccionDe, sigueEn, tramosDe, yaEsta, type Hoja } from '../../../comun/plan.ts';
 import { Ic } from '../../iconos.tsx';
 import { ficha, puedo, sinLeer, trabajos, useEstado, type Vista } from '../../nucleo.ts';
 import { Busca, cuantos as cuantosF, Elegidos, enPuestos, Fallida, Fecha, Franja, Hueco, NoCoincide, Parcial, Puestos, recuerda, Seg, Total, vaTarde, VentanaFiltros, type Filtros, type FiltroF } from '../../piezas.tsx';
@@ -15,7 +15,7 @@ import { useCambio } from '../estados.tsx';
 import { useFestivos } from '../mantenimientos/Repetir.tsx';
 import { crea, usaCrear, usaDia } from '../marco/Crear.tsx';
 import { HojaDia, Tira } from './Dia.tsx';
-import { cuantos, useMando, type Nada } from './Mando.tsx';
+import { CERCA, cuantos, leeDesde, useMando, type Nada } from './Mando.tsx';
 import { Mes } from './Mes.tsx';
 import { ordenS, Semana } from './Semana.tsx';
 import { medidaDe } from './Trabajo.tsx';
@@ -27,8 +27,6 @@ interface Previo { ap: string; modo: Modo; dia: Dia; mod: Modulo | 'todo'; f: Fi
 const previos = new Map<string, Previo>();
 const ESTRECHO = matchMedia('(max-width:700px)');
 const LIBRE = { mod: 'todo' as const, f: {}, q: '' };
-/** Los abiertos hasta esta distancia ya están en el aparato. */
-const CERCA = 14;
 /** Y lo cerrado, desde hace estos. */
 const ATRAS = 7;
 /** Abre la planificación en un día. */
@@ -59,8 +57,7 @@ export function Planificacion({ de: desde, vis, sueltas: deFuera }: { de?: Modul
 
   /* ---------- Qué hay esos días ---------- */
   const [de, a] = x.modo === 'm' ? [primerDia(mes), ultimoDia(mes)] : [lunes, sumaDias(lunes, 6)], cerca = sumaDias(s.hoy, CERCA),
-    // Más allá de lo que ya está aquí se lee también lo de los días de antes: uno de varios días pudo empezar entonces.
-    antes = de > cerca ? [cerca, sumaDias(de, -CERCA)].sort()[1]! : de, v = usePrevistos(mods, antes, a, true), T = trabajos(s);
+    antes = leeDesde(de, s.hoy), v = usePrevistos(mods, antes, a, true), T = trabajos(s);
   // Una semana puede pisar dos meses: cada uno tiene su control, se entre por el día que se entre.
   const meses = x.modo === 's' && mesDe(a) !== mesDe(de) ? [mesDe(de), mesDe(a)] : [mes], C1 = useControl(veg ? meses[0]! : null, T, v, antes, a), C2 = useControl(veg ? (meses[1] ?? null) : null, T, v, antes, a);
   const entero = useMemo(() => [...new Map([...T, ...(v.d ?? []), ...C1.l, ...C2.l].map((t) => [t.id, t])).values()], [T, v.d, C1.l, C2.l]), todo = useMemo(() => entero.filter((t) => suyos.includes(t.modulo)), [entero, suyos]);
@@ -79,7 +76,7 @@ export function Planificacion({ de: desde, vis, sueltas: deFuera }: { de?: Modul
 
   /* ---------- Con qué se queda la vista ---------- */
   const deVista = (l: Vista[], y: Hoja<Vista>) => (enDia ? [...y.secciones.flatMap((z) => z.l), ...y.tarde] : l.filter((t) => { const d = cuentaEn(t); return !!d && d >= de && d <= a; })), base = deVista(todo, h);
-  const E: readonly (readonly [string, string, (t: Vista) => boolean, string])[] = [['hechos', 'Hechos', (t) => t.estado === 'completado', 'verde'], ['pend', 'Por hacer', (t) => t.abierto && !vaTarde(t, s.hoy), 'ambar'], ['tarde', 'Atrasados', (t) => vaTarde(t, s.hoy), 'rojo'], ['fuera', 'Fuera de límite', (t) => estaFuera(t) || !!medidaDe(t)?.mal, 'rojo']];
+  const E: readonly (readonly [string, string, (t: Vista) => boolean, string])[] = [['hechos', 'Hechos', yaEsta, 'verde'], ['pend', 'Por hacer', (t) => t.abierto && !vaTarde(t, s.hoy), 'ambar'], ['tarde', 'Atrasados', (t) => vaTarde(t, s.hoy), 'rojo'], ['fuera', 'Fuera de límite', (t) => estaFuera(t) || !!medidaDe(t)?.mal, 'rojo']];
   const tipos = [...new Set([...base.map(nombreT), ...(x.f.tipo ? [x.f.tipo] : [])])].map((t) => [t, t] as const).sort(alfa), gente = repartoDe(base).filter((r) => r.uid).map((r) => [r.uid, r.nombre] as const), nomTec = s.equipo.find((p) => p.uid === x.f.tec)?.nombre;
   // Donde no cabe el conmutador de módulo, va en los filtros. Lo de la pestaña no cuenta como filtro.
   const suyoM = desde ?? 'todo', enF = separa && ESTRECHO.matches, modF = (m: Modulo | 'todo') => (m === suyoM ? '' : m), modos = [['todo', 'Todo'], ...mods.map((m) => [m, MODULO[m].nombre] as const)] as (readonly [Modulo | 'todo', string])[], ponMod = (m: Modulo | 'todo', g: Filtros) => { const { mod: _, ...r } = g; pon({ mod: m, f: m === mod ? r : { ...r, tipo: '' } }); };

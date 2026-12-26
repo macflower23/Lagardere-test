@@ -2,7 +2,7 @@
 import { createContext, Fragment, useContext, useEffect, useState } from 'react';
 import { nombreMes } from '../../../comun/fechas.ts';
 import { puede } from '../../../comun/permisos.ts';
-import { hojaDe, quienDe } from '../../../comun/plan.ts';
+import { hojaDe, OTROS, quienDe } from '../../../comun/plan.ts';
 import { Ic, type Icono } from '../../iconos.tsx';
 import { ESPERA, ficha, sinLeer, trabajos, useEstado, type Estado, type Vista } from '../../nucleo.ts';
 import { Cajon, cierraHoja, Hueco, ListaLarga, oficio, Opt, Subt, Vacio } from '../../piezas.tsx';
@@ -37,7 +37,7 @@ export function usaPendiente(): Pendiente {
 /** Lo de hoy: la misma hoja que la planificación. `suyo`, lo que cuenta hoy y sigue sin hacer; lo demás que se enseña hoy sin contar, cada cosa en su grupo. */
 function deHoy(s: Estado) {
   const h = hojaDe(trabajos(s), s.hoy, s.hoy, ficha(s)?.modulos ?? []), pend = (l: Vista[]) => l.filter((t) => t.abierto).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99')), otros = pend(h.otros), fin = (t: Vista) => t.hasta || t.previsto;
-  return { suyo: pend(h.secciones.flatMap((x) => x.suyo)), otros: [['Siguen abiertos de antes', otros.filter((t) => !t.sinFecha && fin(t) < s.hoy)], ['En curso sin día puesto', otros.filter((t) => t.sinFecha)], ['Siguen otros días', otros.filter((t) => !t.sinFecha && fin(t) > s.hoy)]] as [string, Vista[]][] };
+  return { suyo: pend(h.secciones.flatMap((x) => x.suyo)), otros: [[OTROS.antes, otros.filter((t) => !t.sinFecha && fin(t) < s.hoy)], [OTROS.marcha, otros.filter((t) => t.sinFecha)], [OTROS.dura, otros.filter((t) => !t.sinFecha && fin(t) > s.hoy)]] as [string, Vista[]][] };
 }
 /** Lo del globo: rojo si algo exige actuar; si solo queda lo de hoy, negro. */
 export function tareasDe(s: Estado, { n, falta, espera }: Pendiente): { n: number; urge: boolean; /** Con palabras, para quien no ve el globo */ dice: string } {

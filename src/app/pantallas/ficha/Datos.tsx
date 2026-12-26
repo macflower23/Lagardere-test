@@ -44,10 +44,11 @@ function DeSerie({ t }: { t: Vista }) {
   );
 }
 export const previstoDe = (t: Vista) => (t.sinFecha ? 'Sin fecha' : t.hasta && t.hasta > t.previsto ? `${enCorto(t.previsto)} a ${enCorto(t.hasta)}` : [enCorto(t.previsto), t.hora].filter(Boolean).join(', '));
+/** Lo rechazado ya lo dice la franja de la ficha, que lleva al motivo: aquí se ve cómo está de verdad el trabajo. */
 export function FichaDatos({ t, cambia, alPresupuesto }: { t: Vista; /** Puede editarla y darla de baja */ cambia: boolean; /** Con importes: abre Económica */ alPresupuesto?: (() => void) | undefined }) {
-  const s = useEstado(), plan = puedo('planificar', s), inc = t.modulo === 'incidencias', [edita, ponEdita] = useState(false), [baja, ponBaja] = useState(false), sit = situaDe(t), z = t.zonaId ? zona(t.zonaId, s) : undefined, c = t.completado;
+  const s = useEstado(), plan = puedo('planificar', s), inc = t.modulo === 'incidencias', [edita, ponEdita] = useState(false), [baja, ponBaja] = useState(false), limpio = t.rechazados ? { ...t, rechazados: 0, porEnviar: 0 } : t, sit = situaDe(limpio), z = t.zonaId ? zona(t.zonaId, s) : undefined, c = t.completado;
   const l: [ReactNode, ReactNode][] = ([
-    ['Estado', <><Est s={situacion(t, t.abierto ? '' : s.hoy, true)} />{vaTarde(t, s.hoy) && <Pil c="rojo" i="alerta">Atrasado</Pil>}</>],
+    ['Estado', <><Est s={situacion(limpio, t.abierto ? '' : s.hoy, true)} />{vaTarde(t, s.hoy) && <Pil c="rojo" i="alerta">Atrasado</Pil>}</>],
     ['Técnico', tecnicosDe(t) || 'Sin técnico'],
     c && ['Completado', `${enCorto(c.dia)}${horaHecho(c, ', ')}`], c && ['Lo hizo', c.nombre], ['Previsto', previstoDe(t)],
     z ? ['Zona', <button type="button" className="enl" onClick={() => abreZona(z.id)}>{z.codigo} {z.nombre}</button>] : ['Lugar', t.lugar || 'Sin lugar'], !t.zonaId && t.zona && ['Zona', t.zona],

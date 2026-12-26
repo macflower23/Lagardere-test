@@ -10,7 +10,7 @@ import { LABOR } from '../../../comun/vegetacion.ts';
 import { guardaFoto } from '../../fotos.ts';
 import { Ic } from '../../iconos.tsx';
 import { deshaz, opera, puedo, trabajo, trabajoDeBaja, trae, useEstado, type Vista } from '../../nucleo.ts';
-import { Apt, cierraHoja, Datos, Hoja, Hueco, NoEsta, Panel, Pes, Pregunta, usePes } from '../../piezas.tsx';
+import { Apt, capaCierra, cierraHoja, Datos, Hoja, Hueco, NoEsta, Panel, Pes, Pregunta, usePes } from '../../piezas.tsx';
 import { useSitioDePes } from '../../piezas/sitio.ts';
 import { cambia as cambiaFicha, cierra, tomaPestana, type PesFicha } from '../../ruta.ts';
 import { useOrden } from '../comun.tsx';
@@ -63,8 +63,9 @@ export function Ficha({ id, camara = false, oficina = false }: { id: string; cam
   useEffect(() => { if (!t && s.carga !== 'cargando') trae(id); }, [!t, s.carga, id]);
   // Sin conexión nadie dice que no exista: se da por perdido cuando lo guardado en el móvil ya ha tenido tiempo de salir.
   useEffect(() => { if (t || s.carga === 'cargando') return; const k = setTimeout(() => ponBuscado(id), 1500); return () => clearTimeout(k); }, [!t, s.carga, id]);
-  const mal = !!t?.rechazados;
-  useEffect(() => { if (!mal) ponEnvios(false); }, [mal]);
+  // Al resolver uno, los demás del trabajo se vuelven a intentar y por un momento no hay ninguno rechazado: se cierra cuando ya no queda nada suyo.
+  const quedan = s.envios.some((x) => x.op.trabajo === id);
+  useEffect(() => { if (!quedan) ponEnvios(false); }, [quedan]);
   useEffect(() => { limpiaDe(id); }, [id, s.avisos.length]);
   // Al cerrarse, antes se guarda lo que estuviera a medias en sus campos y después se mira si se ha quedado vacío.
   useEffect(() => { aqui.current = id; return () => { aqui.current = ''; queueMicrotask(() => void sueltaVacio(id)); }; }, [id]);
@@ -109,7 +110,7 @@ export function Ficha({ id, camara = false, oficina = false }: { id: string; cam
   // Tocar el estado que ya tiene no hace nada: volver a completar lo hecho lo reescribe, y deshacerlo lo reabre.
   const pasa = (e: EstadoT) => { if (e === t.estado) return; if (e === 'completado') sigue(); else cambia(t, e); };
   const boton = t.estado === 'noaplica' && (plan || mio) ? <button type="button" className="b2" onClick={() => cambia(t, 'previsto')}><Ic n="volver" />Volver a abrir</button>
-    : ok || !trab ? (t.estado === 'completado' && reabre ? <button type="button" className="b2" onClick={() => cambia(t, 'previsto')}><Ic n="volver" />Reabrir</button> : <button type="button" className="b2" onClick={cierraHoja}>Cerrar</button>)
+    : ok || !trab ? (t.estado === 'completado' && reabre ? <button type="button" className="b2" onClick={() => cambia(t, 'previsto')}><Ic n="volver" />Reabrir</button> : <button type="button" className="b2" onClick={() => capaCierra()}>Cerrar</button>)
       : <button type="button" className={`b1${hecho ? ' hecho' : ''}`} onClick={sigue}>{hecho ? <><svg className="hace" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" pathLength="100" /><path pathLength="100" d="m14 25 7 7 14-15" /></svg>{s.enLinea ? 'Hecho' : 'Guardado en el móvil'}</> : <>{!f ? <Ic n="ok" /> : f.que === 'foto' ? <Ic n="foto" /> : null}{texto}{f && f.que !== 'foto' && <Ic n="der" />}</>}</button>;
   const paso = (n: number, nombre: string, ic: 'izq' | 'der') => <button type="button" className="b2 paso" aria-label={nombre} disabled={!orden[i + n]} onClick={() => { ponPasando(true); ponHoja(v); cambiaFicha(orden[i + n]!); }}><Ic n={ic} /></button>;
   return (
@@ -120,7 +121,7 @@ export function Ficha({ id, camara = false, oficina = false }: { id: string; cam
       {eco && <Panel key={`e${id}`} id={pid} k="economica" v={v}><Economica t={t} /></Panel>}
       <Panel key={`j${id}`} id={pid} k="ejecucion" v={v}><Ejecucion t={t} oficina={oficina} trab={trab} fijo={fijo} corrige={corrige} reabre={reabre} dia={dia} ponDia={ponDia} cambia={pasa} borr={borr} escribe={escribe} camara={ponCam} ver={ponVer} sinFoto={() => ponSinFoto(true)} /></Panel>
     </Hoja>{capa}
-      {envios && t.rechazados > 0 && <Hoja t="Envíos" sub={queEs(t)} c="auto" cierra={() => ponEnvios(false)}><ListaEnvios de={id} /></Hoja>}
+      {envios && quedan && <Hoja t="Envíos" sub={queEs(t)} c="auto" cierra={() => ponEnvios(false)}><ListaEnvios de={id} /></Hoja>}
       {cam && <Camara t={typeof cam === 'object' && cam.texto ? cam.texto : t.titulo} cierra={() => ponCam(false)} hecha={(x) => guardaFoto(t.id, x, typeof cam === 'object' ? cam.id : undefined)} fin={aLaNueva} />}
       {ver !== null && fotos[ver] && <Visor t={t} fotos={fotos} i={ver} pon={ponVer} cierra={() => ponVer(null)} />}
       {sinFoto && <Pregunta t="¿Por qué no hay foto?" motivo="Motivo" b="Guardar" haz={(m) => opera('sinFoto', t.id, { motivo: m })} cierra={() => ponSinFoto(false)} />}</>

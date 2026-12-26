@@ -249,6 +249,31 @@ const R = {
     await capa(p).getByRole('button', { name: /^Pasarla al/ }).click();
     ok(await hasta(async () => ((l) => l.length === 1 && val(l[0], 'previsto') === dia(74))(await suyos(zz))), 'y la pasa a ese día sin poner otra');
   },
+  /** Con algo elegido y sin asignar, irse por cualquier lado pregunta lo mismo que «Terminar» */
+  async salirPlano(b) {
+    const [p] = await of(b), E = p.locator('.elegidos'), P = () => capa(p).getByText('¿Salir sin asignar?'), M = () => p.locator('.toca .opt[aria-checked=true]').allInnerTexts().then((l) => l.join()), menu = p.locator('nav').getByRole('button', { name: 'Resumen', exact: true }).or(p.locator('nav').getByRole('link', { name: 'Resumen', exact: true })).first();
+    const empieza = async () => { await L.va(p, 'mapa'); if (!(await p.locator('.toca').isVisible())) await p.getByRole('button', { name: /^Planificar/ }).first().click(); await p.locator('.toca .opt[aria-checked=false]').first().click(); await E.waitFor(); };
+    const vias = { 'cambiar de aeropuerto': [() => p.getByRole('button', { name: /Vigo/ }).or(p.getByRole('radio', { name: /Vigo/ })).first().click(), async () => /VGO/.test(await p.locator(':is([aria-checked=true],[aria-pressed=true]):visible').allInnerTexts().then((l) => l.join()))], 'otra entrada del menú': [() => menu.click(), () => /#\/inicio/.test(p.url())], '«atrás»': [() => p.goBack(), () => p.getByRole('button', { name: /^Planificar/ }).first().isVisible()] };
+    for (const [via, [va, llega]] of Object.entries(vias).reverse()) {
+      await empieza();
+      const antes = await M();
+      await va();
+      ok(await si(P(), 5000), `${via} con algo elegido: pregunta`);
+      await capa(p).getByRole('button', { name: 'Cancelar' }).click();
+      await L.sinEl(P());
+      ok((await E.isVisible()) && /#\/mapa/.test(p.url()) && (await M()) === antes, 'y al quedarse sigue lo elegido, en el mismo sitio');
+      await p.waitForTimeout(600); // la ventana cerrada devuelve su paso del historial
+      await va();
+      await capa(p).getByRole('button', { name: 'Salir', exact: true }).click();
+      ok((await hasta(llega, 8000)) && (await L.sinEl(E)), 'y al salir, llega a donde iba');
+    }
+    // Sin nada elegido no se pregunta: «atrás» deja de planificar y no se sale del plano
+    await L.aer(p, 'IBZ'); await L.va(p, 'mapa');
+    await p.getByRole('button', { name: /^Planificar/ }).first().click();
+    await p.locator('.toca').waitFor();
+    await p.goBack();
+    ok((await L.sinEl(p.locator('.toca'))) && /#\/mapa/.test(p.url()) && !(await P().isVisible()), 'sin nada elegido, «atrás» solo deja de planificar');
+  },
   /** Planificar un día desde el plano: el plano entero a la vista, lo que tiene cada día y cada uno, y zonas y tramos por su nombre */
   async reparte(b) {
     const [p] = await of(b),
@@ -700,6 +725,60 @@ const R = {
       await c.close();
     }
     await L.quita('aeropuertos/IBZ/trabajos/x-largo');
+  },
+  /** La explicación de una extraordinaria se lee en su tarjeta: hasta tres renglones y, si hay más, «Leer todo» */
+  async extra(b) {
+    const larga = 'Zona de antenas sin maquinaria hasta las 12:00. Entrar siempre con el coordinador de seguridad y con el chaleco puesto. Las desbrozadoras se quedan en el almacén y el corte se hace a mano. Al terminar, avisar a la torre por el canal 3 y esperar a que confirme antes de salir de la zona.';
+    await clona('i-extra', 'x-extra', { titulo: tx('Visita larga'), descripcion: tx(larga), tecnicos: mapa({ neus: tx('Neus Ferrer') }) });
+    for (const ancho of [390, 360, 820]) {
+      const c = await V.nuevo(b, { ancho, extra: { deviceScaleFactor: 1 } }), p = await L.tecnico(c, 'Neus', 'IBZ'), corta = L.de(p, 'i-extra'), T = L.de(p, 'x-extra');
+      await T.waitFor();
+      ok((await corta.locator('.expl p').innerText()) === 'Zona de antenas sin maquinaria hasta las 12:00.' && !(await corta.locator('.expl button').count()), `${ancho}: se lee sin abrirla`);
+      const mide = () => T.evaluate((x) => { const q = x.querySelector('.expl p'), r = x.getBoundingClientRect(); return { ve: Math.round(q.clientHeight / 23), hay: Math.round(q.scrollHeight / 23), boton: Math.round(x.querySelector('.expl button')?.getBoundingClientRect().height ?? 0), dentro: [...x.querySelectorAll('.expl p, .expl button, time, .lug')].every((e) => e.getBoundingClientRect().bottom <= r.bottom), letra: getComputedStyle(q).fontSize }; }), m = await mide();
+      ok(m.dentro && m.letra === '16px' && (m.hay > 3 ? m.ve === 3 && m.boton >= 48 : m.boton === 0), `${ancho}: la larga, tres renglones y «Leer todo» si hay más ${JSON.stringify(m)}`);
+      if (m.hay > 3) {
+        await foto(p, `extra-${ancho}`);
+        await T.getByRole('button', { name: /^Leer todo/ }).click();
+        const d = await mide();
+        ok(d.ve === d.hay && d.dentro && !(await p.locator('section.ficha').count()), `${ancho}: y se lee entera sin salir de Hoy ${JSON.stringify(d)}`);
+      }
+      const otras = await p.locator('.tar:not(.con-nota)').evaluateAll((l) => [...new Set(l.map((e) => Math.round(e.getBoundingClientRect().height)))]);
+      ok(otras.length === 1, `${ancho}: las demás tarjetas siguen iguales entre sí: ${otras}`);
+      await c.close();
+    }
+    await L.quita('aeropuertos/IBZ/trabajos/x-extra');
+  },
+  /** Un apartado con preguntas y tabla cuenta las dos cosas */
+  async cuenta(b) {
+    const t = (await L.lista('aeropuertos/IBZ/trabajos')).find((x) => val(x, 'tipo') === 'tv-limpieza' && val(x, 'abierto')), B = t.fields.bloques.arrayValue.values.find((x) => val({ fields: x.mapValue.fields }, 'clase') === 'tabla').mapValue.fields, filas = { arrayValue: { values: B.filas.arrayValue.values.slice(0, 2) } }, preg = (id) => ({ mapValue: { fields: { id: tx(id), clase: tx('comprobar'), texto: tx('Pregunta ' + id) } } });
+    await clona(val(t, 'id'), 'x-cuenta', { previsto: tx(HOY), respuestas: mapa({}), bloques: { arrayValue: { values: [preg('q1'), preg('q2'), preg('q3'), { mapValue: { fields: { ...B, filas } } }] } }, tecnicos: mapa({ neus: tx('Neus Ferrer') }) });
+    const [p, c] = await te(b, 'Neus');
+    await L.abreF(p, 'x-cuenta');
+    const cab = ficha(p).locator('.apt:has(.preguntas)').first(), dice = async (x) => hasta(async () => (await cab.innerText()).replace(/\s+/g, ' ').includes(x), 8000);
+    ok(await dice('0 de 5'), 'tres preguntas y dos filas, cinco cosas');
+    await cab.getByRole('button', { name: /Marcar lo que falta/ }).click();
+    ok(await dice('2 de 5'), 'con la tabla hecha faltan las preguntas: ' + (await cab.locator('.ap').innerText()).replace(/\s+/g, ' '));
+    await foto(p, 'cuenta');
+    await L.quita('aeropuertos/IBZ/trabajos/x-cuenta');
+    return c.errs;
+  },
+  /** La cabecera del técnico no se mueve al cambiar de pantalla, y sus botones guardan el mismo hueco */
+  async cabecera(b) {
+    const X = (p) => p.evaluate(() => [...document.querySelectorAll('.cab .logo, .cab .q')].map((e) => Math.round(e.getBoundingClientRect().left)).join());
+    for (const ancho of [768, 820, 1024]) {
+      const c = await V.nuevo(b, { ancho, extra: { deviceScaleFactor: 1 } }), p = await L.tecnico(c, 'Marta', 'IBZ'), era = await X(p), mueve = [];
+      for (const r of ['semana', 'historico', 'estadisticas', 'partes', 'mas']) { await L.va(p, r); await L.quieta(p); if ((await X(p)) !== era) mueve.push(r); }
+      ok(!mueve.length, `${ancho}: la cabecera se queda donde estaba ${mueve}`);
+      await c.close();
+    }
+    for (const [ancho, quien] of [[390, 'Marta'], [375, 'Neus'], [360, 'Marta'], [360, 'Neus'], [320, 'Marta']]) {
+      const c = await V.nuevo(b, { ancho, extra: { deviceScaleFactor: 1 } }), p = await L.tecnico(c, quien, 'IBZ');
+      await c.setOffline(true);
+      await p.locator('.cab .bdeg.mal').waitFor();
+      const h = await p.evaluate(() => { const r = (x) => document.querySelector(x).getBoundingClientRect(), m = r('.cab .mal'); return [m.left - r('.cab :is(.aer,.fijo)').right, r('.cab .q').left - m.right].map(Math.round); });
+      ok(h[0] === h[1] && h[0] >= 4, `${ancho}, ${quien}: el mismo hueco a los dos lados: ${h}`);
+      await c.close();
+    }
   },
 };
 (async () => {

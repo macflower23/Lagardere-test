@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { diaSemana, enCorto, mesDe, sumaDias, type Dia } from '../../../comun/fechas.ts';
 import { fotosDe } from '../../../comun/operaciones.ts';
 import type { Modulo } from '../../../comun/permisos.ts';
-import { agrupa, breve, corto, deNadie, desdeCuando, diaCerrado, fijoDe, OTROS, porQueSale, quedoMal, quienDe, repartoDe, SECCION, type Grupo, type Hoja as HojaD, type Reparto, type Seccion } from '../../../comun/plan.ts';
+import { agrupa, breve, corto, cuantosHechos, deNadie, desdeCuando, diaCerrado, fijoDe, OTROS, porQueSale, quedoMal, quienDe, repartoDe, SECCION, type Grupo, type Hoja as HojaD, type Reparto, type Seccion } from '../../../comun/plan.ts';
 import { DIAS } from '../../../comun/series.ts';
 import { cifraZ } from '../../../comun/vegetacion.ts';
 import { Ic, Tile, type Icono } from '../../iconos.tsx';
@@ -17,7 +17,7 @@ import { Foto, Mete } from '../ficha/Fotos.tsx';
 import { resumenDelDia } from '../informes/diario.ts';
 import { creaControl } from './crear.ts';
 import { PonZonas } from './PonZonas.tsx';
-import { cuantosSiguen, deshazTodo, nadaA, type Mando, type Nada } from './Mando.tsx';
+import { cuantosSiguen, deshazTodo, leeDesde, nadaA, type Mando, type Nada } from './Mando.tsx';
 import { Extra, Tra, Varios, type Elige } from './Trabajo.tsx';
 
 export const ICONO_S: Record<Seccion, Icono> = { extra: 'rayo', preventivos: 'escudo', incidencias: 'alerta', avisos: 'campana', mensual: 'regla', diario: 'limpio', desbroce: 'verde', vallado: 'puerta', puntual: 'llave', parte: 'foto' };
@@ -45,7 +45,7 @@ export const HojaGrupo = ({ g, cierra }: { g: Grupo<Vista>; cierra: () => void }
 
 /** Los trabajos que cuentan ese día. Lo de hoy ya está en el móvil; lo demás se pide. */
 export function useDia(d: Dia): { l: Vista[] | null; mal: boolean } {
-  const s = useEstado(), hoy = d === s.hoy, v = usePrevistos(ficha(s)?.modulos ?? [], hoy ? null : d, d, true), T = trabajos(s);
+  const s = useEstado(), hoy = d === s.hoy, v = usePrevistos(ficha(s)?.modulos ?? [], hoy ? null : leeDesde(d, s.hoy), d, true), T = trabajos(s);
   // Con un módulo sin leer, lo de hoy estaría a medias.
   const falta = (ficha(s)?.modulos ?? []).some((m) => !s.leidos.includes(m));
   return useMemo(() => (hoy ? { l: s.carga === 'cargando' || falta ? null : T, mal: falta && s.carga !== 'cargando' } : { l: v.d && !v.parte && [...new Map([...T, ...v.d].map((t) => [t.id, t])).values()] || null, mal: v.mal || v.parte }), [hoy, falta, T, v.d, v.mal, v.parte, s.carga]);
@@ -57,7 +57,7 @@ const Filas = ({ ids, children }: { ids: string[]; children: ReactNode }) => <di
 /** Cuántos de los de otros días se ven sin pedir más. */
 const VISTOS = 4;
 /** Lo hecho de lo que hay. Acabado lo dice con el visto, no solo con el color. */
-const Cuenta = ({ l }: { l: Vista[] }) => { const h = l.filter((t) => !t.abierto).length; return l.length > 0 && <b className={h === l.length ? 't-verde' : ''}>{h === l.length && <Ic n="ok" />}{h} de {l.length}</b>; };
+const Cuenta = ({ l }: { l: Vista[] }) => { const h = cuantosHechos(l); return l.length > 0 && <b className={h === l.length ? 't-verde' : ''}>{h === l.length && <Ic n="ok" />}{h} de {l.length}</b>; };
 /** «2 de 7 · sigue 1»: lo suyo del día y lo de varios días que tiene entre manos. */
 const llevaR = (r: Reparto, que = '') => [r.total > 0 && `${r.hechos} de ${r.total}${que}`, r.sigue > 0 && `${r.total ? 's' : 'S'}igue ${r.sigue}`].filter(Boolean);
 const nadie = (l: Vista[]) => l.filter(deNadie);
@@ -94,7 +94,18 @@ export function HojaDia({ dia, l, h, mensual, busca, parte: medio, pasa, quitaFi
   const n = h.sinTecnico.length, tarde = h.sinHacer.length, deTarde = [h.extras.length > 0 && tarde > 1 && `${h.extras.length} ${h.extras.length === 1 ? 'extraordinaria' : 'extraordinarias'}`, sinT.length > 0 && (sinT.length === tarde ? 'Sin técnico' : `${sinT.length} sin técnico`)].filter(Boolean).join(' · '), hoy = dia === s.hoy, quedan = tarde + siguen.length + dura > 0, reparte = (x: Vista[]) => { empieza(x); mando.tecnico(x); };
   const fila = (k: Seccion, L: Vista[]) => <Filas ids={L.map((t) => t.id)}>{L.map((t) => (k === 'extra' ? <Extra key={t.id} t={t} {...p} /> : <Tra key={t.id} t={t} {...p} />))}</Filas>;
   return (
-    <div className="dia"><div>
+    <div className="dia">{/* Va antes que la lista: así se lee y se recorre en el orden en que se ve. */}
+      <aside className="lateral"><section className="caja falta" aria-label="Cómo va el día"><div className="fn"><b>{medio ? (s.enLinea ? 'Faltan datos' : 'Sin conexión') : !h.total ? (dura ? cuantosSiguen(dura) : vacio.t === 'Libre' ? 'Nada previsto' : vacio.t) : h.faltan ? `${h.faltan === 1 ? 'Falta' : 'Faltan'} ${h.faltan} de ${h.total}` : quedan ? 'Lo del día, hecho' : 'Todo hecho'}</b><span>{medio ? 'De este día puede faltar algo' : h.total ? `${h.hechos} ${h.hechos === 1 ? 'hecho' : 'hechos'}${hoy ? ' hoy' : ''}` : dura ? 'De varios días. Nada más' : quedan ? 'Queda lo de otros días' : vacio.t !== 'Libre' ? (vacio.mas ? 'Pero el día no está libre' : 'Puede haber otros trabajos') : hoy ? 'Día libre' : 'Este día está libre'}</span>{!medio && <u><i style={{ width: `${h.total ? (h.hechos / h.total) * 100 : 0}%` }} /></u>}</div>
+        {plan && n > 0 && !elige && !medio && <button type="button" className="b1 t7" onClick={() => reparte(h.sinTecnico)}><Ic n="personas" />Repartir {n} sin técnico</button>}
+        {(n > 0 || quedan || !!vacio.mas) && !medio && <div className="filas ojos">{n > 0 && (plan ? <button type="button" className="ojo p-ambar m7" aria-label={`Repartir ${n} sin técnico`} onClick={() => reparte(h.sinTecnico)}><Ic n="persona" /><span>{n} sin técnico</span></button> : <p className="ojo p-ambar"><Ic n="persona" /><span>{n} sin técnico</span></p>)}
+          {tarde > 0 && <button type="button" className={`ojo p-rojo${deTarde.includes(' · ') ? ' ancho' : ''}`} onClick={() => baja(h.extras.length ? 'g-extra-antes' : 'sin-hacer')}><Ic n="hora" /><span>{tarde} sin hacer{deTarde && <small>{deTarde}</small>}</span></button>}
+          {siguen.map((x) => <button type="button" key={x.id} className={`ojo p-${x.sin ? 'ambar' : 'gris'} ancho`} onClick={() => baja(x.id)}><Ic n={ICONO_S[x.k]} /><span>{x.t}{x.sin > 0 && <small>{x.sin === x.n ? 'Sin técnico' : `${x.sin} sin técnico`}</small>}</span></button>)}
+          {enDura && <button type="button" className="ojo p-azul ancho" onClick={() => baja(`g-${enDura}-dura`)}><Ic n="plan" /><span>{cuantosSiguen(dura)} otros días</span></button>}
+          {vacio.mas && <button type="button" className="ojo mas-o ancho" aria-label={`Además, ${vacio.mas} ${hoy ? 'hoy' : 'ese día'}. Ver todo`} onClick={verTodo}><Ic n={vacio.mod === 'preventivos' || vacio.mod === 'incidencias' ? ICONO_S[vacio.mod] : 'plan'} /><span>Además, {vacio.mas}</span><Ic n="der" /></button>}
+          {plan && !n && resto.length > 0 && !elige && <button type="button" className="b2 ancho" onClick={() => reparte(resto)}><Ic n="personas" />Repartir {resto.length} {deResto}</button>}</div>}
+        {plan && vigo && !elige && [...h.secciones.flatMap((x) => x.l), ...h.tarde].some((t) => t.abierto) && <button type="button" className="b2 t7" data-elegir onClick={() => empieza([])}><Ic n="elige" />Seleccionar</button>}</section>
+        {R.length > 0 && <section className="caja gente" aria-label="Quién lleva qué"><h2>Quién lleva qué</h2><div>{R.map((r) => { const k = r.uid || '-'; return <button type="button" key={k} aria-pressed={quien === k} aria-label={`${r.nombre}${medio ? '' : `, ${llevaR(r, ' hechos').join(' · ')}`}. ${quien === k ? 'Ver todo' : 'Ver solo lo suyo'}`} onClick={() => ponQuien(quien === k ? '' : k)}><Ava n={r.uid ? r.nombre : '?'} c={r.uid ? 'p' : 'p sin'} /><span><b className="dosl">{breve(r.nombre)}</b>{!medio && <Trozos l={llevaR(r)} />}</span></button>; })}</div></section>}</aside>
+      <div>
       {nada && <NoCoincide uno="Ninguno" quita={quitaFiltros} />}
       {S.map(({ k, suyo, otros, cuenta, L }) => {
         const nom = SECCION[k];
@@ -109,16 +120,6 @@ export function HojaDia({ dia, l, h, mensual, busca, parte: medio, pasa, quitaFi
         <Filas ids={G.map((x) => x.k)}>{G.map((x) => (x.l.length > 1 ? <Varios key={x.k} g={x} abreG={() => ponG(x.k)} {...p} /> : <Tra key={x.k} t={x.l[0]!} entero {...p} />))}</Filas></Apt></div>}
       {sueltas.n > 0 && !elige && <button type="button" className="b2 mas-l ancha" onClick={sueltas.ve}>{sueltas.n === 1 ? 'Otra abierta sin día puesto' : `Otras ${sueltas.n} abiertas sin día puesto`}</button>}
       {!vigo && mods.length > 1 && !elige && <button type="button" className="b2 mas-l ancha" aria-busy={va === 'pdf' || undefined} onClick={() => void una('pdf', async () => ponDoc(await resumenDelDia(dia, mods)))}><Ic n="doc" />{va === 'pdf' ? 'Preparando' : 'Resumen del día'}</button>}</div>
-      <aside className="lateral"><section className="caja falta" aria-label="Cómo va el día"><div className="fn"><b>{medio ? (s.enLinea ? 'Faltan datos' : 'Sin conexión') : !h.total ? (dura ? cuantosSiguen(dura) : vacio.t === 'Libre' ? 'Nada previsto' : vacio.t) : h.faltan ? `${h.faltan === 1 ? 'Falta' : 'Faltan'} ${h.faltan} de ${h.total}` : quedan ? 'Lo del día, hecho' : 'Todo hecho'}</b><span>{medio ? 'De este día puede faltar algo' : h.total ? `${h.hechos} ${h.hechos === 1 ? 'hecho' : 'hechos'}${hoy ? ' hoy' : ''}` : dura ? 'De varios días. Nada más' : quedan ? 'Queda lo de otros días' : vacio.t !== 'Libre' ? (vacio.mas ? 'Pero el día no está libre' : 'Puede haber otros trabajos') : hoy ? 'Día libre' : 'Este día está libre'}</span>{!medio && <u><i style={{ width: `${h.total ? (h.hechos / h.total) * 100 : 0}%` }} /></u>}</div>
-        {plan && n > 0 && !elige && !medio && <button type="button" className="b1 t7" onClick={() => reparte(h.sinTecnico)}><Ic n="personas" />Repartir {n} sin técnico</button>}
-        {(n > 0 || quedan || !!vacio.mas) && !medio && <div className="filas ojos">{n > 0 && (plan ? <button type="button" className="ojo p-ambar m7" aria-label={`Repartir ${n} sin técnico`} onClick={() => reparte(h.sinTecnico)}><Ic n="persona" /><span>{n} sin técnico</span></button> : <p className="ojo p-ambar"><Ic n="persona" /><span>{n} sin técnico</span></p>)}
-          {tarde > 0 && <button type="button" className={`ojo p-rojo${deTarde.includes(' · ') ? ' ancho' : ''}`} onClick={() => baja(h.extras.length ? 'g-extra-antes' : 'sin-hacer')}><Ic n="hora" /><span>{tarde} sin hacer{deTarde && <small>{deTarde}</small>}</span></button>}
-          {siguen.map((x) => <button type="button" key={x.id} className={`ojo p-${x.sin ? 'ambar' : 'gris'} ancho`} onClick={() => baja(x.id)}><Ic n={ICONO_S[x.k]} /><span>{x.t}{x.sin > 0 && <small>{x.sin === x.n ? 'Sin técnico' : `${x.sin} sin técnico`}</small>}</span></button>)}
-          {enDura && <button type="button" className="ojo p-azul ancho" onClick={() => baja(`g-${enDura}-dura`)}><Ic n="plan" /><span>{cuantosSiguen(dura)} otros días</span></button>}
-          {vacio.mas && <button type="button" className="ojo mas-o ancho" aria-label={`Además, ${vacio.mas} ${hoy ? 'hoy' : 'ese día'}. Ver todo`} onClick={verTodo}><Ic n={vacio.mod === 'preventivos' || vacio.mod === 'incidencias' ? ICONO_S[vacio.mod] : 'plan'} /><span>Además, {vacio.mas}</span><Ic n="der" /></button>}
-          {plan && !n && resto.length > 0 && !elige && <button type="button" className="b2 ancho" onClick={() => reparte(resto)}><Ic n="personas" />Repartir {resto.length} {deResto}</button>}</div>}
-        {plan && vigo && !elige && [...h.secciones.flatMap((x) => x.l), ...h.tarde].some((t) => t.abierto) && <button type="button" className="b2 t7" data-elegir onClick={() => empieza([])}><Ic n="elige" />Seleccionar</button>}</section>
-        {R.length > 0 && <section className="caja gente" aria-label="Quién lleva qué"><h2>Quién lleva qué</h2><div>{R.map((r) => { const k = r.uid || '-'; return <button type="button" key={k} aria-pressed={quien === k} aria-label={`${r.nombre}${medio ? '' : `, ${llevaR(r, ' hechos').join(' · ')}`}. ${quien === k ? 'Ver todo' : 'Ver solo lo suyo'}`} onClick={() => ponQuien(quien === k ? '' : k)}><Ava n={r.uid ? r.nombre : '?'} c={r.uid ? 'p' : 'p sin'} /><span><b className="dosl">{breve(r.nombre)}</b>{!medio && <Trozos l={llevaR(r)} />}</span></button>; })}</div></section>}</aside>
       {crea && <FormTrabajo dia={dia} {...MAS[crea][1]} cierra={() => ponCrea(null)} />}
       {pone && <PonZonas clase={pone} dia={dia} l={l} cierra={() => ponPone(null)} />}
       {g && <HojaGrupo g={g} cierra={() => ponG(null)} />}

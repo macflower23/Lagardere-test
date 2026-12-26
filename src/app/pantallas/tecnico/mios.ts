@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import type { Dia } from '../../../comun/fechas.ts';
 import { aperturaDe } from '../../../comun/operaciones.ts';
 import type { Modulo } from '../../../comun/permisos.ts';
-import { hojaDe, type Hoja } from '../../../comun/plan.ts';
+import { hojaDe, OTROS, type Hoja } from '../../../comun/plan.ts';
 import type { Icono } from '../../iconos.tsx';
 import { trabajos, useEstado, type Vista } from '../../nucleo.ts';
 import { abre } from '../../ruta.ts';
@@ -22,9 +22,10 @@ export function delDia(M: readonly Vista[], d: Dia, hoy: Dia, mods: readonly Mod
   const sin = esHoy ? M.filter((t) => t.abierto && t.sinFecha).sort((a, b) => Number(b.estado === 'curso') - Number(a.estado === 'curso') || aperturaDe(b).localeCompare(aperturaDe(a))) : [];
   const grupos = ([
     { i: 'plan', t: 'Sin fecha', l: sin.filter((t) => t.tecnicos[uid]) },
-    { i: 'campana', t: 'Siguen abiertos de antes', l: esHoy ? O.filter((t) => t.abierto && fin(t) < d) : [] },
-    { i: 'repite', t: 'Duran varios días', l: O.filter((t) => t.abierto && fin(t) > d) },
-    { i: 'ok', t: 'Hechos hoy, de otros días', l: O.filter((t) => !t.abierto) },
+    { i: 'campana', t: OTROS.antes, l: esHoy ? O.filter((t) => t.abierto && fin(t) < d) : [] },
+    { i: 'repite', t: OTROS.dura, l: O.filter((t) => t.abierto && fin(t) > d) },
+    { i: 'ok', t: OTROS.hecho, l: O.filter((t) => !t.abierto && t.estado !== 'noaplica') },
+    { i: 'x', t: OTROS.no, l: O.filter((t) => t.estado === 'noaplica') },
   ] satisfies GrupoT[]).filter((g) => g.l.length), otras = sin.filter((t) => !t.tecnicos[uid]);
   return { h, grupos, otras, ve: h.total + h.tarde.length + otras.length + grupos.reduce((a, g) => a + g.l.length, 0) };
 }

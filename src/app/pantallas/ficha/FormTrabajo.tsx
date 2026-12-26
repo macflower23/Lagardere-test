@@ -12,7 +12,7 @@ import { AVISOS, LABOR, PELIGROS, type Labor } from '../../../comun/vegetacion.t
 import { db } from '../../firebase.ts';
 import { guardaFoto } from '../../fotos.ts';
 import { Ic } from '../../iconos.tsx';
-import { callaToast, conRed, di, ficha, haSalido, lee, nuevoId, opera, puedo, trabajos, useEstado } from '../../nucleo.ts';
+import { callaToast, conRed, di, diSiNo, ficha, haSalido, lee, nuevoId, opera, puedo, trabajos, useEstado } from '../../nucleo.ts';
 import { Apt, Campo, capaCierra, Casilla, cierraHoja, Hoja, llano, Pregunta, Seg, Sugiere, tecnicosDe } from '../../piezas.tsx';
 import { useLista } from '../../vivo.ts';
 import { estrena } from '../dinero/estrena.ts';
@@ -103,7 +103,7 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
     }
     if (tipo && !aposta) {
       const l = await getDocs(query(collection(db, `aeropuertos/${s.ap}/trabajos`), where('modulo', '==', mod), where('tipo', '==', tipo.id), where('previsto', '==', previsto))).catch(() => null), x = l?.docs.map((y) => y.data() as Trabajo).find((y) => !y.baja);
-      if (x) { ponVa(false); return ponYa(`${x.numero}, ${tecnicosDe(x) || 'sin asignar'}`); }
+      if (x) { ponVa(false); return ponYa(`${x.numero}, ${tecnicosDe(x) || 'sin técnico'}`); }
     }
     const id = nuevoId();
     const op = await opera('crear', id, { ...D, previsto, modulo: labor === 'aviso' ? (cat === 'Limpieza' ? 'limpieza' : 'vegetacion') : mod, ...(labor && { labor, categoria: cat || LABOR[labor].nombre, titulo: D.titulo.trim() || cat }), ...(tipo && { titulo: D.titulo.trim() || tipo.nombre, lugar: d.lugar.trim() || lugarT, descripcion: D.descripcion.trim() || tipo.descripcion, categoria: tipo.nombre, tipo: tipo.id, tipoVersion: tipo.version, aposta, ficha: { bloques: tipo.bloques, importante: tipo.importante, herramienta: tipo.herramienta, color: tipo.color, fotoOpcional: tipo.fotoOpcional } }) }, undefined, ap);
@@ -118,6 +118,8 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
     if (sale === 'mal') di('No se ha aceptado. Míralo en Envíos', 'alerta');
     else if (sale === 'no') di('Guardado en este aparato. Se enviará solo', 'nube');
     else di(!plan ? 'Aviso enviado' : ibz ? `${D.titulo.trim() || tipo?.nombre || cat || nuevo}: creado` : `${nuevo} creada`.replace(/o creada/, 'o creado'));
+    // Con fotos, la respuesta puede haber llegado antes que «creada».
+    if (plan) diSiNo(op);
   };
   const uno = MODULO[mod].uno, titulo = deSerie ? 'Nueva serie' : t ? `Editar ${(t.menor ? 'Obra menor' : t.labor ? LABOR[t.labor].nombre : uno).toLowerCase()}` : !plan ? 'Avisar de algo' : obra ? 'Nuevo presupuesto' : ibz ? CLASES_V[clase][1] : `${mod === 'incidencias' ? 'Nueva' : 'Nuevo'} ${uno.toLowerCase()}`;
   const boton = t ? 'Guardar cambios' : serie ? 'Crear la serie' : !plan ? 'Enviar aviso' : obra ? 'Crear presupuesto' : `Crear ${ibz ? (clase === 'tipo' ? 'mantenimiento' : CLASES_V[clase][0].toLowerCase()) : uno.toLowerCase()}`;
@@ -126,7 +128,7 @@ export function FormTrabajo({ t, dia, con, mod: de, clase: deClase, obra = false
   const cabe = serie ? TOPE : TOPE + Math.max(0, 3900 - detalle.length), L = lugares(), fecha = (k: 'previsto' | 'hasta' | 'apertura', o: React.InputHTMLAttributes<HTMLInputElement> = {}) => (id: string) => <input id={id} type="date" value={d[k]} onChange={(e) => (k !== 'previsto' || e.target.value) && pon({ [k]: e.target.value })} {...o} />;
   const F = {
     fotos: !t && !conTipo && <div>{plan && <span className="rot">Fotos</span>}<div className="fotos" role="group" aria-label="Fotos">{fotos.length < 10 && <Mete haz={() => ponCam(true)} t={plan ? 'Añadir' : 'Hacer foto'} />}{fotos.map((x, i) => <button type="button" className="foto" key={x.url} aria-label={`Ver la foto ${i + 1}`} onClick={() => ponVer(i)}><img src={x.url} alt="" /></button>)}</div></div>,
-    titulo: !t?.zonaId && <div data-campo="titulo"><Campo t={`${!plan ? 'Qué has visto' : deSerie ? 'Nombre' : conTipo ? 'Trabajo' : 'Qué pasa'}${tipo || deSerie || labor === 'peligro' ? '' : ' *'}`} mal={mal.titulo} ayuda={deSerie && !d.titulo ? 'Vacío: el nombre de la ficha' : largo > TOPE && !serie ? `Lo que no cabe en ${TOPE} letras pasa a «${nDetalle}»` : largo >= CERCA ? `${largo} de ${TOPE} letras` : undefined}>{(id) => (plan ? <input id={id} placeholder={deSerie ? tipo?.nombre : tipo?.nombre ?? ((labor === 'peligro' && cat) || 'Escríbelo con pocas palabras')} value={d.titulo} maxLength={cabe} aria-invalid={!!mal.titulo} autoComplete="off" onChange={(e) => pon({ titulo: e.target.value })} /> : <textarea id={id} placeholder="Escríbelo con pocas palabras" value={d.titulo} maxLength={cabe} aria-invalid={!!mal.titulo} onChange={(e) => pon({ titulo: e.target.value.replace(/\n/g, ' ') })} />)}</Campo></div>,
+    titulo: !t?.zonaId && <div data-campo="titulo"><Campo t={`${!plan ? 'Qué has visto' : deSerie ? 'Nombre' : mod === 'incidencias' || labor === 'aviso' || labor === 'peligro' ? 'Qué pasa' : 'Trabajo'}${tipo || deSerie || labor === 'peligro' ? '' : ' *'}`} mal={mal.titulo} ayuda={deSerie && !d.titulo ? 'Vacío: el nombre de la ficha' : largo > TOPE && !serie ? `Lo que no cabe en ${TOPE} letras pasa a «${nDetalle}»` : largo >= CERCA ? `${largo} de ${TOPE} letras` : undefined}>{(id) => (plan ? <input id={id} placeholder={deSerie ? tipo?.nombre : tipo?.nombre ?? ((labor === 'peligro' && cat) || 'Escríbelo con pocas palabras')} value={d.titulo} maxLength={cabe} aria-invalid={!!mal.titulo} autoComplete="off" onChange={(e) => pon({ titulo: e.target.value })} /> : <textarea id={id} placeholder="Escríbelo con pocas palabras" value={d.titulo} maxLength={cabe} aria-invalid={!!mal.titulo} onChange={(e) => pon({ titulo: e.target.value.replace(/\n/g, ' ') })} />)}</Campo></div>,
     lugar: !t?.zonaId && <div data-campo="lugar"><Sugiere t="Dónde" v={d.lugar} lista pon={(lugar) => pon({ lugar })} busca={(v) => L.filter((x) => llano(x).includes(llano(v)) && x !== v)} todas={L} elige={(lugar) => pon({ lugar })} texto={(x) => x} max={6} otros={{ placeholder: lugarT || 'Elige un lugar o escríbelo', disabled: serie && !!tipo?.ciclo }} /></div>,
     punto: !t?.zonaId && ibz && !serie && suyos.includes('vegetacion') && <button type="button" className="b2" onClick={() => ponMarca(true)}><Ic n={d.punto ? 'ok' : 'mapa'} />{d.punto ? 'Marcado. Cambiar el sitio' : 'Marcar en el plano'}</button>,
     detalle: !serie && !t?.zonaId && <Campo t={nDetalle}>{(id) => <textarea id={id} placeholder={tipo?.descripcion || 'Qué hay que saber antes de ir'} value={d.descripcion} maxLength={4000 - Math.max(0, largo - TOPE + 100)} onChange={(e) => pon({ descripcion: e.target.value })} />}</Campo>,

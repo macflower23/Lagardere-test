@@ -15,6 +15,10 @@ import { usePrevistos } from '../../vivo.ts';
 import { Camara, fotosT, type FotoHecha } from '../ficha/Camara.tsx';
 import { creaParte } from './crear.ts';
 
+/** Los abiertos hasta esta distancia ya están en el aparato. */
+export const CERCA = 14;
+/** Desde dónde se lee para saber todo lo que hay a partir de un día. Más allá de lo que ya está aquí, también los de antes: uno de varios días pudo empezar entonces. */
+export const leeDesde = (de: Dia, hoy: Dia): Dia => { const cerca = sumaDias(hoy, CERCA); return de > cerca ? [cerca, sumaDias(de, -CERCA)].sort()[1]! : de; };
 export const cuantos = (n: number, uno = 'trabajo', mas = `${uno}s`) => `${n} ${n === 1 ? uno : mas}`;
 /** Un día sin nada suyo, pero con algo de varios días a medias, no está libre. */
 export const cuantosSiguen = (n: number) => `${n} ${n === 1 ? 'sigue' : 'siguen'}`;
@@ -132,7 +136,7 @@ function VentanaTecnico({ l, dia, lista, haz, cierra }: { l: Vista[]; dia: Dia; 
 }
 /** A qué día pasa. Cada uno dice lo que ya tiene puesto, y el botón, adónde va. */
 function VentanaDia({ l, queda, dia, haz, cierra }: { l: Vista[]; queda: string; dia: Dia; haz: (d: Dia) => void; cierra: () => void }) {
-  const s = useEstado(), mods = ficha(s)?.modulos ?? [], de = dia > sumaDias(s.hoy, 6) ? dia : s.hoy, dias = Array.from({ length: 7 }, (_, i) => sumaDias(de, i)), v = usePrevistos(mods, de, dias[6]!, true), ya = (d: Dia) => l.every((t) => t.previsto === d && !t.sinFecha);
+  const s = useEstado(), mods = ficha(s)?.modulos ?? [], de = dia > sumaDias(s.hoy, 6) ? dia : s.hoy, dias = Array.from({ length: 7 }, (_, i) => sumaDias(de, i)), v = usePrevistos(mods, leeDesde(de, s.hoy), dias[6]!, true), ya = (d: Dia) => l.every((t) => t.previsto === d && !t.sinFecha);
   const [d, pon] = useState<Dia>(() => { const m = sumaDias(dia > s.hoy ? dia : s.hoy, 1); return dias.includes(m) && !ya(m) ? m : dias.find((x) => !ya(x))!; }), campo = useRef<HTMLInputElement>(null), T = !v.parte && v.d ? [...new Map([...trabajos(s), ...v.d].map((t) => [t.id, t])).values()] : null, otro = !dias.includes(d);
   return (
     <Hoja t="Cambiar de día" c="auto" sub={deQue(l, dia)} cierra={cierra} pie={<Pie b={`Pasar ${d === s.hoy || d === sumaDias(s.hoy, 1) ? alDe(d, s.hoy) : `al ${diaT(d, s.hoy).toLowerCase()}`}`} no={ya(d)} haz={() => haz(d)} />}>

@@ -365,6 +365,125 @@ const R = {
     c.errs.splice(0, c.errs.length, ...c.errs.filter((e) => !/status of 400/.test(e)));
     return c;
   },
+  /** Lo apuntado sin cobertura en un trabajo que otra persona cierra se lee entero, se avisa y se puede mandar como mensaje */
+  async cerrado(b) {
+    const R = 'aeropuertos/VGO/trabajos/x-cerrado',
+      t = (stringValue) => ({ stringValue }),
+      m = (fields) => ({ mapValue: { fields } }),
+      por = { por: t('marta'), nombre: t('Marta Souto') },
+      luz = (await L.fs('aeropuertos/VGO/trabajos/t-luz')).fields,
+      deja = (mas = {}) => L.ponfs(R, { ...luz, id: t('x-cerrado'), numero: t('0974'), titulo: t('Cuadro de la cinta'), estado: t('previsto'), abierto: { booleanValue: true }, fotos: m({}), ...mas }),
+      cambia = async (x) => L.pon(R, { ...x, version: { integerValue: String(Number(val(await L.fs(R), 'version') || 1) + 1) } }),
+      cierra = () => cambia({ estado: t('completado'), abierto: { booleanValue: false }, cerrado: luz.previsto, completado: m({ ...por, en: t(new Date().toISOString()), dia: luz.previsto }) }),
+      NOTA = 'Falta cambiar el cuadro, hay un cable pelado';
+    await deja();
+    const [c, p] = await tecnico(b),
+      F = ficha(p),
+      H = F,
+      ver = p.locator('.toast').getByRole('button', { name: 'Ver' }),
+      apunta = async () => {
+        await L.abreF(p, 'x-cerrado');
+        await c.setOffline(true);
+        await F.getByLabel('Nota').last().fill(NOTA);
+        await F.getByLabel('Nota').last().blur();
+        await F.locator('input[type=time]').first().fill('08:00');
+        await F.locator('input[type=time]').first().blur();
+        await F.getByRole('button', { name: 'Añadir material' }).click();
+        await F.getByLabel('Material').last().fill('Tubo LED');
+        await F.getByRole('button', { name: 'Apuntar', exact: true }).click();
+        await F.locator('.lista, .filas, .ap', { hasText: 'Tubo LED' }).first().waitFor();
+      };
+    await L.de(p, 'x-cerrado').waitFor();
+    await apunta();
+    await L.cierra(p);
+    await cierra();
+    await c.setOffline(false);
+    ok(/^3 cambios no se han podido enviar/.test(await avisa(p, 'no se han podido enviar')), 'al volver la red dice cuántos no han entrado');
+    await L.foto(p, 'r8-cerrado-aviso');
+    await ver.click();
+    const fila = p.locator('.envi');
+    ok((await hasta(async () => (await fila.count()) === 1)) && /0974 · 3 cosas/.test(await fila.innerText()) && /Ya lo completó Marta Souto/.test(await fila.innerText()), '«Ver» lleva a una sola fila, con el motivo');
+    await fila.getByRole('button', { name: /^Abrir: / }).click();
+    const lee = async () => (await H.locator('.env-l').innerText()).replace(/\s+/g, ' ');
+    ok(((v) => [NOTA, '08:00', '1 × Tubo LED'].every((x) => v.includes(x)))(await lee()), 'se lee todo lo que se escribió: ' + (await lee()));
+    ok((await H.locator('footer .b1').innerText()) === 'Mandar como mensaje' && (await H.getByRole('button', { name: 'Reintentar' }).count()) === 1, 'lo principal es mandarlo como mensaje; Reintentar sigue estando');
+    await L.foto(p, 'r8-cerrado-ventana');
+    await H.getByRole('button', { name: 'Copiar' }).click();
+    ok((await p.evaluate(() => navigator.clipboard.readText())).includes(NOTA), 'y se puede copiar');
+    await H.getByRole('button', { name: 'Abrir el trabajo' }).click();
+    await F.getByRole('button', { name: /No se ha podido enviar/ }).waitFor();
+    await F.getByRole('tab', { name: 'Datos' }).click();
+    ok(/Completado/.test(await F.locator('.dl', { hasText: 'Estado' }).first().innerText()) && !(await F.getByText('No enviado').count()) && (await F.locator('.franja-r').count()) === 1, 'en Datos se ve el estado de verdad y el aviso sale una vez');
+    await L.foto(p, 'r8-cerrado-datos');
+    await F.getByRole('button', { name: /No se ha podido enviar/ }).click();
+    await F.getByRole('button', { name: /^Abrir: / }).click();
+    await F.getByRole('button', { name: 'Mandar como mensaje' }).click();
+    await avisa(p, 'Mandado a la conversación');
+    const textos = async () => Object.values((await L.fs(R)).fields.comentarios?.mapValue?.fields ?? {}).map((x) => x.mapValue.fields.texto.stringValue);
+    ok((await textos()).some((x) => [NOTA, 'Tubo LED', '08:00'].every((y) => x.includes(y))), 'el mensaje llega al servidor con todo: ' + (await textos()).join(' / ').replace(/\n/g, ' '));
+    ok(await L.sinEl(p.locator('.cab .bdeg.mal')), 'y no queda nada rechazado');
+    // Si lo reabren, se puede reintentar y entra todo
+    await deja({ version: { integerValue: '40' }, comentarios: m({}) });
+    await p.goto(L.URLB + '#/hoy');
+    await L.de(p, 'x-cerrado').waitFor();
+    await apunta();
+    await L.cierra(p);
+    await cierra();
+    await c.setOffline(false);
+    await avisa(p, 'no se han podido enviar');
+    await cambia({ estado: t('previsto'), abierto: { booleanValue: true }, completado: { nullValue: null }, cerrado: t('') });
+    await ver.click();
+    await fila.getByRole('button', { name: /^Abrir: / }).click();
+    ok(await si(H.getByText(/Ahora sí se puede enviar: pulsa Reintentar/)), 'si lo reabren, lo dice');
+    await H.locator('footer .b1', { hasText: 'Reintentar' }).click();
+    ok(/3 cambios enviados/.test(await avisa(p, 'enviados')), 'al reintentar dice cómo ha ido');
+    ok(val(await L.fs(R), 'informe') === NOTA && val(await L.fs(R), 'horaInicio') === '08:00', 'y llega a la ficha');
+    await c.close();
+    // En la oficina: al resolver uno de los que han chocado, la ventana sigue con los demás; y de baja, quien puede recuperarlo sabe cómo
+    await deja({ version: { integerValue: '60' } });
+    const [d, q] = await oficina(b, 'trabajos/x-cerrado'),
+      G = ficha(q);
+    await G.getByRole('tab', { name: 'Ejecución' }).click();
+    await G.getByLabel('Nota').last().waitFor();
+    await d.setOffline(true);
+    await G.getByLabel('Nota').last().fill('Nota del jefe');
+    await G.getByLabel('Nota').last().blur();
+    await G.locator('input[type=time]').first().fill('07:15');
+    await G.locator('input[type=time]').first().blur();
+    await cambia({ informe: t('Nota de Marta'), horaInicio: t('09:00'), tocado: m(Object.fromEntries(['informe', 'horaInicio'].map((k) => [k, m({ ...por, en: t(new Date().toISOString()) })]))) });
+    await d.setOffline(false);
+    ok(/^2 cambios no se han podido enviar/.test(await avisa(q, 'no se han podido enviar')), 'en la oficina también se avisa');
+    await G.getByRole('button', { name: /No se ha podido enviar/ }).click();
+    const E = q.locator('.envi');
+    ok(await hasta(async () => (await E.count()) === 2), 'dos choques, dos filas');
+    await L.foto(q, 'r8-choques');
+    await E.first().getByRole('button', { name: /^Abrir: / }).click();
+    await q.getByRole('button', { name: 'Poner lo mío' }).click();
+    await avisa(q, 'Enviado. Queda 1 sin enviar');
+    ok((await E.count()) === 1 && (await si(q.getByRole('dialog', { name: 'Envíos' }))), 'tras «Poner lo mío» la ventana sigue, con el que queda');
+    await E.first().getByRole('button', { name: /^Abrir: / }).click();
+    await q.getByRole('button', { name: 'Poner lo mío' }).click();
+    ok(await L.sinEl(q.getByRole('dialog', { name: 'Envíos' })), 'y se cierra al acabar');
+    ok(await hasta(async () => val(await L.fs(R), 'informe') === 'Nota del jefe' && val(await L.fs(R), 'horaInicio') === '07:15'), 'con lo suyo puesto');
+    // Si no, lo de antes y lo de ahora saldrían en un solo aviso
+    await avisa(q, /Enviado$/);
+    await d.setOffline(true);
+    await G.getByLabel('Nota').last().fill('Nota para después');
+    await G.getByLabel('Nota').last().blur();
+    await cambia({ baja: m({ ...por, en: t(new Date().toISOString()), motivo: t('Repetida') }), abierto: { booleanValue: false } });
+    await d.setOffline(false);
+    ok(/^1 cambio no se ha podido enviar/.test(await avisa(q, 'no se ha podido enviar')), 'uno solo, en singular');
+    await L.va(q, 'envios');
+    await E.getByRole('button', { name: /^Abrir: / }).click();
+    ok((await si(G.getByText(/Ábrelo y recupéralo; después pulsa Reintentar/))) && !(await G.getByText(/Habla con la oficina/).count()), 'de baja: a quien puede recuperarlo se le dice cómo');
+    ok((await G.locator('.env-l').innerText()).includes('Nota para después'), 'y se lee lo escrito');
+    await L.foto(q, 'r8-baja-jefe');
+    await G.getByRole('button', { name: 'Descartar' }).click();
+    await capa(q).getByRole('button', { name: 'Descartar' }).click();
+    ok(await L.sinEl(E), 'y se descarta');
+    await L.quita(R);
+    return d;
+  },
   async nuevaserie(b) {
     const [c, p] = await oficina(b, 'series'),
       f = ficha(p),

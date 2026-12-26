@@ -13,8 +13,8 @@ const QUE: Record<TipoAviso, (a: Aviso, n?: string | false) => string> = {
   mencion: (a, n) => `${a.por} te nombra${n ? ` en ${n}` : ''}`, asignado: (_, n) => `Te asignan ${n || 'un trabajo'}`, nueva: (a) => (a.modulo === 'incidencias' ? 'Incidencia nueva' : 'Aviso nuevo'), limite: () => 'Medida fuera de límite',
   presupuesto: (a) => `Presupuesto${/^Falta/.test(a.texto) ? ':' : ''} ${a.texto.toLowerCase()}`,
 };
-/** Las que se enseñan y se cuentan. «Te asignan» algo que ya se ha quitado a quien lo mira (se repartió y se deshizo) no sale; si ese trabajo no está cargado, no se sabe y sale igual. */
-export const avisosDe = (s: Estado, l: Con[] = s.avisos) => l.filter((a) => { const t = a.tipo === 'asignado' && a.ap === s.ap && trabajo(a.trabajo, s); return !t || !!t.tecnicos[s.yo?.uid ?? '']; });
+/** Las que se enseñan y se cuentan. «Te asignan» algo que ya se ha quitado a quien lo mira (se repartió y se deshizo) no sale; de lo que no está cargado responde `sigueMio`, y mientras no se sepa, sale. */
+export const avisosDe = (s: Estado, l: Con[] = s.avisos) => l.filter((a) => { if (a.tipo !== 'asignado') return true; return a.ap === s.ap && s.crudos[a.trabajo] ? !!trabajo(a.trabajo, s)?.tecnicos[s.yo?.uid ?? ''] : s.sigueMio[a.trabajo] !== false; });
 /** Las vistas desde que se abrió la app. El servidor no las guarda: lo que pasó sigue en el historial de cada trabajo. */
 let vistas: Con[] = [];
 /** Al momento en la pantalla y, por detrás, en el servidor. Si falla, vuelven a salir. */

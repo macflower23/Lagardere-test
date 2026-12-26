@@ -45,8 +45,15 @@ addEventListener('popstate', () => {
   if (capas.includes(c)) { c.paso = true; marca(); }
 });
 
+/* ---------- Salir con algo elegido y sin guardar ---------- */
+/** Quién pregunta antes de salir de lo que se ve. Recibe lo que se iba a hacer, y lo hace si se dice que sí. */
+let freno: ((sigue: () => void) => void) | null = null;
+export const ponFreno = (f: typeof freno) => { freno = f; };
+/** Lo que lleva a otra pantalla o a otro aeropuerto pasa por aquí. */
+export const sale = (f: () => void) => { if (freno) freno(f); else f(); };
+
 /* ---------- Ir de un sitio a otro ---------- */
-export const ve = (...l: string[]) => { if (fondo && !CONSULTA.includes(l[0] ?? '')) { fondo = false; atras(); } haz(() => { dentro = 0; location.replace(a(l)); }); };
+export const ve = (...l: string[]): void => { if (freno && l[0] !== parte()[0]) return sale(() => ve(...l)); if (fondo && !CONSULTA.includes(l[0] ?? '')) { fondo = false; atras(); } haz(() => { dentro = 0; location.replace(a(l)); }); };
 /** El técnico entra a consultar algo de la oficina: deja un paso, y «atrás» vuelve a donde estaba. */
 export const consulta = (k: string) => haz(() => { dentro = 0; fondo = true; location.hash = a([k]); });
 /** El «Volver» de esas pantallas. Si se abrió con un enlace, no hay a dónde volver: va a Más. */

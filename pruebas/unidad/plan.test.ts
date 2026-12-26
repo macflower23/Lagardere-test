@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fijoDe, agrupa, cambiosDeDia, corto, cuentaEn, enDia, enMarcha, hojaDe, llevaTabla, pasoA, porQueSale, quedoMal, queHace, quienDe, repartoDe, seccionDe, seccionesDe, sigueEn, tramosDe, vaTarde, zonasEn } from '../../src/comun/plan.ts';
+import { fijoDe, agrupa, cambiosDeDia, corto, cuantosHechos, cuentaEn, enDia, extraYa, enMarcha, hojaDe, llevaTabla, pasoA, porQueSale, quedoMal, queHace, quienDe, repartoDe, seccionDe, seccionesDe, sigueEn, tramosDe, vaTarde, yaEsta, zonasEn } from '../../src/comun/plan.ts';
 import { sumaDias } from '../../src/comun/fechas.ts';
 import type { Trabajo } from '../../src/comun/tipos.ts';
 
@@ -115,6 +115,25 @@ it('un día pasado va en rojo solo si dejó algo atrasado', () => {
   expect(quedoMal([t({ previsto: '2026-12-01' })], '2026-12-01', H)).toBe(true);
   expect(quedoMal([t({ labor: 'aviso', previsto: '2026-12-01' }), hecho('2026-12-01')], '2026-12-01', H)).toBe(false);
   expect(quedoMal([t({ previsto: H })], H, H)).toBe(false);
+});
+describe('lo que no aplica', () => {
+  const no = (previsto: string, cerrado: string, x: Partial<Trabajo> = {}) => t({ previsto, abierto: false, estado: 'noaplica', cerrado, ...x }), D = (d: number) => `2026-12-${d}`, M = ['vegetacion', 'limpieza'] as const;
+  const L = [no(D(20), H), no(D(20), D(17)), no(D(14), H), no(D(15), H, { hasta: D(18) }), hecho(D(15)), hecho(H, { previsto: D(15) }), t({ previsto: D(15) }), t({ previsto: D(19) }), t({ previsto: D(14), hasta: D(17) }), t({ labor: 'aviso', previsto: D(14) }), t({ labor: 'extra', previsto: D(15) })];
+  const dias = [14, 15, 16, 17, 18, 19, 20].map(D), hojas = dias.map((d) => hojaDe(L, d, H, M));
+  it('se queda en el día en que estaba previsto, se descarte antes, después o a medias', () => { expect(L.slice(0, 4).map(cuentaEn)).toEqual([D(20), D(20), D(14), D(18)]); expect([hojas[6]!.total, hojas[6]!.hechos]).toEqual([2, 2]); });
+  it('sin día puesto, cuenta cuando se descartó', () => expect(cuentaEn(no('2026-12-01', H, { modulo: 'incidencias', sinFecha: true }))).toBe(H));
+  it('el que se descarta hoy y era de otro día se ve hoy sin sumar, y no dice que se ha hecho', () => { const h = hojas[2]!, x = h.otros.filter((y) => !y.abierto); expect(x.map((y) => porQueSale(y, H))).toEqual(['no', 'no', 'no']); expect([h.total, h.hechos]).toEqual([1, 1]); });
+  it('hechos, por hacer y atrasados suman el total, y dicen lo mismo el día, la semana, el mes y el resumen', () => {
+    const S = L.filter((y) => dias.includes(cuentaEn(y)!)), hechos = S.filter(yaEsta).length, tarde = S.filter((y) => vaTarde(y, H)).length, pend = S.filter((y) => y.abierto && !vaTarde(y, H)).length;
+    expect(hechos + pend + tarde).toBe(S.length); expect(S.length).toBe(L.length);
+    const suma = (k: 'hechos' | 'total') => hojas.reduce((a, y) => a + y[k], 0); expect([suma('hechos'), suma('total')]).toEqual([hechos, S.length]);
+    for (const [i, d] of dias.entries()) { const l = L.filter((y) => cuentaEn(y) === d); expect([hojas[i]!.hechos, hojas[i]!.total]).toEqual([cuantosHechos(l), l.length]); }
+    expect(repartoDe(S).reduce((a, r) => a + r.hechos, 0)).toBe(hechos);
+  });
+});
+it('una extraordinaria pide atención cuando llega su día, no antes, y sigue pidiéndola si quedó sin hacer', () => {
+  const x = (de: Partial<Trabajo>) => extraYa(t({ labor: 'extra', ...de }), H);
+  expect([x({}), x({ previsto: '2026-12-15' }), x({ previsto: '2027-05-12' }), x({ previsto: '2026-12-15', hasta: '2026-12-18' }), x({ abierto: false, estado: 'completado' }), extraYa(t({}), H)]).toEqual([true, true, false, true, false, false]);
 });
 it('nombres', () => {
   expect(corto({ titulo: 'Altura Z-04 PRUEBA', zonaId: 'z' })).toBe('Altura Z-04 PRUEBA');

@@ -3,7 +3,7 @@
 //   m entrada y técnico de Vigo · t sus fichas · i técnico de Ibiza · o marco de la oficina · e dinero e informes
 //   q planificación y mantenimientos de Vigo · v Ibiza · c Configuración · p Personas, copias y uso (piden el código)
 //   b el menú de abajo en los tres móviles, con cada sitio elegido · l la portada con la letra del móvil grande
-//   s los totales están quietos y sus cifras a la par, también con la letra grande
+//   s los totales están quietos, sus cifras a la par, y cifra y rótulo caben con aire en su celda, también con la letra grande y con importes de cinco cifras
 const L = require('./base.cjs'),
   VG = require('./mapa.cjs'),
   fs = require('fs'),
@@ -153,6 +153,7 @@ const G = {
   /** Los totales, quietos: ni su alto ni el de sus celdas cambia en 40 cuadros. Lo que se mide para alinear las cifras no puede depender de cómo hayan quedado */
   s: {
     anchos: [
+      [1080, 810],
       [1024, 768],
       [820, 1180],
       [768, 1024],
@@ -165,14 +166,30 @@ const G = {
       const c = await L.ctx(b, { ancho: w, alto: h, extra: { isMobile: true, hasTouch: true } }),
         p = await L.oficina(c);
       p.setDefaultTimeout(30000);
-      await L.aer(p, 'VGO');
-      for (const x of ['certificacion', 'incidencias', 'preventivos', 'presupuestos', 'estadisticas'])
+      for (const [ap, x, largo] of [
+        ['VGO', 'certificacion'],
+        ['VGO', 'certificacion', true],
+        ['VGO', 'incidencias'],
+        ['VGO', 'preventivos'],
+        ['VGO', 'presupuestos'],
+        ['VGO', 'albaranes'],
+        ['VGO', 'estadisticas'],
+        ['VGO', 'estadisticas', true],
+        ['IBZ', 'desbroce'],
+        ['IBZ', 'avisos'],
+        ['IBZ', 'revisiones'],
+        ['IBZ', 'partes'],
+        ['IBZ', 'estadisticas'],
+      ]) {
+        await L.aer(p, ap);
         for (const letra of [100, 115, 130]) {
           await L.va(p, x);
-          await p.locator(x === 'estadisticas' ? '.an-cels' : '.total').first().waitFor();
+          await p.locator(x === 'estadisticas' ? '.an-cels' : '.celdas').first().waitFor();
           await p.evaluate((z) => document.documentElement.style.setProperty('-webkit-text-size-adjust', z + '%', 'important'), letra);
+          // Un mes de cinco cifras: lo que se escribe aquí lo borra la pantalla al volver a pintarse
+          if (largo) await p.evaluate(() => { for (const y of document.querySelectorAll('.cel:not(.toda) b')) if (/€$/.test(y.textContent)) y.textContent = '14.880,00 €'; });
           await p.waitForTimeout(400);
-          const r = await p.evaluate(async () => {
+          const r = await p.evaluate(async (min) => {
             const alto = (e) => Math.round(e.getBoundingClientRect().height),
               A = [];
             for (let i = 0; i < 40; i++) {
@@ -185,14 +202,30 @@ const G = {
               for (const e of g.querySelectorAll('.cel')) (filas[Math.round(e.getBoundingClientRect().top)] ??= new Set()).add(Math.round(e.querySelector('b').getBoundingClientRect().top));
               for (const f of Object.values(filas)) if (Math.max(...f) - Math.min(...f) > 1) impar.push([...f].join('/'));
             }
-            return { cambios: A.filter((x, i) => i && x !== A[i - 1]).length, valores: [...new Set(A)].slice(0, 3), impar };
-          });
+            // Aire de la cifra y del rótulo a los lados, y lo suyo en medio de arriba abajo
+            const justo = [],
+              z = document.createRange();
+            for (const e of document.querySelectorAll('.celdas .cel,.an-cels .cel')) {
+              const c = e.getBoundingClientRect(),
+                [b, s] = ['b', 'span'].map((q) => e.querySelector(q));
+              for (const y of [b, s]) {
+                z.selectNodeContents(y);
+                const aire = Math.min(...[...z.getClientRects()].filter((q) => q.width).map((q) => Math.min(q.left - c.left, c.right - q.right) - 1));
+                if (aire < min - 0.6) justo.push(`${y.textContent}: ${aire.toFixed(1)}`);
+              }
+              const sube = b.getBoundingClientRect().top - c.top,
+                baja = c.bottom - s.getBoundingClientRect().bottom;
+              if (Math.min(sube, baja) < 4 || Math.abs(sube - baja) > 3) justo.push(`${s.textContent}: ${sube.toFixed(1)} arriba y ${baja.toFixed(1)} abajo`);
+            }
+            return { cambios: A.filter((x, i) => i && x !== A[i - 1]).length, valores: [...new Set(A)].slice(0, 3), impar, justo };
+          }, w > 700 ? 8 : w > 383 ? 6 : 4);
           n++;
-          if (r.cambios || r.impar.length) {
+          if (r.cambios || r.impar.length || r.justo.length) {
             tot++;
-            console.log(`s${w} ${x} al ${letra} %:`, r.cambios ? `TIEMBLA, ${r.cambios} cambios en 40 cuadros` : 'CIFRAS DESIGUALES', JSON.stringify(r));
+            console.log(`s${w} ${ap} ${x}${largo ? ' de cinco cifras' : ''} al ${letra} %:`, r.cambios ? `TIEMBLA, ${r.cambios} cambios en 40 cuadros` : r.impar.length ? 'CIFRAS DESIGUALES' : 'SIN AIRE', JSON.stringify(r));
           }
         }
+      }
       await c.close();
     },
   },

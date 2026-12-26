@@ -1,6 +1,7 @@
 // Lo que se rellena: campos, sugerencias, interruptores y opciones.
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Ic } from '../iconos.tsx';
+import { capas } from '../ruta.ts';
 
 /** Rótulo, control y, debajo, la ayuda o el motivo por el que no vale. Dentro va un input, textarea o select con ese `id`. */
 export function Campo({ t, children, ayuda, mal, id: fijo }: { t: string; children: (id: string) => ReactNode; ayuda?: ReactNode; /** Qué falla. Vacío, nada */ mal?: string | undefined; id?: string }) {
@@ -9,6 +10,8 @@ export function Campo({ t, children, ayuda, mal, id: fijo }: { t: string; childr
   useLayoutEffect(() => { const x = document.getElementById(id); if (hay) x?.setAttribute('aria-describedby', debajo); else x?.removeAttribute('aria-describedby'); if (pide) x?.setAttribute('aria-required', 'true'); });
   return <div className="campo-f"><label className="rot" htmlFor={id}>{t}</label>{children(id)}{mal ? <p className="falla" id={debajo} role="alert"><Ic n="alerta" />{mal}</p> : ayuda && <small id={debajo}>{ayuda}</small>}</div>;
 }
+/** Tras decir qué campo está mal: el cursor va al primero y se trae a la vista, en la ventana de delante. */
+export const aLoMal = () => setTimeout(() => { const x = capas.at(-1)?.el()?.querySelector<HTMLElement>('[aria-invalid=true]'); x?.scrollIntoView({ block: 'center' }); x?.focus({ preventScroll: true }); });
 /** Campo que propone mientras se escribe. Lo que se propone son botones: valen con teclado y con guantes. Al abrirse se ve la lista entera, y Escape cierra la lista y no la ventana. */
 export function Sugiere<T>({ t, v, pon, busca, elige, texto, max = 5, todas, mal, ayuda, otros, lista }: { /** Se nota que hay una lista donde elegir */ lista?: boolean; /** Lo que se enseña antes de escribir */ todas?: T[] | undefined; t: string; v: string; pon: (v: string) => void; busca: (v: string) => T[]; elige: (x: T) => void; texto: (x: T) => ReactNode; max?: number; mal?: string; ayuda?: string | undefined; otros?: React.InputHTMLAttributes<HTMLInputElement> }) {
   const [foco, ponFoco] = useState<false | 'busca' | 'todas'>(false), [en, ponEn] = useState(-1), da = foco && v.trim() ? busca(v) : [], l = !foco ? [] : (v.trim() && (da.length || foco === 'busca') ? da : (todas ?? [])).slice(0, max), caja = useRef<HTMLDivElement>(null), de = useId(), abre = (e?: unknown) => { ponFoco(e ? 'busca' : 'todas'); setTimeout(() => caja.current?.querySelector('ul')?.scrollIntoView({ block: 'nearest' })); }, cierra = () => { ponFoco(false); ponEn(-1); }, pone = (x: T) => { elige(x); cierra(); };

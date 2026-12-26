@@ -1,7 +1,7 @@
 // Configuración › Personas: quién entra en este aeropuerto, con qué perfil y qué puede hacer. Aquí se da acceso a quien lo pide.
 import { useEffect, useRef, useState } from 'react';
 import { momentoCorto } from '../../../comun/fechas.ts';
-import { MODULO, MODULOS, PERFIL, PERFILES, PERMISO, PERMISOS, revisaMiembro, SENSIBLES, type Miembro, type Perfil } from '../../../comun/permisos.ts';
+import { MODULO, MODULOS, PERFIL, PERFILES, PERMISO, PERMISOS, revisaMiembro, SENSIBLES, type Miembro, type Modulo, type Perfil, type Permiso } from '../../../comun/permisos.ts';
 import { pide, type FalloApi } from '../../api.ts';
 import { Ic } from '../../iconos.tsx';
 import { di, pideSeguro, recuerdaClave, useEstado } from '../../nucleo.ts';
@@ -27,6 +27,10 @@ const corto = (k: Perfil) => (k === 'jefe' ? 'Jefe' : PERFIL[k].nombre);
 /** En el orden de siempre, no en el que se marcaron. */
 const enOrden = <T extends string>(todos: readonly T[], l: T[]) => todos.filter((k) => l.includes(k));
 
+/** El dinero sale todo de las incidencias: donde no las hay, esos permisos no harían nada y no se ofrecen. Los que alguien ya tenga se quedan como están. */
+const DINERO: readonly Permiso[] = ['importes', 'aprobar', 'emitir', 'reabrir'];
+const permisosDe = (mods: readonly Modulo[]) => PERMISOS.filter((k) => mods.includes('incidencias') || !DINERO.includes(k));
+
 const diClave = (ha: boolean) => (ha ? di('Le llega un correo para poner su contraseña', 'correo') : di('No ha salido el correo. Que lo pida en la entrada, en «¿Olvidaste la contraseña?»', 'alerta'));
 /** Lo que falta para que entre quien se da de alta sin haberlo pedido. El código lleva a la entrada, la misma para todos. */
 function YaDeAlta({ nombre, correo, falta, mandado, cierra }: Alta & { cierra: () => void }) {
@@ -38,10 +42,11 @@ function YaDeAlta({ nombre, correo, falta, mandado, cierra }: Alta & { cierra: (
 }
 /** Lo de uno mismo se mira, no se cambia. */
 function Yo({ p, cierra }: { p: P; cierra: () => void }) {
+  const s = useEstado();
   return (
     <Hoja t={p.nombre} sub="Eres tú" c="auto" cierra={cierra}><Nota i="info">Tus permisos los tiene que cambiar otra persona.</Nota>
       <Datos l={[['Entra con', p.acceso === 'pin' ? 'PIN' : p.correo], ['Perfil', PERFIL[p.perfil].nombre], ['Módulos', junta(enOrden(MODULOS, p.modulos).map((k) => MODULO[k].nombre)) || 'Ninguno']]} />
-      <Apt i="llave" t="Qué puedes hacer" c="suelto"><ul className="panel pasos">{PERMISOS.map((k) => { const si = p.permisos.includes(k); return <PasoL key={k} ok={si} i={si ? 'ok' : 'menos'} t={PERMISO[k]} s={si ? undefined : 'No'} />; })}</ul></Apt></Hoja>
+      <Apt i="llave" t="Qué puedes hacer" c="suelto"><ul className="panel pasos">{permisosDe(s.aeropuertos[s.ap]?.modulos ?? []).map((k) => { const si = p.permisos.includes(k); return <PasoL key={k} ok={si} i={si ? 'ok' : 'menos'} t={PERMISO[k]} s={si ? undefined : 'No'} />; })}</ul></Apt></Hoja>
   );
 }
 type Mal = Partial<Record<'nombre' | 'correo' | 'permisos' | 'todo', string>>;
@@ -50,7 +55,7 @@ const deQuien = (t: string): Mal => (/importes/.test(t) ? { permisos: t } : /cor
 /** `gente`: quienes ya entran con PIN, por si quien pide es uno de ellos con otro móvil o con el PIN olvidado. `otros`: los que entran en otro aeropuerto. */
 function Editor({ p, gente, otros, cierra, fin }: { p: Ed; gente: P[]; otros: DeOtro[]; cierra: () => void; fin: (a?: Alta) => void }) {
   const sol = p.solicitud, [quien, ponQuien] = useState(() => (sol?.codigo && [...gente, ...otros].find((x) => llano(x.nombre) === llano(sol.nombre))?.uid) || ''), [tambien, ponTambien] = useState(false), [fiarse, ponFiarse] = useState(false), fuera = otros.find((x) => x.uid === quien), soloMovil = !!quien && !(fuera && tambien);
-  const s = useEstado(), mods = s.aeropuertos[s.ap]?.modulos ?? [], [ini] = useState<Ed>(() => (p.uid ? p : { ...p, modulos: [...mods] })), [d, ponD] = useState(ini), [mal, ponMal] = useState<Mal>({}), [va, ponVa] = useState(false), [baja, ponBaja] = useState(false), caja = useRef<HTMLDivElement>(null);
+  const s = useEstado(), mods = s.aeropuertos[s.ap]?.modulos ?? [], ofrece = permisosDe(mods), [ini] = useState<Ed>(() => (p.uid ? p : { ...p, modulos: [...mods] })), [d, ponD] = useState(ini), [mal, ponMal] = useState<Mal>({}), [va, ponVa] = useState(false), [baja, ponBaja] = useState(false), caja = useRef<HTMLDivElement>(null);
   const pon = (x: Partial<Ed>) => { ponMal({}); ponD({ ...d, ...x }); }, firma = (x: Ed) => JSON.stringify([x.nombre.trim(), x.correo ?? '', x.perfil, enOrden(MODULOS, x.modulos), enOrden(PERMISOS, x.permisos)]), alterna = <T,>(l: T[], k: T, on: boolean) => (on ? [...l, k] : l.filter((x) => x !== k));
   useEffect(() => { const x = caja.current?.querySelector<HTMLElement>('[aria-invalid=true],[role=alert]'); x?.scrollIntoView({ block: 'center' }); x?.focus({ preventScroll: true }); }, [mal]);
   const haz = async (f: () => Promise<void>) => { if (va) return; ponVa(true); ponMal({}); try { await f(); } catch (e) { if ((e as FalloApi).motivo !== 'cancelado') ponMal(deQuien((e as Error).message)); } finally { ponVa(false); } };
@@ -77,12 +82,12 @@ function Editor({ p, gente, otros, cierra, fin }: { p: Ed; gente: P[]; otros: De
         {sol?.codigo && gente.length + otros.length > 0 && <Campo t="Quién es" ayuda={fuera ? `Ya entra en ${s.aeropuertos[fuera.ap]?.nombre ?? fuera.ap}. Usará este móvil con el PIN que acaba de elegir.` : quien ? 'Entrará desde ese móvil con el PIN que acaba de elegir. Sus permisos no cambian.' : 'Si ya entraba y ha cambiado de móvil o de PIN, elige su nombre.'}>{(id) => <select id={id} value={quien} onChange={(e) => ponQuien(e.target.value)}><option value="">Una persona nueva</option>{gente.map((x) => <option key={x.uid} value={x.uid}>{x.nombre}</option>)}{[...new Set(otros.map((x) => x.ap))].map((a) => <optgroup key={a} label={`Ya entran en ${s.aeropuertos[a]?.nombre ?? a}`}>{otros.filter((x) => x.ap === a).map((x) => <option key={x.uid} value={x.uid}>{x.nombre}</option>)}</optgroup>)}</select>}</Campo>}
         {fuera && <Casilla t={`Que entre también en ${s.aeropuertos[s.ap]?.nombre ?? s.ap}`} on={tambien} pon={ponTambien} />}
         {!soloMovil && <>{!quien && <Campo t="Nombre y apellidos *" mal={mal.nombre}>{(id) => <input id={id} value={d.nombre} maxLength={60} autoComplete="off" aria-invalid={!!mal.nombre} onChange={(e) => pon({ nombre: e.target.value })} />}</Campo>}
-        <div><span className="rot">Perfil</span><Seg<Perfil> nombre="Perfil" c="solo" v={d.perfil} pon={(k) => pon({ perfil: k, permisos: [...PERFIL[k].permisos] })} ops={PERFILES.map((k) => [k, corto(k)] as const)} /></div>
+        <div><span className="rot">Perfil</span><Seg<Perfil> nombre="Perfil" c="solo" v={d.perfil} pon={(k) => pon({ perfil: k, permisos: PERFIL[k].permisos.filter((x) => ofrece.includes(x) || p.permisos.includes(x)) })} ops={PERFILES.map((k) => [k, corto(k)] as const)} /></div>
         {p.uid || sol?.codigo ? <Datos l={[['Entra con', p.correo || 'PIN en su móvil']]} />
           : <Campo t={d.perfil === 'tecnico' ? 'Correo' : 'Correo *'} mal={mal.correo} ayuda={sol ? 'Entrará con este correo' : d.perfil === 'tecnico' ? 'Déjalo vacío y entrará con PIN en su móvil' : 'Con este correo entrará'}>{(id) => <input id={id} type="email" value={d.correo ?? ''} maxLength={120} autoComplete="off" readOnly={!!sol} aria-invalid={!!mal.correo} onChange={(e) => pon({ correo: e.target.value })} />}</Campo>}
         <Apt i="capas" t="Qué ve" c="suelto"><div className="filas">{mods.map((k) => <Casilla key={k} t={MODULO[k].nombre} on={d.modulos.includes(k)} pon={(on) => pon({ modulos: alterna(d.modulos, k, on) })} />)}</div></Apt>
         <Apt i="llave" t="Qué puede hacer" c="suelto">{mal.permisos && <p className="nota i c p-rojo" role="alert" tabIndex={-1}><Ic n="alerta" />{mal.permisos}</p>}
-          <div className="filas">{PERMISOS.map((k) => <Casilla key={k} t={PERMISO[k]} {...(SENSIBLES.includes(k) && { s: 'Pide el código de 6 cifras' })} on={d.permisos.includes(k)} pon={(on) => pon({ permisos: alterna(d.permisos, k, on) })} />)}</div></Apt>
+          <div className="filas">{ofrece.map((k) => <Casilla key={k} t={PERMISO[k]} {...(SENSIBLES.includes(k) && { s: 'Pide el código de 6 cifras' })} on={d.permisos.includes(k)} pon={(on) => pon({ permisos: alterna(d.permisos, k, on) })} />)}</div></Apt>
         {p.uid && p.activo && <Apt i="candado" t="Su acceso" c="suelto">{p.acceso === 'pin' && <Nota i="info">¿Móvil nuevo o PIN olvidado? Que lo pida en la entrada, en «Acceso de técnicos». Te saldrá aquí para aprobarlo.</Nota>}
           <div className={p.acceso === 'pin' ? '' : 'dos'}>{p.acceso === 'correo' && <button type="button" className="b2" disabled={va} onClick={() => void haz(async () => { diClave(await recuerdaClave(p.correo!)); })}><Ic n="correo" />Cambiar contraseña</button>}
           <button type="button" className="b2" disabled={va} onClick={() => ponBaja(true)}><Ic n="x" />Quitar acceso</button></div></Apt>}</>}
@@ -94,6 +99,7 @@ function Editor({ p, gente, otros, cierra, fin }: { p: Ed; gente: P[]; otros: De
 
 type Celda = '' | 'oficina' | 'tecnico' | 'piden';
 const VER: { q: string; celda: Celda; f: Filtros } = { q: '', celda: '', f: {} };
+const CAMBIOS = 'Hay cambios en las solicitudes';
 interface Lista { personas: P[]; solicitudes: Solicitud[]; otros: DeOtro[] }
 export function Personas() {
   const s = useEstado(), nombreAp = s.aeropuertos[s.ap]?.nombre ?? s.ap, mods = s.aeropuertos[s.ap]?.modulos ?? [], [l, pon] = useState<Lista | null>(null), [mal, ponMal] = useState<FalloApi | null>(null), [v, ponV] = useRecuerdo('personas', VER);
@@ -101,8 +107,10 @@ export function Personas() {
   // Ha llegado algo, pero para verlo hay que confirmar otra vez con el código.
   const sinVer = mal?.motivo === 'segundo' || mal?.motivo === 'cancelado';
   // `sola`: nadie la ha pedido, así que no saca el código; si hace falta, lo dice y se elige cuándo. Una respuesta vieja no pisa otra más nueva ni la del aeropuerto al que se ha pasado.
-  const vez = useRef(0), puesta = useRef(0), carga = (sola = false) => { const yo = ++vez.current; if (!sola) ponMal(null); (sola ? pide<Lista> : pideSeguro<Lista>)('persona/lista', { ap: s.ap }).then((x) => { if (yo <= puesta.current) return; puesta.current = yo; ponMal(null); pon(x); }, (e: FalloApi) => { if (yo === vez.current) ponMal(e); }); };
-  useEffect(() => { carga(); return () => { puesta.current = vez.current; }; }, [s.ap]);
+  // Lo que llega con la lista delante se dice: si no, solo lo vería quien estuviera mirando ese trozo.
+  const habia = useRef<Set<string> | null>(null), llegan = (S: Solicitud[], sola: boolean) => { const l = S.filter((x) => !habia.current?.has(x.id)); if (sola && habia.current && l.length) di(l.length === 1 ? `Pide acceso ${l[0]!.nombre}` : `${l.length} personas más piden acceso`, 'persona'); habia.current = new Set(S.map((x) => x.id)); };
+  const vez = useRef(0), puesta = useRef(0), carga = (sola = false) => { const yo = ++vez.current; if (!sola) ponMal(null); (sola ? pide<Lista> : pideSeguro<Lista>)('persona/lista', { ap: s.ap }).then((x) => { if (yo <= puesta.current) return; puesta.current = yo; ponMal(null); llegan(x.solicitudes, sola); pon(x); }, (e: FalloApi) => { if (yo !== vez.current) return; ponMal(e); if (sola && l && e.motivo === 'segundo') di(CAMBIOS, 'persona'); }); };
+  useEffect(() => { carga(); return () => { puesta.current = vez.current; habia.current = null; }; }, [s.ap]);
   // Al volver la conexión, sola.
   useEffect(() => { if (s.enLinea && mal && !sinVer) carga(!!l); }, [s.enLinea]);
   // Lo que llega o atiende otra persona, también: lo dice el mismo contador que el globo. Una vez por cada cifra nueva.
@@ -122,7 +130,7 @@ export function Personas() {
       <Et c={p.perfil === 'tecnico' ? 'quien' : 'az'}>{corto(p.perfil)}</Et><span className="mods">{enOrden(MODULOS, p.modulos).map((k) => <Et key={k} c="gr">{MODULO[k].nombre}</Et>)}</span><Ic n="der" /></button>); })}</div></>;
   return (
     <><Nota i="info">Quién entra en <b>{nombreAp}</b>, con qué <b>perfil</b> y en qué módulos trabaja. Aquí das acceso a quien lo pide.</Nota>
-      {mal && (sinVer ? <Franja i="persona" k="ambar" t="Hay cambios en las solicitudes" haz={() => carga()} /> : <Nota i="alerta" k="ambar">La lista puede no estar al día: {mal.message}</Nota>)}
+      {mal && (sinVer ? <Franja i="persona" k="ambar" t={CAMBIOS} haz={() => carga()} /> : <Nota i="alerta" k="ambar">La lista puede no estar al día: {mal.message}</Nota>)}
       <Total<Exclude<Celda, ''>> n={hay.length} t="Personas" m={3} on={(k) => k === v.celda} pon={(k) => ponV({ ...v, celda: k === v.celda ? '' : k })} limpia={limpia}
         grupos={[{ l: [{ k: 'oficina', n: hay.filter((p) => clase(p) === 'oficina').length, t: 'Oficina' }, { k: 'tecnico', n: hay.filter((p) => clase(p) === 'tecnico').length, t: 'Técnicos' }, { k: 'piden', n: sinVer ? piden : l.solicitudes.length, t: 'Solicitudes', c: 'ambar' }] }]} />
       <Busca hay={V.length + P1.length} v={v.q} pon={(q) => ponV({ ...v, q })} que="Buscar persona…" n={n} filtros={() => ponFiltros(true)} />

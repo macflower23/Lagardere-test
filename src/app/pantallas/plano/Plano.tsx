@@ -6,7 +6,7 @@ import { Ic, type Icono } from '../../iconos.tsx';
 import { COLOR_C, ICONO_N, Mapa, useSitio, type Pin, type Por } from '../../Mapa.tsx';
 import { di, puedo, trabajos, useEstado, vuelveACargar, zonas } from '../../nucleo.ts';
 import { Ajuste, Hoja, Hueco, Interruptor, Menu, Pregunta, Seg, useRecuerdo, Vacio } from '../../piezas.tsx';
-import { abre, CAMPO, useRuta } from '../../ruta.ts';
+import { abre, abreCapa, CAMPO, ponFreno, quitaCapa, useRuta, type Capa } from '../../ruta.ts';
 import { crea } from '../marco/Crear.tsx';
 import { EditaZona } from './EditaZona.tsx';
 import { abreZona } from './labor.ts';
@@ -32,6 +32,10 @@ export function PantallaMapa() {
   const [sel, ponSel] = useState<string | null>(null), [centro, ponCentro] = useState<{ k: string; puntos: number[] } | null>(null), [busca, ponBusca] = useState<{ k: number; id: string } | null>(null), [mira, ponMira] = useState(false), yo = useSitio(mira), pines = usaPines();
   const [hoja, ponHoja] = useState<'capas' | 'reglas' | 'salir' | null>(null), [dibuja, ponDibuja] = useState<ClaseZ | null>(null), nuevo = useRef<HTMLButtonElement>(null), [menu, ponMenu] = useState(false);
   useEffect(() => { if (yo.mal) { di(yo.mal, 'alerta'); ponMira(false); } }, [yo.mal]);
+  // Planificar un día es un paso: «atrás» sale de ahí, no del plano. Con algo elegido, irse por cualquier lado pregunta lo mismo que «Terminar».
+  const paso = useRef<Capa>(null), luego = useRef<(() => void) | undefined>(undefined), termina = (f?: () => void) => { ponFreno(null); if (paso.current) quitaCapa(paso.current); rep.limpia(); ponAsigna(false); f?.(); }, sal = (f?: () => void) => { if (!rep.n) return termina(f); luego.current = f; ponHoja('salir'); }, ult = useRef(sal);
+  ult.current = sal;
+  useEffect(() => { if (!asigna) return; const c: Capa = { el: () => null, cierra: () => ult.current(), paso: true, dialogo: true }; paso.current = c; abreCapa(c); ponFreno((f) => ult.current(f)); return () => { ponFreno(null); quitaCapa(c); }; }, [asigna]);
   const cerca = (k: string, q: { lat: number; lng: number }, m = 0.0014) => ponCentro({ k, puntos: [q.lat - m, q.lng - m, q.lat + m, q.lng + m] });
   useEffect(() => { if (yo.v && centro?.k !== 'yo') cerca('yo', yo.v.sitio); }, [!!yo.v]);
   // Se llega desde una ficha, o desde la zona que se tenía abierta: con ella en el centro.
@@ -42,7 +46,7 @@ export function PantallaMapa() {
   if (!Z) return s.carga !== 'cargando' && (!s.enLinea || s.carga === 'error') ? <Vacio mal i="alerta" t="No se ha podido cargar el plano" b="Reintentar" haz={vuelveACargar}>La primera vez hace falta conexión. Después se ve también sin ella.</Vacio> : <Hueco c="plano" altos={[58, 0, 56]} />;
   const sale = dibuja && <EditaZona clase={dibuja} cierra={() => ponDibuja(null)} />;
   if (!Z.length) return <><Vacio i="mapa" t="El plano está vacío" {...(plan && { b: 'Dibujar una zona', haz: () => ponDibuja('area') })}>{plan ? 'Dibuja la primera zona para empezar a apuntar desbroces.' : 'Cuando la oficina dibuje las zonas, saldrán aquí.'}</Vacio>{sale}</>;
-  const toca = (z: Zona | null) => { if (asigna) { if (z) rep.toca(z); return; } ponSel(z?.id ?? null); if (z) abreZona(z.id); }, termina = () => { rep.limpia(); ponAsigna(false); };
+  const toca = (z: Zona | null) => { if (asigna) { if (z) rep.toca(z); return; } ponSel(z?.id ?? null); if (z) abreZona(z.id); };
   const ley = por === 'estado' ? NIVELES.map((k) => ({ k: k as string, t: NIVEL[k].nombre, n: n[k], i: <span className={`t-${NIVEL[k].c}`}><Ic n={ICONO_N[k]} /></span> })) : cats.map(([k, x]) => ({ k: k as string, t: CATEGORIA[k], n: x, i: <i style={{ background: COLOR_C[k] }} /> }));
   return (
     <>
@@ -51,7 +55,7 @@ export function PantallaMapa() {
           <Seg nombre="Color de las zonas" v={por} pon={(x) => ponV({ ...v, por: x, f: '' })} ops={[['estado', <><Ic n="capas" />Por estado</>], ['categoria', <><Ic n="grid" />Por categoría</>]]} />
           <button type="button" className="b2" aria-label="Capas" onClick={() => ponHoja('capas')}><Ic n="capas" /><span>Capas</span></button>
           {avisa && <button type="button" className="b2" ref={nuevo} aria-haspopup="menu" aria-expanded={menu} onClick={() => ponMenu(true)}><Ic n="mas" />Nuevo</button>}
-          {plan && (asigna ? <button type="button" className="b2" onClick={() => (rep.n ? ponHoja('salir') : termina())}><Ic n="ok" />Terminar</button> : <button type="button" className="b1" onClick={() => { ponSel(null); ponAsigna(true); }}><Ic n="plan" /><span>Planificar<span className="largo"> un día</span></span></button>)}
+          {plan && (asigna ? <button type="button" className="b2" onClick={() => sal()}><Ic n="ok" />Terminar</button> : <button type="button" className="b1" onClick={() => { ponSel(null); ponAsigna(true); }}><Ic n="plan" /><span>Planificar<span className="largo"> un día</span></span></button>)}
         </div>
         <div className={asigna ? 'conlista' : 'solo-p'}>
           <Mapa recuerda zonas={V} por={por} sel={sel} nombres={capas.nombres} pines={capas.pines ? pines : []} yo={yo.v} encuadra={centro} busca={busca} toca={toca} tenues={tenues} mira={{ on: mira, toca: () => { ponMira(!mira); if (mira) ponCentro(null); } }} {...(asigna && { marcadas: rep.marcadas })} nombre={`Plano de ${s.aeropuertos[s.ap]?.nombre ?? s.ap}`} />
@@ -64,7 +68,7 @@ export function PantallaMapa() {
       {hoja === 'capas' && <Hoja t="Capas" sub="Qué se ve en el plano" c="auto" cierra={() => ponHoja(null)}><div className="panel capas">{CAPAS.map(([k, t]) => <Ajuste key={k} t={t}><Interruptor t={t} on={capas[k]} pon={(on) => ponV({ ...v, capas: { ...capas, [k]: on } })} /></Ajuste>)}</div>
         {plan && <button type="button" className="b2 quita" onClick={() => ponHoja('reglas')}><Ic n="regla" />Reglas de desbroce</button>}</Hoja>}
       {hoja === 'reglas' && <Reglas cierra={() => ponHoja(null)} />}
-      {hoja === 'salir' && <Pregunta t="¿Salir sin asignar?" texto="Lo que has elegido no se ha guardado todavía." b="Salir" haz={termina} cierra={() => ponHoja(null)} />}
+      {hoja === 'salir' && <Pregunta t="¿Salir sin asignar?" texto="Lo que has elegido no se ha guardado todavía." b="Salir" haz={() => termina(luego.current)} cierra={() => ponHoja(null)} />}
       {sale}</>
   );
 }

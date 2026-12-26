@@ -1,5 +1,5 @@
 // La tarjeta del técnico y sus apartados.
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { diasEntre, enCorto, horaHecho } from '../../../comun/fechas.ts';
 import { responde } from '../../../comun/fichas.ts';
 import { falta, fotosDe } from '../../../comun/operaciones.ts';
@@ -32,11 +32,17 @@ function dato(t: Vista): [Icono, string] {
 }
 /** Debajo de «Preventivos», una etiqueta que diga «Preventivo» no dice nada: ahí solo sale su categoría. */
 const etiqueta = (t: Vista, entero?: boolean) => (entero || (t.categoria && t.categoria !== t.titulo) ? claseDe(t) : '');
+/** La explicación de una actuación extraordinaria manda sobre el resto del día: se lee sin abrir la ficha. Hasta tres renglones y, si hay más, «Leer todo». */
+function Explica({ t }: { t: Vista }) {
+  const yo = useRef<HTMLParagraphElement>(null), [corta, ponCorta] = useState(false), [todo, ponTodo] = useState(false);
+  useLayoutEffect(() => { const x = yo.current!, mira = () => { if (!todo) ponCorta(x.scrollHeight > x.clientHeight + 2); }, o = new ResizeObserver(mira); mira(); o.observe(x); return () => o.disconnect(); }, [t.descripcion, todo]);
+  return <div className="expl"><p ref={yo} className={`saltos${todo ? '' : ' tresl'}`}>{t.descripcion}</p>{(corta || todo) && <button type="button" className="enl" aria-expanded={todo} aria-label={`${todo ? 'Leer menos' : 'Leer todo'}: ${t.titulo}`} onClick={() => ponTodo(!todo)}>{todo ? 'Leer menos' : 'Leer todo'}</button>}</div>;
+}
 /** `entero`: fuera de su apartado, «Z-05» a secas no dice si es desbroce o corte. `foto`: se puede trabajar desde aquí. */
 export function Tarjeta({ t, foto, entero, d }: { t: Vista; foto?: boolean; entero?: boolean; d?: string }) {
   const s = useEstado(), [i, k, e] = situacion(t, s.hoy), [di, lugar] = dato(t), abierta = { foto: () => conCamara(t.id) };
   const cam = !t.abierto ? (t.estado === 'noaplica' ? 'no' : 'hecho') : !puedo('trabajar', s) ? 'ver' : foto && !t.bloques.some(responde) && (!falta(t) || falta(t)?.que === 'foto') ? abierta : 'abre';
-  return <Tar id={t.id} n={t.numero ?? 'Nuevo'} abre={() => abre(t.id, 'ejecucion')} k={k} ei={e === 'En curso' || e === 'Pendiente' ? undefined : i} est={e === 'Atrasado' ? 'Sin hacer' : e === 'Completado' ? 'Hecho' : e} {...((t.maximo || t.labor === 'extra') && { max: t.maximo ? 'MÁXIMO' : 'EXTRA' })} t={entero ? t.titulo : corto(t)} i={di} lugar={lugar} cat={etiqueta(t, entero)} hora={cuando(t, s.hoy, d ?? s.hoy)} mal={vaTarde(t, s.hoy, false)} cam={cam} />;
+  return <Tar id={t.id} n={t.numero ?? 'Nuevo'} abre={() => abre(t.id, 'ejecucion')} k={k} ei={e === 'En curso' || e === 'Pendiente' ? undefined : i} est={e === 'Atrasado' ? 'Sin hacer' : e === 'Completado' ? 'Hecho' : e} {...((t.maximo || t.labor === 'extra') && { max: t.maximo ? 'MÁXIMO' : 'EXTRA' })} t={entero ? t.titulo : corto(t)} i={di} lugar={lugar} {...(t.labor === 'extra' && t.descripcion && { nota: <Explica t={t} /> })} cat={etiqueta(t, entero)} hora={cuando(t, s.hoy, d ?? s.hoy)} mal={vaTarde(t, s.hoy, false)} cam={cam} />;
 }
 const HUECOS = 6;
 /** El parte de trabajos son sus fotos: se hacen y se ven aquí mismo. Tocar una abre la ficha. */

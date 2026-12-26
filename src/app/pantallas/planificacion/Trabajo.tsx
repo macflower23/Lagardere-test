@@ -102,8 +102,8 @@ export function Extra({ t, ...x }: PropsT & { t: Vista }) {
   const s = useEstado(), d = dice(t, x.dia, s.hoy, s.enLinea), q = quienDe(t), on = !!x.elige?.on(t.id);
   return (
     <article className={`tra extra${t.abierto ? '' : ' lista-h'}${on ? ' eleg' : ''}`} data-k={t.id}><Boton t={t} {...x} />
-      <button type="button" disabled={!!x.elige && !t.abierto} tabIndex={x.elige ? -1 : 0} onClick={(e) => (x.elige ? x.elige.toca([t], e.shiftKey) : abre(t.id))}><h3>{t.titulo}</h3>{t.descripcion && <p>{t.descripcion}</p>}<Trozos l={[t.hora, q || (t.abierto && Sin), t.lugar]} />{d && <small className="cor"><b className={`t-${d[0]}`}>{d[2]}</b></small>}</button>
-      {d ? <Pil c={d[0]} {...(d[1] && { i: d[1] })}>{d[2]}</Pil> : <span className="pil" />}<Punt l={[t]} n={t.titulo} mando={x.mando} /></article>
+      <button type="button" disabled={!!x.elige && !t.abierto} tabIndex={x.elige ? -1 : 0} onClick={(e) => (x.elige ? x.elige.toca([t], e.shiftKey) : abre(t.id))}><h3>{t.titulo}</h3>{t.descripcion && <p>{t.descripcion}</p>}<Trozos c="lar" l={[t.hora, t.lugar]} /><Trozos c="cor" l={[d && <b className={`t-${d[0]}`}>{d[2]}</b>, enCortoQ(q) || (t.abierto && Sin), t.hora, t.lugar]} /></button>
+      {q || t.abierto ? <De q={q} /> : <span className="te" />}{d ? <Pil c={d[0]} {...(d[1] && { i: d[1] })}>{d[2]}</Pil> : <span className="pil" />}<Punt l={[t]} n={t.titulo} mando={x.mando} /></article>
   );
 }
 /** El mismo mantenimiento sin hacer varios días: una fila, no una por día. */

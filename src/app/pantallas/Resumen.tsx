@@ -11,7 +11,7 @@ import { ficha, manda, puedo, sinLeer, trabajos, useEstado, vuelveACargar, zonas
 import { Acceso, claseDe, Contadores, Fa, Franja, Hueco, ListaLarga, Nadie, Nota, Opt, Trozos, useRecuerdo, vaTarde } from '../piezas.tsx';
 import { abre, ve } from '../ruta.ts';
 import { usePrevistos } from '../vivo.ts';
-import { Actuacion, HojaRazon, lleva, NoLeido, usaOrden, usePiden, type Razon } from './comun.tsx';
+import { Actuacion, HojaRazon, NoLeido, RAZON, usaOrden, usePiden, type Razon } from './comun.tsx';
 import { cambiaAp } from './marco/estructura.ts';
 import { useCopias } from './config/Copias.tsx';
 import { useUso } from './config/Uso.tsx';
@@ -30,7 +30,7 @@ function DeLaApp() {
 }
 /** La banda de arriba. Plegada al entrar; si se abre, sigue abierta al volver. Lo extraordinario se ve siempre. */
 function Atencion() {
-  const s = useEstado(), { l, n, meses, falta, espera } = usePendiente(), [ab, ponAb] = useRecuerdo('aten', false), [ver, ponVer] = useState<Razon | null>(null), sitio = s.aeropuertos[s.ap]?.nombre ?? s.ap, C = l.filter((x) => x.k !== 'extra'), X = trabajos(s).filter((t) => t.abierto && t.labor === 'extra');
+  const s = useEstado(), { l, n, meses, falta, espera } = usePendiente(), [ab, ponAb] = useRecuerdo('aten', false), [ver, ponVer] = useState<Razon | null>(null), sitio = s.aeropuertos[s.ap]?.nombre ?? s.ap, C = l.filter((x) => x.k !== 'extra'), X = trabajos(s).filter((t) => RAZON.extra.si(t, s.hoy));
   // Con una cifra a medias no se dice ninguna: la banda sale entera, a la vez que el globo de «Mis tareas».
   if (espera) return <Hueco altos={[88]} />;
   if (!n && !meses) return <section className="caja aten bien"><div className="arr"><span className="cuad"><Ic n="ok" /></span><div><h2>Todo al día</h2><p>{falta ? `Falta mirar ${falta}` : `Nada pendiente en ${sitio}`}</p></div></div></section>;
@@ -38,7 +38,7 @@ function Atencion() {
     <><section className={`caja aten${l.some((x) => x.n && x.c === 'rojo') ? '' : ' media k-ambar'}`}><div className="arr"><span className="cuad"><Ic n="alerta" /></span>
       <div><h2>Requiere atención</h2><p><Trozos l={[n > 0 && <><b>{n}</b> {n === 1 ? 'pendiente' : 'pendientes'}</>, meses > 0 && `${meses} ${meses === 1 ? 'mes' : 'meses'} sin certificar`, falta && `falta mirar ${falta}`]} /></p></div>
       <button type="button" className="ver" aria-expanded={ab} onClick={() => ponAb(!ab)}>{ab ? 'Ocultar' : 'Ver'}<Ic n={ab ? 'arriba' : 'abajo'} /></button></div>
-      {X.length > 0 && <div className="ext"><Opt i="rayo" t={X.length > 1 ? `${X.length} actuaciones extraordinarias` : X[0]!.titulo} s={X.length > 1 ? 'Ver cuáles son' : 'Actuación extraordinaria'} k="rojo" haz={() => (X.length > 1 ? lleva('avisos', { celdas: ['extra'] }) : abre(X[0]!.id))} /></div>}
+      {X.length > 0 && <div className="ext"><Opt i="rayo" t={X.length > 1 ? `${X.length} actuaciones extraordinarias` : X[0]!.titulo} s={X.length > 1 ? 'Ver cuáles son' : 'Actuación extraordinaria'} k="rojo" haz={() => (X.length > 1 ? ponVer('extra') : abre(X[0]!.id))} /></div>}
       {ab && <div style={{ '--n': C.length } as React.CSSProperties}><Contadores l={C.map((x) => ({ k: x.k, i: x.i, n: x.n, t: x.t, c: x.c, haz: () => (x.ver ? ponVer(x.ver) : x.va!()) }))} /></div>}</section>
       {ver && <HojaRazon k={ver} cierra={() => ponVer(null)} />}</>
   );
@@ -66,7 +66,7 @@ function casillas(A: Vista[], mods: readonly Modulo[], hoy: string, Z: { nivel: 
     ...(veg ? [{ k: 'zonas', i: 'mapa' as const, t: 'Zonas', n: Z ? Z.length : '…', que: 'Estado de las zonas', nota: 'Cómo está cada zona hoy.', l: Z ? NIVELES.map((x) => ({ t: NIVEL[x].nombre, n: Z.filter((z) => z.nivel === x).length, c: NIVEL[x].c })) : [] }] : []),
     { k: 'gente', i: 'personas', t: 'Técnicos', n: new Set(gente).size, que: 'Abiertos por técnico', nota: 'Un trabajo con dos técnicos cuenta en los dos.', l: [...porNombre(gente), { t: 'Sin técnico', n: sinT, c: 'gris' }] },
     // Con un solo módulo de Vigo sería la misma cifra dos veces.
-    ...(!campo && mods.length < 2 ? [] : [{ k: 'todo', i: 'lista' as const, t: 'Actuaciones', n: A.length, que: 'Qué hay abierto', nota: mods.includes('incidencias') || veg ? `${veg ? 'Todos los avisos' : 'Todas las incidencias'} y, de lo demás, hasta dentro de dos semanas.` : 'Lo abierto, hasta dentro de dos semanas.', l: porNombre(A.map((t) => SECCION[seccionDe(t)]), SECCIONES.length) }]),
+    ...(!campo && mods.length < 2 ? [] : [{ k: 'todo', i: 'lista' as const, t: 'Actuaciones', n: A.length, que: 'Qué hay abierto', nota: mods.includes('incidencias') || veg ? `${veg ? 'Avisos, puntuales y extraordinarias, tengan el día que tengan.' : 'Incidencias, tengan el día que tengan.'} Lo demás, hasta dentro de dos semanas.` : 'Lo abierto, hasta dentro de dos semanas.', l: porNombre(A.map((t) => SECCION[seccionDe(t)]), SECCIONES.length) }]),
     ...(mods.includes('incidencias') ? [{ k: 'inc', i: 'alerta' as const, t: 'Incidencias', n: inc.length, que: 'Estado de las incidencias', nota: 'Las incidencias abiertas, por estado.', l: [{ t: 'Pendientes', n: cuantas(inc, (t) => t.estado === 'previsto'), c: 'ambar' }, { t: 'En curso', n: cuantas(inc, (t) => t.estado === 'curso'), c: 'azul' }, { t: 'Sin material', n: cuantas(inc, (t) => t.estado === 'material'), c: 'gris' }] }] : []),
     ...(mods.includes('preventivos') ? [{ k: 'prev', i: 'escudo' as const, t: 'Preventivos', n: prev.length, que: 'Preventivos por fecha', nota: 'Los preventivos abiertos, según cuándo tocan.', l: porFecha(prev) }] : []),
     ...(veg ? [{ k: 'verde', i: 'verde' as const, t: 'Desbroce', n: verde.length, que: 'Desbroce por fecha', nota: 'Zonas y vallados con trabajo puesto.', l: porFecha(verde) }, { k: 'avisos', i: 'campana' as const, t: 'Avisos', n: av.length, que: 'Avisos por tipo', nota: 'Avisos y peligros sin resolver.', l: porNombre(av.map(claseDe)) }] : []),
@@ -101,7 +101,7 @@ function Cuerpo() {
   if (sinLeer(s)) return <NoLeido t="No se ha podido cargar el resumen" fila={(t) => <Actuacion key={t.id} t={t} />} />;
   if (s.carga === 'cargando' || !lejos) return <div className="esq aparece" role="status" aria-busy="true" aria-label="Cargando"><div className="hue" style={{ height: 88 }} /><div className="cas">{[1, 2, 3, 4, 5, 6].map((x) => <div key={x} className="hue cas-h" />)}</div>{[64, 224, 66, 66, 66].map((h, i) => <div key={i} className="hue" style={{ height: h }} />)}</div>;
   // Los mismos trabajos y la misma cuenta que la hoja de cada día.
-  const corta = sem.mal || sem.parte, juntos = !corta && sem.d ? [...new Map([...T, ...sem.d].map((t) => [t.id, t])).values()] : null, h = hojaDe(T, s.hoy, s.hoy, mods), dias = Array.from({ length: 7 }, (_, i) => sumaDias(lunes, i)).map((d) => ({ d, x: d === s.hoy ? h : juntos && hojaDe(juntos, d, s.hoy, mods) })), suma = (k: 'hechos' | 'total') => dias.reduce((a, { x }) => a + (x?.[k] ?? 0), 0);
+  const corta = sem.mal || sem.parte, juntos = !corta && sem.d ? [...new Map([...T, ...sem.d].map((t) => [t.id, t])).values()] : null, h = hojaDe(juntos ?? T, s.hoy, s.hoy, mods), dias = Array.from({ length: 7 }, (_, i) => sumaDias(lunes, i)).map((d) => ({ d, x: d === s.hoy ? h : juntos && hojaDe(juntos, d, s.hoy, mods) })), suma = (k: 'hechos' | 'total') => dias.reduce((a, { x }) => a + (x?.[k] ?? 0), 0);
   const Z = zonas(s)?.filter((z) => z.clase !== 'senal').map((z) => ({ nivel: situa(z, s.hoy, s.cfgVeg).nivel })) ?? null, C = casillas(T.filter((t) => t.abierto), mods, s.hoy, Z, juntos ? <>{suma('hechos')}<small> de {suma('total')}</small></> : corta ? '–' : '…'), v = C.find((x) => x.k === ve1) ?? C[0]!;
   return (
     <><Atencion />

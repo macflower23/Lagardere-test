@@ -8,7 +8,7 @@ import type { Trabajo } from '../../../comun/tipos.ts';
 import { direccion } from '../../fotos.ts';
 import { Ic, type Icono } from '../../iconos.tsx';
 import { di, ficha, nuevoId, puedo, trabajos, useEstado, vuelveACargar, zonas } from '../../nucleo.ts';
-import { Acceso, Apt, Campo, Celdas, cierraHoja, flechas, Franja, Hoja, Hueco, Menu, Meses, Nadie, Pil, useRecuerdo, Vacio } from '../../piezas.tsx';
+import { Acceso, aLoMal, Apt, Campo, capaCierra, Celdas, cierraHoja, flechas, Franja, Hoja, Hueco, Menu, Meses, Nadie, Pil, useRecuerdo, Vacio } from '../../piezas.tsx';
 import { abre } from '../../ruta.ts';
 import { manda, mandaYa, subeArchivo, useDoc, useLista } from '../../vivo.ts';
 import { VerDocumento } from '../ficha/Documento.tsx';
@@ -131,17 +131,27 @@ function TextosInforme({ mes, inf, T }: { mes: string; inf: Informe | null; T: T
 /** Lo que sale en la cabecera de los registros y en el informe. */
 function DatosDoc({ cfg, cierra }: { cfg: CfgPartes; cierra: () => void }) {
   const { ap } = useEstado();
-  const [d, pon] = useState(cfg.datos), [t, ponT] = useState(cfg.textos), [l, ponL] = useState<Contacto[]>(cfg.contactos), [logo, ponLogo] = useState(cfg.logo), [version] = useState(cfg.version), [va, ponVa] = useState(''), [mal, ponMal] = useState(''), [toca, ponToca] = useState(false), en = useRef<HTMLInputElement>(null);
-  const guarda = async () => { if (va) return; ponVa('todo'); const m = await manda('partes/datos', { version, datos: { datos: d, textos: t, contactos: l.filter((c) => c.nombre.trim()), ...(logo && { logo }) } }, 'Datos guardados'); ponVa(''); if (m) ponMal(m); else cierraHoja(); };
-  const cambia = (i: number, c: Partial<Contacto>) => { ponToca(true); ponL(l.map((x, k) => (k === i ? { ...x, ...c } : x))); };
+  const [d, pon] = useState(cfg.datos), [t, ponT] = useState(cfg.textos), [l, ponL] = useState<Contacto[]>(cfg.contactos), [logo, ponLogo] = useState(cfg.logo), [version] = useState(cfg.version), [va, ponVa] = useState(''), [mal, ponMal] = useState(''), [falta, ponFalta] = useState(-1), caja = useRef<HTMLDivElement>(null), [toca, ponToca] = useState(false), en = useRef<HTMLInputElement>(null);
+  const guarda = async () => {
+    if (va) return;
+    // Sin nombre no se guarda el contacto: si lleva algo más, se dice en vez de perderlo.
+    const sin = l.findIndex((c) => !c.nombre.trim() && [c.cargo, c.telefono, c.correo].some((x) => x.trim()));
+    if (sin >= 0) { ponFalta(sin); return void aLoMal(); }
+    ponVa('todo');
+    const m = await manda('partes/datos', { version, datos: { datos: d, textos: t, contactos: l.filter((c) => c.nombre.trim()), ...(logo && { logo }) } }, 'Datos guardados');
+    ponVa(''); if (m) ponMal(m); else cierraHoja();
+  };
+  // El cursor va al nombre del contacto nuevo: el botón baja y quedaría tapado por el pie.
+  const otro = () => { ponL([...l, { nombre: '', cargo: '', telefono: '', correo: '' }]); setTimeout(() => { const x = [...caja.current!.querySelectorAll<HTMLElement>('.an-con')].at(-1); x?.scrollIntoView({ block: 'nearest' }); x?.querySelector('input')?.focus({ preventScroll: true }); }); };
+  const cambia = (i: number, c: Partial<Contacto>) => { ponToca(true); ponFalta(-1); ponL(l.map((x, k) => (k === i ? { ...x, ...c } : x))); };
   const carga = async (f: File | undefined) => { if (!f || va) return; ponVa('logo'); ponMal(''); try { ponLogo((await subeArchivo(ap, 'logo-partes', f, 'vegetacion', 900)).archivo); ponToca(true); } catch (x) { ponMal((x as Error).message); } ponVa(''); };
   const dato = (k: keyof typeof DATO): ReactNode => <Campo key={k} t={DATO[k]}>{(id) => <input id={id} value={d[k]} maxLength={k === 'titulo' ? 300 : 160} autoComplete="off" onChange={(e) => { ponToca(true); pon({ ...d, [k]: e.target.value }); }} />}</Campo>;
   return (
-    <Hoja t="Datos de los documentos" sub="Salen en los registros y en el informe" sucia={toca} cierra={cierra} fijo={mal && <p className="franja-r" role="alert"><Ic n="alerta" />{mal}</p>} pie={<><button type="button" className="b2" onClick={cierraHoja}>Cancelar</button><button type="button" className="b1" aria-busy={va === 'todo'} onClick={() => void guarda()}>{va === 'todo' ? 'Guardando' : 'Guardar'}</button></>}>
+    <Hoja t="Datos de los documentos" sub="Salen en los registros y en el informe" sucia={toca} cierra={cierra} fijo={mal && <p className="franja-r" role="alert"><Ic n="alerta" />{mal}</p>} pie={<><button type="button" className="b2" onClick={() => capaCierra()}>Cancelar</button><button type="button" className="b1" aria-busy={va === 'todo'} onClick={() => void guarda()}>{va === 'todo' ? 'Guardando' : 'Guardar'}</button></>}>
       <Apt i="doc" t="Contrato">{(Object.keys(DATO) as (keyof typeof DATO)[]).map(dato)}</Apt>
       <Apt i="imagen" t="Logotipo del cliente"><p>{logo ? 'Cargado. Sale arriba a la izquierda.' : 'Sin cargar. Sale el nombre del aeropuerto.'}</p><input ref={en} type="file" className="oculto" tabIndex={-1} aria-hidden="true" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void carga(f); }} /><button type="button" className="b2" aria-busy={va === 'logo'} onClick={() => va || en.current?.click()}><Ic n="imagen" />{va === 'logo' ? 'Cargando' : logo ? 'Cambiar' : 'Cargar'}</button></Apt>
-      <Apt i="persona" t="Contactos" n={l.length} c="suelto"><div className="filas">{l.map((c, i) => <div className="panel an-con" role="group" aria-label={`Contacto ${i + 1}`} key={i}>{([['nombre', 'Nombre'], ['cargo', 'Cargo'], ['telefono', 'Teléfono'], ['correo', 'Correo']] as const).map(([k, n]) => <Campo key={k} t={n}>{(id) => <input id={id} value={c[k]} maxLength={120} autoComplete="off" type={k === 'telefono' ? 'tel' : k === 'correo' ? 'email' : 'text'} onChange={(e) => cambia(i, { [k]: e.target.value })} />}</Campo>)}<button type="button" className="b2" onClick={() => { ponToca(true); ponL(l.filter((_, k) => k !== i)); }}><Ic n="borrar" />Quitar contacto</button></div>)}
-        {l.length < 12 && <button type="button" className="b2" onClick={() => ponL([...l, { nombre: '', cargo: '', telefono: '', correo: '' }])}><Ic n="mas" />Añadir contacto</button>}</div></Apt>
+      <Apt i="persona" t="Contactos" n={l.length} c="suelto"><div className="filas" ref={caja}>{l.map((c, i) => <div className="panel an-con" role="group" aria-label={`Contacto ${i + 1}`} key={i}>{([['nombre', 'Nombre'], ['cargo', 'Cargo'], ['telefono', 'Teléfono'], ['correo', 'Correo']] as const).map(([k, n]) => <Campo key={k} t={n} mal={k === 'nombre' && falta === i ? 'Escribe de quién es' : ''}>{(id) => <input id={id} aria-invalid={k === 'nombre' && falta === i} value={c[k]} maxLength={120} autoComplete="off" type={k === 'telefono' ? 'tel' : k === 'correo' ? 'email' : 'text'} onChange={(e) => cambia(i, { [k]: e.target.value })} />}</Campo>)}<button type="button" className="b2" onClick={() => { ponToca(true); ponFalta(-1); ponL(l.filter((_, k) => k !== i)); }}><Ic n="borrar" />Quitar contacto</button></div>)}
+        {l.length < 12 && <button type="button" className="b2" onClick={otro}><Ic n="mas" />Añadir contacto</button>}</div></Apt>
       <Apt i="nota" t="Textos fijos">{(Object.keys(TEXTO) as (keyof typeof TEXTO)[]).map((k) => <Campo key={k} t={TEXTO[k]}>{(id) => <textarea id={id} rows={k === 'actuacion' ? 2 : 4} maxLength={6000} value={t[k]} onChange={(e) => { ponToca(true); ponT({ ...t, [k]: e.target.value }); }} />}</Campo>)}</Apt>
     </Hoja>
   );
