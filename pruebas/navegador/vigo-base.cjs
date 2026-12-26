@@ -308,14 +308,19 @@ const sinFoto = async (p, motivo) => {
       ok('por aprobar, los mismos en las dos listas', +pend > 0 && (await hasta(async () => (await cel('Por aprobar')) === pend, 15000)), `${pend} y ${await cel('Por aprobar')}`);
       // Lo abierto cuenta igual en Resumen que en Análisis, y lo que está sin material, igual que en Actuaciones
       const sinM = (await cel('Sin material')).trim();
-      await L.va(p, 'inicio');
-      const abiertas = /(\d+)\s+incidencias/i.exec(await p.locator('.lienzo', { hasText: /\d+\s*incidencias/i }).innerText())?.[1];
-      await L.va(p, 'estadisticas');
-      const gr = p.locator('.an-carr');
-      await gr.locator('.ley').waitFor();
-      const suma = async () => String(+(await gr.locator('.anillo text').textContent()) - (await ley('Completado'))),
-        ley = async (t) => gr.locator('.ley > div', { hasText: t }).locator('b').evaluate((x) => x.firstChild.textContent.trim());
-      ok('Análisis cuenta las mismas abiertas', +abiertas > 0 && (await hasta(async () => (await suma()) === abiertas, 8000)), `${abiertas} y ${await suma()}`);
+      const gr = p.locator('.an-carr'),
+        ley = async (t) => gr.locator('.ley > div', { hasText: t }).locator('b').evaluate((x) => x.firstChild.textContent.trim()),
+        suma = async () => String(+(await gr.locator('.anillo text').textContent()) - (await ley('Completado')));
+      // Los demás casos abren y cierran incidencias a la vez que éste: se leen las dos pantallas seguidas, hasta tres veces
+      let abiertas, hay;
+      for (let i = 0; i < 3 && (!i || abiertas !== hay); i++) {
+        await L.va(p, 'inicio');
+        abiertas = /(\d+)\s+incidencias/i.exec(await p.locator('.lienzo', { hasText: /\d+\s*incidencias/i }).innerText())?.[1];
+        await L.va(p, 'estadisticas');
+        await gr.locator('.ley').waitFor();
+        await hasta(async () => (hay = await suma()) === abiertas, 4000);
+      }
+      ok('Análisis cuenta las mismas abiertas', +abiertas > 0 && hay === abiertas, `${abiertas} y ${hay}`);
       ok('y las mismas sin material', (await ley('Sin material')) === sinM, `${sinM} y ${await ley('Sin material')}`);
       await L.va(p, 'incidencias');
       await p.setViewportSize({ width: 360, height: 740 });

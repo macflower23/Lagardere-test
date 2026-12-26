@@ -1389,5 +1389,5 @@ html:has(.elegidos) .pegada{visibility:hidden}.tec .elegidos{left:max(12px,calc(
   .dia :not(.renglon)+.renglon{margin-top:var(--sep)}
 }
 /* 44 de ancho como poco para el dedo y 4 entre nombre y nombre, también con siete secciones */
-@media (max-width:700px){.past{padding-inline:2px 5px}.past button{min-width:44px;padding-inline:2px}}@media (max-width:383px){.pie-m{left:4px;right:4px}.past{border-radius:18px;padding-inline:0 3px}.past button{letter-spacing:-.084em}}@media (max-width:339px){.past{overflow-x:auto;scrollbar-width:none}}
+@media (max-width:700px){.pie-m{left:8px;right:8px}.past{padding-inline:2px 5px}.past button{min-width:44px;padding-inline:2px}}@media (max-width:383px){.pie-m{left:4px;right:4px}.past{border-radius:18px;padding-inline:0 3px}.past:not(:has(button:nth-child(7))){padding-inline:3px}.past:has(button:nth-child(7)) button{letter-spacing:-.085em;padding-inline:2.4px}}@media (max-width:339px){.past{overflow-x:auto;scrollbar-width:none}}
 @media (max-width:339px){.lado .cab .t3{display:none!important}.cab .aer{grid-auto-columns:47px}}
