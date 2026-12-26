@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { calculaPrecio, mesMas, type Certificacion, type Precios } from '../../../comun/certificacion.ts';
 import { eur, leeImporte, numero } from '../../../comun/dinero.ts';
 import { diaDe, enCorto, mesDe, nombreMes } from '../../../comun/fechas.ts';
-import { CLASE, documentosDe, margenes, PASO, pasoDe, type Accion, type Clase, type Importe } from '../../../comun/importes.ts';
+import { CLASE, documentosDe, margenes, PASO, nombrePaso, pasoDe, type Accion, type Clase, type Importe } from '../../../comun/importes.ts';
 import { esObra, gastosDe } from '../../../comun/operaciones.ts';
 import type { Trabajo } from '../../../comun/tipos.ts';
 import { Ic } from '../../iconos.tsx';
@@ -54,7 +54,7 @@ export function Economica({ t }: { t: Trabajo }) {
     <>{t.certificado && <p className="nota i c p-verde"><Ic n="ok" /><span>Certificado en {nombreMes(t.certificado).toLowerCase()}. Ya no se cambia</span></p>}
       {p?.rechazo && <p className="nota i c p-rojo"><Ic n="alerta" /><span>Rechazado: {p.rechazo.motivo}<small>{p.rechazo.nombre} · {enCorto(diaDe(p.rechazo.en))}</small></span></p>}
       {!p && t.certificado && i?.venta != null ? null : !p ? <Vacio i="euro" t="Sin presupuesto" {...(!fijo && { b: 'Abrir presupuesto', haz: () => void haz({ que: 'abrir' }) })}>{fijo ? 'No se ha abierto ninguno.' : 'Ábrelo para pedir la oferta, poner el importe y llevarlo a aprobar.'}</Vacio> : <>
-        <Apt i="ok" t="Pasos" c="suelto" n={paso && <Pil c={PASO[paso].color}>{PASO[paso].nombre}</Pil>}><ul className="panel pasos">
+        <Apt i="ok" t="Pasos" c="suelto" n={paso && <Pil c={PASO[paso].color}>{nombrePaso(i!)}</Pil>}><ul className="panel pasos">
           <PasoL ok={!!p.sinOferta || docs('oferta').length > 0} t={p.sinOferta ? 'Sin subcontrata' : 'Oferta de subcontrata'} s={docs('oferta').length ? n(docs('oferta').length) : p.sinOferta ? 'No hace falta oferta' : 'Falta el documento'}>{!fijo && !cerrado && !docs('oferta').length && b(p.sinOferta ? 'Con oferta' : 'Sin oferta', '', () => void haz({ que: 'sinOferta', valor: !p.sinOferta }))}</PasoL>
           <PasoL ok={i!.coste !== null && i!.venta !== null} t="Coste y venta" s="Sin IVA">{!fijo && !cerrado && b(i!.venta === null ? 'Poner' : 'Cambiar', 'Coste y venta', () => ponPide('cifras'))}</PasoL>
           <PasoL ok={docs('propio').length > 0} t="Presupuesto propio" s={docs('propio').length ? n(docs('propio').length) : 'Falta el documento'} />

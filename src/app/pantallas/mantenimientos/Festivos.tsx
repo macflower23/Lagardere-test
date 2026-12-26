@@ -5,6 +5,7 @@ import { DIAS, type Festivos as Dias } from '../../../comun/series.ts';
 import { Ic } from '../../iconos.tsx';
 import { di, useEstado } from '../../nucleo.ts';
 import { Campo, Fallida, Hueco, Nota, Pregunta, useRecuerdo, Vacio } from '../../piezas.tsx';
+import { aSitio } from '../../piezas/foco.ts';
 import { pideD, useDoc } from '../../vivo.ts';
 import type { Cuentas } from './Repetir.tsx';
 
@@ -38,7 +39,7 @@ export function Festivos() {
       {!l.length ? <Vacio i="plan" t="Ningún festivo">Los trabajos caerán también en festivo. Añade el primero arriba.</Vacio>
         : anos.map((a) => { const suyos = l.filter(([k]) => k.startsWith(a)); return (
           <section key={a} aria-label={`Festivos de ${a}`}><h2 className="tit">{a} <em>{suyos.length}</em></h2><ul className="caja mt-fli">{suyos.map(([k, n]) => (
-            <li key={k} className={k < s.hoy ? 'pasado' : ''}><time dateTime={k}>{enCorto(k)}</time><span className="se-f">{DIAS[diaSemana(k) - 1]!.replace(/^./, (x) => x.toUpperCase())}</span><b className="dosl">{n}</b><button type="button" className="punt" aria-label={`Quitar ${n}, ${enLargo(k)}`} disabled={va} onClick={() => ponQuita(k)}><Ic n="borrar" /></button></li>))}</ul></section>); })}
-      {quita && <Pregunta t="¿Quitar el festivo?" texto={`${dias[quita]}, ${enLargo(quita)}. Los trabajos que se habían movido vuelven a su día.`} b="Quitar" haz={async () => { const { [quita]: _, ...r } = dias, m = await guarda(r); if (m) di(m, 'alerta'); }} cierra={() => ponQuita('')} />}</>
+            <li key={k} className={k < s.hoy ? 'pasado' : ''}><time dateTime={k}>{enCorto(k)}</time><span className="se-f">{DIAS[diaSemana(k) - 1]!.replace(/^./, (x) => x.toUpperCase())}</span><b className="dosl">{n}</b><button type="button" className="punt" data-fes={k} aria-label={`Quitar ${n}, ${enLargo(k)}`} disabled={va} onClick={() => ponQuita(k)}><Ic n="borrar" /></button></li>))}</ul></section>); })}
+      {quita && <Pregunta t="¿Quitar el festivo?" texto={`${dias[quita]}, ${enLargo(quita)}. Los trabajos que se habían movido vuelven a su día.`} b="Quitar" haz={async () => { const { [quita]: _, ...r } = dias, i = l.findIndex(([k]) => k === quita), k = (l[i + 1] ?? l[i - 1])?.[0], m = await guarda(r); if (m) return di(m, 'alerta'); aSitio(() => (k && document.querySelector<HTMLElement>(`[data-fes="${k}"]`)) || caja.current?.querySelector('input')); }} cierra={() => ponQuita('')} />}</>
   );
 }

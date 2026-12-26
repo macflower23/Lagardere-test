@@ -8,6 +8,7 @@ import { Ic } from '../../iconos.tsx';
 import { ficha, puedo, sinLeer, trabajos, useEstado, type Vista } from '../../nucleo.ts';
 import { Busca, cuantos as cuantosF, Elegidos, enPuestos, Fallida, Fecha, Franja, Hueco, NoCoincide, Parcial, Puestos, recuerda, Seg, Total, vaTarde, VentanaFiltros, type Filtros, type FiltroF } from '../../piezas.tsx';
 import { aTarjeta } from '../../piezas/foco.ts';
+import { aSitio } from '../../piezas/foco.ts';
 import { abre, capas, dejaPaso, sueltaPaso, ve, vuelvePaso } from '../../ruta.ts';
 import { usePrevistos, type Previstos } from '../../vivo.ts';
 import { Actuacion, coincide, lleva, NoLeido, usaOrden } from '../comun.tsx';
@@ -38,6 +39,7 @@ export const vuelveA = (ap: string, dia: Dia) => {
   const p = previos.get(ap), sale = p && (p.modo === 's' ? lunesDe(p.dia) === lunesDe(dia) : p.modo === 'm' && mesDe(p.dia) === mesDe(dia));
   if (!sale) previos.set(ap, { ...(p ?? { ap, ...LIBRE }), modo: 'd', dia });
   ve('planificacion');
+  aSitio(() => document.querySelector<HTMLElement>(`button[data-dia="${dia}"]`) ?? document.querySelector<HTMLElement>('button.add[aria-label^="Añadir en Desbroc"]'));
 };
 export const alDia = (ap: string, dia: Dia) => { previos.set(ap, { ap, modo: 'd', dia, ...LIBRE, de: '*' }); ve('planificacion'); };
 

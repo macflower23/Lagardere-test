@@ -63,6 +63,8 @@ export const PASO: Record<Paso, { nombre: string; falta: string; color: string }
   aena: { nombre: 'Aprobado', falta: 'Nada', color: 'verde' },
   rechazado: { nombre: 'Rechazado', falta: 'Corregirlo y volver a presentarlo', color: 'rojo' },
 };
+/** Cómo se dice el paso de un presupuesto: con la oferta puesta, o si no hace falta, lo que falta es el importe. */
+export const nombrePaso = (i: Importe): string => { const k = pasoDe(i), p = i.presupuesto; return !k ? '' : k === 'oferta' && (p!.sinOferta || documentosDe(p, 'oferta').length) ? 'Falta importe' : PASO[k].nombre; };
 /** Las dos formas de decirlo, para que nadie confunda margen con recargo. */
 export function margenes(coste: Centimos | null, venta: Centimos | null) {
   if (coste === null || venta === null) return null;

@@ -2159,6 +2159,71 @@ const R = {
     }
     return errs.filter((x) => !/ERR_|Could not reach|transport/.test(x));
   },
+  async detalles(b) {
+    // «Atrás» al cambiar de aeropuerto, la pastilla del presupuesto y adónde va el teclado al quitar algo o al volver del plano
+    const errs = [], sigue = (c) => { errs.push(...c.errs); return c.close(); }, foco = (p) => p.evaluate(() => { const a = document.activeElement; return a?.getAttribute('aria-label') || a?.dataset.dia || a?.innerText || a?.tagName || ''; });
+    {
+      const [c, p] = await of(b, 'IBZ', 'resumen', { ancho: 1280 }), aer = (x) => p.locator('.aer button', { hasText: x }).first().click();
+      await L.va(p, 'planificacion');
+      await p.locator('.herr').getByRole('button', { name: 'Mes', exact: true }).click();
+      const largo = await p.evaluate(() => history.length);
+      await p.locator(`[data-dia="${HOY}"]`).click();
+      await p.locator('.tira').waitFor();
+      await aer('VGO');
+      ok('Del Mes a un día y a Vigo: se cambia de aeropuerto', await hasta(() => p.locator('.aer [aria-pressed=true],.aer [aria-current=true]').first().innerText().then((t) => /VGO/.test(t)), 8000));
+      await p.waitForTimeout(700);
+      ok('y no queda un paso suelto que lleve a una pantalla de allí', await p.evaluate(() => !history.state?.vista), String(largo));
+      await aer('IBZ');
+      await L.va(p, 'planificacion');
+      await p.locator('.herr').getByRole('button', { name: 'Mes', exact: true }).click();
+      await p.locator(`[data-dia="${HOY}"]`).click();
+      await p.locator('.tira').waitFor();
+      await p.goBack();
+      ok('Sin cambiar de aeropuerto, «atrás» sigue volviendo al Mes', await si(p.locator(`[data-dia="${HOY}"]`), 8000));
+      // Al terminar en el plano con el teclado, el foco vuelve al día
+      await p.locator('.herr').getByRole('button', { name: 'Día', exact: true }).click();
+      await p.getByRole('button', { name: /^Añadir en Desbroc/ }).focus();
+      await p.keyboard.press('Enter');
+      await ficha(p).getByRole('button', { name: 'En el plano' }).focus();
+      await p.keyboard.press('Enter');
+      await p.locator('.toca').waitFor();
+      await p.getByRole('button', { name: 'Terminar' }).focus();
+      await p.keyboard.press('Enter');
+      ok('Al volver del plano con el teclado, el foco queda en añadir zonas', await hasta(async () => /^Añadir en Desbroc/.test(await foco(p)), 8000), await foco(p));
+      // Quitar un festivo
+      await L.va(p, 'festivos');
+      const Q = p.locator('.mt-fli button'), F = p.locator('.mt-fes');
+      for (const [d, n] of [['2027-08-15', 'Asunción'], ['2027-10-12', 'Fiesta de octubre']]) {
+        await F.getByLabel('Día').fill(d);
+        await F.getByLabel('Nombre').fill(n);
+        await F.getByRole('button', { name: 'Añadir' }).click();
+        await p.locator(`[data-fes="${d}"]`).waitFor();
+        await hasta(async () => !(await F.getByLabel('Nombre').inputValue()), 10000);
+      }
+      const N = await Q.count(), k = await Q.nth(N - 1).getAttribute('data-fes');
+      await Q.nth(N - 2).focus();
+      await p.keyboard.press('Enter');
+      await p.getByRole('button', { name: 'Quitar', exact: true }).focus();
+      await p.keyboard.press('Enter');
+      ok('Festivo quitado con el teclado: el foco va al siguiente', await hasta(() => p.evaluate((x) => document.activeElement?.dataset.fes === x, k), 12000), await foco(p));
+      await sigue(c);
+    }
+    {
+      const [c, p] = await of(b, 'VGO', 'presupuestos', { ancho: 1280 });
+      await L.va(p, 'fichas');
+      await p.locator('.lienzo button', { hasText: 'Ruta de aseos' }).first().click();
+      const B = p.locator('.mt-blo .mt-nom');
+      if (!(await si(B.first(), 6000))) { ok('Ficha: se abre para editarla', false); await sigue(c); } else {
+        const dos = (await B.nth(1).innerText()).split('\n')[0];
+        await B.first().click();
+        await p.getByRole('button', { name: 'Quitar de la ficha' }).focus();
+        await p.keyboard.press('Enter');
+        ok('Pregunta quitada: el foco va a la siguiente', await hasta(async () => (await foco(p)).includes(dos), 5000), `${dos} | ${await foco(p)}`);
+        await sigue(c);
+      }
+    }
+    return errs.filter((x) => !/ERR_|Could not reach|transport/.test(x));
+  },
 };
 (async () => {
   const b = await L.abre();

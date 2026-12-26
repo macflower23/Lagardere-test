@@ -34,6 +34,8 @@ export function dejaPaso(vuelve: () => void) { if (!vista) haz(() => history.pus
 /** Volver a mano a esa vista es lo mismo que «atrás»: si no, quedaría un paso que no hace nada. */
 export const vuelvePaso = () => { if (vista) haz(() => history.back()); return !!vista; };
 export const sueltaPaso = () => { vista = null; };
+/** Antes de cambiar de aeropuerto se deshace ese paso: si no, «atrás» llevaría a una pantalla que allí no se ha abierto. */
+export function gastaPaso(f: () => void) { if (vista) { vista = null; if ((history.state as { vista?: number } | null)?.vista) atras(); } haz(f); }
 addEventListener('popstate', () => {
   if (espera) return sigue();
   const c = capas.at(-1);

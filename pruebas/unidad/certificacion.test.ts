@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calcula, certVacia, mesDeCobro, mesMas, vigente, type Contrato, type Entrada } from '../../src/comun/certificacion.ts';
-import { aplicaImporte, importeVacio, margenes, pasoDe, type Accion, type Importe } from '../../src/comun/importes.ts';
+import { aplicaImporte, importeVacio, margenes, nombrePaso, pasoDe, type Accion, type Importe } from '../../src/comun/importes.ts';
 import { aplica, ErrorOp, hayQueCobrar, minutos, type Datos, type Operacion, type Quien, type TipoOp } from '../../src/comun/operaciones.ts';
 import { PERFIL, type Permiso } from '../../src/comun/permisos.ts';
 import type { Autoria, Trabajo } from '../../src/comun/tipos.ts';
@@ -78,6 +78,12 @@ describe('presupuesto', () => {
     for (const a of [doc('oferta'), { que: 'cifras', coste: 1000, venta: 1300 }, doc('propio'), { que: 'aprobar' }, { que: 'hito', hito: 'enviado', dia: '2026-11-19' }, { que: 'hito', hito: 'aena', dia: '2026-11-20' }] as Accion[]) { i = cambia(i, t, a); pasos.push(pasoDe(i)); }
     expect(pasos).toEqual(['oferta', 'oferta', 'propio', 'aprobar', 'interno', 'interno', 'aena']);
     expect(i.presupuesto?.aena?.importe).toBe(1300);
+  });
+  it('dice lo que falta de verdad: la oferta o el importe', () => {
+    const i = cambia(null, t, { que: 'abrir' });
+    expect(nombrePaso(i)).toBe('Falta oferta');
+    expect(nombrePaso(cambia(i, t, { que: 'sinOferta', valor: true }))).toBe('Falta importe');
+    expect(nombrePaso(cambia(i, t, doc('oferta')))).toBe('Falta importe');
   });
   it('no se salta pasos ni cambia lo aprobado', () => {
     const i = cambia(null, t, { que: 'abrir' });

@@ -127,4 +127,4 @@ Frases cortas, de tú, en español de España. Los botones dicen lo que hacen. U
 
 ## 7. Marca
 
-El logo es el JPG actual, sin redibujar. En oscuro va sobre un recuadro blanco, porque no tiene transparencia. Bajo el icono del móvil se lee «Saidres».
+El logo es el JPG actual, sin redibujar. En oscuro va sobre un recuadro blanco, porque no tiene transparencia. El icono de la app es el edificio del logo, con la misma forma, en blanco sobre el degradado de los botones. Debajo se lee «Saidres».

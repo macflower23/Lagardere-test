@@ -78,6 +78,8 @@ export function aCampo(x: HTMLElement | null | undefined) {
 export const aTarjeta = (k: string) => lleva(() => deTarjeta(k), true);
 /** Lo mismo al guardar en una ventana, solo si se ha hecho con el teclado: con el ratón o con el dedo, nada salta. */
 export const aSuTarjeta = (k: string) => { if (!ultimo.dedo && !matchMedia('(pointer:coarse)').matches) aTarjeta(k); };
+/** Y a lo que se diga, cuando lo tocado ya no está o se vuelve de otra pantalla. */
+export const aSitio = (a: () => HTMLElement | null | undefined) => { if (!ultimo.dedo && !matchMedia('(pointer:coarse)').matches) lleva(a, true); };
 for (const t of ['keydown', 'pointerdown', 'wheel']) addEventListener(t, (e) => { if (!(e as KeyboardEvent).repeat) rumbo = null; }, { capture: true, passive: true });
 // Lo que tiene el foco puede quitarse mucho después de tocarlo: al contestar el servidor, el menú de estado de una tarjeta cerrada pasa a ser una pastilla. Entonces, a su tarjeta o a lo de al lado.
 let con: Origen | null = null, suya: Origen | null = null;

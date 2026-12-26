@@ -3,7 +3,7 @@ import { AVISABLES } from '../../../comun/operaciones.ts';
 import type { Miembro } from '../../../comun/permisos.ts';
 import type { Icono } from '../../iconos.tsx';
 import { di, ficha, lee, manda, ponAp, puedo, useEstado, type Estado } from '../../nucleo.ts';
-import { abre, CAMPO, ruta, sale, ve, type PesFicha } from '../../ruta.ts';
+import { abre, CAMPO, gastaPaso, ruta, sale, type PesFicha, ve } from '../../ruta.ts';
 
 export interface Sub { /** La dirección: `#/<k>` */ k: string; t: string; i: Icono }
 export interface Zona { k: string; t: string; i: Icono; /** Sus pestañas. Con una sola, no se enseñan */ subs: Sub[]; /** En el móvil va dentro de «Más» */ en?: 'mas' }
@@ -71,7 +71,7 @@ export function entraEn(ap: string): boolean {
   return false;
 }
 /** Va al otro aeropuerto: a la misma pantalla si allí existe; si no, a donde se quedó o a su primera pantalla. */
-export function cambiaAp(ap: string) { if (ap !== lee().ap && entraEn(ap)) sale(() => pasaA(ap)); }
+export function cambiaAp(ap: string) { if (ap !== lee().ap && entraEn(ap)) sale(() => gastaPaso(() => pasaA(ap))); }
 function pasaA(ap: string) {
   const s = lee(), n = { ...s, ap }, r = ruta()[0] ?? '', x = CAMPO.includes(r) ? null : sitioDe(s, r), y = x && sitioDe(n, x.k);
   // Lo que se esté escribiendo en una ficha se guarda antes, en su aeropuerto.
