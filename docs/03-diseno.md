@@ -72,7 +72,7 @@ La cuenta de cada día sale de un solo sitio, `src/comun/plan.ts`:
 
 ### Color y estado
 
-Los colores son los del logo: verdes y naranja. **El rojo significa que alguien tiene que actuar** y no se usa para nada más. Cada estado lleva su icono y su nombre: se entiende sin distinguir colores.
+Los colores son los del logo, verdes y naranja, con el verde más suave que en el logo para que no canse. **El rojo significa que alguien tiene que actuar** y no se usa para nada más. Cada estado lleva su icono y su nombre: se entiende sin distinguir colores.
 
 | Estado | Color |
 |---|---|
